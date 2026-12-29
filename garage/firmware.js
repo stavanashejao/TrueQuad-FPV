@@ -79,8 +79,17 @@ for (const i of [2, 0, 1]) {
   row("ap", "Rate " + title, prefix + "FLTD", 20, 5, yaw ? 50 : 100, 1, "Hz");
   row("ap", "Rate " + title, prefix + "PDMX", 0, 0, 1, 0.01);
   row("ap", "Rate " + title, prefix + "D_FF", 0, 0, 0.02, 0.0001);
+  row(
+    "ap",
+    "Rate " + title,
+    prefix + "FLTE",
+    yaw ? 2.5 : 0,
+    0,
+    yaw ? 20 : 100,
+    yaw ? 0.5 : 1,
+    "Hz",
+  );
   if (!yaw) {
-    row("ap", "Rate " + title, prefix + "FLTE", 0, 0, 100, 1, "Hz");
     row(
       "inav",
       "Level",
@@ -109,6 +118,9 @@ row("ap", "Acro", "ACRO_Y_RATE", 202.5, 1, 360, 0.1, "°/s");
 row("ap", "Acro", "ACRO_RP_EXPO", 0.3, -0.5, 1, 0.01);
 row("ap", "Acro", "ACRO_Y_EXPO", 0, -0.5, 1, 0.01);
 row("ap", "Rate Yaw", "ATC_RAT_YAW_FLTE", 2.5, 0, 20, 0.1, "Hz");
+row("inav", "Filters", "acc_lpf_hz", 15, 0, 200, 1, "Hz");
+option("inav", "Filters", "acc_lpf_type", 1, ["PT1", "BIQUAD"]);
+row("ap", "Filters", "INS_ACCEL_FILTER", 20, 0, 256, 1, "Hz");
 row("ap", "Filters", "INS_GYRO_FILTER", 20, 0, 256, 1, "Hz");
 row("ap", "Motors", "MOT_THST_EXPO", 0.65, -1, 1, 0.01);
 row("ap", "Motors", "MOT_SPIN_MIN", 0.15, 0, 0.25, 0.01);

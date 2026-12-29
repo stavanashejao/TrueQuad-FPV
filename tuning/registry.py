@@ -185,7 +185,7 @@ for v in ("2026.12.2", "4.5.5"):
     for key, default, lo, hi in [
         ("mid_rc",1500,1200,1700), ("min_check",1050,750,1999 if v=="2026.12.2" else 2250),
         ("max_check",1900,750,2250), ("airmode_start_throttle_percent",25,0,100),
-        ("acc_trim_pitch",0,-300,300), ("acc_trim_roll",0,-300,300),
+        ("acc_lpf_hz",25,0,500), ("acc_trim_pitch",0,-300,300), ("acc_trim_roll",0,-300,300),
         *[("align_board_"+axis,0,-180,360) for axis in ["roll","pitch","yaw"]],
         ("motor_kv",1960,1,40000), ("motor_poles",14,4,255),
         ("dshot_bidir","OFF",["OFF","ON"],None), ("rpm_limit","OFF",["OFF","ON"],None),

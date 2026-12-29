@@ -673,7 +673,7 @@ export function receiver(c) {
       "Board alignment and trim",
       rows(
         c,
-        "align_board_roll align_board_pitch align_board_yaw acc_trim_roll acc_trim_pitch",
+        "align_board_roll align_board_pitch align_board_yaw acc_trim_roll acc_trim_pitch acc_lpf_hz",
       ),
       false,
     ) +

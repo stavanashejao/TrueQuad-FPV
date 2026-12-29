@@ -1153,6 +1153,13 @@
   935,
   "Global"
  ],
+ "acc_lpf_hz": [
+  25,
+  0,
+  500,
+  854,
+  "Global"
+ ],
  "acc_trim_pitch": [
   0,
   -300,

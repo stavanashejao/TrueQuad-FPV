@@ -104,6 +104,7 @@ function run(config, mode) {
       Number(s.meter.alert),
       s.meter.cut,
       s.alt?.filters?.cutoff ?? 0,
+      ...s.acc,
     );
   }
   if (!trace.every(Number.isFinite)) throw Error("Nonfinite trace");
@@ -296,8 +297,8 @@ for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
           other = 0;
         for (let i = 0; i < first.length; i++) {
           const d = Math.abs(first[i] - second[i]);
-          if (i % 13 < 4) motor = Math.max(motor, d);
-          else if (i % 13 < 7) rate = Math.max(rate, d);
+          if (i % 16 < 4) motor = Math.max(motor, d);
+          else if (i % 16 < 7) rate = Math.max(rate, d);
           else other = Math.max(other, d);
         }
         best = [

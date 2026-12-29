@@ -93,3 +93,44 @@ test("INAV and Copter virtual receiver calibration isolates yaw and roll, limits
   for (let i = 0; i < 240; i++) nav.throttle(1);
   assert.ok(Math.abs(nav.throttle(1) - 0.5) < 0.0001);
 });
+
+test("Firmware accelerometer cutoff filters sensor data without changing applied forces", () => {
+  for (const config of [
+    (hz) => ({ bf: { v: "4.5.5", acc_lpf_hz: hz } }),
+    (hz) => ({ bf: { v: current, acc_lpf_hz: hz } }),
+    (hz) => ({ altTune: alternate("inav", { acc_lpf_hz: hz }) }),
+    (hz) => ({ altTune: alternate("ap", { INS_ACCEL_FILTER: hz }) }),
+  ]) {
+    const filtered = flight(config(8));
+    const bypass = flight(config(0));
+    let filteredMovement = 0;
+    let bypassMovement = 0;
+    for (let i = 0; i < 120; i++) {
+      const input = { throttle: i < 60 ? 0.85 : 0.2 };
+      filtered.step(input);
+      bypass.step(input);
+      assert.deepEqual(filtered.acceleration, bypass.acceleration);
+      filteredMovement += Math.abs(filtered.acc[1] - 9.80665);
+      bypassMovement += Math.abs(bypass.acc[1] - 9.80665);
+    }
+    assert(filteredMovement < bypassMovement);
+  }
+});
+
+test("INAV PT1 and biquad select different accelerometer responses", () => {
+  const filter = (type) =>
+    flight({ altTune: alternate("inav", { acc_lpf_type: type }) });
+  const pt1 = filter(0);
+  const biquad = filter(1);
+  assert(pt1.accFilter[0](1) > biquad.accFilter[0](1));
+});
+
+test("Copter yaw error filtering slows the first proportional response", () => {
+  const simulate = (hz) => {
+    const s = flight({ altTune: alternate("ap", { ATC_RAT_YAW_FLTE: hz }) });
+    s.setpoint[1] = 1;
+    s.alt.axis(s, 1, 0);
+    return Math.abs(s.alt.axes[1].err);
+  };
+  assert(simulate(5) < simulate(0));
+});

@@ -44,8 +44,8 @@ const fly = (s, n = 180) => {
 };
 test("Offline catalog has unique keys, tag-specific line links and matching UI controls", () => {
   for (const [v, catalog, count, active] of [
-    [current, modern, 937, 189],
-    ["4.5.5", old, 683, 189],
+    [current, modern, 937, 190],
+    ["4.5.5", old, 683, 190],
   ]) {
     const c = profile({ v });
     assert.equal(catalog.filter((row) => row[1] !== "CLI").length, count);

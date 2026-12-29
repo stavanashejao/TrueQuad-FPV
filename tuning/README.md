@@ -6,8 +6,8 @@ The in-game editor follows the English Betaflight App 2026.12.2 naming and group
 
 | Firmware tag | Indexed setting identifiers | Editable approximations | Reference only | Verified firmware-equivalent | Additional command names |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [2026.12.2](https://github.com/betaflight/betaflight/releases/tag/2026.12.2) | 937 | 189 | 748 | 0 | 65 |
-| [4.5.5](https://github.com/betaflight/betaflight/releases/tag/4.5.5) | 683 | 189 | 494 | 0 | 56 |
+| [2026.12.2](https://github.com/betaflight/betaflight/releases/tag/2026.12.2) | 937 | 190 | 747 | 0 | 65 |
+| [4.5.5](https://github.com/betaflight/betaflight/releases/tag/4.5.5) | 683 | 190 | 493 | 0 | 56 |
 
 These are unique names extracted from the tagged firmware's CLI value table, across conditional builds. A particular board exposes only a subset. Command descriptions are searchable text. The game has no command interpreter, hardware transport or firmware export.
 
@@ -52,6 +52,6 @@ node tuning/app-index.mjs /path/to/betaflight-app
 node --test test-tuning.js
 ```
 
-The short JSON files each hold 189 curated entries with a default, minimum or enum choices, maximum, source line and scope. The generator includes explicit mappings for tables, macros and array defaults. Review these mappings against the upstream tag when updating. The larger catalog stores identifier, group, raw bounds or lookup, scope, source line and condition. The search index uses the App's static extraction plugin with English labels and stripped display markup.
+The short JSON files each hold 190 curated entries with a default, minimum or enum choices, maximum, source line and scope. The generator includes explicit mappings for tables, macros and array defaults. Review these mappings against the upstream tag when updating. The larger catalog stores identifier, group, raw bounds or lookup, scope, source line and condition. The search index uses the App's static extraction plugin with English labels and stripped display markup.
 
 `profile.js` handles validation, rates, slider conversions and local storage structure. `controller.js` runs inside the physics tick. `editor.js`, `fields.js` and `help.js` present the values and dependencies. `level.js` handles the attitude aids and the low-throttle envelope. The original Apex control model remains available. See [workshop coverage](../WORKSHOP.md) for the separate INAV and Copter profiles. See the [test report](../TESTS.md) and [license notices](../public/THIRD-PARTY.txt).

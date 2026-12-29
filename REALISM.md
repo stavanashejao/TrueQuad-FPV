@@ -44,16 +44,16 @@ Three other logs from the same named craft beat the hold baseline at both horizo
 
 | Virtual profile | Unique upstream names indexed | Editable | Changed simulated rotation in a probe | Reference only |
 | --- | ---: | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 937 | 189 | 178 | 748 |
-| Betaflight 4.5.5 | 683 | 189 | 178 | 494 |
-| INAV 9.0.1 | 663 | 86 | 79 | 577 |
-| ArduPilot Copter 4.6.3 | 4,517 | 86 | 80 | 4,431 |
+| Betaflight 2026.12.2 | 937 | 190 | 178 | 747 |
+| Betaflight 4.5.5 | 683 | 190 | 178 | 493 |
+| INAV 9.0.1 | 663 | 88 | 79 | 575 |
+| ArduPilot Copter 4.6.3 | 4,517 | 87 | 80 | 4,430 |
 
 [Betaflight definitions and sources](tuning/README.md) · [INAV and Copter sources](WORKSHOP.md) · [Per-setting results](docs/firmware-audit.csv) · [Probe code](firmware-audit.js)
 
 These counts cover deduplicated identifiers across the pinned source tables or parameter documentation. Actual availability depends on build options, board and vehicle. Betaflight CLI commands and App search labels are counted separately. The INAV index includes four names beginning with `3d_`. Rows from different versions can describe the same feature. **Zero profiles have verified firmware equivalence.** Read-only entries provide lookup only.
 
-Run `node firmware-audit.js > docs/firmware-audit.csv`. Each pair uses 180 fixed ticks of identical input, extended to 720 ticks for battery and adaptive filter trials. Change one setting through the simulator's profile logic, including dependent recalculations, and record the peak motor command and angular velocity differences. A change above 0.0000001 rad/s on any axis counts for rotation. The other 35 entries affect simulated instruments or a filter state. Instrument and filter differences use the maximum absolute change among displayed volts, remaining fraction, warning flags, cutoff fraction and adaptive cutoff in Hz. The mixed-unit column is only an activity check. See [model dependencies](FIRMWARE.md). Standard probes include relevant preconditions such as enabling recovery before testing its thresholds. Conditional probes enable additional dependencies. The impact case injects an angular disturbance. Each setting needs only one positive case. These checks establish activity in the solver. They cannot establish accurate magnitude, direction, behavior across all modes, UI parity or matching flight firmware.
+Run `node firmware-audit.js > docs/firmware-audit.csv`. Each pair uses 180 fixed ticks of identical input, extended to 720 ticks for battery and adaptive filter trials. Change one setting through the simulator's profile logic, including dependent recalculations, and record the peak motor command and angular velocity differences. A change above 0.0000001 rad/s on any axis counts for rotation. The other 40 entries affect simulated instruments or a filter state. Instrument and filter differences use the maximum absolute change among displayed volts, remaining fraction, warning flags, cutoff fraction adaptive cutoff in Hz and filtered accelerometer readings. The mixed-unit column is only an activity check. See [model dependencies](FIRMWARE.md). Standard probes include relevant preconditions such as enabling recovery before testing its thresholds. Conditional probes enable additional dependencies. The impact case injects an angular disturbance. Each setting needs only one positive case. These checks establish activity in the solver. They cannot establish accurate magnitude, direction, behavior across all modes, UI parity or matching flight firmware.
 
 ## What a pilot can expect
 

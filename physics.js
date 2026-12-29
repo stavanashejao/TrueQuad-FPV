@@ -12,7 +12,7 @@ import {
   zs as zdir,
 } from "./damage.js";
 import { Instruments } from "./tuning/instruments.js";
-import { Tune } from "./tuning/controller.js";
+import { Tune, low } from "./tuning/controller.js";
 import { profile } from "./tuning/profile.js";
 import { atmosphere, windField } from "./air.js";
 import { Power, InputQueue, driveFraction, rotorFraction } from "./systems.js";
@@ -349,6 +349,7 @@ export class Flight {
     );
     this.accQueue = this.gyroDelay.map(() => [0, g, 0]);
     this.acc = [0, g, 0];
+    this.configureAccelerometer();
     this.cmdDelay = Array.from(
       { length: 2 + Math.floor((opt.processing * 0.001) / dt) },
       () => [0, 0, 0],
@@ -382,6 +383,22 @@ export class Flight {
     this.meter = new Instruments(this);
   }
   // Construct first so invalid geometry never partially mutates an active run.
+  configureAccelerometer() {
+    const alternate = this.o.altTune;
+    const values = alternate?.values;
+    const hz =
+      this.o.bf?.acc_lpf_hz ?? values?.acc_lpf_hz ?? values?.INS_ACCEL_FILTER;
+    const type = this.o.bf
+      ? "PT2"
+      : values?.acc_lpf_type === 0
+        ? "PT1"
+        : "BIQUAD";
+    const signature = hz == null ? "" : type + hz;
+    if (this.accFilterSignature === signature) return;
+    this.accFilterSignature = signature;
+    this.accFilter =
+      hz == null ? null : this.acc.map((seed) => low(dt, hz, type, seed));
+  }
   retune(changes) {
     const next = new Flight({ ...this.o, ...changes }, this.p, this.weather);
     const previous = this.o,
@@ -453,6 +470,7 @@ export class Flight {
       "rho",
     ])
       this[key] = next[key];
+    this.configureAccelerometer();
     if (o.fault !== previous.fault) refreshProps(this);
     if (this.director) this.refreshAir();
   }
@@ -931,7 +949,9 @@ export class Flight {
     for (let a = 0; a < 3; a++) {
       const delayed =
         recent[a] + this.sensorFraction * (olderAccel[a] - recent[a]);
-      this.acc[a] += cutoff * (delayed - this.acc[a]);
+      this.acc[a] = this.accFilter
+        ? this.accFilter[a](delayed)
+        : this.acc[a] + cutoff * (delayed - this.acc[a]);
     }
     this.force.applyQuaternion(q);
     this.angularAcceleration.copy(w).negate();

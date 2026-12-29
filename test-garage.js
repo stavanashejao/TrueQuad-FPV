@@ -212,8 +212,8 @@ test("Alternate settings accept endpoints, stay finite and have a measured effec
       const recorded = probes.get(family + "," + k);
       assert(recorded, k);
       const [, , , from, to, motor, rate, other] = recorded;
-      const battery = /^(vbat_|BATT_|battery_capacity)/.test(k);
-      assert(battery ? +other > 1e-7 : +rate > 1e-7, k);
+      const instrument = /^(vbat_|BATT_|battery_capacity|acc_lpf_|INS_ACCEL_FILTER$)/.test(k);
+      assert(instrument ? +other > 1e-7 : +rate > 1e-7, k);
       for (const x of [min, v, max, +from, +to]) {
         const t = alternate(family, { [k]: x });
         assert.equal(t.values[k], x, k);

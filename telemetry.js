@@ -48,6 +48,11 @@ export const channels = {
   pressure: ["Air pressure", "hPa", ["pressure"]],
   density: ["Air density", "kg/m³", ["density"]],
   wake: ["Wake exposure", "%", ["wash"]],
+  accelerometer: [
+    "Virtual accelerometer · body axes",
+    "m/s²",
+    ["accX", "accY", "accZ"],
+  ],
   accel: ["World acceleration", "m/s²", ["ax", "ay", "az"]],
   imu: ["Accelerometer", "m/s²", ["imuX", "imuY", "imuZ"]],
   force: ["Thrust / drag / weight", "N", ["lift", "drag", "weight"]],
@@ -110,6 +115,9 @@ function emptySample() {
     windX: 0,
     windY: 0,
     windZ: 0,
+    accX: 0,
+    accY: 0,
+    accZ: 0,
     ax: 0,
     ay: 0,
     az: 0,
@@ -201,6 +209,7 @@ export function sample(s, axis = 2, data = emptySample()) {
   data.windX = s.wind.x;
   data.windY = s.wind.y;
   data.windZ = s.wind.z;
+  [data.accX, data.accY, data.accZ] = s.acc;
   data.ax = s.acceleration.x;
   data.ay = s.acceleration.y;
   data.az = s.acceleration.z;

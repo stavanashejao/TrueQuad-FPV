@@ -5,6 +5,10 @@ export function explain(k) {
       "Rotate the virtual gyro and attitude reference. A wrong mounting angle mixes axes and can destabilize the quad.",
     ],
     [
+      /^acc_lpf_hz$/,
+      "Cutoff for the virtual accelerometer. Zero bypasses the filter. Compare the body-axis accelerometer trace in the Physics Lab.",
+    ],
+    [
       /^acc_trim/,
       "Shift the estimated level point for assisted flight. Watch for a bank or drift at centered sticks.",
     ],

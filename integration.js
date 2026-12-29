@@ -135,6 +135,8 @@ click('[data-step="next"]');
 click('[data-step="next"]');
 click('[data-act="nav:5"]');
 assert(document.querySelector("#altSettings.ap"));
+for (const tab of ["Acro", "Filters", "Extended Tuning"])
+  click(`#altSettings nav [data-step="${tab}"]`);
 click('[data-step="Full Parameter List"]');
 const apSearch = document.querySelector("#firmwareSearch");
 apSearch.value = "ATC_RAT_RLL_P";
@@ -151,6 +153,10 @@ click('[data-step="next"]');
 click('[data-step="next"]');
 click('[data-act="nav:5"]');
 assert(document.querySelector("#bfSave"));
+for (const { dataset: { page } } of document.querySelectorAll(".bfShell aside [data-page]")) {
+  click(`.bfShell aside [data-page="${page}"]`);
+  assert(document.querySelector(`.bfShell aside [data-page="${page === "cli" ? "catalog" : page}"][aria-pressed="true"]`), page);
+}
 click("#bfSave");
 click('[data-act="nav:4"]');
 click('[data-step="group-Stack"]');
@@ -162,6 +168,11 @@ assert.equal(
   JSON.parse(localStorage.getItem("apex.build")).altTune.values.mc_p_roll,
   67,
 );
+click('[data-act="nav:5"]');
+assert(document.querySelector("#altSettings.inav"));
+for (const tab of ["Rates & Expo", "Filters", "Settings", "PID gains"])
+  click(`#altSettings nav [data-step="${tab}"]`);
+click('#altSettings [data-step="save"]');
 click('[data-act="nav:1"]');
 click('[data-act="frame:2"]');
 assert(!JSON.parse(localStorage.getItem("apex.build")).parts);
@@ -255,13 +266,18 @@ for (let i = 1; i < 4; i++) {
     choose('[data-bf="p_roll"]', 51);
     click('[data-page="filter"]');
     choose('[data-weight="0"]', 40);
+    click('[data-page="sensors"]');
+    choose('[data-bf="acc_lpf_hz"]', 12);
     click("#bfSave");
     const saved = JSON.parse(localStorage.getItem("apex.build"));
     assert.equal(saved.bf.p_roll, 51);
+    assert.equal(saved.bf.acc_lpf_hz, 12);
     assert.equal(saved.bf.rpm_filter_weights[0], 40);
     click('[data-act="nav:5"]');
+    click('[data-page="pid"]');
     choose('[data-bf="p_roll"]', 61);
     click("#bfRefresh");
+    click('[data-page="pid"]');
     assert.equal(document.querySelector('[data-bf="p_roll"]').value, "51");
     choose("#modelTune", 0);
     click("#bfSave");

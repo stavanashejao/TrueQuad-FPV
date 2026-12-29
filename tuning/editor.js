@@ -94,6 +94,28 @@ const tabs = {
   Options: t("tabOptions"),
   catalog: "Search settings",
 };
+const simulatedPanels = {
+  sensors: [
+    "acc_lpf_hz",
+    "acc_trim_roll",
+    "acc_trim_pitch",
+    "align_board_roll",
+    "align_board_pitch",
+    "align_board_yaw",
+  ],
+  configuration: ["pid_process_denom", "airmode_start_throttle_percent"],
+  motors: ["dshot_bidir", "motor_poles", "motor_kv", "dyn_idle_min_rpm"],
+  power: [
+    "vbat_scale",
+    "vbat_divider",
+    "vbat_multiplier",
+    "vbat_max_cell_voltage",
+    "vbat_warning_cell_voltage",
+    "vbat_min_cell_voltage",
+    "use_vbat_alerts",
+    "vbat_cutoff_percent",
+  ],
+};
 const icons = {
   controller: Gamepad2,
   quad: Drone,
@@ -522,10 +544,15 @@ export function editor({
               "</small></div>",
           );
       }
+      const supported = (simulatedPanels[page] ?? [])
+        .filter((key) => o.bf && Object.hasOwn(versions[ver], key))
+        .map((key) => field(c, key))
+        .join("");
       body =
+        (supported ? box("Simulated settings", supported) : "") +
         '<div class="bfNote">Betaflight App ' +
         current +
-        " · Reference only. Search settings for firmware names, source lines and availability.</div>" +
+        " · Upstream reference entries below. Search settings for firmware names, source lines and availability.</div>" +
         Array.from(groups, ([heading, entries]) =>
           box(heading, entries.join("")),
         ).join("");
