@@ -19,7 +19,7 @@ This project is for virtual flight only. It cannot connect to, program, arm or c
 
 ## Android download
 
-[Download Apex FPV 1.2 for Android](https://github.com/stavanashejao/apex-fpv/releases/download/v1.2/Apex-FPV-1.2.apk) · [Test build notes and checksums](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.2)
+[Download Apex FPV 1.2 for Android](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.2/Apex-FPV-1.2.apk) · [Test build notes and checksums](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.2)
 
 Open **Apex-FPV-1.2.apk** in Downloads and choose **Install** or **Update**. If Android asks, allow this installer to open the APK. You can disable that permission after installation. This build uses the same signing certificate as the earlier 1.1 package. Keep your existing installation to retain local progress and settings.
 
