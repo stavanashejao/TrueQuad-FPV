@@ -779,15 +779,18 @@ export async function enterGame({
       : (100 - signalPct) * 0.0045;
     const opacity = Math.min(
       0.85,
-      severity + heatLoss * (digital ? 0.6 : 0.32),
+      (digital ? 0 : 0.09) + severity + heatLoss * (digital ? 0.6 : 0.32),
     );
     interference.style.opacity = camMode ? 0 : opacity;
-    if (opacity > 0 && !camMode)
-      interference.style.backgroundPosition =
-        (Math.floor((t + sim.powertrain.idleTime) * 89) % 47) +
-        "px " +
-        (Math.floor((t + sim.powertrain.idleTime) * 113) % 31) +
-        "px";
+    if (opacity > 0 && !camMode) {
+      const staticFrame = Math.floor((t + sim.powertrain.idleTime) * 24);
+      interference.style.backgroundPosition = digital
+        ? (Math.floor((t + sim.powertrain.idleTime) * 89) % 47) +
+          "px " +
+          (Math.floor((t + sim.powertrain.idleTime) * 113) % 31) +
+          "px"
+        : `${(staticFrame * 137) % 317}px ${(staticFrame * 173) % 293}px`;
+    }
     if (sim.crashStopped) $("bat").textContent += " · MOTORS STOPPED";
     else if (sim.tune?.leveling) $("bat").textContent += " · RECOVERY";
     if (sim.powertrain.thermalLimit) {

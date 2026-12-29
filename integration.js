@@ -629,7 +629,7 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     assert(Number(interference.style.opacity) > 0.25);
     s.powertrain.vtx = 25;
     advance(6);
-    assert.equal(Number(interference.style.opacity), 0);
+    assert.equal(Number(interference.style.opacity), 0.09);
     s.p.copy(alpineBrush);
     s.v.set(-5, 0, 0);
     advance(4);
