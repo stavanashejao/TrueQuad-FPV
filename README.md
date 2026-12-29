@@ -17,7 +17,7 @@ Apex FPV aims to make the relationship between pilot input, airframe dynamics an
 
 This project is for virtual flight only. It cannot connect to, program, arm or command aircraft. Flight models are educational approximations. Never copy simulated values to a real quad.
 
-## New in the development source
+## New in Android 1.3
 
 - **Build your first quad.** Select a frame and compatible components from 169 choices across 16 categories. Review weight and cost, choose a virtual controller, then tune and fly. Earn credits, inspect crash wear and buy replacements. Returning players can find the workshop under **Shop**.
 - **See your inputs.** The twin-gimbal display shows the calibrated pad and the stick command separately. Pick a compact, box or full-size radio style in the shop.
@@ -26,13 +26,13 @@ This project is for virtual flight only. It cannot connect to, program, arm or c
 
 ## Android download
 
-The existing 1.2 APK predates the workshop, extra tuning models, gimbals and frame pacing changes. To try these features, run the current source below.
+Fresh installs open the workshop. Returning players can select **Shop** from the main menu.
 
-[Download Apex FPV 1.2 for Android](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.2/Apex-FPV-1.2.apk) · [Test build notes and checksums](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.2)
+[Download Apex FPV 1.3 for Android](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.3/Apex-FPV-1.3.apk) · [Test build notes and checksums](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.3)
 
-Open **Apex-FPV-1.2.apk** in Downloads and choose **Install** or **Update**. If Android asks, allow this installer to open the APK. You can disable that permission after installation. This build uses the same signing certificate as the earlier 1.1 package. Keep your existing installation to retain local progress and settings.
+Open **Apex-FPV-1.3.apk** in Downloads and choose **Install** or **Update**. If Android asks, allow this installer to open the APK. You can disable that permission after installation. This build uses the same signing certificate as the earlier 1.2 package. Keep your existing installation to retain local progress and settings.
 
-For your first flight try **Hangar → Halo 3.5″ → Level → Open field**. The game runs offline. The only Android permission requested by the app is vibration for supported controllers. Installation and Bluetooth rumble still need testing on physical devices.
+For your first flight try **Shop → Halo 3.5″ → Level → Open field**. The game runs offline. The only Android permission requested by the app is vibration for supported controllers. Installation and Bluetooth rumble still need testing on physical devices.
 
 ## Run the web version from source
 

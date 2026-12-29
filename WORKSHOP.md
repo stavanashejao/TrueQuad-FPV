@@ -1,6 +1,6 @@
 # Apex workshop and flight models
 
-These features are in the development source after Android 1.2. Everything runs locally. The shop uses fictional credits. It cannot place orders, configure transmitters or communicate with flight controllers.
+These features are included in Android 1.3. Everything runs locally. The shop uses fictional credits. It cannot place orders, configure transmitters or communicate with flight controllers.
 
 ## First flight
 

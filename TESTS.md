@@ -1,6 +1,6 @@
 # Verification and validation status
 
-## Development source after Android 1.2
+## Android 1.3
 
 **87 tests passed, zero failed** on Node 24.22.3 with `npm run check-source`. The integration checks cover the mandatory first build, a change to an INAV roll gain, switching to a loaner and returning to the saved build, menus, settings, all six game modes, both practice spaces, controller input, haptic requests, the lab and mapped landscapes.
 
@@ -8,7 +8,7 @@
 - All six starter frames hover in the synthetic still-air scenario under each of the three workshop controller families. The tests exercise every editable INAV and Copter parameter in a selected maneuver, check Betaflight profile defaults, numeric extremes and controller-specific responses, and run the existing deterministic replay tests. This does not validate equivalence to any firmware or physical airframe.
 - The scheduler tests use generated callback times at 60, 90, 120 and 144 Hz, plus a 30 Hz overload and a high-refresh recovery scenario. They check frame selection, reflection scheduling and resolution changes. Physical display refresh and sustained mobile FPS remain unmeasured.
 - In touch-enabled Chromium using software WebGL at 393 × 852 and 844 × 390, a fresh session built a Halo 3.5″ with Walksnail, chose a finish, virtually flashed Copter and reloaded. A simulated worn battery replacement cost 30 credits, retained the Copter editor and cleared the pack wear. The walkthrough checked gamepad indicators, switched back to Betaflight, saved roll P, started the indoor gym and opened Repairs from pause. A separate 720 × 360 pass rendered the lake in Punch mode and the gym with the counter and radio visible. No shader errors were reported. Controller input was simulated.
-- Compiled the Android activity and gamepad adapter against the Android 36 platform with ECJ. No APK was assembled or signed for this source revision.
+- Compiled the Android activity and gamepad adapter against the Android 36 platform with ECJ. The production integration checks passed. APK version code 4 has the same application ID and signing certificate as 1.2. Verified v2 and v3 signatures, alignment and all 66 packaged assets. The main JS chunk exceeds the Vite warning threshold. Physical Android performance remains unverified.
 
 ### Recorder cost
 
