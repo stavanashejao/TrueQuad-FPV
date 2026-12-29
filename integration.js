@@ -65,6 +65,40 @@ const click = (q) => {
   assert(elm, q);
   elm.click();
 };
+assert(document.querySelector("#shop"));
+assert(document.querySelector('[data-step="next"]').disabled);
+click('[data-step="pick-frame-1"]');
+click('[data-step="group-Video"]');
+click('[data-step="pick-vtx-4"]');
+click('[data-step="next"]');
+click('[data-step="next"]');
+click('[data-step="fw-inav"]');
+click('[data-step="next"]');
+click('[data-step="next"]');
+click('[data-step="next"]');
+assert.equal(
+  JSON.parse(localStorage.getItem("apex.build")).altTune.family,
+  "inav",
+);
+click('[data-act="nav:1"]');
+click('[data-act="pidTune"]');
+const inavGain = document.querySelector('[data-gain="mc_p_roll"]');
+inavGain.value = "67";
+inavGain.dispatchEvent(new window.Event("input", { bubbles: true }));
+click('[data-step="save"]');
+assert.equal(
+  JSON.parse(localStorage.getItem("apex.build")).altTune.values.mc_p_roll,
+  67,
+);
+click('[data-act="frame:2"]');
+assert(!JSON.parse(localStorage.getItem("apex.build")).parts);
+click('[data-act="restoreBuild"]');
+const restored = JSON.parse(localStorage.getItem("apex.build"));
+assert.equal(restored.frame, 1);
+assert.equal(restored.parts.vtx, "vtx-4");
+assert.equal(restored.altTune.values.mc_p_roll, 67);
+click('[data-act="defaults"]');
+click('[data-act="close"]');
 for (let i = 0; i < 3; i++) {
   click('[data-act="loc:' + i + '"]');
   assert.equal(

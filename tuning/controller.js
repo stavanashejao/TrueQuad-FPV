@@ -113,6 +113,15 @@ function axisFilters(c, h, i, seed) {
 export class Tune {
   constructor(c, h, sensor = [0, 0, 0]) {
     this.c = c;
+    const maxYaw = rate(c, "yaw", 1);
+    this.threshold =
+      c.yaw_spin_recovery === "OFF"
+        ? Infinity
+        : c.yaw_spin_recovery === "ON"
+          ? c.yaw_spin_threshold
+          : clamp(maxYaw + Math.max(200, maxYaw / 4), 500, 1950);
+    this.recovering = false;
+    this.until = 0;
     this.h = h;
     this.filters = names.map((_, i) => axisFilters(c, h, i, sensor[i]));
     this.idleI = 0;
@@ -169,6 +178,12 @@ export class Tune {
   prepare(s, target, rps) {
     const { c, h } = this,
       p = s.throttle;
+    const speed = Math.abs(s.sensor[1]) / rad;
+    if (speed > this.threshold) this.recovering = true;
+    if (this.recovering) {
+      if (speed >= this.threshold - 100) this.until = s.t + 0.02;
+      else if (s.t > this.until) this.recovering = false;
+    }
     const high = (c.tpa_breakpoint - 1000) / 1000,
       low = (c.tpa_low_breakpoint - 1000) / 1000;
     if ((p >= low || low <= 0.01) && c.tpa_low_always === "OFF")
@@ -245,6 +260,7 @@ export class Tune {
         tone >= c.dyn_notch_min_hz && tone <= c.dyn_notch_max_hz ? tone : 0,
       );
     }
+    if (isYaw && this.recovering) s.setpoint[i] = 0;
     const old = s.sensor[i],
       goal = s.setpoint[i],
       p = s.throttle;
@@ -329,6 +345,10 @@ export class Tune {
     terms[1][i] = ki * s.I[i];
     terms[2][i] = -g * d * (isYaw ? 0.00035 : 0.0047) * der * tpa;
     terms[3][i] = g * c["f_" + axis] * 0.001 * s.ffSpeed[i];
+    if (this.recovering) {
+      terms[1][i] = s.I[i] = 0;
+      if (!isYaw) for (const v of terms) v[i] = 0;
+    }
     if (!active) for (const v of terms) v[i] = 0;
     const sum = terms.reduce((a, v) => a + v[i], 0);
     const bound = (limit * maxTorque) / 500;

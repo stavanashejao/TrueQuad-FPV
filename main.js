@@ -1,3 +1,4 @@
+import { grade } from "./pacing.js";
 import { directorOptions, fronts, clock, Director } from "./director.js";
 import {
   weatherEditor,
@@ -18,8 +19,20 @@ import "@fontsource/barlow-condensed/latin-800-italic.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./garage/style.css";
+import { garage, tuneAlternate } from "./garage/ui.js";
+import { alternate, firmware } from "./garage/firmware.js";
+import { hardware } from "./garage/parts.js";
+import {
+  account,
+  settle,
+  installedWear,
+  earnings,
+  quote,
+} from "./garage/store.js";
 import {
   createElement,
+  ShoppingBag,
   Compass,
   Timer,
   Waves,
@@ -50,7 +63,7 @@ import {
 } from "lucide";
 import { worlds, tasks } from "./world";
 import { editor } from "./tuning/editor.js";
-import { basicKeys } from "./tuning/profile.js";
+import { basicKeys, profile } from "./tuning/profile.js";
 import { frames, factory } from "./physics";
 import {
   startAudio,
@@ -152,7 +165,109 @@ const dialog = $("popup"),
     ["Hangar", Drone],
     ["Challenges", Trophy],
     ["Pilot Log", ChartNoAxesCombined],
+    ["Shop", ShoppingBag],
   ];
+let user = account(read("apex.garage", null));
+let first =
+  !user.parts &&
+  !read("apex.garageStarted", false) &&
+  !read("apex.build", null);
+if (first) put("apex.garageStarted", "pending");
+else if (!user.parts && read("apex.garageStarted", null) === "pending")
+  first = true;
+if (o.parts && user.parts) {
+  o.parts = user.parts;
+  o.wear = installedWear(user);
+  o.frame = hardware(o.parts).base;
+} else {
+  delete o.parts;
+  delete o.wear;
+}
+o.bf = profile(o.bf);
+o.altTune = o.bf ? null : alternate(o.altTune?.family, o.altTune?.values);
+// Keep a parked tune through practice flights and lab experiments. Treat
+// storage as untrusted and accept only the matching build and typed settings.
+function parkBuild() {
+  if (o.parts) put("apex.parked", o);
+}
+function parkedBuild() {
+  if (o.parts || !user.parts) return null;
+  const parked = read("apex.parked", null);
+  if (
+    !parked?.parts ||
+    !Object.keys(user.parts).every((k) => user.parts[k] === parked.parts[k])
+  )
+    return null;
+  const bf = profile(parked.bf);
+  const altTune = bf
+    ? null
+    : alternate(parked.altTune?.family, parked.altTune?.values);
+  const defaults = factory();
+  const fields = Object.fromEntries(
+    Object.keys(defaults)
+      .filter((k) => typeof parked[k] === typeof defaults[k])
+      .map((k) => [k, parked[k]]),
+  );
+  const { quality, refresh, radioHud, meter, sound, color, view, banks } = o;
+  return validated(
+    {
+      ...defaults,
+      ...fields,
+      frame: hardware(user.parts).base,
+      parts: user.parts,
+      wear: installedWear(user),
+      bf,
+      altTune,
+      aid: parked.aid,
+      quality,
+      refresh,
+      radioHud,
+      meter,
+      sound,
+      color,
+      view,
+      banks,
+    },
+    frames.length,
+  );
+}
+let custom = o.parts ? hardware(o.parts) : null;
+function shop(repair = false) {
+  if (game) leave();
+  garage({
+    user,
+    config: parkedBuild() || o,
+    first,
+    panel,
+    repair,
+    save(next, config) {
+      const options = validated(config, frames.length);
+      // Write both records before dismissing onboarding. A failed local save
+      // should not charge credits or discard the draft.
+      const old = localStorage.getItem("apex.build");
+      try {
+        localStorage.setItem("apex.build", JSON.stringify(options));
+        localStorage.setItem("apex.garage", JSON.stringify(next));
+      } catch {
+        try {
+          if (old) localStorage.setItem("apex.build", old);
+          else localStorage.removeItem("apex.build");
+        } catch {}
+        throw new Error("Storage unavailable. Free space and try again.");
+      }
+      user = next;
+      o = options;
+      first = false;
+      put("apex.garageStarted", true);
+      onClose = () => {};
+      close();
+      render();
+    },
+  });
+}
+function fittedFrame() {
+  return custom ? { ...frames[o.frame], ...custom.frame } : frames[o.frame];
+}
 let venue = 0,
   parkTasks = false;
 let real = !!read("apex.places", true) && [0, 3].includes(mode);
@@ -237,8 +352,18 @@ function openLab(log = null) {
   dialog.classList.add("labPanel");
   release = laboratory(
     $("lab"),
-    log ? o : { ...o, bf: null, banks: undefined },
+    log
+      ? o
+      : {
+          ...o,
+          bf: null,
+          altTune: null,
+          parts: null,
+          wear: null,
+          banks: undefined,
+        },
     (next) => {
+      parkBuild();
       o = { ...next, bf: null, banks: o.banks };
       close();
       hangar();
@@ -269,6 +394,7 @@ $("cam").innerHTML = icon(Camera);
 $("restart").innerHTML = icon(RotateCcw);
 $("snap").innerHTML = icon(Camera, 26);
 function render() {
+  custom = o.parts ? hardware(o.parts) : null;
   let w = current();
   configureAudio(o.sound, mix);
   if (!game) audioScene("menu", id, mode);
@@ -287,6 +413,7 @@ function render() {
     : "";
   $("credit").textContent = real ? areas[id].credit : "";
   $("sound").innerHTML = icon(o.sound ? Volume2 : VolumeX, 22);
+  $("cover").style.filter = grade(o.color);
   $("cover").className = ["alpine", "canyon", "coast"][id];
   const front = conditions.mode !== "off" ? new Director(conditions, id) : null;
   $("place").innerHTML =
@@ -618,6 +745,20 @@ function stickOptions(inSettings = false) {
 }
 function tuneEditor(start) {
   const back = () => (game ? openPause(game.info()) : hangar());
+  if (o.altTune && start === "pid") {
+    tuneAlternate({
+      config: o,
+      panel,
+      back,
+      save(next) {
+        game?.configure(next);
+        o = next;
+        render();
+        back();
+      },
+    });
+    return;
+  }
   editor({
     config: o,
     start,
@@ -636,6 +777,7 @@ function tuneEditor(start) {
     },
     save(draft) {
       const next = validated(draft, frames.length);
+      if (next.bf) next.altTune = null;
       const frame = frames[next.frame];
       if (
         frame.diam * 0.0254 * next.diameter >=
@@ -656,19 +798,43 @@ function tuningLinks() {
     '<div class="choices">' +
     btn("Controller settings", "flightPad") +
     btn("Quad tuning", "quadTune") +
-    btn("PID Tuning", "pidTune") +
+    btn(
+      o.altTune
+        ? o.altTune.family === "ap"
+          ? "Extended Tuning"
+          : "INAV PID Tuning"
+        : "PID Tuning",
+      "pidTune",
+    ) +
     "</div>"
   );
 }
 function hangar() {
-  const f = frames[o.frame];
+  const f = fittedFrame();
   panel(
     "Hangar",
-    choices(
-      "Choose your quad",
-      "frame",
-      frames.map((f) => [f.name, f.class]),
-    ) +
+    btn("Parts shop · " + user.credits + " cr", "shop", "primary") +
+      (parkedBuild() ? btn("Return to my quad & tune", "restoreBuild") : "") +
+      (custom
+        ? "<p>Equipped · " +
+          f.name +
+          " · " +
+          custom.p.motor.name +
+          " · " +
+          custom.p.vtx.name +
+          " · " +
+          (o.altTune
+            ? firmware[o.altTune.family]
+            : o.bf
+              ? "Betaflight " + o.bf.v
+              : "Apex") +
+          "</p>"
+        : "") +
+      choices(
+        "Free loaners · picking one parks your build",
+        "frame",
+        frames.map((f) => [f.name, f.class]),
+      ) +
       '<div class="numbers"><div><small>Mass</small><b id="mass">' +
       Math.round((f.mass * o.weight) / 100) +
       " g</b></div><div><small>Prop</small><b>" +
@@ -703,7 +869,9 @@ function hangar() {
             icon(ChevronDown, 16) +
             "</summary>" +
             fields
-              .filter(([key]) => !o.bf || !basicKeys.includes(key))
+              .filter(
+                ([key]) => !(o.bf || o.altTune) || !basicKeys.includes(key),
+              )
               .map(slider)
               .join("") +
             (i === 2
@@ -782,7 +950,11 @@ function gamepadSettings(back = settings) {
     },
     true,
   );
-  stop = controllerPanel($("padConfig"));
+  stop = controllerPanel(
+    $("padConfig"),
+    controller,
+    custom?.p.radio.style ?? 1,
+  );
 }
 function soundPanel(back = settings) {
   const faders = [
@@ -889,6 +1061,14 @@ function settings() {
         ["Balanced", "Mobile"],
         ["High", "Fine detail"],
       ]) +
+      choices("Frame rate · display dependent", "refresh", [
+        ["Auto", "Up to 120"],
+        ["60 Hz", "Battery saver"],
+        ["120 Hz", "High refresh"],
+      ]) +
+      choices("Color grade", "color", [["Natural"], ["Vivid"], ["Punch"]]) +
+      choices("Gamepad gimbals", "radioHud", [["Hidden"], ["Show in flight"]]) +
+      choices("Frame counter", "meter", [["Hidden"], ["FPS + resolution"]]) +
       choices("Starting camera", "view", [["FPV"], ["Chase"]]) +
       stickOptions(true) +
       slider([
@@ -997,6 +1177,12 @@ function gallery() {
     : "";
 }
 function save(s) {
+  user = settle(user, s);
+  put("apex.garage", user);
+  if (o.parts) {
+    o.wear = installedWear(user);
+    put("apex.build", o);
+  }
   let key = (real && !venue ? "real-" : "") + id + "-" + mode;
   stats.passes = [...new Set([...(stats.passes || []), ...s.passes])];
   stats.xp += s.score;
@@ -1025,6 +1211,7 @@ function summary(s) {
       ["Time", s.time.toFixed(1) + " s"],
       ["Distance", Math.round(s.travel) + " m"],
       ["Reward", "+" + s.score + " XP"],
+      ["Flight credits", "+" + earnings(s) + " cr"],
       ["Speed", Math.round(s.maxSpeed * 3.6) + " km/h"],
       ["Peak AGL", s.maxHeight.toFixed(1) + " m"],
       ["Pack", s.volts.toFixed(1) + " V"],
@@ -1094,6 +1281,7 @@ function openPause(s, retry = false, disconnected = false) {
         ? ""
         : btn(icon(Wind) + "Weather director", "weather:2")) +
       btn("Damage & repairs", "damage") +
+      btn("End flight & shop", "shop:1") +
       "</div>" +
       tuningLinks() +
       "<p>" +
@@ -1159,6 +1347,14 @@ function finish(message, won, s) {
       "<p>" +
       (won ? "Activity completed. Your progress is saved." : objective()) +
       "</p>" +
+      (o.parts
+        ? btn(
+            "Parts & repairs · " +
+              quote(user, user.parts).damage.length +
+              " worn sets",
+            "shop:1",
+          )
+        : "") +
       btn("Fly again", "retry", "primary") +
       btn("Back to menu", "leave") +
       gallery(),
@@ -1173,7 +1369,7 @@ function finish(message, won, s) {
   );
 }
 async function launch() {
-  if (busy) return;
+  if (busy || first) return;
   if (o.sound) startAudio();
   if (!native && !launched && matchMedia("(pointer:coarse)").matches) {
     try {
@@ -1282,7 +1478,7 @@ document.addEventListener("input", (e) => {
   out.textContent = out.textContent.replace(/-?\d+/, o[k]);
   if (k === "weight")
     $("mass").textContent =
-      Math.round((o.weight * frames[o.frame].mass) / 100) + " g";
+      Math.round((o.weight * fittedFrame().mass) / 100) + " g";
   put("apex.build", o);
 });
 document.addEventListener("click", async (e) => {
@@ -1292,8 +1488,11 @@ document.addEventListener("click", async (e) => {
   const oldScroll = dialog.scrollTop;
   n = +n;
   switch (action) {
+    case "shop":
+      shop(!!n);
+      break;
     case "nav":
-      [() => {}, hangar, () => selectMode(true), pilot][n]();
+      [() => {}, hangar, () => selectMode(true), pilot, shop][n]();
       break;
     case "trip":
       trip();
@@ -1381,12 +1580,53 @@ document.addEventListener("click", async (e) => {
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen?.().catch(() => {});
       break;
+    case "restoreBuild": {
+      const restored = parkedBuild();
+      if (restored) {
+        o = restored;
+        render();
+        hangar();
+      }
+      break;
+    }
     case "defaults":
+      parkBuild();
       o = factory();
       hangar();
       render();
       break;
     case "frame":
+      if (o.parts) {
+        parkBuild();
+        const {
+          refresh,
+          meter,
+          quality,
+          view,
+          color,
+          radioHud,
+          sound,
+          stickMode,
+          throttleCenter,
+          assist,
+          banks,
+        } = o;
+        o = {
+          ...factory(),
+          refresh,
+          meter,
+          quality,
+          view,
+          color,
+          radioHud,
+          sound,
+          stickMode,
+          throttleCenter,
+          assist,
+          banks,
+        };
+      }
+    // Fall through to apply the loaner selection.
     case "assist":
     case "throttleCenter":
     case "stickMode":
@@ -1424,10 +1664,15 @@ document.addEventListener("click", async (e) => {
       dialog.scrollTop = oldScroll;
       render();
       break;
+    case "radioHud":
+    case "refresh":
+    case "meter":
+    case "color":
     case "quality":
     case "view":
       o[action] = n;
       settings();
+      dialog.scrollTop = oldScroll;
       render();
       break;
     case "atlas":
@@ -1477,6 +1722,7 @@ window.addEventListener("keydown", (e) => {
   }
 });
 render();
+if (first) shop();
 // Also cover test pulses in settings and the last impact on the results screen.
 window.addEventListener("blur", () => controller.rumble.stop());
 document.addEventListener("visibilitychange", () => {
@@ -1494,7 +1740,7 @@ function menuPad(now) {
     }
     preview?.(
       now,
-      frames[o.frame],
+      game ? frames[o.frame] : fittedFrame(),
       o,
       !game && !busy && !document.hidden && !dialog.open,
     );

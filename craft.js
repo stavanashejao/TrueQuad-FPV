@@ -15,7 +15,9 @@ export function rotorPose(drone, s) {
       blade.visible = remain > 0;
       blade.scale.set(Math.sqrt(remain), 1, Math.sqrt(remain));
       blade.material.opacity = 0.88 - 0.57 * Math.min(1, s.rps[i] / 60);
-      blade.material.color.setHex(remain < 1 ? 0xffbb55 : 0xff5015);
+      blade.material.color.setHex(
+        remain < 1 ? 0xffbb55 : drone.userData.accent,
+      );
     }
   });
 }
@@ -25,8 +27,9 @@ export function craft(c) {
     dark = 0x121924,
     carbon = 0x283342,
     metal = 0x697485,
-    accent = 0xff5015,
-    led = 0xff3400;
+    accent = c.accent ?? 0xff5015,
+    led = c.led ?? 0xff3400;
+  drone.userData.accent = accent;
   function add(g, color, x, y, z, rx = 0, ry = 0, rz = 0) {
     g.rotateX(rx);
     g.rotateY(ry);
@@ -47,9 +50,19 @@ export function craft(c) {
   let a = c.duct ? 0.99 : 1.08;
   for (let i of [-1, 1])
     for (let j of [-1, 1]) {
-      let x = a * i,
-        z = a * j;
-      box(x / 2, -0.075, z / 2, 0.23, 0.12, 1.51, carbon, (i * j * pi) / 4);
+      let x = a * i * ((c.aspect ?? 1) + j * (c.sweep || 0)),
+        z = a * j * Math.sqrt(2 - (c.aspect ?? 1) ** 2);
+      if (c.led) ring(x, 0.067, z, 0.228, 0.022, led);
+      box(
+        x / 2,
+        -0.075,
+        z / 2,
+        0.23,
+        0.12,
+        Math.hypot(x, z),
+        carbon,
+        Math.atan2(x, z),
+      );
       if (c.duct) {
         add(
           new T.CylinderGeometry(0.961, 0.944, 0.31, 60, 1, true),
@@ -176,6 +189,7 @@ export function craft(c) {
   }
   for (let k = 0; k < 5; k++)
     box(0, 0.8, -0.29 + k * 0.057, 0.32, 0.02, 0.025, metal);
+  if (c.gps) box(0, 0.35, -1.04, 0.39, 0.11, 0.4, 0xf6d495);
   for (let [col, geo] of parts) {
     let mat = new T.MeshStandardMaterial({
       color: col,

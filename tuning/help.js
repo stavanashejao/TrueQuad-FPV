@@ -1,6 +1,22 @@
 export function explain(k) {
   const rules = [
     [
+      /^mixer_type/,
+      "Legacy shifts collective at the limits. Linear and Dynamic reshape motor corrections with throttle. EZLANDING reduces authority near idle. Compare motor traces.",
+    ],
+    [
+      /^yaw_motors_reversed/,
+      "Reverse all four virtual rotor directions and the yaw allocation together. The yaw command retains its sign.",
+    ],
+    [
+      /^yaw_spin/,
+      "Spin recovery prioritizes arresting a rapid yaw. AUTO derives a threshold from your yaw rate. ON uses the chosen threshold.",
+    ],
+    [
+      /^gyro_offset_yaw/,
+      "Adds a yaw measurement bias. The game uses an illustrative sensor scale. Watch for steady turning at center.",
+    ],
+    [
       /^fpv_mix/,
       "Rotates Acro roll and yaw commands by the chosen camera angle. Compare setpoints with a single stick movement.",
     ],
@@ -178,7 +194,17 @@ export function metadata(k) {
     k.startsWith("angle") ||
     k.startsWith("acro_trainer")
   )
-    depends = "Level mode only";
+    depends = k.startsWith("horizon")
+      ? "Horizon in Acro"
+      : k.startsWith("acro")
+        ? "Acro Trainer"
+        : "Level or Horizon";
+  if (k.startsWith("ez_landing"))
+    depends = "EZLANDING mixer. Speed requires a virtual GPS";
+  if (k === "yaw_spin_threshold") {
+    unit = "°/s";
+    depends = "yaw_spin_recovery ON";
+  }
   return {
     unit,
     depends,

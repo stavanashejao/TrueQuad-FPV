@@ -174,7 +174,7 @@ function controller(o, locked) {
   const selected = fields.filter(
     ([k]) =>
       ["rate", "expo", "deadband", "rcLag", "jitter"].includes(k) &&
-      !(o.bf && basicKeys.includes(k)),
+      !((o.bf || o.altTune) && basicKeys.includes(k)),
   );
   return (
     '<div class="bfColumns"><div>' +
@@ -192,6 +192,18 @@ function controller(o, locked) {
               ],
               +o.assist,
             )) +
+        (o.bf && !o.assist
+          ? list(
+              "aid",
+              "Acro assistance",
+              [
+                [0, "Off"],
+                [1, "Horizon"],
+                [2, "Acro Trainer"],
+              ],
+              o.aid || 0,
+            )
+          : "") +
         (!o.assist
           ? inputSel("stickMode", "Acro stick release", layouts, o.stickMode) +
             inputSel(
@@ -208,9 +220,11 @@ function controller(o, locked) {
     "</div><div>" +
     box(
       "Stick response",
-      (o.bf
-        ? '<div class="bfNote">Use Rate Profile Settings for rates and Receiver for deadband.</div>'
-        : "") + selected.map((row) => localRow(o, row)).join(""),
+      (o.altTune
+        ? '<div class="bfNote">Open your firmware editor from Hangar or Pause for rates and gains.</div>'
+        : o.bf
+          ? '<div class="bfNote">Use Rate Profile Settings for rates and Receiver for deadband.</div>'
+          : "") + selected.map((row) => localRow(o, row)).join(""),
     ) +
     "</div></div>"
   );
@@ -231,7 +245,9 @@ function quad(o) {
               box(
                 heading,
                 all
-                  .filter(([k]) => !(o.bf && basicKeys.includes(k)))
+                  .filter(
+                    ([k]) => !((o.bf || o.altTune) && basicKeys.includes(k)),
+                  )
                   .map((row) => localRow(o, row))
                   .join(""),
                 heading === "Radio, sensors and PID" ||
@@ -466,7 +482,14 @@ export function editor({ config, start, locked, show, gamepad, save, cancel }) {
       "modelTune",
       "Controller",
       [
-        [0, "Apex"],
+        [
+          0,
+          o.altTune
+            ? o.altTune.family === "ap"
+              ? "ArduPilot"
+              : "INAV"
+            : "Apex",
+        ],
         ...Object.keys(versions).map((v) => [v, "Betaflight " + v]),
       ],
       o.bf ? ver : 0,
@@ -703,7 +726,7 @@ export function editor({ config, start, locked, show, gamepad, save, cancel }) {
         c = selected(banks, ver);
         use();
       } else if (id === "bfExpert") expert = e.checked;
-      else if (["assist", "stickMode", "throttleCenter"].includes(id))
+      else if (["assist", "stickMode", "throttleCenter", "aid"].includes(id))
         o[id] = id === "assist" ? !!+e.value : +e.value;
       else return;
       render(true);

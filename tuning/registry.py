@@ -169,6 +169,16 @@ for v in ("2026.12.2", "4.5.5"):
         (gyro if "{}" in name else entries).append([name,group.removeprefix("PG_"),bounds,scope,n," · ".join(conditions)])
     assert not conditions
     # Each harmonic weight has a 0–100 input in FilterSubTab.vue.
+    # Allowlisted multirotor mixer and spin controls. See mixer_init.c,
+    # sensors/gyro.c and sensors/gyro.h for generic reset values and bounds.
+    for key, default, lo, hi in [
+        ("mixer_type", "LEGACY", ["LEGACY", "LINEAR", "DYNAMIC", "EZLANDING"], None),
+        ("yaw_motors_reversed", "OFF", ["OFF", "ON"], None),
+        ("gyro_offset_yaw", 0, -1000, 1000),
+        ("yaw_spin_recovery", "AUTO", ["OFF", "ON", "AUTO"], None),
+        ("yaw_spin_threshold", 1950, 500, 1950),
+    ]:
+        reg[key] = [default, lo, hi, next(row[4] for row in entries if row[0] == key), "Global"]
     weights = re.search(r'\.rpm_filter_weights\s*=\s*\{([^}]+)',read("pg/rpm_filter.c"))[1]
     reg["rpm_filter_weights"] = [[int(x) for x in weights.split(",")],0,100,next(row[4] for row in entries if row[0]=="rpm_filter_weights"),"Global"]
     json.dump(reg, open(v + ".json", "w"), indent=1)

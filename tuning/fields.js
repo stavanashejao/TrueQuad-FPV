@@ -410,7 +410,7 @@ export function pid(c, expert, showAll = false) {
     (showAll
       ? box(
           "MiscSettings",
-          ["Altitude", "Mag", "Gps", "Horizon"]
+          ["Altitude", "Mag", "Gps"]
             .map(
               (k) =>
                 '<div class="bfRow"><span>' +
@@ -423,14 +423,39 @@ export function pid(c, expert, showAll = false) {
       : "") +
     box(
       "Angle",
-      rows(c, "angle_p_gain angle_limit") +
-        '<div class="bfNote">Level mode only</div>',
+      rows(
+        c,
+        "angle_p_gain angle_limit angle_feedforward angle_feedforward_smoothing_ms angle_earth_ref",
+      ) + '<div class="bfNote">Level mode only</div>',
+    ) +
+    box(
+      "Horizon",
+      rows(
+        c,
+        "horizon_level_strength horizon_limit_sticks horizon_limit_degrees horizon_ignore_sticks horizon_delay_ms",
+      ) +
+        '<div class="bfNote">Choose Horizon under Controller settings in Acro.</div>',
+    ) +
+    box(
+      "Acro Trainer",
+      rows(
+        c,
+        "acro_trainer_angle_limit acro_trainer_lookahead_ms acro_trainer_gain",
+      ),
+    ) +
+    box(
+      "EZ Landing",
+      rows(
+        c,
+        "mixer_type ez_landing_threshold ez_landing_limit ez_landing_speed",
+      ) +
+        '<div class="bfNote">Select EZLANDING for the landing controls. Speed needs a shop GPS.</div>',
     ) +
     box(
       "MotorSettings",
       rows(
         c,
-        "throttle_boost motor_output_limit dyn_idle_min_rpm vbat_sag_compensation thrust_linear",
+        "yaw_motors_reversed throttle_boost motor_output_limit dyn_idle_min_rpm vbat_sag_compensation thrust_linear",
       ),
     ) +
     "</div><div>" +
@@ -590,7 +615,11 @@ export function filters(c) {
     "</div>" +
     field(c, "simplified_gyro_filter_multiplier", true) +
     field(c, "simplified_dterm_filter_multiplier", true) +
-    '<div class="bfNote">480 Hz virtual sample rate. Notches above 240 Hz are bypassed. Dynamic and RPM filters follow modeled tones.</div><div class="bfColumns"><div>' +
+    rows(
+      c,
+      "pid_process_denom gyro_offset_yaw yaw_spin_recovery yaw_spin_threshold",
+    ) +
+    '<div class="bfNote">480 Hz virtual sensor rate. Divide by pid_process_denom for the PID rate. Notches above half the PID rate are bypassed. Dynamic and RPM filters follow modeled tones.</div><div class="bfColumns"><div>' +
     box(
       "NonProfileFilterSettings",
       lpf("gyro", 1) +

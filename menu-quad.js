@@ -44,7 +44,7 @@ export function displayCraft(frame, o) {
     for (const blade of rotor.children) {
       blade.material.dispose();
       blade.material = new T.MeshStandardMaterial({
-        color: 0xff5b14,
+        color: frame.accent ?? 0xff5b14,
         metalness: 0.28,
         roughness: 0.26,
         side: T.DoubleSide,
@@ -192,7 +192,18 @@ export function menuQuad(button) {
       boost = 0;
       return;
     }
-    const next = [o.frame, o.blades, o.span, o.diameter, o.quality].join("/");
+    const next = [
+      o.frame,
+      o.blades,
+      o.span,
+      o.diameter,
+      o.quality,
+      frame.accent,
+      frame.led,
+      frame.aspect,
+      frame.sweep,
+      frame.gps,
+    ].join("/");
     if (model !== next) {
       if (quad) release(quad);
       quad = displayCraft(frame, o);

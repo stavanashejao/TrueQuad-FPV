@@ -262,5 +262,9 @@ void main(){
  float light=dot(sun,N)*.34+.55;
  float ao=mix(.76,1.,.5+.5*N.y);
  vec3 lit=ambientC*(.18+ao)+directC*(.065+.93*light*light)*sunlight(world+vec3(0.,1.3,0.));
+ // Backlit tips transmit warmer light at grazing angles.
+ float rim=max(0.,dot(normalize(world-cameraPosition),sun));
+ float scatter=(1.-bark)*(.35+.65*tips)*rim*rim*(1.-mist);
+ lit+=directC*vec3(.52,.46,.16)*scatter;
  gl_FragColor=vec4(air(c*lit,world),1.);
 }`;

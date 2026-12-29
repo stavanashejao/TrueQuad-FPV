@@ -191,6 +191,20 @@ export function healthReport(s) {
     );
   if (s.frameDamage)
     warnings.push("Frame wear shifts the vibration resonance.");
+  if (s.ledger)
+    for (const [id, description] of Object.entries({
+      pack: "Battery wear increases voltage sag",
+      esc: "ESC wear limits shaft power",
+      fc: "Controller wear adds gyro noise",
+      camera: "A loose camera amplifies vibration",
+      vtx: "Transmitter wear degrades video",
+    })) {
+      const wear = s.ledger[id][0];
+      if (wear)
+        warnings.push(
+          description + " (" + pct(wear) + " wear). Replace in Shop.",
+        );
+    }
   const guarded = s.f.duct && s.o.guardOn;
   return `<div class="healthReport">
  <div class="wxNose">${icon(ArrowUp, 14)} Nose</div>
@@ -242,8 +256,8 @@ export function damageEditor({
  ${select("faultDelay", "When", { 0: "Immediately", 3: "In 3 seconds", 10: "In 10 seconds", 30: "In 30 seconds" }, 3)}
  <button class="btn" id="injectFault">Apply practice fault</button>`
  }
- ${wear || pending ? `<button class="btn" id="repairFault">${icon(Wrench, 18)} Repair wear & clear schedule</button>` : ""}
- <p>Drills can cause loss of control. Repairs preserve your flight state and the configured starting fault. Restart clears in-flight damage.</p>`
+ ${wear || pending ? `<button class="btn" id="repairFault">${icon(Wrench, 18)} Repair rotors and frame · clear schedule</button>` : ""}
+ <p>Drills can cause loss of control. Repairs preserve your flight state and the configured starting fault. ${s.hw ? "Shop parts keep collision wear after the flight. Buy replacements in Repairs for a lasting fix." : "Restart clears in-flight damage."}</p>`
      : "<p>Use Free Flight to schedule faults or repair components.</p>"
  }
  <button class="primary" data-act="close">Back to pause</button></section>`,

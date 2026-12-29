@@ -17,7 +17,16 @@ Apex FPV aims to make the relationship between pilot input, airframe dynamics an
 
 This project is for virtual flight only. It cannot connect to, program, arm or command aircraft. Flight models are educational approximations. Never copy simulated values to a real quad.
 
+## New in the development source
+
+- **Build your first quad.** Select a frame and compatible components from 169 choices across 16 categories. Review weight and cost, choose a virtual controller, then tune and fly. Earn credits, inspect crash wear and buy replacements. Returning players can find the workshop under **Shop**.
+- **See your inputs.** The twin-gimbal display shows the calibrated pad and the stick command separately. Pick a compact, box or full-size radio style in the shop.
+- **Adjust the picture.** In **Settings** try **Vivid** or **Punch**. Start with **Auto** and **Balanced** graphics. Choose **60 Hz** for a lower frame budget or **120 Hz** on high-refresh screens. Enable **Frame counter** to check the result. Sustained performance depends on the GPU, operating system and WebView.
+- **Compare controllers.** Explore Betaflight, INAV and ArduPilot Copter through touch-friendly settings panels. These are educational models with a subset of editable settings. [Workshop guide, parameter counts, sources and limitations](WORKSHOP.md).
+
 ## Android download
+
+The existing 1.2 APK predates the workshop, extra tuning models, gimbals and frame pacing changes. To try these features, run the current source below.
 
 [Download Apex FPV 1.2 for Android](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.2/Apex-FPV-1.2.apk) · [Test build notes and checksums](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.2)
 
@@ -36,11 +45,11 @@ npm ci
 npm run dev
 ```
 
-Open the local address Vite prints, usually [http://localhost:5173](http://localhost:5173). Start with **Hangar → Halo 3.5″ → Level**, then try **Real places → Oeschinen Lake → Start Flight**. If performance is limited, select **Eco** in Settings. Progress and settings stay on the device. To run the automated source checks, use `npm run check-source`.
+Open the local address Vite prints, usually [http://localhost:5173](http://localhost:5173). On first launch choose **Halo 3.5″** in the workshop. Review the starter kit, select **Betaflight → Flash virtually**, choose **Level** and equip. Then try **Real places → Oeschinen Lake → Start Flight**. If performance is limited, select **Eco** in Settings. Progress and settings stay on the device. To run the automated source checks, use `npm run check-source`.
 
 ## Inspect the quad
 
-Choose an airframe in **Hangar** and return to **Fly**. Drag the hovering 3D quad to rotate it, or focus it and use the left and right arrow keys. Tap the quad to speed up the propellers. The pause button next to Sound freezes the menu animation and saves your preference locally. With reduced motion enabled, the preview stays still until you rotate it.
+Equip your build in **Shop** or pick a free practice quad in **Hangar**, then return to **Fly**. Drag the hovering 3D quad to rotate it, or focus it and use the left and right arrow keys. Tap the quad to speed up the propellers. The pause button next to Sound freezes the menu animation and saves your preference locally. With reduced motion enabled, the preview stays still until you rotate it.
 
 The four props use the selected blade count and spin in opposing pairs at a deliberately slow display speed. The preview uses the same base geometry as the chase camera. The silhouette distinguishes open and ducted frames, with illustrative proportions. Flight uses the simulated shaft speeds. The menu stops rendering the quad during flight and while a dialog is open.
 
@@ -55,10 +64,11 @@ Open **Pause** with the on-screen button, **P** or the controller Menu button. T
 | Controller settings | Choose Acro stick release, center throttle behavior and gamepad vibration, calibration or button mapping. |
 | Quad tuning | Change a hardware or environment variable, save and resume the current flight. |
 | PID Tuning | Choose **Betaflight 2026.12.2** or **Betaflight 4.5.5** under **Controller**. Use the profile tabs to edit PID, rate and filter settings. |
+| INAV PID Tuning or Extended Tuning | With the corresponding firmware selected in the shop, adjust INAV or Copter gains, rates and filters. Search the reference by identifier. |
 
 ![In-game PID Tuning panel showing profile controls, sliders and an axis table](docs/views/tuning.png)
 
-**Apex** is the default controller. For a first experiment, choose Acro, activate the 2026.12.2 model and open **Rate Profile Settings**. Watch the curve as you change roll expo. Save, resume and compare gentle stick movement with full deflection. Open **Plot** to compare requested and measured rates.
+New builds start with the controller chosen in the workshop. The **Apex** teaching controller remains available on loaners and in the Physics Lab. For a first experiment, choose Acro, activate the 2026.12.2 model and open **Rate Profile Settings**. Watch the curve as you change roll expo. Save, resume and compare gentle stick movement with full deflection. Open **Plot** to compare requested and measured rates.
 
 **Save** applies the draft locally. **Refresh** restores the saved values. Closing the editor cancels the draft. Gamepad vibration, calibration and bindings are stored separately. The simulation keeps its position, battery, score and replay when you retune. Held stick inputs clear on pause.
 
@@ -68,7 +78,7 @@ Open **Pause** with the on-screen button, **P** or the controller Menu button. T
 
 Open **Hangar → Weather director** to choose the starting weather, time of day and speed of the clock. Try **Adaptive AI** to let local rules select conditions using the environment and the quad’s workload. **Seeded sequence** lets you practice the same series of changes. Map settings remain the default.
 
-In Free Flight open **Pause → Damage & repairs** to inspect the four corners, schedule a simulated propeller or motor fault, or repair accumulated wear. For a first comparison, try **Physics Lab → Guided experiments → A bent propeller**. The two traces start together. Only B loses blade effectiveness at 0.6 seconds.
+In Free Flight open **Pause → Damage & repairs** to inspect the four corners, schedule a simulated propeller or motor fault, or temporarily repair rotors and frame. For lasting repairs on owned components, open **Shop → Repairs** after a flight and replace worn parts with credits. For a first comparison, try **Physics Lab → Guided experiments → A bent propeller**. The two traces start together. Only B loses blade effectiveness at 0.6 seconds.
 
 [See the weather controls](docs/views/director.png) · [Read the scenario and damage guide](SCENARIOS.md) · [View a simulated evening shower](docs/views/shower.png)
 
@@ -157,7 +167,8 @@ The Android wrapper uses the normal `VIBRATE` permission with the selected joyst
 - Simulation lives in `physics.js`, `dynamics.js`, `air.js`, `propellers.js`, `wake.js`, `systems.js` and `contact.js`. The clocks and state are independent of rendering.
 - `settings.js` contains units, bounds and descriptions for the teaching controls. These are virtual parameters independent of Betaflight CLI values. The optional versioned controller, profile handling, search data and editor live in [tuning/](tuning/README.md).
 - `telemetry.js` records state and computes metrics. `lab-worker.js` runs paired experiments off the main thread when available. The fallback runs locally and may pause briefly during recalculation. `lab.js`, `scope.js`, `guidance.js`, `bench.js` and `tutor.js` contain the scientific views and exercises.
-- `game.js` handles rendering and input scheduling. `practice.js`, `world.js`, `landmarks.js`, `landscape.js` and `craft.js` construct geometry. `controller.js` contains the independent gamepad adapter and calibration. `rumble.js` handles actuator output and `menu-quad.js` renders the menu preview. Android source is in `android/`.
+- [garage/](garage/) contains the catalog, compatibility rules, credits and persistent wear, the radio display and the INAV and Copter models.
+- `game.js` handles rendering and input scheduling with the adaptive draw budget in `pacing.js`. `practice.js`, `world.js`, `landmarks.js`, `landscape.js` and `craft.js` construct geometry. `controller.js` contains the independent gamepad adapter and calibration. `rumble.js` handles actuator output and `menu-quad.js` renders the menu preview. Android source is in `android/`.
 - Source verification uses Node 24 and npm. With dependencies installed, run `npm run check-source`. This command executes tests directly against source. It neither packages an APK nor publishes anything. Run `node experiments.js` for measurements and `node benchmark.js` for local timing. The optional propeller fit script uses Python 3 and NumPy.
 - [Flight study](FLIGHT-STUDY.md) gives evidence and units. [Test report](TESTS.md) records actual checks and missing validation. [Coverage matrix](COVERAGE.md) describes assumptions and computational cost.
 

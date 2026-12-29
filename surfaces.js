@@ -4,6 +4,17 @@ export const lightingGLSL = `
 uniform vec3 sun, fogC, directC, ambientC;
 uniform float mist, clock, rain, dynamicSky;
 uniform vec3 skyTint;
+uniform float vibrance, fastShadow;
+// Display-space vibrance with restrained highlights. Good separation at
+// speed without a full-screen offscreen filter or recoloring the HUD.
+vec3 finishColor(vec3 c){
+ float y=dot(c,vec3(.2126,.7152,.0722));
+ float range=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+ float amount=vibrance*(1.-.6*smoothstep(.25,.85,range));
+ vec3 vivid=c+(c-vec3(y))*(.54*amount);
+ vivid+=(vivid-.37)*(.105*amount)+.021*amount;
+ return clamp(vivid,0.,1.);
+}
 uniform vec2 breeze;
 uniform highp sampler2DShadow shadeMap;
 uniform mat4 shadowVP;
@@ -17,6 +28,10 @@ float sunlight(vec3 world){
  // avoiding steps from nearest-depth samples on a low pass.
  float visibility=0.;
  float bias=.00036+texel*.41;
+ if(fastShadow>.5){
+  float sampleDepth=texture(shadeMap,vec3(q.xy,q.z-bias));
+  return mix(sampleDepth,1.,smoothstep(.45,.495,edge));
+ }
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
   vec2 offset=vec2(float(i),float(j));
   visibility+=texture(shadeMap,vec3(q.xy+texel*mat2(.8,.37,-.37,.8)*offset,q.z-bias));
@@ -30,7 +45,7 @@ vec3 air(vec3 color,vec3 pos){
  float low=exp(-max(0.,pos.y+abs(cameraPosition.y))*.002);
  float thickness=.00023+.00018*low+.00015*glow+mist*(.0013+.0028*low);
  vec3 tint=mix(fogC,vec3(1.,.846,.645),.46*glow*(1.-mist)*mix(1.,directC.r,dynamicSky));
- return mix(color,tint,1.-exp(-d*thickness));
+ return finishColor(mix(color,tint,1.-exp(-d*thickness)));
 }`;
 export const skySource = `
 uniform sampler2D sky;
@@ -151,9 +166,13 @@ void main(){
  float cliff=1.-smoothstep(.09,.47,N.y);
  float direct=mix(max(dot(N,sun),0.),.27+.38*largeRock.r,.51*cliff)*lit;
  vec3 light=ambientC*(.74+.26*max(N.y,0.))+directC*(direct+.07);
+ // Warm slopes, cool skylight and a rain-dependent specular lobe.
+ light*=mix(vec3(1.),mix(vec3(.86,.99,1.10),vec3(1.095,1.024,.925),direct),vibrance);
+ vec3 eye=normalize(cameraPosition-pos);
+ float wetGlint=pow(max(0.,dot(reflect(-sun,N),eye)),16.)*rain*lit;
  float shadow=mix(.84,1.,lit);
  float wet=mix(.61,1.,smoothstep(.2,1.52,pos.y+grit));
- gl_FragColor=vec4(air(albedo*light*shadow*wet*(1.-rain*.19)*(1.+detail*.55),pos),1.);
+ gl_FragColor=vec4(air(albedo*light*shadow*wet*(1.-rain*.19)*(1.+detail*.55)+directC*wetGlint*.25,pos),1.);
 }`;
 export const oceanFS =
   lightingGLSL +
@@ -202,12 +221,16 @@ void main(){
  vec3 reflected=reflect(ray,normal);
  vec3 env=panorama(reflected);
  vec4 p=mirrorVP*vec4(pos,1.);
- vec2 uv=p.xy*.5/p.w+.5;
- if(reflecting>.5) env=texture2D(mirrorMap,clamp(uv+slope*.53,.002,.998)).rgb;
+ vec2 uv=p.xy*.5/max(.001,p.w)+.5;
+ // Fade toward the panorama outside a cached reflection instead of
+ // stretching edge pixels during a fast roll.
+ vec2 edge=abs(uv-.5);
+ float coverage=(1.-smoothstep(.415,.495,max(edge.x,edge.y)))*step(.01,p.w);
+ if(reflecting>.5)env=mix(env,texture2D(mirrorMap,clamp(uv+slope*.39,.002,.998)).rgb,coverage);
  float glint=max(dot(reflected,sun),0.);
  float fresnel=pow(clamp(1.-dot(normal,-ray),0.,1.),4.);
  float light=sunlight(pos);
- vec3 shallow=mix(base,base.r>base.g*.89?vec3(.53,.47,.31):vec3(.26,.65,.59),.65);
+ vec3 shallow=mix(base,base.r>base.g*.89?vec3(.53,.47,.31):vec3(.18,.72,.67),.65);
  vec3 bedColor=mix(shallow,base,1.-exp(-depth*.35));
  vec3 sea=bedColor*skyTint*(.68+.32*light)*(1.+large.x*.16);
  vec3 reflectedSky=env*(.92+.12*large.r);

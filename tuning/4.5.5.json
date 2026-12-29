@@ -1078,6 +1078,53 @@
   1742,
   "Global"
  ],
+ "mixer_type": [
+  "LEGACY",
+  [
+   "LEGACY",
+   "LINEAR",
+   "DYNAMIC",
+   "EZLANDING"
+  ],
+  null,
+  949,
+  "Global"
+ ],
+ "yaw_motors_reversed": [
+  "OFF",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  948,
+  "Global"
+ ],
+ "gyro_offset_yaw": [
+  0,
+  -1000,
+  1000,
+  682,
+  "Global"
+ ],
+ "yaw_spin_recovery": [
+  "AUTO",
+  [
+   "OFF",
+   "ON",
+   "AUTO"
+  ],
+  null,
+  687,
+  "Global"
+ ],
+ "yaw_spin_threshold": [
+  1950,
+  500,
+  1950,
+  688,
+  "Global"
+ ],
  "rpm_filter_weights": [
   [
    100,

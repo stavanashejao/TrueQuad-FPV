@@ -1,0 +1,312 @@
+// All items are fictional game parts. Dimensions are class examples, not a
+// wiring, fit, power or compatibility guide for physical equipment.
+export const sections = {
+  frame: "Frame",
+  shape: "Geometry",
+  fc: "Flight controller",
+  esc: "ESC",
+  motor: "Motors ×4",
+  prop: "Propellers ×4",
+  pack: "Battery",
+  vtx: "Video transmitter",
+  power: "Video power",
+  camera: "Camera",
+  rx: "Receiver",
+  radio: "Radio",
+  gps: "GPS",
+  buzzer: "Buzzer",
+  led: "LEDs",
+  paint: "Finish",
+};
+export const groups = {
+  Airframe: ["frame", "shape", "paint", "led"],
+  Powertrain: ["motor", "prop", "pack"],
+  Stack: ["stack", "fc", "esc"],
+  Video: ["vtx", "power", "camera"],
+  Control: ["rx", "radio", "gps", "buzzer"],
+};
+const db = Object.fromEntries(Object.keys(sections).map((k) => [k, []]));
+function add(k, id, name, price, g, details, stats = {}) {
+  db[k].push({ k, id: k + "-" + id, name, price, g, details, ...stats });
+}
+const fleet = [
+  // base frame grams including wiring, prop size, pitch, pack g, mAh, cells, motor g, KV, model, ESC class
+  [130, 5, 4, 216, 1300, 6, 32, 1750, "2207", 55],
+  [82, 3.5, 2.5, 108, 950, 4, 18, 3100, "2105.5", 35],
+  [195, 7, 4, 362, 2500, 6, 46, 1250, "2806.5", 60],
+  [8, 1.6, 1.2, 20, 450, 2, 2.5, 10500, "1002", 12],
+  [26, 3, 2.1, 46, 550, 3, 7, 5500, "1404", 20],
+  [79, 5, 4, 185, 1150, 6, 28, 1950, "2306", 55],
+];
+const names = [
+    "Vortex 5″",
+    "Halo 3.5″",
+    "Kestrel 7″",
+    "Midge 1.6″",
+    "Quill 3″",
+    "Apex 5″",
+  ],
+  styles = [
+    "Freestyle",
+    "Ducted cinewhoop",
+    "Long range",
+    "Tiny whoop",
+    "Toothpick",
+    "Racing",
+  ];
+export const stacks = ["F405 · BLHeli_S", "F722 · AM32", "H743 · AM32 Pro"];
+fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
+  const small = base === 3,
+    mini = base === 4,
+    mount = small ? "25.5 AIO" : mini || base === 1 ? "20 × 20" : "30 × 30";
+  const forBase = { base };
+  add(
+    "frame",
+    base,
+    names[base],
+    [140, 130, 190, 55, 85, 150][base],
+    weight,
+    styles[base] + " · " + mount,
+    forBase,
+  );
+  for (let j = 0; j < 3; j++) {
+    const id = base + "-" + j;
+    const weight = small ? 2.2 : mini ? 3.6 : 7;
+    add(
+      "fc",
+      id,
+      ["F405", "F722", "H743"][j] + " · " + mount,
+      70 + j * 47,
+      weight + j * 0.22,
+      ["BMI270", "ICM42688", "Dual gyro"][j] + " · " + [1.8, 1, 0.5][j] + " ms",
+      { base, processing: [1.8, 1, 0.5][j], noise: [23, 17, 12][j] },
+    );
+    const current = Math.round(amps * [0.8, 1, 1.22][j]);
+    add(
+      "esc",
+      id,
+      current + " A · " + ["BLHeli_S", "AM32", "AM32 Pro"][j],
+      80 + 38 * j,
+      weight * (small ? 0.85 : 1.7) + j * 0.4,
+      mount + " · " + c + "S · per motor",
+      { base, current, esc: [3, 1.5, 0.7][j] },
+    );
+    const rpm = Math.round((kv * [1, 0.88, 1.13][j]) / 10) * 10;
+    const stator = [
+      size,
+      ["2306", "2004", "2807", "1003", "1303", "2207"][base],
+      ["2207.5", "2203.5", "2810", "1102", "1505", "2306.5"][base],
+    ][j];
+    add(
+      "motor",
+      id,
+      stator + " · " + rpm + " KV",
+      110 + 42 * j,
+      4 * m * [1, 0.93, 1.12][j],
+      ["All-round", "Cruise", "Sprint"][j] + " · " + c + "S",
+      { base, kv: rpm, lag: [100, 112, 91][j] },
+    );
+    const capacity = Math.round((mah * [1, 0.78, 1.35][j]) / 10) * 10;
+    add(
+      "pack",
+      id,
+      c + "S · " + capacity + " mAh",
+      60 + 24 * j,
+      Math.round(b * [1, 0.82, 1.28][j]),
+      ["LiPo · endurance", "LiPo · light", "LiPo · extended"][j],
+      { base, capacity, resistance: [6, 8, 5][j] },
+    );
+  }
+  for (let j = 0; j < 4; j++) {
+    const blades = [3, 2, 3, 4][j],
+      pitch = Math.round(p * [1, 0.84, 1.17, 0.92][j] * 10) / 10,
+      grams = [4.1, 2.2, 8.6, 0.3, 1.1, 3.6][base] * 4;
+    add(
+      "prop",
+      base + "-" + j,
+      d + " × " + pitch + " × " + blades,
+      24 + 6 * j,
+      grams * [1, 0.74, 1.06, 1.28][j],
+      ["Balanced", "Bi-blade", "High pitch", "Four-blade"][j] +
+        " · polycarbonate",
+      { base, blades, pitch: Math.round((pitch / p) * 100) },
+    );
+  }
+});
+for (const [i, name] of ["True X", "Stretch X", "Wide X", "Deadcat"].entries())
+  add(
+    "shape",
+    i,
+    name,
+    i * 12,
+    0,
+    ["Equal arms", "Long pitch axis", "Wide roll axis", "Swept front arms"][i],
+    { aspect: [1, 0.946, 1.055, 1][i], sweep: i === 3 ? 0.055 : 0 },
+  );
+for (const [i, [name, type, g, delay, powers]] of [
+  ["TBS Unify class", "Analog", 3.5, 3, [25, 100, 400, 1000]],
+  ["Rush Tank class", "Analog", 6, 4, [25, 400, 800, 1600]],
+  ["DJI O4", "DJI", 7, 24],
+  ["DJI O4 Pro", "DJI", 24, 18],
+  ["Avatar HD V2", "Walksnail", 16, 27],
+  ["Freestyle V2", "HDZero", 22, 8],
+  ["Whoop Lite", "HDZero", 5, 9],
+  ["Avatar Mini", "Walksnail", 7, 25],
+].entries()) {
+  add("vtx", i, name, 50 + i * 25, g, type + " · 5.8 GHz · " + delay + " ms", {
+    type,
+    delay,
+    powers,
+    watts: powers ? 1 : 4.8,
+  });
+}
+for (const mw of [25, 100, 400, 800, 1000, 1600])
+  add("power", mw, mw + " mW", 0, 0, "Analog · " + mw / 1000 + " W", { mw });
+add("power", "auto", "Digital link", 0, 0, "Automatic simulation", { mw: 0 });
+for (const [i, [name, type, g, fov]] of [
+  ["Phoenix 2 class", "Analog", 8, 92],
+  ["Nano low light", "Analog", 1.8, 86],
+  ["Micro racing", "Analog", 4, 106],
+  ["O4 wide", "DJI", 3, 96],
+  ["O4 Pro wide", "DJI", 8, 108],
+  ["Avatar nano", "Walksnail", 3, 101],
+  ["Avatar micro", "Walksnail", 5, 108],
+  ["HDZero nano", "HDZero", 2, 91],
+  ["HDZero wide", "HDZero", 4, 104],
+].entries())
+  add("camera", i, name, 25 + 6 * i, g, type + " · " + fov + "° game FOV", {
+    type,
+    fov,
+  });
+for (const [i, link] of [
+  "ELRS 2.4 GHz",
+  "ELRS 900 MHz",
+  "Crossfire",
+  "4-in-1",
+].entries()) {
+  add(
+    "rx",
+    i,
+    ["EP-style nano", "Diversity duo", "Nano RX", "D8 micro"][i],
+    40 + 10 * i,
+    [0.7, 2.3, 1.5, 1][i],
+    link,
+    { link, delay: [2, 5, 7, 9][i] },
+  );
+  for (const [j, name] of ["Pocket", "Boxer", "TX16S"].entries())
+    add(
+      "radio",
+      i + "-" + j,
+      name + " style",
+      85 + j * 52,
+      0,
+      link + " · " + ["Compact", "Box", "Full-size"][j],
+      { link, style: j, delay: [5, 3, 2][j] },
+    );
+}
+for (const k of ["gps", "led", "buzzer"])
+  add(k, "off", "None", 0, 0, "No extra load", { watts: 0, color: 0 });
+add("gps", 1, "M10 nano", 56, 3, "Distance from launch", { watts: 0.25 });
+add("gps", 2, "M10 dual-band", 88, 11, "Distance + ground speed", {
+  watts: 0.62,
+});
+add("buzzer", 1, "Piezo", 12, 1, "Low battery reminder", { watts: 0.03 });
+add("buzzer", 2, "Finder V2 class", 48, 5, "Battery and impact alerts", {
+  watts: 0.08,
+});
+for (const [i, [name, color]] of [
+  ["Tangerine", 0xff5015],
+  ["Glacier", 0x18e7ff],
+  ["Acid", 0xc0ff16],
+  ["Ultraviolet", 0x9951ff],
+  ["Candy", 0xff219a],
+  ["Pearl", 0xfef9dc],
+  ["Rally red", 0xfe253c],
+  ["Seafoam", 0x30ffa6],
+].entries()) {
+  add("paint", i, name, i * 6, 0, "Shell and prop finish", { color });
+  add("led", i, name + " strip", 28, 2.5, "Arm lights · 1.2 W", {
+    color,
+    watts: 1.2,
+  });
+}
+export const catalog = db;
+export const byId = new Map(
+  Object.values(db)
+    .flat()
+    .map((x) => [x.id, x]),
+);
+export function options(k, parts) {
+  const frame = byId.get(parts.frame),
+    vtx = byId.get(parts.vtx);
+  return db[k].filter((x) => {
+    if (k === "frame") return true;
+    if (x.base != null) return x.base === frame.base;
+    if (k === "shape" && [1, 3].includes(frame.base)) return x.id === "shape-0";
+    if (k === "vtx" && [3, 4].includes(frame.base)) return x.g <= 7;
+    if (k === "camera" && frame.base === 3 && x.g > 4) return false;
+    if (k === "camera")
+      return (
+        x.type === vtx.type &&
+        (x.type !== "DJI" || +x.id.slice(-1) === +parts.vtx.slice(-1) + 1)
+      );
+    if (k === "power")
+      return vtx.powers ? vtx.powers.includes(x.mw) : x.mw === 0;
+    if (k === "radio") return x.link === byId.get(parts.rx).link;
+    return true;
+  });
+}
+// Resolve parents first. External storage can only select valid catalog IDs.
+export function fit(raw = {}) {
+  const parts = {};
+  for (const k in sections) {
+    const list = options(k, parts);
+    parts[k] = (list.find((x) => x.id === raw?.[k]) || list[0]).id;
+  }
+  return parts;
+}
+export function resolve(raw) {
+  return Object.fromEntries(
+    Object.entries(fit(raw)).map(([k, id]) => [k, byId.get(id)]),
+  );
+}
+export function hardware(raw) {
+  const p = resolve(raw);
+  const base = p.frame.base;
+  const mass = Object.values(p).reduce((sum, x) => sum + x.g, 0);
+  return {
+    p,
+    base,
+    mass,
+    watts:
+      p.vtx.watts +
+      p.power.mw * 0.003 +
+      p.led.watts +
+      p.gps.watts +
+      p.buzzer.watts,
+    frame: {
+      mass,
+      capacity: p.pack.capacity,
+      prop: p.prop.g / 4,
+      aspect: p.shape.aspect,
+      sweep: p.shape.sweep,
+      accent: p.paint.color,
+      led: p.led.color,
+      gps: p.gps.g,
+    },
+    settings: {
+      frame: base,
+      pitch: p.prop.pitch,
+      blades: p.prop.blades,
+      lag: p.motor.lag,
+      noise: p.fc.noise,
+      processing: p.fc.processing,
+      esc: p.esc.esc,
+      resistance: p.pack.resistance,
+      rcLag: p.radio.delay + p.rx.delay,
+      video: p.vtx.delay,
+      fov: p.camera.fov,
+      band: 5.8,
+    },
+  };
+}

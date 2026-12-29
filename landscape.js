@@ -54,7 +54,15 @@ function outcrops(scene, stones, shared) {
   scene.add(group);
 }
 
-export async function landscape(scene, id, land, quality, course, light = id) {
+export async function landscape(
+  scene,
+  id,
+  land,
+  quality,
+  course,
+  light = id,
+  grade = 1,
+) {
   const { N, coords, heights, ground } = land;
   const world = worlds[id],
     area = areas[id],
@@ -94,6 +102,8 @@ export async function landscape(scene, id, land, quality, course, light = id) {
   seaFloor.needsUpdate = true;
   const shared = {
     sky: { value: sky },
+    vibrance: { value: [0, 0.65, 1][grade] ?? 0.65 },
+    fastShadow: { value: quality < 2 ? 1 : 0 },
     sun: { value: sun },
     offset: { value: [0.967, 0.958, 0.946, 0.946][light] },
     directC: {
@@ -145,7 +155,7 @@ export async function landscape(scene, id, land, quality, course, light = id) {
       fragmentShader:
         lightingGLSL +
         skySource +
-        " varying vec3 dir;void main(){gl_FragColor=vec4(panorama(normalize(dir)),1.);}",
+        " varying vec3 dir;void main(){gl_FragColor=vec4(finishColor(panorama(normalize(dir))),1.);}",
     }),
   );
   dome.frustumCulled = false;
@@ -186,8 +196,8 @@ export async function landscape(scene, id, land, quality, course, light = id) {
   );
   scene.add(terrain);
   const waterTarget = new T.WebGLRenderTarget(
-    quality === 2 ? 896 : 480,
-    quality === 2 ? 512 : 272,
+    quality === 2 ? 768 : 384,
+    quality === 2 ? 432 : 216,
   );
   const mirrorCam = new T.PerspectiveCamera(),
     mirrorVP = new T.Matrix4();
@@ -306,6 +316,16 @@ export async function landscape(scene, id, land, quality, course, light = id) {
       if (quality && (!atlas || bakedSun.dot(sun) < 0.995)) bake(renderer);
       forest.update(cam.position);
       if (!quality || !active) return;
+      // The mirrored layer is a cache, including its own view/projection.
+      // Avoid the pass when the entire viewing cone is above the water.
+      const diagonal = Math.atan(
+        Math.tan((cam.fov * Math.PI) / 360) * Math.hypot(1, cam.aspect),
+      );
+      if (
+        cam.position.y > 0 &&
+        -cam.matrixWorld.elements[9] > Math.sin(diagonal)
+      )
+        return;
       mirrorCam.copy(cam);
       mirrorCam.position.y *= -1;
       mirrorCam.quaternion.x *= -1;
@@ -316,9 +336,13 @@ export async function landscape(scene, id, land, quality, course, light = id) {
         mirrorCam.matrixWorldInverse,
       );
       water.visible = false;
+      // Apply the display grade once, on the final water surface.
+      const amount = shared.vibrance.value;
+      shared.vibrance.value = 0;
       renderer.setRenderTarget(waterTarget);
       renderer.render(scene, mirrorCam);
       renderer.setRenderTarget(null);
+      shared.vibrance.value = amount;
       water.visible = true;
     },
   };

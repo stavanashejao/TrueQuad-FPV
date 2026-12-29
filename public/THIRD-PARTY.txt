@@ -326,3 +326,13 @@ rate and simplified slider calculations, and implements an independent JS
 simulation and editor. Source, generation scripts and changes are in tuning/.
 The combined distribution uses GPL version 3. See LICENSE.txt for the terms.
 No warranty or endorsement is provided.
+
+=== Virtual profile identifier indexes ===
+INAV 9.0.1 firmware configuration metadata, INAV contributors.
+https://github.com/iNavFlight/inav/blob/9.0.1/src/main/fc/settings.yaml
+ArduPilot Copter 4.6.3 parameter reference, ArduPilot contributors.
+https://ardupilot.org/copter/docs/parameters-Copter-stable-V4.6.3.html
+Apex FPV retains identifiers from these references for local lookup. The
+controllers and graphical settings panels are independent simulation code.
+See WORKSHOP.md for limitations, regeneration and product references.
+Product names belong to their owners and imply no endorsement.

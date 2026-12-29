@@ -1,0 +1,415 @@
+import {
+  sections,
+  groups,
+  fit,
+  hardware,
+  options,
+  stacks,
+  byId,
+} from "./parts.js";
+import { quote, checkout, equip, installedWear } from "./store.js";
+import { firmware, alternate, specs } from "./firmware.js";
+import { profile, current, update, limits } from "../tuning/profile.js";
+import names from "./names.json" with { type: "json" };
+
+const button = (key, text, selected = false, cls = "") =>
+  `<button type="button" class="${cls}" data-step="${key}" aria-pressed="${selected}">${text}</button>`;
+const money = (x) => x.toLocaleString("en-US") + " cr";
+function paint(c) {
+  return "#" + c.toString(16).padStart(6, "0");
+}
+function drawing({ p, frame }) {
+  const a = frame.aspect,
+    z = Math.sqrt(2 - a ** 2),
+    arms = [];
+  const color = paint(frame.accent),
+    led = frame.led ? paint(frame.led) : "#3f5066";
+  for (const x of [-1, 1])
+    for (const y of [-1, 1]) {
+      const X = x * 62 * (a - frame.sweep * y),
+        Y = y * 62 * z;
+      const blades = Array.from(
+        { length: p.prop.blades },
+        (_, j) =>
+          `<path transform="rotate(${(j * 360) / p.prop.blades})" d="M0 0Q-17 -38 4 -52L11 -49Q13 -26 0 0" fill="${color}" stroke="#ffffff88" />`,
+      ).join("");
+      arms.push(
+        `<path d="M0 0L${X} ${Y}" stroke="#667589" stroke-width="17"/><path d="M0 0L${X} ${Y}" stroke="#202936" stroke-width="13"/><g transform="translate(${X} ${Y})"><circle r="55" fill="#253c4c30" stroke="#7998ab" stroke-width="${[1, 3].includes(p.frame.base) ? 6 : 1}" opacity=".75"/><circle r="15" fill="#111821" stroke="${led}" stroke-width="3"/>${blades}<circle r="6" fill="#9eacb8" stroke="#10171e" stroke-width="3"/></g>`,
+      );
+    }
+  return `<svg class="drawing" viewBox="-132 -132 264 264" role="img" aria-label="Assembled quad from above"><g transform="rotate(12)">${arms.join("")}<rect x="-24" y="-53" width="48" height="109" rx="11" fill="#3e4854" stroke="#87949f"/><rect x="-19" y="-35" width="38" height="72" rx="6" fill="#11171f" stroke="#7a8b99"/><path d="M-22 -24H22M-22 24H22" stroke="${color}" stroke-width="9"/><path d="M-8 6L0 -8L8 6" fill="none" stroke="#f5faff" stroke-width="4"/><rect x="-11" y="-63" width="22" height="12" rx="3" fill="#68c8ef" stroke="#111" stroke-width="4"/>${p.gps.g ? '<rect x="-10" y="44" width="20" height="20" rx="3" fill="#f9d281"/>' : ""}</g></svg>`;
+}
+const notes = {
+  Airframe: "Choose a frame to fit compatible sizes. Ducts require True X.",
+  Powertrain:
+    "KV changes motor speed. More blades increase loading. Larger packs add mass.",
+  Stack: "A stack fits both boards. Mix compatible controllers and ESCs below.",
+  Video:
+    "Choosing a link fits its camera family. Higher analog power costs battery life.",
+  Control:
+    "Changing receivers matches the simulated radio link. Your Bluetooth mapping stays intact.",
+  Repairs:
+    "Wear follows each owned part, even in storage. A replacement restores the selected set.",
+};
+const families = Object.keys(firmware);
+export function garage({ user, config, first, panel, save, repair = false }) {
+  let group = repair ? "Repairs" : "Airframe",
+    category = repair ? "repair" : "frame",
+    phase = 0;
+  let parts = fit(user.parts || { frame: "frame-" + config.frame }),
+    picked = !first,
+    repairs = [];
+  let family = config.altTune?.family || "bf",
+    flashed = false;
+  let assist = config.assist,
+    v = config.bf?.v || current;
+  let tune =
+    family === "bf"
+      ? profile(config.bf || { v })
+      : alternate(family, config.altTune?.values).values;
+  let message = "";
+  const original = JSON.stringify(parts);
+  const label = (k) =>
+    k === "bf" ? "Betaflight " + (family === "bf" ? v : current) : firmware[k];
+  function draw() {
+    const hw = hardware(parts),
+      { p } = hw,
+      { cost, damage, cart } = quote(user, parts, repairs);
+    const unchanged = config.parts && JSON.stringify(parts) === original;
+    const quickRepair =
+      phase === 0 &&
+      group === "Repairs" &&
+      unchanged &&
+      damage.some((d) => repairs.includes(d.item.id));
+    const groupsList = [...Object.keys(groups), "Repairs"];
+    const currentItem = parts[category];
+    const selected = byId.get(currentItem);
+    const firstText =
+      first && !picked ? "Start with a frame" : "Build your quad";
+    const compatible = (k) => options(k, parts);
+    const stat = (name, value) =>
+      `<div><small>${name}</small><b>${value}</b></div>`;
+    const side = `<aside>${drawing(hw)}<div><h3>${p.frame.name}</h3><span>${p.frame.details}</span><div class="shopStats">${stat("All-up", Math.round(hw.mass) + " g")}${stat("Pack", p.pack.capacity + " mAh")}${stat("Motor", p.motor.kv + " KV")}${stat("Video", p.vtx.type)}</div></div></aside>`;
+    let stage = "",
+      next = "",
+      back = "";
+    if (phase === 0) {
+      const cat = group === "Repairs" ? [] : groups[group];
+      const tabs = groupsList
+        .map((k) =>
+          button(
+            "group-" + k,
+            k + (k === "Repairs" && damage.length ? " · " + damage.length : ""),
+            group === k,
+          ),
+        )
+        .join("");
+      const sub = cat
+        .map((k) =>
+          button("category-" + k, sections[k] || "Stacks", category === k),
+        )
+        .join("");
+      let cards;
+      if (group === "Repairs") {
+        cards =
+          damage
+            .map(({ item, price, wear }) =>
+              button(
+                "repair-" + item.id,
+                `<strong>${sections[item.k]}</strong><b>${money(price)}</b><span>${item.name} · ${Math.ceil(Math.max(...wear) * 100)}% peak loss</span><small>${repairs.includes(item.id) ? "Replacement queued" : "Replace set"}</small>`,
+                repairs.includes(item.id),
+                "sku",
+              ),
+            )
+            .join("") || "<p>All fitted parts are healthy.</p>";
+      } else if (category === "stack") {
+        cards = stacks
+          .map((s, i) => {
+            const pair = ["fc", "esc"].map((k) => compatible(k)[i]);
+            return button(
+              "stack-" + i,
+              `<strong>${s}</strong><b>${money(pair.reduce((a, x) => a + (user.owned.includes(x.id) ? 0 : x.price), 0))}</b><span>${pair[0].name} + ${pair[1].name}</span>`,
+              pair.every((x) => parts[x.k] === x.id),
+              "sku",
+            );
+          })
+          .join("");
+      } else {
+        cards = compatible(category)
+          .map((x) => {
+            const on = x === selected && (category !== "frame" || picked);
+            const swatch = x.color
+              ? `<i style="background:${paint(x.color)}"></i>`
+              : "";
+            return button(
+              "pick-" + x.id,
+              `<strong>${swatch}${x.name}</strong><b>${user.owned.includes(x.id) ? "Owned" : x.price ? money(x.price) : "Free"}</b><span>${x.details}</span><small>${x.g ? +x.g.toFixed(1) + " g · " : ""}${on ? "✓ Fitted" : "Select"}</small>`,
+              on,
+              "sku",
+            );
+          })
+          .join("");
+      }
+      stage = `<div class="shopTabs">${tabs}</div><div class="shopSub">${sub}</div><p>${notes[group]}</p><div class="skuGrid">${cards}</div>`;
+      next = quickRepair ? "Buy & repair" : "Review build →";
+    } else if (phase === 1) {
+      stage = `<h3>Fitted parts</h3><p>${cart.length} new items · ${damage.filter((d) => repairs.includes(d.item.id)).length} replacements. Tap a part to change it.</p><div class="receipt">${Object.entries(
+        p,
+      )
+        .map(([k, x]) =>
+          button(
+            "category-" + k,
+            `<small>${sections[k]}</small><span>${x.name}</span><b>${user.owned.includes(x.id) ? "Owned" : money(x.price)}</b>`,
+          ),
+        )
+        .join("")}</div>`;
+      if (damage.length)
+        stage += button("group-Repairs", "Review repairs · " + damage.length);
+      next = "Select firmware →";
+      back = "Edit parts";
+    } else if (phase === 2) {
+      stage = `<h3>Virtual firmware</h3><p>Select the flight controller model for your ${p.fc.name}. This only changes the simulation. No hardware connection.</p><div class="fwList">${families.map((k, i) => button("fw-" + k, `<strong>${label(k)}</strong><span>${["Rate profiles, PID Tuning, gyro filters and mixer", "Multicopter PID gains, control derivative and rates", "Rate loops, Acro response and Stabilize"][i]}</span>`, k === family, "sku")).join("")}</div><p>${flashed ? "✓ Virtual flash complete · " + label(family) : "Game approximations · You can change firmware later."}</p>`;
+      next = flashed ? "Tune quad →" : "Flash virtually";
+      back = "Review";
+    } else {
+      const bf = family === "bf",
+        ap = family === "ap";
+      const keys = bf
+        ? [
+            "p_roll",
+            "i_roll",
+            "d_roll",
+            "p_pitch",
+            "i_pitch",
+            "d_pitch",
+            "p_yaw",
+            "i_yaw",
+            "d_yaw",
+          ]
+        : Object.keys(specs[family]).filter((k) =>
+            ap
+              ? /^ATC_RAT_\w+_[PID]$/.test(k)
+              : /^mc_[pid]_(roll|yaw|pitch)$/.test(k),
+          );
+      stage = `<h3>${bf ? "Betaflight " + v : firmware[family]} · initial tune</h3><p>Choose flight mode and review gains. ${bf ? "Editing a gain switches the covered axes to direct values." : ""} Open ${ap ? "Extended Tuning" : "PID Tuning"} in Hangar for more.</p><div class="shopSub">${button("level", "Level", assist)}${button("acro", "Acro", !assist)}</div><div class="gainGrid">${keys.map((k) => numeric(k, tune[k], bf ? { min: limits(tune, k)[1], max: limits(tune, k)[2], step: 1 } : specs[family][k])).join("")}</div><p>${assist ? "Self-leveling with climb assistance" : "Rate commands with manual throttle"} · ${damage.some((x) => !repairs.includes(x.item.id)) ? "Damaged parts on board" : "No outstanding repairs"}</p>`;
+      back = "Firmware";
+      next = cost ? "Buy & equip" : "Equip quad";
+    }
+    const title = [
+      "01  /  " + firstText,
+      "02  /  Parts review",
+      "03  /  Firmware",
+      "04  /  Tune & fly",
+    ][phase];
+    panel(
+      title,
+      `<section id="shop"><div class="shopHeader"><span>APEX  /  WORKSHOP</span><b>${money(user.credits)}</b></div><div class="shopGrid">${side}<div class="shopBody">${stage}</div></div><footer><div><b>${money(cost)}</b><small>${cost > user.credits ? "Over budget" : money(user.credits - cost) + " left"}</small></div>${back ? button("back", back) : ""}${button("next", next, false, "buy")}</footer><output role="status">${message || "Virtual parts and prices · Compatible options only"}</output></section>`,
+      () => {
+        if (first) draw();
+      },
+      true,
+    );
+    const root = document.getElementById("shop"),
+      dialog = root.closest("dialog");
+    dialog.classList.add("workshop");
+    if (first) dialog.querySelector('[data-act="close"]').hidden = true;
+    root.querySelector('[data-step="next"]').disabled =
+      !picked || cost > user.credits;
+    root.onclick = (e) => {
+      const btn = e.target.closest("[data-step]");
+      if (!btn) return;
+      const scroll = root.querySelector(".shopBody").scrollTop;
+      message = "";
+      const [act, ...rest] = btn.dataset.step.split("-"),
+        key = rest.join("-");
+      if (act === "group") {
+        phase = 0;
+        group = key;
+        category = groups[group]?.[0] || "repair";
+      }
+      if (act === "category") {
+        phase = 0;
+        category = key;
+        group = groupsList.find((k) => groups[k]?.includes(key));
+      }
+      if (act === "pick") {
+        const before = parts;
+        parts = fit({ ...parts, [category]: key });
+        if (category === "frame") picked = true;
+        const also = Object.keys(parts).filter(
+          (k) => k !== category && before[k] !== parts[k],
+        );
+        if (also.length)
+          message = "Matched " + also.map((k) => sections[k]).join(", ");
+        if (before.fc !== parts.fc) flashed = false;
+      }
+      if (act === "stack") {
+        parts = fit({
+          ...parts,
+          fc: compatible("fc")[key].id,
+          esc: compatible("esc")[key].id,
+        });
+        flashed = false;
+      }
+      if (act === "repair")
+        repairs = repairs.includes(key)
+          ? repairs.filter((x) => x !== key)
+          : [...repairs, key];
+      if (act === "fw" && family !== key) {
+        family = key;
+        flashed = false;
+        v = current;
+        tune = family === "bf" ? profile({ v }) : alternate(family).values;
+      }
+      if (act === "level" || act === "acro") assist = act === "level";
+      if (act === "back") phase--;
+      if (act === "next") {
+        if (quickRepair) {
+          try {
+            const restored = checkout(user, parts, repairs);
+            save(restored, { ...config, wear: installedWear(restored) });
+          } catch (err) {
+            root.querySelector("output").textContent = err.message;
+          }
+          return;
+        }
+        if (phase === 2 && !flashed) {
+          flashed = true;
+          message = "✓ Virtual flash complete · " + label(family);
+        } else if (phase < 3) phase++;
+        else {
+          const nextUser = checkout(user, parts, repairs);
+          const altTune = alternate(family, tune);
+          const equipped = equip(config, nextUser);
+          const nextOptions = {
+            ...(unchanged ? { ...config, wear: equipped.wear } : equipped),
+            assist,
+            altTune,
+            bf: altTune ? null : profile(tune),
+          };
+          try {
+            save(nextUser, nextOptions);
+            return;
+          } catch (err) {
+            root.querySelector("output").textContent = err.message;
+            return;
+          }
+        }
+      }
+      draw();
+      if (
+        ["pick", "stack", "repair", "level", "acro", "fw"].includes(act) ||
+        (act === "next" && phase === 2 && flashed)
+      )
+        document.querySelector("#shop .shopBody").scrollTop = scroll;
+    };
+    root.oninput = (e) => {
+      const k = e.target.dataset.gain;
+      if (!k) return;
+      const good = [...root.querySelectorAll("input")].every(
+        (n) => n.value !== "" && n.validity.valid,
+      );
+      root.querySelector("output").textContent = good
+        ? "Virtual gains · changes apply when equipped"
+        : "Enter valid gains to continue.";
+      root.querySelector('[data-step="next"]').disabled =
+        !good || cost > user.credits;
+      if (e.target.value !== "" && e.target.validity.valid)
+        tune =
+          family === "bf"
+            ? update(tune, k, +e.target.value)
+            : { ...tune, [k]: +e.target.value };
+    };
+  }
+  draw();
+}
+function numeric(k, v, { min, max, step, unit = "" }) {
+  return `<label>${k}<input type="number" required value="${v}" min="${min}" max="${max}" step="${step}" data-gain="${k}"><small>${unit}</small></label>`;
+}
+export function tuneAlternate({ config, panel, back, save }) {
+  const { family, values } = alternate(
+    config.altTune.family,
+    config.altTune.values,
+  );
+  const ap = family === "ap",
+    registry = specs[family];
+  let group = ap ? "Extended Tuning" : "PID gains",
+    query = "";
+  const pages = ap
+    ? ["Extended Tuning", "Acro", "Filters", "Full Parameter List"]
+    : ["PID gains", "Rates & Expo", "Filters", "Settings"];
+  function draw() {
+    const search = group === pages[3];
+    const items = Object.values(registry).filter((x) =>
+      group === pages[0] ? !pages.includes(x.group) : x.group === group,
+    );
+    const groups = [...new Set(items.map((x) => x.group))];
+    panel(
+      firmware[family],
+      `<section id="altSettings" class="${family}"><header>${ap ? "CONFIG / TUNING" : "INAV · PID tuning"}</header><div class="shopTabs">${pages.map((k) => button(k, k, group === k)).join("")}</div><main>${
+        search
+          ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><div id="indexResults"></div>'
+          : groups
+              .map(
+                (g) =>
+                  `<fieldset><legend>${g}</legend>${items
+                    .filter((x) => x.group === g)
+                    .map((x) => numeric(x.k, values[x.k], x))
+                    .join("")}</fieldset>`,
+              )
+              .join("")
+      }</main><footer>Virtual · ${Object.keys(registry).length} approximated controls${button("save", ap ? "Write Params" : "Save and Reboot", false, "buy")}</footer><output role="status">Rates apply in Acro. Level gains need Level. D filters need D. Game presets and ranges. Signal band ends at 240 Hz.</output></section>`,
+      back,
+      true,
+    );
+    const root = document.getElementById("altSettings");
+    root.closest("dialog").classList.add("workshop");
+    function filter() {
+      const rows = names[family].filter((k) =>
+        k.toLowerCase().includes(query.toLowerCase()),
+      );
+      root.querySelector("#indexResults").innerHTML =
+        `<p>${rows.length} names · showing up to 60 matches</p>` +
+        rows
+          .slice(0, 60)
+          .map((k) =>
+            registry[k]
+              ? button(
+                  registry[k].group === pages[1] ||
+                    registry[k].group === pages[2]
+                    ? registry[k].group
+                    : pages[0],
+                  k + " · " + values[k] + " ↗",
+                )
+              : `<div>${k}<small>Reference only</small></div>`,
+          )
+          .join("");
+    }
+    if (search) {
+      root.querySelector("input").value = query;
+      filter();
+    }
+    root.oninput = (e) => {
+      if (search) {
+        query = e.target.value;
+        filter();
+        return;
+      }
+      const el = e.target;
+      if (el.validity.valid) values[el.dataset.gain] = +el.value;
+    };
+    root.onclick = (e) => {
+      const key = e.target.closest("[data-step]")?.dataset.step;
+      if (!key) return;
+      for (const n of root.querySelectorAll("input"))
+        if (!n.reportValidity()) return;
+      if (key === "save") {
+        save({ ...config, bf: null, altTune: alternate(family, values) });
+        return;
+      }
+      group = key;
+      draw();
+    };
+  }
+  draw();
+}

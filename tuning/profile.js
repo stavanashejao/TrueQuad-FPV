@@ -91,10 +91,7 @@ export function rate(c, x, u) {
 }
 // Scope is defined by the tagged firmware, slots are local game saves.
 export const current = "2026.12.2";
-export const reference = (k) =>
-  /^(horizon_|acro_trainer_|ez_landing_|angle_(earth|feed)|pid_process_|dyn_idle_start)/.test(
-    k,
-  );
+export const reference = (k) => /^(dyn_idle_start)/.test(k);
 export const basicKeys = [
   "P",
   "I",

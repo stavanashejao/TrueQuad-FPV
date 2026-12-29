@@ -6,8 +6,8 @@ The in-game editor follows the English Betaflight App 2026.12.2 naming and group
 
 | Firmware tag | Indexed setting identifiers | Editable approximations | Reference only | Verified firmware-equivalent | Additional command names |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [2026.12.2](https://github.com/betaflight/betaflight/releases/tag/2026.12.2) | 937 | 129 | 808 | 0 | 65 |
-| [4.5.5](https://github.com/betaflight/betaflight/releases/tag/4.5.5) | 683 | 128 | 555 | 0 | 56 |
+| [2026.12.2](https://github.com/betaflight/betaflight/releases/tag/2026.12.2) | 937 | 149 | 788 | 0 | 65 |
+| [4.5.5](https://github.com/betaflight/betaflight/releases/tag/4.5.5) | 683 | 148 | 535 | 0 | 56 |
 
 These are unique names extracted from the tagged firmware's CLI value table, across conditional builds. A particular board exposes only a subset. Command descriptions are searchable text. The game has no command interpreter, hardware transport or firmware export.
 
@@ -27,8 +27,9 @@ An independent index contains 240 search rows from the [2026.12.2 App](https://g
 | Profiles | Four PID slots and four rate slots per tag, independent selections and shared global fields per tag | Local game saves. Switching controller models preserves the stored slots. |
 | Stick response | Actual, Betaflight, Raceflight, KISS and Quick rates, expo, axis limits and throttle curves | The game samples normalized inputs and uses a simulated receiver. Level adds assistance and changes the command mapping. |
 | Rate control | P, I, D and feedforward, simplified multipliers, per-axis limits, dynamic damping and throttle-dependent terms | Game-specific gain and torque conversion, saturation and timing. The physical-units display is an explanatory reference. |
-| Filtering | Gyro and D low-passes, static notches, moving filters, RPM harmonics and RC smoothing | The loop runs at 480 Hz. The observable band ends at 240 Hz. Out-of-band notches are bypassed, biquad low-passes are capped at 216 Hz and moving filters update in 5 Hz steps. The dynamic search uses synthetic vibration sources. |
-| Motor response | Idle floor, output bounds and voltage-dependent powertrain | Simplified ESC and shaft dynamics. Starting and hardware protocol settings are references. |
+| Filtering | Gyro and D low-passes, static notches, moving filters, RPM harmonics and RC smoothing | Physics runs at 480 Hz. The virtual PID sample rate is 480 Hz divided by `pid_process_denom`. Its Nyquist limit is half that rate. Out-of-band notches are bypassed, biquad low-passes are capped at 45% of the sample rate and moving filters update in 5 Hz steps. The dynamic search uses synthetic vibration sources. |
+| Attitude and recovery | Angle feedforward, earth reference, Horizon blending, Acro Trainer, yaw spin detection and suppression | These interventions require the corresponding mode or threshold. They use simulated rates and orientation. |
+| Motor response | Idle floor, output bounds, mixer variants, EZ Landing, prop direction and voltage-dependent powertrain | Simplified ESC and shaft dynamics. Starting and hardware protocol settings are references. |
 | Other screens | English setting names, CLI identifiers, source locations and compile guards where available | Read-only information. There is no device setup, live Blackbox reader or physical motor test. |
 
 Filters, low-throttle behavior and related fields depend on the current mode, cutoff, signal and enabled features. An editable setting can have no effect in a particular trial. Finite-output and regression tests do not establish that every effect matches firmware. The editor adapts the layout for touch and the pause menu. It is neither a pixel-identical copy nor a replacement for the official App.
@@ -49,6 +50,6 @@ node tuning/app-index.mjs /path/to/betaflight-app
 node --test test-tuning.js
 ```
 
-Each tag's short JSON file holds 144 curated entries with a default, minimum or enum choices, maximum, source line and scope. The generator includes explicit mappings for tables, macros and array defaults. Review these mappings against the upstream tag when updating. The larger catalog stores identifier, group, raw bounds or lookup, scope, source line and condition. The search index uses the App's static extraction plugin with English labels and stripped display markup.
+Each tag's short JSON file holds 149 curated entries with a default, minimum or enum choices, maximum, source line and scope. The generator includes explicit mappings for tables, macros and array defaults. Review these mappings against the upstream tag when updating. The larger catalog stores identifier, group, raw bounds or lookup, scope, source line and condition. The search index uses the App's static extraction plugin with English labels and stripped display markup.
 
-`profile.js` handles validation, rates, slider conversions and local storage structure. `controller.js` runs inside the physics tick. `editor.js`, `fields.js` and `help.js` present the values and dependencies. The original Apex control model remains available. See the [test report](../TESTS.md) and [license notices](../public/THIRD-PARTY.txt).
+`profile.js` handles validation, rates, slider conversions and local storage structure. `controller.js` runs inside the physics tick. `editor.js`, `fields.js` and `help.js` present the values and dependencies. `level.js` handles the attitude aids and the low-throttle envelope. The original Apex control model remains available. See [workshop coverage](../WORKSHOP.md) for the separate INAV and Copter profiles. See the [test report](../TESTS.md) and [license notices](../public/THIRD-PARTY.txt).

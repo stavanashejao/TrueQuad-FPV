@@ -616,6 +616,16 @@ export function validated(o, n) {
     result.frame = 0;
   if (![0, 1, 2].includes(result.throttleCenter)) result.throttleCenter = 0;
   if (![0, 1, 2, 3].includes(result.stickMode)) result.stickMode = 0;
+  for (const [k, def] of Object.entries({
+    quality: 1,
+    refresh: 0,
+    color: 1,
+    aid: 0,
+  })) {
+    if (k in result && ![0, 1, 2].includes(result[k])) result[k] = def;
+  }
+  for (const k of ["meter", "radioHud"])
+    if (k in result) result[k] = +!!result[k];
   delete result.latch;
   return result;
 }

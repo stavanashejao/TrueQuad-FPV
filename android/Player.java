@@ -51,6 +51,23 @@ public final class Player extends Activity {
         return "text/html";
     }
 
+    // A preference only. Android, WebView and power policy have final say.
+    public final class DisplayPreference {
+        @JavascriptInterface public void prefer(int cap) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                android.view.Display d = getWindowManager().getDefaultDisplay();
+                float rate = 0;
+                for (float hz : d.getSupportedRefreshRates()) {
+                    if (hz <= (cap == 60 ? 60.5f : 120.5f) && hz > rate) rate = hz;
+                }
+                WindowManager.LayoutParams p = getWindow().getAttributes();
+                p.preferredRefreshRate = rate;
+                getWindow().setAttributes(p);
+            });
+        }
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -87,6 +104,7 @@ public final class Player extends Activity {
                 return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",null,new ByteArrayInputStream(new byte[0]));
             }
         });
+        web.addJavascriptInterface(new DisplayPreference(), "ApexDisplay");
         web.addJavascriptInterface(new PhotoExport(), "ApexPhotos");
         if (Build.VERSION.SDK_INT>=33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(

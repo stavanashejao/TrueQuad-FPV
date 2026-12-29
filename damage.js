@@ -74,15 +74,24 @@ export function impactDamage(s, n, v, w) {
   const guarded = s.f.duct && s.o.guardOn;
   const side = Math.hypot(n.x, n.z);
   const exposure = clip(side + Math.max(0, -n.y));
-  const leading = Math.abs(n.x) + Math.abs(n.z);
+  // Project the actual hubs so swept and elongated frames make contact at
+  // the correct leading corner. For a level landing all four contacts tie.
+  const projection = (i) =>
+    n.x * xs[i] * (s.armX?.[i] ?? s.arm) + n.z * zs[i] * (s.armZ ?? s.arm);
+  const leading = Math.min(
+    projection(0),
+    projection(1),
+    projection(2),
+    projection(3),
+  );
   let maxSpeed = 0,
     hit = [];
   for (let i = 0; i < 4; i++) {
-    const gap = (leading + n.x * xs[i] + n.z * zs[i]) * s.arm;
+    const gap = projection(i) - leading;
     const proximity = clip(1 - gap / (0.22 * s.d));
     if (!proximity) continue;
-    const x = xs[i] * s.arm - s.o.cg * 0.001,
-      z = zs[i] * s.arm - s.cgZ;
+    const x = xs[i] * (s.armX?.[i] ?? s.arm) - s.o.cg * 0.001,
+      z = zs[i] * (s.armZ ?? s.arm) - s.cgZ;
     const approach = -(
       v.dot(n) +
       w.y * z * n.x +
@@ -94,6 +103,7 @@ export function impactDamage(s, n, v, w) {
     // Squared closing speed is a proxy for specific impact energy.
     const load = (proximity * (approach ** 2 - 2.5 ** 2)) / 172;
     const protection = guarded ? 0.79 * (1 - s.guardDamage[i]) * side : 0;
+    if (guarded) s.onLoss?.("guards", i, load * side * 0.7);
     if (guarded) s.guardDamage[i] = add(s.guardDamage[i], load * side * 0.7);
     const spin = clip(s.rps[i] / s.maxSpin);
     const blade =
@@ -102,11 +112,14 @@ export function impactDamage(s, n, v, w) {
       Math.max(0, load - 0.15) *
       (0.13 + 0.34 * exposure) *
       (1 - 0.5 * protection);
+    s.onLoss?.("prop", i, blade);
+    s.onLoss?.("motor", i, bearing);
     s.propWear[i] = add(s.propWear[i], blade);
     s.motorDamage[i] = add(s.motorDamage[i], bearing);
     hit.push(short[i]);
   }
   if (!hit.length) return;
+  s.onLoss?.("frame", 0, Math.max(0, maxSpeed ** 2 - 25) / 450);
   s.frameDamage = add(s.frameDamage, Math.max(0, maxSpeed ** 2 - 25) / 450);
   refreshProps(s);
   log(s, hit.join(" / ") + " · impact " + maxSpeed.toFixed(1) + " m/s", {

@@ -20,8 +20,25 @@ export class Power {
     const wear = s.motorDamage[i];
     const bearing = (i === 0 ? o.bearing / 100 : 0) + wear;
     const hot = o.heatOn ? clip(1 - (this.temp[i] - 70) * 0.005, 0.55, 1) : 1;
-    const limit = max * (1 + spread) * hot * (1 - 0.06 * bearing) * (1 - wear);
-    if (wear > 0 && desired > limit) s.clipped = true;
+    // Quasi-static shaft power ceiling for a per-channel ESC current budget.
+    // Transient acceleration current is still reflected in pack sag.
+    const maxPower = s.hw
+      ? s.hw.p.esc.current *
+        (1 - 0.85 * s.ledger.esc[0]) *
+        s.volts *
+        o.efficiency *
+        0.01
+      : Infinity;
+    const powerCap = s.hw
+      ? Math.cbrt(maxPower / (s.cp * s.rho * s.d ** 5))
+      : Infinity;
+    const limit =
+      Math.min(max, powerCap) *
+      (1 + spread) *
+      hot *
+      (1 - 0.06 * bearing) *
+      (1 - wear);
+    if ((wear > 0 || powerCap < max) && desired > limit) s.clipped = true;
     const command = clip(
       desired * (1 + spread) * (1 - wear),
       (s.tune?.idle ?? 0.045) * limit,
@@ -55,8 +72,10 @@ export class Power {
   }
   update(s, h) {
     const { f, o } = s;
-    const resistance = o.sagOn ? o.resistance * 0.001 * f.cells : 0;
-    const demand = this.rotorPower.reduce((a, b) => a + b, 0);
+    const resistance = o.sagOn
+      ? o.resistance * 0.001 * f.cells * (1 + (s.ledger?.pack[0] ?? 0))
+      : 0;
+    const demand = this.rotorPower.reduce((a, b) => a + b, s.hw?.watts ?? 0);
     const open = f.cells * (3.45 + 0.75 * s.energy) - this.polar;
     // Solve (Vopen - I R) (I - Ibase) = requested watts on the high-voltage branch.
     const available = open - 1.3 * resistance;

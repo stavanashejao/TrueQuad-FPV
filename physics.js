@@ -1,3 +1,7 @@
+import { alternate, RateLoop } from "./garage/firmware.js";
+import { AttitudeAid, landing } from "./tuning/level.js";
+import { hardware } from "./garage/parts.js";
+import { setWear, prepareLedger, logImpact } from "./garage/store.js";
 import {
   checkFault,
   initDamage,
@@ -131,6 +135,10 @@ export const factory = () => ({
   assist: true,
 
   quality: 1,
+  radioHud: 1,
+  refresh: 0,
+  color: 1,
+  meter: 0,
   view: 0,
   sound: true,
 });
@@ -165,13 +173,19 @@ export class Flight {
     opt = validated({ ...factory(), ...opt }, frames.length);
     this.origin = pos.clone();
     if (opt.bf) opt.bf = profile(opt.bf);
-    this.tune = opt.bf ? new Tune(opt.bf, dt) : null;
+    this.tune = opt.bf ? new Tune(opt.bf, dt * opt.bf.pid_process_denom) : null;
+    opt.altTune = opt.bf
+      ? null
+      : alternate(opt.altTune?.family, opt.altTune?.values);
+    this.alt = opt.altTune ? new RateLoop(opt.altTune, dt) : null;
+    this.aid = new AttitudeAid();
     this.o = opt;
     this.receiver = new InputQueue();
     initDamage(this);
     this.director = null;
     this.terms = Array.from({ length: 4 }, () => [0, 0, 0]);
     this.setpoint = [0, 0, 0];
+    this.heldCommand = [0, 0, 0];
     this.ffSpeed = [0, 0, 0];
     this.targetHistory = [0, 0, 0];
     this.centerThrust = new V();
@@ -181,7 +195,17 @@ export class Flight {
     this.thrustVector = new V();
     this.angularAcceleration = new V();
     this.outputs = new Float64Array(4);
-    this.f = frames[opt.frame];
+    const hw = opt.parts ? hardware(opt.parts) : null;
+    this.hw = hw?.base === opt.frame ? hw : null;
+    this.f = this.hw
+      ? { ...frames[opt.frame], ...hw.frame }
+      : frames[opt.frame];
+    if (this.hw) {
+      this.f.rpm = hw.p.motor.kv * 4.2 * this.f.cells * 0.76;
+      setWear(this);
+      prepareLedger(this);
+      this.onLoss = (k, i, loss) => logImpact(this, k, i, loss);
+    }
     const f = this.f;
     this.weather = weather;
     this.p = pos.clone();
@@ -204,12 +228,23 @@ export class Flight {
     this.mass = (f.mass * opt.weight) / 1e5;
     this.d = (f.diam * 0.0254 * opt.diameter) / 100;
     this.arm = (f.span * 0.001 * opt.span) / 100 / Math.sqrt(8);
-    if (this.d >= 2 * this.arm)
+    const aspect = f.aspect ?? 1;
+    this.armZ = this.arm * Math.sqrt(2 - aspect ** 2);
+    this.armX = zdir.map((z) => this.arm * (aspect - z * (f.sweep || 0)));
+    if (this.d >= 2 * Math.min(...this.armX, this.armZ))
       throw new RangeError(
         "These prop disks intersect. Reduce diameter or increase the wheelbase.",
       );
     this.cgZ = -0.001 * (0.29 * opt.batteryShift + 0.09 * opt.cameraShift);
     this.J = principalInertia(this.mass, this.arm, opt.spread / 100);
+    if (this.hw) {
+      const factor = this.mass * ((this.arm * opt.spread) / 100) ** 2;
+      const dx = factor * 0.68 * (aspect ** 2 + (f.sweep || 0) ** 2 - 1);
+      const dz = factor * 0.82 * ((this.armZ / this.arm) ** 2 - 1);
+      this.J[0] += dz;
+      this.J[1] += dx + dz;
+      this.J[2] += dx;
+    }
     this.controlJ = principalInertia(
       f.mass * 0.001,
       (f.span * 0.001) / Math.sqrt(8),
@@ -324,10 +359,17 @@ export class Flight {
       this.cmdDelay = next.cmdDelay.map(() => cmd.slice());
     }
     if (
+      JSON.stringify(o.altTune) !== JSON.stringify(previous.altTune) ||
+      o.aid !== previous.aid ||
       JSON.stringify(o.bf) !== JSON.stringify(previous.bf) ||
       o.assist !== previous.assist
     ) {
-      this.tune = o.bf ? new Tune(o.bf, dt, this.sensor) : null;
+      this.tune = o.bf
+        ? new Tune(o.bf, dt * o.bf.pid_process_denom, this.sensor)
+        : null;
+      this.heldCommand.fill(0);
+      this.alt = next.alt;
+      this.aid = next.aid;
       this.I.fill(0);
       this.der.fill(0);
       this.ffSpeed.fill(0);
@@ -338,6 +380,8 @@ export class Flight {
       "o",
       "mass",
       "arm",
+      "armX",
+      "armZ",
       "J",
       "cgZ",
       "d",
@@ -429,7 +473,9 @@ export class Flight {
       curve = (a) => a * (1 - o.expo * 0.01 + o.expo * 0.01 * a * a) * limit;
     let target = tune
       ? tune.rates(pitch, yaw, roll)
-      : [-curve(pitch), -curve(yaw) * 0.69, -curve(roll)];
+      : this.alt
+        ? this.alt.rates(pitch, yaw, roll)
+        : [-curve(pitch), -curve(yaw) * 0.69, -curve(roll)];
     const outputScale = tune
       ? tune.ceiling *
         (1 -
@@ -442,23 +488,24 @@ export class Flight {
       const lateral = v.x * Math.cos(e.y) - v.z * Math.sin(e.y),
         fwd = -v.x * Math.sin(e.y) - v.z * Math.cos(e.y);
       const brake = f.duct && o.guardOn ? 0.075 : 0.045;
-      const tilt = bf ? bf.angle_limit * rad : 0.81,
-        bound = bf ? tilt : 0.82,
-        strength = bf ? bf.angle_p_gain * 0.12 : 6;
+      const tilt = bf ? bf.angle_limit * rad : (this.alt?.axes[0].max ?? 0.81),
+        bank = this.alt?.axes[2].max ?? tilt,
+        bound = bf || this.alt ? tilt : 0.82,
+        strength = bf ? bf.angle_p_gain * 0.1 : (this.alt?.axes[0].level ?? 6);
       const a = clamp(
         tilt * pitch - fwd * brake * (1 - Math.abs(pitch)),
         -bound,
         bound,
       );
       const b = clamp(
-        tilt * roll - lateral * brake * (1 - Math.abs(roll)),
-        -bound,
-        bound,
+        bank * roll - lateral * brake * (1 - Math.abs(roll)),
+        this.alt ? -bank : -bound,
+        this.alt ? bank : bound,
       );
       target = [
         clamp((-a - e.x) * strength, -5, 5),
-        tune ? target[1] : -yaw * 2.7,
-        clamp((-b - e.z) * strength, -5, 5),
+        tune || this.alt ? target[1] : -yaw * 2.7,
+        clamp((-b - e.z) * (this.alt?.axes[2].level ?? strength), -5, 5),
       ];
       collective =
         (this.mass * clamp(g + 3.6 * (lift * 7 - v.y), 0, 4 * g)) /
@@ -483,8 +530,10 @@ export class Flight {
     // A damped frame mode driven by rotor imbalance, sampled by the gyro.
     const sampledFrame = o.vibrationOn ? frameResponse(this, dt, mean) : 0;
     this.vibration = sampledFrame;
-    if (tune) tune.prepare(this, target, mean);
-    this.setpoint = target;
+    if (bf) this.aid.shape(this, target, pitch, roll, e, dt);
+    const updatePID = !tune || this.tick % bf.pid_process_denom === 0;
+    if (tune && updatePID) tune.prepare(this, target, mean);
+    if (updatePID) this.setpoint = target;
     const omega = [w.x, w.y, w.z],
       buffer = this.gyroDelay,
       commands = this.cmdDelay;
@@ -494,16 +543,24 @@ export class Flight {
     for (let a = 0; a < 3; a++) {
       measurement[a] =
         omega[a] +
+        (a === 1 && bf ? (bf.gyro_offset_yaw * rad) / 1640 : 0) +
         sampledFrame * [1, 0.3, -0.8][a] +
-        this.rand() * (o.noise * 0.0005 + o.electrical * 0.000015 * this.amps) +
+        this.rand() *
+          (o.noise * 0.0005 +
+            (this.ledger?.fc[0] ?? 0) * 0.075 +
+            o.electrical * 0.000015 * this.amps) +
         (a === 2 ? (o.bias + (t * o.drift) / 60) * rad : 0);
     }
     // Interpolate adjacent samples for delays shorter than a tick.
     const sensed = buffer[(this.tick + 2) % buffer.length],
       older = buffer[(this.tick + 1) % buffer.length];
     for (let a = 0; a < 3; a++) {
-      if (tune) {
-        future[a] = tune.axis(
+      if (!updatePID) {
+        future[a] = this.heldCommand[a];
+        continue;
+      }
+      if (tune || this.alt) {
+        future[a] = this.heldCommand[a] = (tune ?? this.alt).axis(
           this,
           a,
           sensed[a] + this.sensorFraction * (older[a] - sensed[a]),
@@ -559,23 +616,52 @@ export class Flight {
     // Shift collective at the limits to preserve available attitude authority.
     const ceilingThrust = (maxRps * maxRps) / inverse,
       idleThrust = ceilingThrust * (tune?.idle ?? 0.045) ** 2;
+    const direction = bf?.yaw_motors_reversed === "ON" ? -1 : 1;
     let high = -Infinity,
       low = Infinity;
     for (let i = 0; i < 4; i++) {
       let demand =
         0.25 *
-        ((-zdir[i] * cmd[0]) / this.arm +
-          (spin[i] * cmd[1]) / lever +
-          (xdir[i] * cmd[2]) / this.arm);
+        ((-zdir[i] * cmd[0]) / this.armZ +
+          (spin[i] * direction * cmd[1]) / lever +
+          (xdir[i] *
+            (cmd[2] +
+              (cmd[1] * direction * this.arm * (f.sweep || 0)) / lever)) /
+            (this.arm * (f.aspect || 1)));
       this.mix[i] = demand;
       low = Math.min(low, demand);
       high = Math.max(high, demand);
     }
+    // Mixer adjustments act on thrust in Apex. Firmware works in output units.
+    if (bf && (bf.mixer_type === "LINEAR" || bf.mixer_type === "DYNAMIC")) {
+      const delta = 0.5 * (high - low),
+        tilt = 1 - 2 * this.throttle;
+      high = -Infinity;
+      low = Infinity;
+      for (let i = 0; i < 4; i++) {
+        this.mix[i] +=
+          tilt * (bf.mixer_type === "LINEAR" ? delta : Math.abs(this.mix[i]));
+        high = Math.max(high, this.mix[i]);
+        low = Math.min(low, this.mix[i]);
+      }
+    }
     this.mixRange = (high - low) / Math.max(ceilingThrust - idleThrust, 1e-9);
-    const authority = Math.min(
+    let authority = Math.min(
       1,
       (ceilingThrust - idleThrust) / Math.max(high - low, 1e-9),
     );
+    if (bf?.mixer_type === "EZLANDING" && low < 0) {
+      const bound = landing(
+        bf,
+        this.throttle,
+        Math.max(Math.abs(pitch), Math.abs(roll), Math.abs(yaw)),
+        this.hw?.p.gps.g ? v.length() : 0,
+      );
+      authority = Math.min(
+        authority,
+        ((ceilingThrust - idleThrust) * bound) / -low,
+      );
+    }
     const common = clamp(
       0.25 * collective,
       idleThrust - authority * low,
@@ -595,7 +681,7 @@ export class Flight {
     for (let i = 0; i < 4; i++) {
       const x = xdir[i],
         z = zdir[i],
-        s = spin[i];
+        s = spin[i] * direction;
       let motorForce = common + authority * this.mix[i];
       let desired = Math.sqrt(Math.max(0, motorForce) * inverse);
 
@@ -608,8 +694,8 @@ export class Flight {
       this.rotorPhase[i] =
         (this.rotorPhase[i] - s * rotation * dt * 2 * Math.PI) % (2 * Math.PI);
       // Each rotor moves with both the center of mass and the angular motion.
-      const rx = x * this.arm - o.cg * 0.001,
-        rz = z * this.arm - this.cgZ;
+      const rx = x * this.armX[i] - o.cg * 0.001,
+        rz = z * this.armZ - this.cgZ;
       const hub = this.wake.hubs[i].set(rx, 0, rz).applyQuaternion(q).add(p);
       windField(this, floor, wall, wallX, wallZ, hub, this.hubWind);
       this.hubAir.copy(v).sub(this.hubWind).applyQuaternion(this._q);

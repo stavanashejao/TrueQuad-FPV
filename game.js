@@ -1,3 +1,5 @@
+import { transmitter } from "./garage/radio.js";
+import { Pacer, grade, requestRate } from "./pacing.js";
 import { attachSticks } from "./sticks.js";
 import { areas, loadSurvey, surveyPath } from "./survey.js";
 import { enterPass } from "./routes.js";
@@ -73,7 +75,7 @@ export async function enterGame({
   if (!renderer)
     renderer = new T.WebGLRenderer({
       canvas: $("viewport"),
-      antialias: true,
+      antialias: false,
       alpha: false,
       powerPreference: "high-performance",
       preserveDrawingBuffer: false,
@@ -101,7 +103,7 @@ export async function enterGame({
   const { start, sites, pad, markers } = path;
   const world =
     training?.world ||
-    (await landscape(scene, id, land, o.quality, path, light));
+    (await landscape(scene, id, land, o.quality, path, light, o.color));
   const stuff =
     training?.stuff ||
     (real
@@ -109,7 +111,25 @@ export async function enterGame({
       : landmarks(scene, id, land.ground, path));
   world.prepare?.(stuff);
   const recorder = new Recorder(),
-    history = [];
+    history = [],
+    pace = new Pacer(o.refresh);
+  requestRate(o.refresh);
+  let head = 0,
+    lastScale = 1;
+  const screen = $("viewport"),
+    fpsLabel = $("frameRate");
+  fpsLabel.hidden = !o.meter;
+  const filter = training ? grade(o.color) : "";
+  let oldBlur = -1,
+    oldCamera = -1;
+  function color(blur = 0) {
+    const b = Math.round(blur * 8) / 8;
+    if (oldBlur === b && oldCamera === camMode) return;
+    oldCamera = camMode;
+    oldBlur = b;
+    screen.style.filter =
+      (o.blur && !camMode ? "blur(" + b + "px)" : "") + filter;
+  }
   const live = $("liveGraph"),
     scope = $("scope");
   const channelSelector = $("liveSelect"),
@@ -126,6 +146,9 @@ export async function enterGame({
   const detect = collisionGrid(stuff.boxes, world, land, pad);
   const rings = mode === 1 ? buildGates(scene, markers) : [];
   const sim = new Flight(o, start, weather);
+  const radioRoot = $("flightRadio");
+  const radio = transmitter(radioRoot, sim.hw?.p.radio.style ?? 1, true);
+  radioRoot.hidden = true;
   const biome = venue ? 3 : id;
   sim.director = scenario(conditions, biome, weather.indoor);
   if (sim.director) sim.refreshAir();
@@ -190,8 +213,13 @@ export async function enterGame({
       [0.8, 1.25, 1.8][o.quality],
       sqrt([540000, 1200000, 2100000][o.quality] / (x * y)),
     );
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(x, y, false);
+    // Set dimensions and DPR in one operation to avoid allocating two framebuffers.
+    if (renderer.setDrawingBufferSize)
+      renderer.setDrawingBufferSize(x, y, dpr * pace.scale);
+    else {
+      renderer.setPixelRatio(dpr * pace.scale);
+      renderer.setSize(x, y, false);
+    }
     cam.fov = x < y ? Math.min(125, o.fov + 23) : o.fov;
     cam.aspect = x / y;
     cam.updateProjectionMatrix();
@@ -265,6 +293,7 @@ export async function enterGame({
   function resume() {
     if (closing || running) return;
     running = true;
+    pace.reset();
     audioScene("flight", id, mode, venue);
     then = performance.now();
     frame = requestAnimationFrame(loop);
@@ -298,18 +327,33 @@ export async function enterGame({
   function hidden() {
     if (document.hidden) pauseOpen();
   }
+  // Interpolate the two most recent integration poses. The render clock can
+  // land between ticks on 90 Hz and variable-refresh displays. Never change
+  // the physical pose or the telemetry to smooth out that sampling jitter.
+  const prior = { p: sim.p.clone(), q: sim.q.clone(), vibration: 0 };
+  const blended = { p: V(), q: new T.Quaternion() };
+  const chase = new T.Euler(0, 0, 0, "YXZ");
   function camera() {
-    sim.heading.setFromQuaternion(sim.q, "YXZ");
-    const p = sim.p,
-      e = sim.heading;
+    const mix = active ? clamp(acc / dt, 0, 1) : 1;
+    const p = blended.p.lerpVectors(prior.p, sim.p, mix);
+    const q = blended.q.slerpQuaternions(prior.q, sim.q, mix);
+    const e = chase.setFromQuaternion(q, "YXZ");
     drone.visible = camMode === 1;
-    drone.position.copy(p);
-    drone.quaternion.copy(sim.q).multiply(turn);
-    rotorPose(drone, sim);
+    if (camMode) {
+      drone.position.copy(p);
+      drone.quaternion.copy(q).multiply(turn);
+      rotorPose(drone, sim);
+    }
     if (!camMode) {
-      const delayed = history[0] || sim;
-      cam.position.copy(delayed.p);
-      const pose = angle.setFromQuaternion(delayed.q, "YXZ");
+      // In the delay ring, head is the oldest sample. Blend forward one
+      // interval for display, using one extra history slot for interpolation.
+      const old = history[head] || prior;
+      const recent = history.length
+        ? history[(head + 1) % history.length]
+        : sim;
+      cam.position.lerpVectors(old.p, recent.p, mix);
+      cam.quaternion.slerpQuaternions(old.q, recent.q, mix);
+      const pose = angle.setFromQuaternion(cam.quaternion, "YXZ");
       const ex = pose.x,
         ey = pose.y,
         ez = pose.z;
@@ -318,15 +362,15 @@ export async function enterGame({
           angle.set(ex * 0.42 - 0.09, ey, ez * 0.56, "YXZ"),
         );
       else {
-        cam.quaternion.copy(delayed.q);
         cam.rotateX(o.tilt * rad);
       }
-      cam.rotateZ((delayed.vibration || 0) * o.cameraVib * 0.01);
-      $("viewport").style.filter = o.blur
-        ? "blur(" + Math.min(3, o.blur * 0.0025 * sim.w.length()) + "px)"
-        : "";
+      cam.rotateZ(
+        (old.vibration + (recent.vibration - old.vibration) * mix) *
+          (o.cameraVib * 0.01 + (sim.ledger?.camera[0] ?? 0) * 0.08),
+      );
+      color(o.blur ? Math.min(3, o.blur * 0.0025 * sim.w.length()) : 0);
     } else {
-      $("viewport").style.filter = "";
+      color();
       dir.set(0, 0, -1).applyAxisAngle(axis, e.y);
       cam.position.copy(p).addScaledVector(dir, -0.92);
       cam.position.y += 0.34;
@@ -474,7 +518,7 @@ export async function enterGame({
     if (actions.includes("camera")) toggleView();
     if (actions.includes("photo")) shoot();
     if (actions.includes("center")) sticks.center();
-    return sticks.read(
+    const input = sticks.read(
       data,
       {
         lift: key("KeyE", "ShiftLeft") - key("KeyQ", "ControlLeft"),
@@ -484,7 +528,12 @@ export async function enterGame({
       },
       elapsed,
     );
+    const hidden = !o.radioHud || !controller.p;
+    if (radioRoot.hidden !== hidden) radioRoot.hidden = hidden;
+    if (!radioRoot.hidden) radio(input, controller.previous, data);
+    return input;
   }
+  let nextBeep = 0;
   function check(pointInfo, elapsed) {
     const { p, v, w } = sim,
       speed = v.length(),
@@ -511,6 +560,7 @@ export async function enterGame({
         event?.kind === "fault"
       )
         controller.vibrate(flightCue(impact, event));
+      if (sim.hw?.p.buzzer.g > 1 && event) effect("warning");
       touching = true;
       if (impact > 0.4) effect("impact", Math.min(1, impact / 14));
       if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
@@ -638,11 +688,29 @@ export async function enterGame({
         break;
       }
     }
-    signalPct = Math.round(signal(p.distanceTo(start), o.band, blocked) * 100);
-    $("link").textContent = "VTX " + signalPct + "%";
+    const video = sim.hw?.p;
+    const strength = video?.power.mw ? Math.sqrt(video.power.mw / 100) : 1;
+    const distance = p.distanceTo(start);
+    signalPct = Math.round(
+      signal(distance / strength, o.band, blocked) *
+        (1 - 0.75 * (sim.ledger?.vtx[0] ?? 0)) *
+        100,
+    );
+    const gps = video?.gps.g
+      ? " · " +
+        Math.round(distance) +
+        " m" +
+        (video.gps.g > 5
+          ? " · " + Math.round(Math.hypot(sim.v.x, sim.v.z)) + " m/s"
+          : "")
+      : "";
+    $("link").textContent = "VTX " + signalPct + "%" + gps;
     $("bat").textContent =
       sim.volts.toFixed(1) + "V  " + Math.round(sim.energy * 100) + "%";
-    $("interference").style.opacity = (100 - signalPct) * 0.0045;
+    $("interference").style.opacity =
+      video && video.vtx.type !== "Analog"
+        ? Math.max(0, 70 - signalPct) * 0.009
+        : (100 - signalPct) * 0.0045;
     $("objective").textContent = tasks[mode][0] + "  /  " + t.toFixed(1) + " s";
     $("progress").textContent = active
       ? [
@@ -720,7 +788,7 @@ export async function enterGame({
     skyTime = 0,
     lastIdleFrame = 0;
   const quietMenu = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function draw() {
+  function draw(now = performance.now()) {
     camera();
     flock?.(sim.t + skyTime, sim);
     stuff.update?.(sim);
@@ -737,14 +805,20 @@ export async function enterGame({
     drone.visible = false;
     // Keep the near-camera rain volume out of shadow and reflection passes.
     rain(null, sim.wind);
-    world.reflect(renderer, cam, sim.t + skyTime, true, sim);
+    world.reflect(
+      renderer,
+      cam,
+      sim.t + skyTime,
+      pace.reflection(now, o.quality),
+      sim,
+    );
     drone.visible = camMode === 1;
     rain(sim.director, sim.wind);
     renderer.render(scene, cam);
   }
   function loop(now) {
     if (!running) return;
-    let elapsed = min(0.075, (now - then) * 0.001);
+    let elapsed = clamp((now - then) * 0.001, 0, 0.075);
     then = now;
     let input = read(elapsed);
     if (!running || !input) return;
@@ -766,6 +840,11 @@ export async function enterGame({
       let info = detect(sim.p, radius);
       while (acc >= dt && !closing) {
         try {
+          if (acc < 2 * dt) {
+            prior.p.copy(sim.p);
+            prior.q.copy(sim.q);
+            prior.vibration = sim.vibration;
+          }
           sim.step(
             input,
             max(info.floor, 0),
@@ -784,40 +863,58 @@ export async function enterGame({
         check(info, dt);
         recorder.push(sim);
         if (o.video) {
-          history.push({
-            q: sim.q.clone(),
-            p: sim.p.clone(),
-            vibration: sim.vibration,
-          });
-          if (history.length > 1 + Math.round((o.video * 0.001) / dt))
-            history.shift();
+          const size = 2 + Math.round((o.video * 0.001) / dt);
+          const index = history.length < size ? history.length : head;
+          const slot = (history[index] ??= { p: V(), q: new T.Quaternion() });
+          slot.q.copy(sim.q);
+          slot.p.copy(sim.p);
+          slot.vibration = sim.vibration;
+          if (index === head && history.length === size)
+            head = (head + 1) % size;
         }
       }
     }
     if (!closing) {
       if (!active && !quietMenu && !venue) skyTime += elapsed;
       if (
-        active ||
+        (active && pace.due(now)) ||
         firstFrame ||
         (!venue && !quietMenu && now - lastIdleFrame > 65)
       ) {
-        draw();
+        if (lastScale !== pace.scale) {
+          lastScale = pace.scale;
+          resize();
+        }
+        draw(now);
         lastIdleFrame = now;
       }
       if (now > uiTime || firstFrame) {
         hud();
+        if (o.meter)
+          fpsLabel.textContent = pace.fps
+            ? pace.fps + " FPS  ·  " + Math.round(100 * pace.scale) + "%"
+            : "Measuring FPS";
         uiTime = now + 75;
       }
       if (!live.hidden && recorder.cursor > 4 && now >= graphTick) {
-        const arr = recorder.snapshot();
+        const arr = recorder.view(960);
         liveLegend.innerHTML = graph(
           live,
           [arr],
           channelSelector.value,
           arr.length - 1,
-          0.5,
+          1,
         );
         graphTick = now + 110;
+      }
+      if (
+        active &&
+        sim.hw?.p.buzzer.g &&
+        sim.energy < 0.14 &&
+        sim.t >= nextBeep
+      ) {
+        effect("warning");
+        nextBeep = sim.t + 4;
       }
       if (active && sim.energy < 0.16 && !batteryAlert) {
         batteryAlert = true;
@@ -900,7 +997,7 @@ export async function enterGame({
         drone = craft({ ...sim.f, blades: sim.o.blades });
         scene.add(drone);
       }
-      if (o.video !== sim.o.video) history.length = 0;
+      if (o.video !== sim.o.video) history.length = head = 0;
       o = sim.o;
       radius = sim.arm * 1.58;
       drone.scale.setScalar(sim.arm / (sim.f.duct ? 0.99 : 1.08));

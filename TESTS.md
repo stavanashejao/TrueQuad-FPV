@@ -1,5 +1,21 @@
 # Verification and validation status
 
+## Development source after Android 1.2
+
+**87 tests passed, zero failed** on Node 24.22.3 with `npm run check-source`. The integration checks cover the mandatory first build, a change to an INAV roll gain, switching to a loaner and returning to the saved build, menus, settings, all six game modes, both practice spaces, controller input, haptic requests, the lab and mapped landscapes.
+
+- The catalog checks cover reachability of all 169 entries, frame/video/receiver matching, checkout without double billing, insufficient funds, switching parts and damage persistence. A hard-impact case verifies that replacing the damaged pack changes loaded voltage while leaving the worn ESC in place.
+- All six starter frames hover in the synthetic still-air scenario under each of the three workshop controller families. The tests exercise every editable INAV and Copter parameter in a selected maneuver, check Betaflight profile defaults, numeric extremes and controller-specific responses, and run the existing deterministic replay tests. This does not validate equivalence to any firmware or physical airframe.
+- The scheduler tests use generated callback times at 60, 90, 120 and 144 Hz, plus a 30 Hz overload and a high-refresh recovery scenario. They check frame selection, reflection scheduling and resolution changes. Physical display refresh and sustained mobile FPS remain unmeasured.
+- In touch-enabled Chromium using software WebGL at 393 × 852 and 844 × 390, a fresh session built a Halo 3.5″ with Walksnail, chose a finish, virtually flashed Copter and reloaded. A simulated worn battery replacement cost 30 credits, retained the Copter editor and cleared the pack wear. The walkthrough checked gamepad indicators, switched back to Betaflight, saved roll P, started the indoor gym and opened Repairs from pause. A separate 720 × 360 pass rendered the lake in Punch mode and the gym with the counter and radio visible. No shader errors were reported. Controller input was simulated.
+- Compiled the Android activity and gamepad adapter against the Android 36 platform with ECJ. No APK was assembled or signed for this source revision.
+
+### Recorder cost
+
+For a local comparison against commit `cfe1f05`, the recorder was warmed with 1,920 ticks of a Halo 3.5″ in Level with the current Betaflight preset. Each timing batch pushed the same warmed state 12,000 times. Nine batches per implementation alternated order, with garbage collection before timing. Two runs produced median times of 157 and 234 ms for the older recorder, and 16 and 20 ms for the current recorder. This isolated Node measurement excludes integration, rendering, audio and input. Scheduling variance was substantial. The old and new samplers also returned identical values for all 77 fields over 2,000 changing states with a timed prop fault.
+
+[Workshop details and model limits](WORKSHOP.md) · [Betaflight coverage](tuning/README.md)
+
 ## Android 1.2
 
 **74 tests passed, zero failed** with `npm run verify` on Node 24.22.3. The production integration harness passed all six game modes, both practice spaces, the three mapped regions, control selection, saved preferences and the haptic flight sequence. Vite reported a large JavaScript chunk. Performance on older Android devices is unverified.

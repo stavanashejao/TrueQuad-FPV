@@ -68,70 +68,171 @@ export const scenarios = [
   "Motor failure · B at 0.6 s",
   "Passing rain · B only",
 ];
-export function sample(s, axis = 2) {
+// Predeclare the entire channel layout once so repeated ticks can update
+// existing slots without creating property names or changing row shape.
+function emptySample() {
+  return {
+    t: 0,
+    q: [0, 0, 0, 1],
+    pos: [0, 0, 0],
+    target: 0,
+    gyro: 0,
+    error: 0,
+    trueRate: 0,
+    P: 0,
+    I: 0,
+    D: 0,
+    FF: 0,
+    volts: 0,
+    amps: 0,
+    batteryTemp: 0,
+    motorTemp: 0,
+    windX: 0,
+    windY: 0,
+    windZ: 0,
+    ax: 0,
+    ay: 0,
+    az: 0,
+    imuX: 0,
+    imuY: 0,
+    imuZ: 0,
+    thrustVec: [0, 0, 0],
+    dragVec: [0, 0, 0],
+    lift: 0,
+    drag: 0,
+    weight: 0,
+    height: 0,
+    speed: 0,
+    drift: 0,
+    vibration: 0,
+    wash: 0,
+    clipped: 0,
+    damage: 0,
+    rain: 0,
+    mist: 0,
+    humidity: 0,
+    ambient: 0,
+    frameLoss: 0,
+    guardLoss: 0,
+    pressure: 0,
+    density: 0,
+    centerX: 0,
+    centerZ: 0,
+    center: [0, 0, 0],
+    kv: 0,
+    thermalLimit: false,
+    prop1: 0,
+    wear1: 0,
+    lift1: 0,
+    q1: 0,
+    flow1: 0,
+    m1: 0,
+    r1: 0,
+    prop2: 0,
+    wear2: 0,
+    lift2: 0,
+    q2: 0,
+    flow2: 0,
+    m2: 0,
+    r2: 0,
+    prop3: 0,
+    wear3: 0,
+    lift3: 0,
+    q3: 0,
+    flow3: 0,
+    m3: 0,
+    r3: 0,
+    prop4: 0,
+    wear4: 0,
+    lift4: 0,
+    q4: 0,
+    flow4: 0,
+    m4: 0,
+    r4: 0,
+  };
+}
+export function sample(s, axis = 2, data = emptySample()) {
   const target = -s.setpoint[axis] / rad,
     gyro = -s.sensor[axis] / rad;
   const b = s.powertrain;
-  const data = {
-    t: s.t,
-    q: s.q.toArray(),
-    pos: s.p.toArray(),
-    target,
-    gyro,
-    error: target - gyro,
-    trueRate: -s.w.getComponent(axis) / rad,
-    P: -s.terms[0][axis] * 1000,
-    I: -s.terms[1][axis] * 1000,
-    D: -s.terms[2][axis] * 1000,
-    FF: -s.terms[3][axis] * 1000,
-    volts: s.volts,
-    amps: s.amps,
-    batteryTemp: b.pack,
-    motorTemp: b.temp[0],
-    windX: s.wind.x,
-    windY: s.wind.y,
-    windZ: s.wind.z,
-    ax: s.acceleration.x,
-    ay: s.acceleration.y,
-    az: s.acceleration.z,
-    imuX: s.acc[0],
-    imuY: s.acc[1],
-    imuZ: s.acc[2],
-    thrustVec: s.thrustVector.toArray(),
-    dragVec: s.dragForce.toArray(),
-    lift: s.thrustVector.length(),
-    drag: s.dragForce.length(),
-    weight: s.mass * 9.80665,
-    height: s.p.y,
-    speed: s.v.length(),
-    drift: Math.hypot(s.p.x - s.origin.x, s.p.z - s.origin.z),
-    vibration: s.vibration / rad,
-    wash: 100 * (s.fx?.wash || 0),
-    clipped: s.clipped || b.limited ? 1 : 0,
-    damage: Math.max(...s.damage) * 100,
-    rain: 100 * (s.director?.rain ?? 0),
-    mist: 100 * (s.director?.mist ?? 0),
-    humidity: Math.max(s.o.humidity, s.director?.humidity ?? 0),
-    ambient: s.airState.T - 273.15,
-    frameLoss: s.frameDamage * 100,
-    guardLoss: Math.max(...s.guardDamage) * 100,
-    pressure: s.airState.p / 100,
-    density: s.rho,
-    centerX: s.centerThrust.x * 1000,
-    centerZ: s.centerThrust.z * 1000,
-    center: s.centerThrust.toArray(),
-    kv: s.kv,
-    thermalLimit: b.limited,
-  };
-  for (let i = 0; i < 4; i++) {
-    data["prop" + (i + 1)] = 100 * s.damage[i];
-    data["wear" + (i + 1)] = 100 * s.motorDamage[i];
-    data["lift" + (i + 1)] = s.thrust[i];
-    data["q" + (i + 1)] = 1000 * b.torque[i];
-    data["flow" + (i + 1)] = s.wake.externalFlow[i];
-    data["m" + (i + 1)] = s.outputs[i] * 100;
-    data["r" + (i + 1)] = s.rps[i] * 60;
-  }
+  data.t = s.t;
+  data.q = s.q.toArray(data.q);
+  data.pos = s.p.toArray(data.pos);
+  data.target = target;
+  data.gyro = gyro;
+  data.error = target - gyro;
+  data.trueRate = -s.w.getComponent(axis) / rad;
+  data.P = -s.terms[0][axis] * 1000;
+  data.I = -s.terms[1][axis] * 1000;
+  data.D = -s.terms[2][axis] * 1000;
+  data.FF = -s.terms[3][axis] * 1000;
+  data.volts = s.volts;
+  data.amps = s.amps;
+  data.batteryTemp = b.pack;
+  data.motorTemp = b.temp[0];
+  data.windX = s.wind.x;
+  data.windY = s.wind.y;
+  data.windZ = s.wind.z;
+  data.ax = s.acceleration.x;
+  data.ay = s.acceleration.y;
+  data.az = s.acceleration.z;
+  data.imuX = s.acc[0];
+  data.imuY = s.acc[1];
+  data.imuZ = s.acc[2];
+  data.thrustVec = s.thrustVector.toArray(data.thrustVec);
+  data.dragVec = s.dragForce.toArray(data.dragVec);
+  data.lift = s.thrustVector.length();
+  data.drag = s.dragForce.length();
+  data.weight = s.mass * 9.80665;
+  data.height = s.p.y;
+  data.speed = s.v.length();
+  data.drift = Math.hypot(s.p.x - s.origin.x, s.p.z - s.origin.z);
+  data.vibration = s.vibration / rad;
+  data.wash = 100 * (s.fx?.wash || 0);
+  data.clipped = s.clipped || b.limited ? 1 : 0;
+  data.damage = Math.max(...s.damage) * 100;
+  data.rain = 100 * (s.director?.rain ?? 0);
+  data.mist = 100 * (s.director?.mist ?? 0);
+  data.humidity = Math.max(s.o.humidity, s.director?.humidity ?? 0);
+  data.ambient = s.airState.T - 273.15;
+  data.frameLoss = s.frameDamage * 100;
+  data.guardLoss = Math.max(...s.guardDamage) * 100;
+  data.pressure = s.airState.p / 100;
+  data.density = s.rho;
+  data.centerX = s.centerThrust.x * 1000;
+  data.centerZ = s.centerThrust.z * 1000;
+  data.center = s.centerThrust.toArray(data.center);
+  data.kv = s.kv;
+  data.thermalLimit = b.limited;
+
+  data.prop1 = 100 * s.damage[0];
+  data.wear1 = 100 * s.motorDamage[0];
+  data.lift1 = s.thrust[0];
+  data.q1 = 1000 * b.torque[0];
+  data.flow1 = s.wake.externalFlow[0];
+  data.m1 = s.outputs[0] * 100;
+  data.r1 = s.rps[0] * 60;
+  data.prop2 = 100 * s.damage[1];
+  data.wear2 = 100 * s.motorDamage[1];
+  data.lift2 = s.thrust[1];
+  data.q2 = 1000 * b.torque[1];
+  data.flow2 = s.wake.externalFlow[1];
+  data.m2 = s.outputs[1] * 100;
+  data.r2 = s.rps[1] * 60;
+  data.prop3 = 100 * s.damage[2];
+  data.wear3 = 100 * s.motorDamage[2];
+  data.lift3 = s.thrust[2];
+  data.q3 = 1000 * b.torque[2];
+  data.flow3 = s.wake.externalFlow[2];
+  data.m3 = s.outputs[2] * 100;
+  data.r3 = s.rps[2] * 60;
+  data.prop4 = 100 * s.damage[3];
+  data.wear4 = 100 * s.motorDamage[3];
+  data.lift4 = s.thrust[3];
+  data.q4 = 1000 * b.torque[3];
+  data.flow4 = s.wake.externalFlow[3];
+  data.m4 = s.outputs[3] * 100;
+  data.r4 = s.rps[3] * 60;
   return data;
 }
 export function record(options, id, experiment = true) {
@@ -256,11 +357,26 @@ export class Recorder {
     this.cursor = 0;
   }
   push(s) {
-    this.rows[this.cursor++ % this.size] = sample(s);
+    const i = this.cursor++ % this.size;
+    this.rows[i] = sample(s, 2, this.rows[i]);
   }
   snapshot() {
-    if (this.cursor <= this.size) return this.rows.slice();
-    const i = this.cursor % this.size;
-    return this.rows.slice(i).concat(this.rows.slice(0, i));
+    return this.view().map((row) => ({
+      ...row,
+      q: row.q.slice(),
+      pos: row.pos.slice(),
+      center: row.center.slice(),
+      dragVec: row.dragVec.slice(),
+      thrustVec: row.thrustVec.slice(),
+    }));
+  }
+  view(limit = this.size) {
+    const count = Math.min(this.cursor, this.size, limit),
+      start = (this.cursor - count) % this.size;
+    if (start + count <= this.size)
+      return this.rows.slice(start, start + count);
+    return this.rows
+      .slice(start)
+      .concat(this.rows.slice(0, start + count - this.size));
   }
 }

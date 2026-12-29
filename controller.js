@@ -1,3 +1,4 @@
+import { transmitter } from "./garage/radio.js";
 // Gamepad API and optional Android event adapter. Never talks to a radio.
 import { Rumble, defaultStrength, testCue, rumbleType } from "./rumble.js";
 const signals = ["yaw", "lift", "roll", "pitch"];
@@ -248,7 +249,7 @@ export class Controller {
 }
 export const controller = new Controller();
 
-export function controllerPanel(root, source = controller) {
+export function controllerPanel(root, source = controller, style = 1) {
   let chosen = "",
     cal = null,
     capture = null,
@@ -262,7 +263,8 @@ export function controllerPanel(root, source = controller) {
     (globalThis.ApexInput
       ? '<button class="btn" id="pair">Bluetooth settings</button>'
       : "") +
-    '<label class="padLabel">Controller<select id="padSelect"></select></label><p id="padStatus" role="status"></p><div id="config"></div>';
+    '<label class="padLabel">Controller<select id="padSelect"></select></label><p id="padStatus" role="status"></p><div id="txMonitor"></div><p>Mode 2 · Calibrated axes after mapping, deadband and inversion. Top switches show buttons 0–7. In flight the ring tracks your pad and the dot shows the command after stick holds.</p><div id="config"></div>';
+  const radio = transmitter(find("txMonitor"), style);
   if (find("pair"))
     find("pair").onclick = () => globalThis.ApexInput.bluetooth();
   const status = (msg) => {
@@ -275,6 +277,7 @@ export function controllerPanel(root, source = controller) {
     const cfg = find("config");
     cfg.innerHTML = "";
     if (!p) {
+      radio(inputs(null));
       status(
         devices().length
           ? "Choose an available controller."
@@ -509,6 +512,7 @@ export function controllerPanel(root, source = controller) {
     }
     if (p && p.axes.length >= 4) {
       const data = inputs(p, source.profile);
+      radio(data, source.previous);
       signals.forEach((name, i) => {
         find("axisValue" + i).textContent = Math.round(data[name] * 100) + "%";
         find("cursor" + i).style.left = 50 + data[name] * 47 + "%";
