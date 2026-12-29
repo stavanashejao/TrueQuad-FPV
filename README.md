@@ -17,14 +17,14 @@ Apex FPV aims to make the relationship between pilot input, airframe dynamics an
 
 This project is for virtual flight only. It cannot connect to, program, arm or command aircraft. Flight models are educational approximations. Never copy simulated values to a real quad.
 
-## Current source · beyond Android 1.4
+## New in Android 1.5
 
-[Local AI and voice guide](AI.md) covers weather, impact response, optional crossflow, frame pacing, rock detail, diagnostic hints and Piper lessons. Whisper commands and Qwen3 questions need separate local model packs. These features are in source only.
+[Local AI and voice guide](AI.md) covers weather, impact response, optional crossflow, frame pacing, rock detail, diagnostic hints and Piper lessons. Whisper commands and Qwen3 questions need separate local model packs. Qwen3 is experimental and very slow in desktop CPU testing. The standard tuning coach and Piper clips work immediately.
 
 - **Response test → Tuning coach** explains measured behavior and suggests a manual experiment. Remember B measurements to compare before and after. The coach never edits your tune. [Coach and learned motor lag guide](AI.md)
 - **Physics Lab** adds optional learned motor lag to the VX3.5 model. Outdoor maps now include slope-driven airflow, brief canopy disturbances and rotor-driven vegetation motion.
 
-- **Settings → Game updates** adds optional [signed downloads](ota/README.md) of changed game content on Android. Version 1.4 needs one APK upgrade to receive the updater. This is source for a future build.
+- **Settings → Game updates** adds optional [signed downloads](ota/README.md) of changed game content on Android. Version 1.4 needs one APK upgrade to receive the updater.
 - **Physics Lab → Halo 3.5″ → VX3.5 motor response** compares an empirical drive curve against the stock model. Review [held-out flight results](REALISM.md) before interpreting the difference.
 - **Tune** now has [550 editable settings across four profiles](FIRMWARE.md). This includes receiver calibration, battery monitoring and RPM limits. See [the evidence for each setting](docs/firmware-audit.csv).
 
@@ -57,11 +57,11 @@ This project is for virtual flight only. It cannot connect to, program, arm or c
 
 Fresh installs open the workshop. Returning players can select **Shop** from the main menu.
 
-[Download Apex FPV 1.4 for Android](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.4/Apex-FPV-1.4.apk) · [Build checksums](https://github.com/stavanashejao/apex-fpv/blob/android-1.4/Apex-FPV-1.4-SHA256.txt)
+[Download Apex FPV 1.5 for Android](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5.apk) · [Build checksums](https://github.com/stavanashejao/apex-fpv/blob/android-1.5/Apex-FPV-1.5-SHA256.txt)
 
-Open **Apex-FPV-1.4.apk** in Downloads and choose **Install** or **Update**. If Android asks, allow this installer to open the APK. You can disable that permission after installation. This build uses the same signing certificate as the earlier 1.3 package. Keep your existing installation to retain local progress and settings.
+Open **Apex-FPV-1.5.apk** in Downloads and choose **Install** or **Update**. If Android asks, allow this installer to open the APK. You can disable that permission after installation. This build uses the same signing certificate as the earlier 1.4 package. Keep your existing installation to retain local progress and settings.
 
-For your first flight try **Shop → Halo 3.5″ → Level → Open field**. The game runs offline. The app uses Android vibration permission for supported controllers and, in the updated source, the phone. Installation and Bluetooth rumble still need testing on physical devices.
+For your first flight try **Shop → Halo 3.5″ → Level → Open field**. The game runs offline. The app uses Android vibration permission for supported controllers and the phone. Microphone access is optional for speech commands. Installation and Bluetooth rumble still need testing on physical devices.
 
 ## Run the web version from source
 
@@ -139,7 +139,7 @@ The instrumental score includes Summit Light, Slipstream and Tideline. Four synt
 
 ## Android
 
-Use the [Android 1.4 package](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.4/Apex-FPV-1.4.apk) to play the last packaged version. The ZIP files contain source code for developers. Apex FPV requires Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView supporting WebGL 2.
+Use the [Android 1.5 package](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5.apk) to play the last packaged version. The ZIP files contain source code for developers. Apex FPV requires Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView supporting WebGL 2.
 
 ## Building an APK from source
 
