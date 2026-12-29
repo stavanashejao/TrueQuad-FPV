@@ -321,7 +321,7 @@ https://github.com/betaflight/betaflight/tree/4.5.5
 Betaflight App contributors. App under GPL version 3.
 https://github.com/betaflight/betaflight-app/tree/2026.12.2
 
-Apex FPV extracts setting and command metadata, adapts English UI strings,
+TrueQuad FPV extracts setting and command metadata, adapts English UI strings,
 rate and simplified slider calculations, and implements an independent JS
 simulation and editor. Source, generation scripts and changes are in tuning/.
 The combined distribution uses GPL version 3. See LICENSE.txt for the terms.
@@ -332,7 +332,7 @@ INAV 9.0.1 firmware configuration metadata, INAV contributors.
 https://github.com/iNavFlight/inav/blob/9.0.1/src/main/fc/settings.yaml
 ArduPilot Copter 4.6.3 parameter reference, ArduPilot contributors.
 https://ardupilot.org/copter/docs/parameters-Copter-stable-V4.6.3.html
-Apex FPV retains identifiers from these references for local lookup.
+TrueQuad FPV retains identifiers from these references for local lookup.
 The virtual system models adapt the Betaflight OSD position and current
 calculations, INAV Kalman and Smith predictor recurrences, and the ArduPilot
 video frequency table under the GNU GPL v3. The game uses JavaScript,

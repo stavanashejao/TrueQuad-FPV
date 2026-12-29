@@ -2,7 +2,7 @@
 
 Open **Pause → Response test** or **Hangar → Response test** with a workshop controller. Choose roll, pitch or yaw and a stick pulse. A uses the reference defaults for the selected firmware. B uses your saved tune. Watch the paired replay, then compare setpoint, gyro, control terms and motor clipping at the same time. The game runs a separate experiment and leaves the paused flight in place. An identical A and B is a useful control.
 
-The comparison uses the same parts, wear, simulation options and input sequence in still air. It starts each virtual quad in Acro at 120 m above the floor. It does not replay the local weather, velocity or exact crash trajectory of the current flight. For an environmental comparison use the Physics Lab with the Apex teaching controller.
+The comparison uses the same parts, wear, simulation options and input sequence in still air. It starts each virtual quad in Acro at 120 m above the floor. It does not replay the local weather, velocity or exact crash trajectory of the current flight. For an environmental comparison use the Physics Lab with the TrueQuad teaching controller.
 
 ## From stick input to rotation
 
@@ -14,7 +14,7 @@ The physics integrator runs at 480 Hz. Forces are in newtons, distances in meter
 | INAV 9.0.1 | Input acceleration limits, throttle attenuation, P/31, I/4, D/1905 and control derivative/7270 in the degree-rate loop. CD follows target change. D boost and integrator constraints respond to motion and output limits. The sum is divided by 1,000 for mixing. | [PID](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/flight/pid.c), [constants](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/flight/pid.h), [mixer](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/flight/mixer.c) |
 | ArduPilot Copter 4.6.3 | Targets in rad/s, separate target, error and derivative filters, P+D limit, feedforward and integrator cap. Quad X factors act in normalized thrust with yaw headroom. An inverse quadratic maps thrust to drive between spin endpoints. | [Rate controller](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AC_PID/AC_PID.cpp), [matrix](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AP_Motors/AP_MotorsMatrix.cpp), [thrust curve](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AP_Motors/AP_Motors_Thrust_Linearization.cpp) |
 
-See [controller](tuning/controller.js), [alternative controllers](garage/firmware.js), [mixing](tuning/mixer.js), [physics](physics.js) and [aerodynamics](FLIGHT-STUDY.md). Control terms in firmware replays use percent of normalized axis command before motor allocation. Motor percentages are separate. The Apex teaching loop is independent.
+See [controller](tuning/controller.js), [alternative controllers](garage/firmware.js), [mixing](tuning/mixer.js), [physics](physics.js) and [aerodynamics](FLIGHT-STUDY.md). Control terms in firmware replays use percent of normalized axis command before motor allocation. Motor percentages are separate. The TrueQuad teaching loop is independent.
 
 The virtual implementation reduces the filter bank, receiver timing, dynamic noise tracking, I-term protection, saturation logic, attitude and altitude assistance. The 240 Hz physics Nyquist limit falls further with PID decimation. Do not use this model to predict high-frequency stability, actual electrical loading or the behavior of any specific real build. It does not run a firmware binary.
 

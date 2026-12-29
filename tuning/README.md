@@ -1,6 +1,6 @@
 # Virtual controller coverage
 
-The in-game editor follows the English Betaflight App 2026.12.2 naming and grouping where matches exist. Select the desired firmware profile in **Controller**, then use **PID Tuning** or **Receiver**. The selectable version is 2026.12.2. **Virtual systems** includes the overlay, logging, LED, video and other additional settings. **Search settings** also works when Apex is active.
+The in-game editor follows the English Betaflight App 2026.12.2 naming and grouping where matches exist. Select the desired firmware profile in **Controller**, then use **PID Tuning** or **Receiver**. The selectable version is 2026.12.2. **Virtual systems** includes the overlay, logging, LED, video and other additional settings. **Search settings** also works when TrueQuad is active.
 
 ## What the counts mean
 
@@ -19,7 +19,7 @@ Level Race Mode leaves pitch under manual rate control during assisted leveling.
 1. Choose Acro. Save a PID profile and use **Copy profile** to make a second one.
 2. Select the second profile and reduce **Tracking** slightly. Observe the P and I columns in **Basic/Acro**. For individual gain entry, switch slider mode to **OFF**. Changes to simplified sliders recalculate the affected axes using the profile defaults.
 3. Fly the same small roll input on each setup. Open **Plot**, then pause and inspect the replay. Compare the initial tracking error and any motion after releasing the stick. A slower motor or extra filter delay can also change the result. Hand-flown runs include pilot variation.
-4. For repeated identical stick inputs use **Pause → Response test** with a firmware profile. For paired disturbance sequences use **Physics Lab** with the Apex model. Its controls and paired experiments are separate from the versioned editor.
+4. For repeated identical stick inputs use **Pause → Response test** with a firmware profile. For paired disturbance sequences use **Physics Lab** with the TrueQuad model. Its controls and paired experiments are separate from the versioned editor.
 
 ## Model boundaries
 
@@ -43,7 +43,7 @@ The release-specific JSON files are checked in. Gameplay needs no access to GitH
 - [Rate laws](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/fc/rc.c), [simplified tuning](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/config/simplified_tuning.c), [PID](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/pid.c) and [mixer](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/mixer.c)
 - [PID Tuning tab](https://github.com/betaflight/betaflight-app/blob/2026.12.2/src/components/tabs/PidTuningTab.vue), [English strings](https://github.com/betaflight/betaflight-app/blob/2026.12.2/locales/en/messages.json) and [App search plugin](https://github.com/betaflight/betaflight-app/blob/2026.12.2/scripts/vite-plugin-settings-search.mjs)
 
-Place the corresponding firmware sources in `2026.12.2/src/main` under a parent directory. The tagged App checkout needs its Vue SFC compiler and Vite dependencies. From the Apex FPV repository root run the following, replacing the two example paths.
+Place the corresponding firmware sources in `2026.12.2/src/main` under a parent directory. The tagged App checkout needs its Vue SFC compiler and Vite dependencies. From the TrueQuad FPV repository root run the following, replacing the two example paths.
 
 ```sh
 (cd tuning && python3 registry.py /path/to/firmware-parent)
@@ -53,4 +53,4 @@ node --test test-tuning.js
 
 [Virtual systems](../VIRTUAL-SYSTEMS.md) provides 163 additional Betaflight records in [options.json](../firmware/options.json). The short JSON file here holds 194 curated entries with a default, minimum or enum choices, maximum, source line and scope. The generator includes explicit mappings for tables, macros and array defaults. Review these mappings against the upstream tag when updating. The larger catalog stores identifier, group, raw bounds or lookup, scope, source line and condition. The search index uses the App's static extraction plugin with English labels and stripped display markup.
 
-`profile.js` handles validation, rates, slider conversions and local storage structure. `controller.js` runs inside the physics tick. `editor.js`, `fields.js` and `help.js` present the values and dependencies. `level.js` handles the attitude aids and the low-throttle envelope. The original Apex control model remains available. See [workshop coverage](../WORKSHOP.md) for the separate INAV and Copter profiles. See the [test report](../TESTS.md) and [license notices](../public/THIRD-PARTY.txt).
+`profile.js` handles validation, rates, slider conversions and local storage structure. `controller.js` runs inside the physics tick. `editor.js`, `fields.js` and `help.js` present the values and dependencies. `level.js` handles the attitude aids and the low-throttle envelope. The original TrueQuad control model remains available. See [workshop coverage](../WORKSHOP.md) for the separate INAV and Copter profiles. See the [test report](../TESTS.md) and [license notices](../public/THIRD-PARTY.txt).

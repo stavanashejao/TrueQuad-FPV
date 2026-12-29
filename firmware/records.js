@@ -226,7 +226,7 @@ export function download(log) {
   const a = document.createElement("a"),
     url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
   a.href = url;
-  a.download = "apex-virtual-log.json";
+  a.download = "truequad-virtual-log.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }

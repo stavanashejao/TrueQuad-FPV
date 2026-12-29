@@ -1,1 +1,24 @@
-{"id":"/","name":"Apex FPV","short_name":"Apex FPV","start_url":"/","scope":"/","display":"standalone","orientation":"landscape","background_color":"#101419","theme_color":"#101419","icons":[{"src":"/icon192.png","type":"image/png","sizes":"192x192"},{"src":"/icon512.png","type":"image/png","sizes":"512x512"}]}
+{
+  "id": "/",
+  "name": "TrueQuad FPV – Real Physics Drone Simulator",
+  "short_name": "TrueQuad FPV",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#101419",
+  "theme_color": "#101419",
+  "icons": [
+    {
+      "src": "/icon192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/icon512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "description": "Build it. Tune it. Fly it."
+}

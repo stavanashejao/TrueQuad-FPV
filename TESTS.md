@@ -1,5 +1,9 @@
 # Verification and validation status
 
+## TrueQuad FPV Android 1.6
+
+All 144 automated tests passed. The production build and integration checks passed, including touch and keyboard flight, simulated update bridge, haptic events and survey saves. Verified APK alignment, signing certificate continuity and launcher metadata. Physical device upgrades and Bluetooth hardware remain unverified.
+
 ## Android 1.5 · signed content pack 1
 
 **144 tests passed with zero failures or skips** on Node 24.22.3. The web build, integration checks and `npm run test:ota` passed. The web build warns about large JavaScript chunks.
@@ -144,7 +148,7 @@ One local run of `node benchmark.js` performed five seconds of mixed motion per 
 | Kestrel 7″ | 36.9 |
 | Midge 1.6″ | 27.4 |
 | Quill 3″ | 55.7 |
-| Apex 5″ | 27.9 |
+| TrueQuad 5″ | 27.9 |
 
 One 2.5 s descent pair took 398.2 ms before serialization.
 

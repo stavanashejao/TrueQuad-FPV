@@ -2381,3 +2381,8 @@ dialog.cameraPanel::backdrop {
   user-select: text;
   -webkit-user-select: text;
 }
+
+@media (orientation: landscape) and (min-width: 681px) {
+  #menu .logo { font-size: clamp(16px, 2.15vw, 38px); gap: 2px; }
+  #menu .logo svg { height: 1.25em; }
+}

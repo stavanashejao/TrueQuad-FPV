@@ -38,7 +38,7 @@ const flights = [],
   thermal = [],
   tunes = [];
 const models = {
-  Apex: {},
+  TrueQuad: {},
   [current]: { bf: profile({ v: current }) },
   INAV: { altTune: starter("inav") },
   Copter: { altTune: starter("ap") },
@@ -136,7 +136,7 @@ for (let i = 0; i < frames.length; i++) {
     for (const flow of ["vertical", "moving"]) test(flow, {}, {}, 80 * dt);
     for (const fault of ["bent", "stop", "bearing", "strike"])
       test(fault, { assist: true }, {}, 0.6);
-    if (name === "Apex") {
+    if (name === "TrueQuad") {
       test("fall vacuum", { bodyOn: false, rotorOn: false }, { throttle: 0 });
       test(
         "fall heavy",

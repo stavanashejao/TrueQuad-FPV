@@ -1,4 +1,4 @@
-# Contributing to Apex FPV
+# Contributing to TrueQuad FPV
 
 All experience levels are welcome. A detailed test from a phone or an explanation of a confusing control can be just as useful as code.
 

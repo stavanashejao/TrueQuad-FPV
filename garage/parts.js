@@ -45,7 +45,7 @@ const names = [
     "Kestrel 7″",
     "Midge 1.6″",
     "Quill 3″",
-    "Apex 5″",
+    "TrueQuad 5″",
     "Atlas 10″",
   ],
   styles = [

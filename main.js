@@ -804,7 +804,7 @@ function tuneEditor(start, returnTo) {
     cancel: back,
     show(cancel) {
       panel(
-        "Apex FPV  /  Virtual settings",
+        "TrueQuad FPV  /  Virtual settings",
         '<section id="tuneEditor"></section>',
         cancel,
         true,
@@ -873,7 +873,7 @@ function hangar() {
             ? firmware[o.altTune.family]
             : o.bf
               ? "Betaflight " + o.bf.v
-              : "Apex") +
+              : "TrueQuad") +
           "</p>"
         : "") +
       choices(
@@ -1218,6 +1218,7 @@ function openUpdates() {
 function settings() {
   panel(
     "Settings",
+    "<h4>TrueQuad FPV – Real Physics Drone Simulator</h4><p>Build it. Tune it. Fly it.</p>" +
     btn(icon(Volume2, 18) + " Sound & music", "audioMix") +
       displayChoices() +
       choices("Starting camera", "view", [["FPV"], ["Chase"]]) +

@@ -1,4 +1,4 @@
-# Virtual systems in Apex FPV
+# Virtual systems in TrueQuad FPV
 
 Open **Tune → Virtual systems** after equipping a quad, or open its tuning editor in Pause. Select a group, change a value and save. The changes stay on this device. Simulator switches enable the virtual equipment and situations that some settings need. Switches are excluded from the firmware counts. The game has no aircraft connection, physical motor test, real firmware installation or tune export.
 

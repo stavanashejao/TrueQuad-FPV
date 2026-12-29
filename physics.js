@@ -120,7 +120,7 @@ export const frames = [
     res: 178,
   },
   {
-    name: "Apex 5″",
+    name: "TrueQuad 5″",
     class: "Recreational race",
     mass: 465,
     span: 210,
@@ -771,7 +771,7 @@ export class Flight {
       if (ex) ex.afterMix(this);
       if (!maxRps) this.outputs.fill(0);
     } else {
-      // The original Apex controller commands physical torque.
+      // The original TrueQuad controller commands physical torque.
       const ceilingThrust = (maxRps * maxRps) / inverse,
         idleThrust = ceilingThrust * 0.045 ** 2;
 

@@ -559,7 +559,7 @@ export function editor({
             ? o.altTune.family === "ap"
               ? "ArduPilot"
               : "INAV"
-            : "Apex",
+            : "TrueQuad",
         ],
         ...Object.keys(versions).map((v) => [v, "Betaflight " + v]),
       ],
@@ -694,7 +694,7 @@ export function editor({
     get("bfStatus").textContent =
       msg ||
       "Virtual only · " +
-        (o.bf ? "Betaflight " + ver + " · Approximation" : "Apex");
+        (o.bf ? "Betaflight " + ver + " · Approximation" : "TrueQuad");
     const aside = root.querySelector("aside");
     aside.scrollLeft = navX;
     aside.scrollTop = navY;

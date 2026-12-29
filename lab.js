@@ -168,7 +168,7 @@ export function laboratory(
   function edit() {
     const allowed = (k) => level === 2 || [basic, medium][level].includes(k);
     $("controls").innerHTML =
-      '<p>Apex controller exercises. Use B in Hangar selects Apex and keeps stored Betaflight profiles. Only the B run changes. Choose Advanced for every effect. Camera settings apply when you fly.</p><label>Airframe<select id="model">' +
+      '<p>TrueQuad controller exercises. Use B in Hangar selects TrueQuad and keeps stored Betaflight profiles. Only the B run changes. Choose Advanced for every effect. Camera settings apply when you fly.</p><label>Airframe<select id="model">' +
       options(
         frames.map((f) => f.name + " · " + f.class),
         test.frame,

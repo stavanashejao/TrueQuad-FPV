@@ -1,14 +1,16 @@
-# Apex FPV
+# TrueQuad FPV – Real Physics Drone Simulator
 
-**Build a virtual quad, fly it from the pilot’s camera and learn why it handles the way it does.** Apex FPV is an open-source first-person view (FPV) drone simulator for Android and the web. Practice a smooth turn, race through gates or test how a heavier battery changes the way you recover from a dive.
+**Build it. Tune it. Fly it.**
 
-**[Download the Android 1.5 APK · 31.1 MiB](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5.apk)** · [Install and update](#android-download) · [Play from source](#run-the-web-version-from-source) · [Contribute](CONTRIBUTING.md)
+**Build a virtual quad, fly it from the pilot’s camera and learn why it handles the way it does.** TrueQuad FPV is an open-source first-person view (FPV) drone simulator for Android and the web. Practice a smooth turn, race through gates or test how a heavier battery changes the way you recover from a dive.
 
-Already on Android 1.5? Open **Settings → Game updates → Check for updates → Install changes → Restart game** to get **Pack 1**.
+**[Download the Android 1.6 APK](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.6/TrueQuad-FPV-1.6.apk)** · [Install and update](#android-download) · [Play from source](#run-the-web-version-from-source) · [Contribute](CONTRIBUTING.md)
+
+**New in Android 1.6** — TrueQuad FPV has a new name and icon. Install over 1.5 to keep your local data. Pack 1 is included.
 
 ## Flight parks
 
-![Apex FPV Flight parks menu with Alpine Valley selected, the Halo 3.5-inch quad in Level mode and Free Flight ready to start](docs/views/alpine-valley.jpg)
+![TrueQuad FPV Flight parks menu with Alpine Valley selected, the Halo 3.5-inch quad in Level mode and Free Flight ready to start](docs/views/alpine-valley.jpg)
 
 **Alpine Valley · Free Flight** — Find Summit Bridge and Mirror Lake at your own pace. Try the same turn in Level and Acro to feel how releasing the sticks changes your flight.
 
@@ -17,7 +19,7 @@ Already on Android 1.5? Open **Settings → Game updates → Check for updates �
 | [![Red Canyon menu at sunset with Time Trial selected](docs/views/red-canyon.jpg)](docs/views/red-canyon.jpg) | [![Pacific Coast menu at midday with Water Rush selected](docs/views/pacific-coast.jpg)](docs/views/pacific-coast.jpg) |
 | Fly through ten gates in order. The timer starts on your first stick input. | Skim 350 m over the water below 5 m while keeping your speed above 18 km/h. |
 
-These screenshots show the **Flight parks** selection menu from the Android 1.5 game files. Each fictional park offers six modes, including Photo Run, Freestyle and Precision Landing. For terrain based on geographic data, choose [Real places](#flying-the-landscapes).
+These screenshots show the **Flight parks** selection menu from the Android 1.6 game files. Each fictional park offers six modes, including Photo Run, Freestyle and Precision Landing. For terrain based on geographic data, choose [Real places](#flying-the-landscapes).
 
 ## What you can learn
 
@@ -26,18 +28,17 @@ These screenshots show the **Flight parks** selection menu from the Android 1.5 
 - **See what the sticks asked for.** Open **Plot** during flight. Compare the commanded roll rate with the measured response. Pause to replay the turn and check how long the quad took to stop rotating.
 - **Change one thing at a time.** In **Hangar → Physics Lab**, compare two virtual setups under identical inputs. Try more motor lag, different mass or a wind gust. The tuning coach suggests experiments and leaves the adjustments to you.
 
-Apex FPV is for simulated recreational flight only. It cannot connect to, flash or command an aircraft. The controller models are educational approximations. Never copy experimental settings to a real drone.
+TrueQuad FPV is for simulated recreational flight only. It cannot connect to, flash or command an aircraft. The controller models are educational approximations. Never copy experimental settings to a real drone.
 
 ## Android download
 
-**[Download Apex-FPV-1.5.apk](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5.apk)** · [Release notes](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.5) · [SHA-256 checksums](https://github.com/stavanashejao/apex-fpv/blob/android-1.5/Apex-FPV-1.5-SHA256.txt) · [Matching source ZIP](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5-source.zip)
+**[Download TrueQuad-FPV-1.6.apk](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.6/TrueQuad-FPV-1.6.apk)** · [Release notes](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.6) · [SHA-256 checksums](https://github.com/stavanashejao/apex-fpv/blob/android-1.6/TrueQuad-FPV-1.6-SHA256.txt) · [Matching source ZIP](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.6/TrueQuad-FPV-1.6-source.zip)
 
 Use Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView with WebGL 2 support. The APK is signed with the project's test certificate. Device performance and controller vibration vary.
 
 1. **Install or update.** Open the APK in Downloads. Choose **Install** or **Update**. If Android asks, allow this installer to open the APK and disable that permission afterward. Keep your existing installation to retain local progress. Version 1.4 and earlier need this APK once to get the updater.
 2. **Build your first quad.** The workshop opens on a fresh install. Choose **Halo 3.5″ → Review build → Buy & equip**. Select **Betaflight → Flash virtually**, choose **Level** and tap **Equip & finish**. Returning pilots can open **Shop**.
-3. **Get Pack 1.** From the menu, choose **Settings → Game updates → Check for updates → Install changes → Restart game**. Reopen **Game updates** to confirm **Pack 1**. Only changed content downloads. The Android app version stays at 1.5.
-4. **Fly.** Choose **Fly → Flight parks → Alpine Valley → Free Flight → Start Flight**. Move a stick to begin. For a simpler practice area, try **Hangar → Open field**.
+3. **Fly.** Choose **Fly → Flight parks → Alpine Valley → Free Flight → Start Flight**. Move a stick to begin. For a simpler practice area, try **Hangar → Open field**.
 
 Play offline after installation. The optional [update check](ota/README.md) contacts GitHub. Microphone access is optional for voice commands. If an update fails before the menu loads, close the app fully and reopen it. You can also choose **Restore bundled version** in **Game updates**.
 
@@ -131,7 +132,7 @@ Open **Pause** with the on-screen button, **P** or the controller Menu button. T
 
 ![In-game PID Tuning panel showing profile controls, sliders and an axis table](docs/views/tuning.png)
 
-New builds start with the controller chosen in the workshop. The **Apex** teaching controller remains available on loaners and in the Physics Lab. For a first experiment, choose Acro, activate the 2026.12.2 model and open **Rate Profile Settings**. Watch the curve as you change roll expo. Save, resume and compare gentle stick movement with full deflection. Open **Plot** to compare requested and measured rates.
+New builds start with the controller chosen in the workshop. The **TrueQuad** teaching controller remains available on loaners and in the Physics Lab. For a first experiment, choose Acro, activate the 2026.12.2 model and open **Rate Profile Settings**. Watch the curve as you change roll expo. Save, resume and compare gentle stick movement with full deflection. Open **Plot** to compare requested and measured rates.
 
 **Save** applies the draft locally. **Refresh** restores the saved values. Closing the editor cancels the draft. Gamepad vibration, calibration and bindings are stored separately. The simulation keeps its position, battery, score and replay when you retune. Held stick inputs clear on pause.
 
@@ -170,7 +171,7 @@ The instrumental score includes Summit Light, Slipstream and Tideline. Four synt
 
 ## Building an APK from source
 
-Use Node 24, Java 21, zip, the Android 36 platform, Android Build Tools 36.0.0 and Eclipse ECJ 3.40.0. In a clean checkout run `npm ci` and `npm run verify`. Set `ANDROID_JAR` to the platform android.jar, `TOOLS` to the build tools directory, `ECJ` to the compiler jar and `APEX_KEY` to the path for your own keystore outside the project. Set `APEX_OTA_PUBLIC` to the [separate RSA public key](ota/README.md#preparing-a-base) for content updates. Provide the keystore password via the `APEX_PASS` environment variable. Run `bash android/build.sh` from the project root. The script creates a key if the file is absent, signs `build/Apex-FPV.apk` and verifies the signature. Keep the same key for your future updates. The distributed source excludes private keys and signing credentials.
+Use Node 24, Java 21, zip, the Android 36 platform, Android Build Tools 36.0.0 and Eclipse ECJ 3.40.0. In a clean checkout run `npm ci` and `npm run verify`. Set `ANDROID_JAR` to the platform android.jar, `TOOLS` to the build tools directory, `ECJ` to the compiler jar and `APEX_KEY` to the path for your own keystore outside the project. Set `APEX_OTA_PUBLIC` to the [separate RSA public key](ota/README.md#preparing-a-base) for content updates. Provide the keystore password via the `APEX_PASS` environment variable. Run `bash android/build.sh` from the project root. The script creates a key if the file is absent, signs `build/TrueQuad-FPV.apk` and verifies the signature. Keep the same key for your future updates. The distributed source excludes private keys and signing credentials.
 
 ## Flying the landscapes
 
@@ -188,7 +189,7 @@ See [Landscape sources and limitations](LANDSCAPES.md) for mapping methods, vege
 
 ## Explore
 
-- Open **Hangar → Physics Lab**. The paired exercises use the Apex controller. Sending B to the Hangar selects Apex and preserves the separate Betaflight slots. Start with Halo 3.5″, then choose a scenario. The orange B trace starts with altered motor lag. A is the saved baseline. Select **Adjust physics** to edit B. Run both traces, set B as A, restore A, or send B back to the virtual Hangar.
+- Open **Hangar → Physics Lab**. The paired exercises use the TrueQuad controller. Sending B to the Hangar selects TrueQuad and preserves the separate Betaflight slots. Start with Halo 3.5″, then choose a scenario. The orange B trace starts with altered motor lag. A is the saved baseline. Select **Adjust physics** to edit B. Run both traces, set B as A, restore A, or send B back to the virtual Hangar.
 - Beginner surfaces seven main controls. Intermediate adds hardware, gyro and power choices. Advanced exposes 64 numeric controls and 19 effect switches. Some require a suitable situation, such as a nearby surface, warm motor or descending airflow. The camera options affect the flight view only.
 - The time slider, play control and four playback speeds share one cursor across both 3D body views, movement insets and channel plots. The two aircraft share a command sequence and a seed. You can save named pairs and restore them locally. The instructor applies explicit rules to the synthetic measurements. Eleven guided experiments include a prediction, an explanation and a saved mastery mark.
 - During flight tap **Plot** to display a live channel group. Choose **Pause → Inspect flight replay** to examine up to the last four seconds. In-flight rate and PID channels show roll. The controlled pitch and yaw steps select their respective axes automatically. The spectrum uses a Hann-windowed segment. The maximum plotted frequency is 240 Hz.
@@ -242,4 +243,4 @@ The Android wrapper uses the normal `VIBRATE` permission with the selected joyst
 
 Original simulator code is licensed under GPL-3.0-or-later. The combined distribution uses [GPL version 3](LICENSE) with Betaflight App material. The game includes Betaflight-derived control calculations and English setting labels. Three.js, Lucide, Inter, Open Sans, Barlow Condensed, geographic data, textures and audio have their own [credits and terms](public/THIRD-PARTY.txt). UIUC propeller measurements are reduced to fitted coefficients.
 
-Apex FPV is independent of Betaflight, space agencies and hardware manufacturers. Its synthetic plots and scores cannot certify flight readiness, thermal safety, motor life or real tuning choices.
+TrueQuad FPV is independent of Betaflight, space agencies and hardware manufacturers. Its synthetic plots and scores cannot certify flight readiness, thermal safety, motor life or real tuning choices.

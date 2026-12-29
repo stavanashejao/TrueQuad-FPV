@@ -11,7 +11,7 @@ export function transmitter(root, style = 1, compact = false) {
     "</div>" +
     '<div class="gimbals">' +
     gimbal +
-    '<div class="txbadge">APEX<br><small>TX / ' +
+    '<div class="txbadge">TRUEQUAD<br><small>TX / ' +
     ["S", "M", "XL"][style] +
     "</small></div>" +
     gimbal +

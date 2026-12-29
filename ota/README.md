@@ -1,5 +1,9 @@
 # Signed game updates
 
+## TrueQuad FPV 1.6
+
+Build 7 includes the previous pack. Install the [current APK](../README.md#android-download) for the new launcher name and icon. The following Pack 1 instructions apply only to Android 1.5.
+
 ## Android 1.5 · Pack 1
 
 Install the [Android 1.5 APK](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5.apk) once. If already installed, go directly to **Settings → Game updates → Check for updates → Install changes → Restart game**. Check this page again in the game for **Pack 1**. The Android version remains 1.5.

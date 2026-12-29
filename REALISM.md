@@ -1,4 +1,4 @@
-# Apex FPV · realism audit
+# TrueQuad FPV · realism audit
 
 **The strongest agreement is with basic mechanics. The largest measured discrepancy here is rotor speed.** Use the simulator for comparing virtual builds, practicing stick movements and learning cause and effect. The available data cannot support a percentage score for overall realism or predictions for a particular aircraft.
 

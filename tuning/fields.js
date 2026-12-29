@@ -418,7 +418,7 @@ export function pid(c, expert, showAll = false) {
                 "</span>Reference only</div>",
             )
             .join("") +
-            '<div class="bfNote">These modes have no flight controller in Apex. Search settings for their firmware entries.</div>',
+            '<div class="bfNote">These modes have no flight controller in TrueQuad. Search settings for their firmware entries.</div>',
         )
       : "") +
     box(

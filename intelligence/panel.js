@@ -237,7 +237,7 @@ export function assistant(box, m, evidence, channel) {
       packs[key] = f;
       redraw();
     } catch {
-      status.textContent = "Select a valid Apex model pack.";
+      status.textContent = "Select a valid TrueQuad model pack.";
     }
     e.target.value = "";
   };

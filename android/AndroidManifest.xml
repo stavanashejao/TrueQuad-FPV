@@ -1,11 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="games.apexfpv.valleys" android:versionCode="6" android:versionName="1.5">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="games.apexfpv.valleys" android:versionCode="7" android:versionName="1.6">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
  <uses-permission android:name="android.permission.VIBRATE"/>
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
- <application android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:icon="@drawable/icon" android:label="Apex FPV" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+ <application android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:icon="@drawable/icon" android:label="TrueQuad FPV" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
   <activity android:name=".Player" android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize" android:screenOrientation="sensorLandscape" android:exported="true">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>

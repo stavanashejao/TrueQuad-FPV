@@ -1,4 +1,4 @@
-# Apex workshop and flight models
+# TrueQuad workshop and flight models
 
 This guide describes the current source. Android 1.3 predates these changes. Everything runs locally. The shop uses fictional credits. It cannot place orders, configure transmitters or communicate with flight controllers.
 
@@ -66,7 +66,7 @@ Frame sizes are nominal prop diameters. The wheelbase is the diagonal distance b
 | Midge | 1.6″ | 75 mm |
 | Quill | 3″ | 135 mm |
 | Halo | 3.5″ | 155 mm |
-| Apex | 5″ | 210 mm |
+| TrueQuad | 5″ | 210 mm |
 | Vortex | 5″ | 222 mm |
 | Kestrel | 7″ | 315 mm |
 | Atlas | 10″ | 418 mm |

@@ -16,8 +16,8 @@ java -jar "$ECJ" -nowarn -source 1.8 -target 1.8 -classpath "$ANDROID_JAR" -d bu
 (cd build/dex && zip -q -u ../raw.apk classes.dex)
 "$TOOLS/zipalign" -f 4 build/raw.apk build/aligned.apk
 if [ ! -f "$APEX_KEY" ];then
- keytool -genkeypair -keystore "$APEX_KEY" -keyalg RSA -keysize 3072 -alias apexdev -validity 3650 -dname "CN=Apex FPV Local Test Build" -storepass:env APEX_PASS
+ keytool -genkeypair -keystore "$APEX_KEY" -keyalg RSA -keysize 3072 -alias apexdev -validity 3650 -dname "CN=TrueQuad FPV Local Test Build" -storepass:env APEX_PASS
 fi
-"$TOOLS/apksigner" sign --ks "$APEX_KEY" --ks-pass env:APEX_PASS --out build/Apex-FPV.apk build/aligned.apk
-"$TOOLS/apksigner" verify --verbose build/Apex-FPV.apk
-"$TOOLS/aapt2" dump badging build/Apex-FPV.apk | sed -n "1,20p"
+"$TOOLS/apksigner" sign --ks "$APEX_KEY" --ks-pass env:APEX_PASS --out build/TrueQuad-FPV.apk build/aligned.apk
+"$TOOLS/apksigner" verify --verbose build/TrueQuad-FPV.apk
+"$TOOLS/aapt2" dump badging build/TrueQuad-FPV.apk | sed -n "1,20p"

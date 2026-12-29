@@ -230,7 +230,7 @@ export function garage({ user, config, first, panel, save, repair = false }) {
       next = flashed ? "Equip & finish" : "Flash virtually";
       back = first ? "" : "Cancel";
     } else if (phase === 3) {
-      stage = `<h3>Parts equipped</h3><p>${p.fc.name} · ${config.altTune || config.bf ? label(family) : "Apex"}</p><p>Ready to fly. Your controller settings are saved.</p><div class="shopSub">${button("switch", "Change firmware")}</div>`;
+      stage = `<h3>Parts equipped</h3><p>${p.fc.name} · ${config.altTune || config.bf ? label(family) : "TrueQuad"}</p><p>Ready to fly. Your controller settings are saved.</p><div class="shopSub">${button("switch", "Change firmware")}</div>`;
       next = "Done";
     }
     const title = [
@@ -241,7 +241,7 @@ export function garage({ user, config, first, panel, save, repair = false }) {
     ][phase];
     panel(
       title,
-      `<section id="shop"><div class="shopHeader"><span>APEX  /  WORKSHOP</span><b>${unlimited ? "∞ Unlimited credits" : money(user.credits)}</b></div><div class="shopGrid">${side}<div class="shopBody">${stage}</div></div><footer><div><b>${phase >= 2 ? "✓ Equipped" : money(cost)}</b><small>${unlimited ? "Free during development" : cost > user.credits ? "Over budget" : money(user.credits - cost) + " left"}</small></div>${back ? button("back", back) : ""}${button("next", next, false, "buy")}</footer><output role="status">${message || "Virtual parts and prices · Compatible options only"}</output></section>`,
+      `<section id="shop"><div class="shopHeader"><span>TRUEQUAD  /  WORKSHOP</span><b>${unlimited ? "∞ Unlimited credits" : money(user.credits)}</b></div><div class="shopGrid">${side}<div class="shopBody">${stage}</div></div><footer><div><b>${phase >= 2 ? "✓ Equipped" : money(cost)}</b><small>${unlimited ? "Free during development" : cost > user.credits ? "Over budget" : money(user.credits - cost) + " left"}</small></div>${back ? button("back", back) : ""}${button("next", next, false, "buy")}</footer><output role="status">${message || "Virtual parts and prices · Compatible options only"}</output></section>`,
       () => {
         if (first) draw();
         else dispose();

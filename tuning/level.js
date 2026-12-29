@@ -1,5 +1,5 @@
 // Reduced order teaching models for pid.c and mixer.c. The command frame
-// follows Apex (X pitch, Y yaw, Z bank). Goals and rates are in radians.
+// follows TrueQuad (X pitch, Y yaw, Z bank). Goals and rates are in radians.
 const rad = Math.PI / 180,
   clip = (x) => Math.max(0, Math.min(1, x));
 export class AttitudeAid {

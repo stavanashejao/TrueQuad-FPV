@@ -180,7 +180,7 @@ public final class Player extends Activity {
                 pending=bytes;
                 Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("application/json").putExtra(Intent.EXTRA_LOCAL_ONLY,true)
-                    .putExtra(Intent.EXTRA_TITLE,"Apex-log-"+System.currentTimeMillis()+".json");
+                    .putExtra(Intent.EXTRA_TITLE,"TrueQuad-log-"+System.currentTimeMillis()+".json");
                 try{startActivityForResult(intent,9);}catch(android.content.ActivityNotFoundException ex){
                     pending=null;
                     Toast.makeText(Player.this,"Could not open file picker",Toast.LENGTH_SHORT).show();
@@ -198,7 +198,7 @@ public final class Player extends Activity {
                 if(pending!=null)return;
                 pending=bytes;
                 Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("image/jpeg").putExtra(Intent.EXTRA_TITLE,"Apex-"+System.currentTimeMillis()+".jpg");
+                    .setType("image/jpeg").putExtra(Intent.EXTRA_TITLE,"TrueQuad-"+System.currentTimeMillis()+".jpg");
                 try{startActivityForResult(intent,9);}catch(android.content.ActivityNotFoundException ex){pending=null;}
             });
         }
