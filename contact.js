@@ -1,3 +1,4 @@
+import { impactDamage } from "./damage.js";
 import { Vector3 as V } from "three";
 // Rigid point impulse against a static plane. Contact normal points into free space.
 export function contact(s, normal, penetration) {
@@ -30,6 +31,11 @@ export function contact(s, normal, penetration) {
     return magnitude;
   }
   const normalSpeed = Math.max(0, -s.v.dot(n));
+  if (
+    s.o.damageOn &&
+    (normalSpeed > 2.5 || s.w.length() * s.arm * 2 > 2.5 - normalSpeed)
+  )
+    impactDamage(s, nb, s.v.clone().applyQuaternion(inv), s.w);
   const normalImpulse = impulse(nb, normalSpeed > 0.6 ? s.o.bounce / 100 : 0);
   const tangent = s.v.clone().applyQuaternion(inv).add(s.w.clone().cross(r));
   tangent.addScaledVector(nb, -tangent.dot(nb));
@@ -40,9 +46,5 @@ export function contact(s, normal, penetration) {
       normalImpulse * s.o.friction * 0.01,
     );
   s.p.addScaledVector(n, Math.max(0, penetration) + 1e-6);
-  if (s.o.damageOn && normalSpeed > 2.5) {
-    const i = r.z > 0 ? (r.x > 0 ? 2 : 3) : r.x > 0 ? 1 : 0;
-    s.damage[i] = Math.min(0.65, s.damage[i] + (normalSpeed - 2.5) * 0.027);
-  }
   return normalSpeed;
 }

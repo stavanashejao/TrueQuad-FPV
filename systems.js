@@ -17,33 +17,39 @@ export class Power {
   motor(s, i, desired, max, h) {
     const o = s.o;
     const spread = [-1, 0.4, 1, -0.4][i] * o.motorSpread * 0.01;
-    const bearing = i === 0 ? o.bearing / 100 : 0;
+    const wear = s.motorDamage[i];
+    const bearing = (i === 0 ? o.bearing / 100 : 0) + wear;
     const hot = o.heatOn ? clip(1 - (this.temp[i] - 70) * 0.005, 0.55, 1) : 1;
-    const limit = max * (1 + spread) * hot * (1 - 0.06 * bearing);
+    const limit = max * (1 + spread) * hot * (1 - 0.06 * bearing) * (1 - wear);
+    if (wear > 0 && desired > limit) s.clipped = true;
     const command = clip(
-      desired * (1 + spread),
+      desired * (1 + spread) * (1 - wear),
       (s.tune?.idle ?? 0.045) * limit,
       limit,
     );
     this.speeds[i] +=
       (command - this.speeds[i]) *
       (o.esc ? 1 - Math.exp(-h / (o.esc * 0.001)) : 1);
-    const tau = s.tau * (command < s.rps[i] ? o.brake / 100 : 1);
+    const tau =
+      s.tau *
+      (command < s.rps[i] ? o.brake / 100 : 1) *
+      (1 + wear * 0.65) *
+      (1 - 0.5 * s.damage[i]);
     const next =
       s.rps[i] +
       (Math.min(this.speeds[i], limit) - s.rps[i]) * (1 - Math.exp(-h / tau));
     this.friction[i] = bearing * 0.06;
     return s.powered ? next : 0;
   }
-  load(s, i, torque, rotation, previous, h) {
+  load(s, i, torque, rotation, previous, h, moment = s.propInertia) {
     const w = rotation * Math.PI * 2,
       old = previous * Math.PI * 2;
     const shaft = torque * w;
-    const kinetic = (0.5 * s.propInertia * (w * w - old * old)) / h;
+    const kinetic = (0.5 * moment * (w * w - old * old)) / h;
     const friction = this.friction[i] * shaft;
     const useful = Math.max(0, shaft + kinetic);
     this.torque[i] =
-      torque + (s.propInertia * (w - old)) / h + torque * this.friction[i];
+      torque + (moment * (w - old)) / h + torque * this.friction[i];
     this.rotorPower[i] = (useful + friction) / (s.o.efficiency * 0.01);
     this.losses[i] = this.rotorPower[i] - useful;
   }

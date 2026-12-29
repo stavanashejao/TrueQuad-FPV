@@ -1,3 +1,10 @@
+import {
+  checkFault,
+  initDamage,
+  refreshProps,
+  xs as xdir,
+  zs as zdir,
+} from "./damage.js";
 import { Tune } from "./tuning/controller.js";
 import { profile } from "./tuning/profile.js";
 import { atmosphere, windField } from "./air.js";
@@ -151,9 +158,7 @@ export function aero(distance, top, side, diam, descent, vi, across, up = 1) {
     Math.exp(-sq((descent / vi - 0.86) / 0.55) - sq((across / vi) * 1.65));
   return { floor, ceiling, wall, wash };
 }
-const xdir = [-1, 1, 1, -1],
-  zdir = [-1, -1, 1, 1],
-  spin = [1, -1, 1, -1];
+const spin = [1, -1, 1, -1];
 export class Flight {
   constructor(opt, pos, weather) {
     this.powered = true;
@@ -163,7 +168,8 @@ export class Flight {
     this.tune = opt.bf ? new Tune(opt.bf, dt) : null;
     this.o = opt;
     this.receiver = new InputQueue();
-    this.damage = [opt.fault / 100, 0, 0, 0];
+    initDamage(this);
+    this.director = null;
     this.terms = Array.from({ length: 4 }, () => [0, 0, 0]);
     this.setpoint = [0, 0, 0];
     this.ffSpeed = [0, 0, 0];
@@ -308,7 +314,6 @@ export class Flight {
         "Choose another airframe in Hangar after this flight.",
       );
     if (o.charge !== previous.charge) this.energy = o.charge / 100;
-    if (o.fault !== previous.fault) this.damage[0] = o.fault / 100;
     if (this.d !== next.d || this.arm !== next.arm) this.wake = next.wake;
     if (o.latency !== previous.latency) {
       this.gyroDelay = next.gyroDelay.map(() => this.sensor.slice());
@@ -352,6 +357,19 @@ export class Flight {
       "rho",
     ])
       this[key] = next[key];
+    if (o.fault !== previous.fault) refreshProps(this);
+    if (this.director) this.refreshAir();
+  }
+  refreshAir() {
+    const { o, p, director: sky } = this;
+    this.airState = atmosphere(
+      this.weather.alt + p.y + o.elevation,
+      o.temp + (sky?.temp ?? 0),
+      sky ? Math.max(o.humidity, sky.humidity) : o.humidity,
+      o.pressure + (sky?.pressure ?? 0),
+    );
+    this.powertrain.ambient = this.airState.T - 273.15;
+    this.rho = this.airState.rho;
   }
   rand() {
     this.seed = (1664525 * this.seed + 1013904223) >>> 0;
@@ -365,10 +383,12 @@ export class Flight {
     wallX = 0,
     wallZ = 0,
   ) {
-    const { p, v, w, q, o, f, J, t } = this,
-      { alt } = this.weather;
+    const { p, v, w, q, o, f, J, t } = this;
     const up = this.up.set(0, 1, 0).applyQuaternion(q);
     const e = this.heading.setFromQuaternion(q, "YXZ");
+    if (this.pending) checkFault(this);
+    const sky = this.director;
+    if (sky) sky.observe(this, floor, dt);
     windField(this, floor, wall, wallX, wallZ);
     const rc = this.receiver.read(input, t, o);
     const tune = this.tune,
@@ -391,13 +411,8 @@ export class Flight {
     const airSpeed = this.air.length();
     this.air.applyQuaternion(this._q.copy(q).conjugate());
     const across = Math.hypot(this.air.x, this.air.z);
-    this.airState = atmosphere(
-      alt + p.y + o.elevation,
-      o.temp,
-      o.humidity,
-      o.pressure,
-    );
-    const rho = (this.rho = this.airState.rho);
+    this.refreshAir();
+    const rho = this.rho;
     const vi = Math.sqrt((this.mass * g) / (2 * rho * Math.PI * this.d ** 2));
     const fx = (this.fx = aero(
       p.y - floor,
@@ -608,10 +623,17 @@ export class Flight {
         (this.ct * evaluate(this.curve.ct, advance)) / this.curve.ct[0];
       const cp =
         (this.cp * evaluate(this.curve.cp, advance)) / this.curve.cp[0];
-      const torque = (cp * rho * rotation ** 2 * this.d ** 5) / (2 * Math.PI);
+      // Lost blade authority reduces aerodynamic load as well as lift.
+      // Retain a hub inertia for a spinning shaft with a lost propeller.
+      const intact = 1 - this.damage[i];
+      const moment = this.propInertia * (1 - 0.78 * this.damage[i]);
+      const torque =
+        (intact * cp * rho * rotation ** 2 * this.d ** 5) / (2 * Math.PI);
       power += torque * rotation * 2 * Math.PI;
-      this.powertrain.load(this, i, torque, rotation, previous, dt);
-      const dragK = o.rotorOn ? (this.rotorDrag * rotation * rho) / 1.225 : 0;
+      this.powertrain.load(this, i, torque, rotation, previous, dt, moment);
+      const dragK = o.rotorOn
+        ? (intact * this.rotorDrag * rotation * rho) / 1.225
+        : 0;
       const hubDragX = -dragK * hubX,
         hubDragZ = -dragK * hubZ;
       sideForce += hubDragX;
@@ -622,7 +644,7 @@ export class Flight {
       mx += flap * hubZ;
       mz -= flap * hubX;
 
-      const hoverEquivalent = thrust(rho, rotation, this.d, this.ct);
+      const hoverEquivalent = intact * thrust(rho, rotation, this.d, this.ct);
       const induced = inducedSpeed(hoverEquivalent, this.d, rho);
       const exposureReference = Math.max(0.35, 0.6 * vi + 0.4 * induced);
       const localEnvelope = aero(
@@ -683,7 +705,7 @@ export class Flight {
             ? 0.09 * fx.wall + 0.075 * (x * wallBias + z * wallFore)
             : 0) -
           exposure * (0.135 - perturbation)) *
-        (1 - this.damage[i]);
+        intact;
       const force = (this.thrust[i] =
         thrust(rho, rotation, this.d, ct) * aeroFactor);
       if (o.wakeOn)
@@ -700,11 +722,8 @@ export class Flight {
       this.centerThrust.x += rx * force;
       this.centerThrust.z += rz * force;
       mz += rx * force;
-      my +=
-        s *
-        (torque +
-          (this.propInertia * (rotation - previous) * 2 * Math.PI) / dt);
-      rotorL -= s * (previous + rotation) * Math.PI * this.propInertia;
+      my += s * (torque + (moment * (rotation - previous) * 2 * Math.PI) / dt);
+      rotorL -= s * (previous + rotation) * Math.PI * moment;
     }
     if (sum > 0) this.centerThrust.divideScalar(sum);
     this.motor = this.rps.reduce((a, b) => a + b, 0) / (4 * this.maxSpin);

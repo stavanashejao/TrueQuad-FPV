@@ -10,24 +10,36 @@ export function atmosphere(h, offset = 0, humidity = 0, pressure = 0) {
   return { T, p, rho: (p - vapor) / (287.05 * T) + vapor / (461.5 * T) };
 }
 export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
-  const { t, o, weather } = s;
+  const { t, o, weather, director: sky } = s;
   if (!o.windOn || weather.indoor) return out.set(0, 0, 0);
   const height = Math.max(0, p.y - Math.max(floor, 0));
   const speed = Math.max(
     0,
-    (weather.speed * o.wind) / 100 + o.shear * Math.min(5, height / 10),
+    (weather.speed * o.wind * (sky?.speed ?? 1)) / 100 +
+      o.shear * Math.min(5, height / 10),
   );
-  const angle = weather.az + (o.heading * Math.PI) / 180,
+  const angle = weather.az + (sky?.turn ?? 0) + (o.heading * Math.PI) / 180,
     cs = Math.cos(angle),
     sn = Math.sin(angle);
   const pulse = o.squall * Math.exp(-(((t - 1.1) / 0.115) ** 2));
-  const u = t + 0.011 * p.x,
-    z = t + 0.018 * p.z,
-    gust = (speed * o.gust) / 100;
+  const time = sky?.gustTime ?? t;
+  const u = time + 0.011 * p.x,
+    z = time + 0.018 * p.z,
+    gust = (speed * o.gust * (sky?.gust ?? 1)) / 100;
   const thermal =
     o.thermal *
     Math.exp(-((p.x - s.origin.x) ** 2 + (p.z - s.origin.z) ** 2) / 800);
-  const ed = o.eddy * 0.01;
+  const ed = o.eddy * 0.01 + (sky?.eddy ?? 0);
+  // A spatial updraft moves away from the launch site in the mean flow.
+  const lift = sky?.thermal
+    ? sky.thermal *
+      Math.exp(
+        -(
+          (p.x - s.origin.x - 0.12 * sky.windX) ** 2 +
+          (p.z - s.origin.z - 0.12 * sky.windZ) ** 2
+        ) / 1500,
+      )
+    : 0;
   const lee = o.shelterOn
     ? Math.max(0, 1 - Math.max(0, wall) / 8) * Math.max(0, -wx * cs - wz * sn)
     : 0;
@@ -39,6 +51,8 @@ export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
       gust * (Math.sin(1.72 * u) + 0.38 * Math.sin(7 * z)) +
       rough * Math.cos(11 * z + u),
     o.draft +
+      (sky?.draft ?? 0) +
+      lift +
       thermal +
       gust * 0.32 * Math.cos(2.3 * u + z) +
       rough * Math.sin(16 * u - z),

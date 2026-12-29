@@ -1,0 +1,231 @@
+.fieldKit {
+  font-size: 14px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.fieldKit label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #cedae5;
+}
+.fieldKit select,
+.fieldKit input[type="number"],
+.wxSeed button {
+  display: block;
+  background: #101822;
+  color: white;
+  min-height: 44px;
+  padding: 9px 10px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #415366;
+  border-radius: 9px;
+  font: inherit;
+  margin: 5px 0 2px;
+}
+.fieldKit :focus-visible {
+  outline: 2px solid #8edafa;
+  outline-offset: 2px;
+}
+.fieldKit input[type="range"] {
+  width: 100%;
+  margin: 4px 0 0;
+  accent-color: var(--hot);
+  min-height: 30px;
+}
+.fieldKit output {
+  float: right;
+  color: #ffe1aa;
+  font-weight: 700;
+}
+.fieldKit small,
+.healthReport small {
+  font-size: 12px;
+  line-height: 1.48;
+  color: #b7c5d1;
+}
+.wxLive {
+  padding: 12px 14px;
+  border: 1px solid #627b8e55;
+  border-radius: 11px;
+  background: #31435542;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  margin-bottom: 13px;
+  color: #bdd7e8;
+}
+.wxLive strong,
+.wxNose,
+.fieldKit label.impactChoice,
+.wxSeed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: white;
+}
+.wxLive strong {
+  font-size: 15px;
+}
+.wxLive svg,
+.wxGrid svg {
+  color: #ffc885;
+}
+.wxGrid,
+.wxForm,
+.healthGrid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wxGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.wxGrid button {
+  border: 1px solid #334454;
+  background: #25354463;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  padding: 11px 4px;
+  min-height: 72px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 590;
+}
+.wxGrid button[aria-pressed="true"] {
+  background: #ff641f21;
+  border-color: var(--hot);
+}
+.wxForm {
+  gap: 12px;
+  margin: 12px 0;
+}
+.wxForm select,
+.wxForm label {
+  min-width: 0;
+}
+.wxSeed button {
+  width: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.wxPreview {
+  color: #a8ddf5;
+  font-size: 13px;
+  margin-top: 10px;
+}
+.wxClock {
+  background: #050a1036;
+  border: 1px solid #354351;
+  border-radius: 12px;
+  padding: 12px 13px 2px;
+  margin-top: 15px;
+}
+.wxClock svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.fieldKit #wxError {
+  color: #ffb1a5;
+  display: block;
+  float: none;
+  margin-top: 10px;
+}
+.wxLog {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.wxLog li {
+  color: #dce8ef;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #ffffff14;
+  font-size: 13px;
+}
+.wxNose {
+  justify-content: center;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #b9cdd9;
+  margin-bottom: 9px;
+}
+.healthGrid {
+  margin-bottom: 12px;
+}
+.rotorHealth {
+  padding: 12px;
+  border: 1px solid #415466;
+  border-radius: 12px;
+  background: #1a2d394d;
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.rotorHealth b {
+  font-size: 14px;
+}
+.rotorHealth span {
+  font-size: 12px;
+  color: #c0d0dc;
+}
+.rotorHealth meter {
+  height: 8px;
+  width: 100%;
+}
+.rotorHealth meter::-webkit-meter-bar {
+  background: #364753;
+  border: 0;
+}
+.rotorHealth meter::-webkit-meter-optimum-value {
+  background: #ff9355;
+}
+.rotorHealth.damaged {
+  background: #6a392333;
+  border-color: #e0834d;
+}
+.rotorHealth.damaged b {
+  color: #ffc19a;
+}
+.fieldKit label.impactChoice {
+  margin: 12px 0;
+  min-height: 42px;
+  font-size: 14px;
+}
+.impactChoice input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--hot);
+}
+@media (max-width: 460px) {
+  .rotorHealth {
+    padding: 9px;
+  }
+  .wxGrid button {
+    font-size: 12px;
+  }
+  .wxForm {
+    gap: 8px;
+  }
+  .wxForm label {
+    font-size: 12px;
+  }
+  .fieldKit select {
+    padding-inline: 6px;
+  }
+  .wxSeed {
+    gap: 4px;
+  }
+  .wxSeed button {
+    width: 36px;
+  }
+}

@@ -72,7 +72,18 @@ for (let i = 0; i < 3; i++) {
     areas[i].name.replace(" ", ""),
   );
   click('[data-act="trip"]');
+  click('[data-act="weather:0"]');
+  const modeSelect = document.getElementById("wxMode");
+  modeSelect.value = "adaptive";
+  modeSelect.dispatchEvent(new window.Event("input", { bubbles: true }));
+  click('[data-front="shower"]');
+  click("#wxApply");
+  assert.equal(
+    JSON.parse(localStorage.getItem("apex.weather")).start,
+    "shower",
+  );
   click('[data-act="sky:3"]');
+  assert.equal(JSON.parse(localStorage.getItem("apex.weather")).mode, "off");
   click('[data-act="departure:3"]');
   click('[data-act="close"]');
   assert(document.querySelector(".conditions").textContent.includes("mist"));
@@ -188,11 +199,11 @@ click("#factory");
 click("#library button");
 await wait();
 assert.equal(document.querySelector('[data-field="P"]').value, "85");
-for (let i = 0; i < 8; i++) {
+for (let i = 0; i < 11; i++) {
   change("lesson", i);
   for (const n of [0, 1]) click("#answer" + n);
 }
-assert(document.getElementById("badges").textContent.includes("8 / 8"));
+assert(document.getElementById("badges").textContent.includes("11 / 11"));
 click("#lessonRun");
 await wait();
 change("window", 2);
@@ -415,7 +426,19 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   assert.equal(g.info().score, pausedState.score);
   assert(original.equals(g.info().sim.p));
   assert.equal(g.info().sim.tune.c.p_roll, 66);
+  if (venue) {
+    g.changeWeather({ mode: "sequence", start: "shower" });
+    assert.equal(Boolean(g.info().sim.director), venue === 2);
+    g.practiceFault("chip", 2, 0);
+    assert(g.info().sim.damage[2] > 0);
+    assert.equal(g.info().time, pausedState.time);
+    g.practiceFault("repair");
+    assert.equal(g.info().sim.damage[2], 0);
+  } else if (mode !== 0)
+    assert.throws(() => g.practiceFault("chip", 1, 0), /Free Flight/);
   g.resume();
+  assert.throws(() => g.practiceFault("stop", 1), /Pause/);
+  assert.throws(() => g.changeWeather({ mode: "off" }), /Pause/);
   assert.throws(() => g.configure({ weight: 102 }), /Pause/);
   advance(3);
   g.dispose();

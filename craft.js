@@ -1,6 +1,24 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 const pi = Math.PI;
+// The mesh faces +Z locally and is turned by pi on the simulated body.
+export function rotorPose(drone, s) {
+  drone.userData.rotors.forEach((obj, j) => {
+    const i = [2, 1, 3, 0][j],
+      loss = s.damage[i];
+    obj.rotation.y = s.rotorPhase[i];
+    obj.visible = loss < 1;
+    obj.material.opacity = 0.24 * (1 - loss) * Math.min(1, s.rps[i] / 60);
+    for (const [k, blade] of obj.children.entries()) {
+      const remain =
+        1 - Math.min(1, Math.max(0, loss * obj.children.length - k));
+      blade.visible = remain > 0;
+      blade.scale.set(Math.sqrt(remain), 1, Math.sqrt(remain));
+      blade.material.opacity = 0.88 - 0.57 * Math.min(1, s.rps[i] / 60);
+      blade.material.color.setHex(remain < 1 ? 0xffbb55 : 0xff5015);
+    }
+  });
+}
 export function craft(c) {
   const drone = new T.Group(),
     parts = new Map(),

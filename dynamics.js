@@ -54,22 +54,42 @@ export function integrateAttitude(
 // Subcycle frame motion above the highest modeled shaft harmonic. Box integration
 // and the analogue single pole precede the slower sampled gyro. Still reduced order.
 export function frameResponse(s, h, mean) {
-  const natural = 2 * Math.PI * s.f.res * Math.sqrt(s.o.stiffness / 100);
+  const natural =
+    2 *
+    Math.PI *
+    s.f.res *
+    Math.sqrt((s.o.stiffness / 100) * (1 - 0.46 * s.frameDamage));
   const substeps = 12,
     sub = h / substeps;
   const dr = 2 * Math.PI * mean * sub,
     k = natural ** 2;
   const driveScale =
     (mean / s.maxSpin) ** 2 *
-    (s.o.flex +
-      s.o.imbalance +
-      s.o.bearing * 0.35 +
-      Math.max(...s.damage) * 180) *
+    (s.o.flex + s.o.imbalance + s.o.bearing * 0.35 + s.frameDamage * 76) *
     0.001;
+  // Excite the frame at each affected shaft frequency. A missing
+  // propeller loses its aerodynamic forcing as well as its lift.
+  const faults = [];
+  for (let i = 0; i < 4; i++) {
+    const loss = s.damage[i],
+      wear = s.motorDamage[i];
+    if (!loss && !wear) continue;
+    const speed = s.rps[i];
+    const amp =
+      (0.27 * loss * (1 - loss) + 0.044 * wear) * (speed / s.maxSpin) ** 2;
+    if (amp)
+      faults.push([
+        amp,
+        s.rotorPhase[i],
+        speed * sub * 2 * Math.PI * (i % 2 ? 1 : -1),
+      ]);
+  }
   let sum = 0;
   for (let j = 0; j < substeps; j++) {
     const phi = s.phase + dr * (j + 0.5);
-    const drive = driveScale * (Math.sin(phi) + 0.3 * Math.cos(2 * phi));
+    let drive = driveScale * (Math.sin(phi) + 0.3 * Math.cos(2 * phi));
+    for (const [amplitude, angle, delta] of faults)
+      drive += amplitude * Math.sin(angle + (j + 0.5) * delta);
     const midRate =
       (s.flexRate + sub * 0.5 * k * (drive - s.vib)) /
       (1 + sub * 0.15 * natural + k * (sub * 0.5) ** 2);

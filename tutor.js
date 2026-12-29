@@ -103,9 +103,66 @@ export const lessons = [
     0,
     "An offset between gravity and rotor thrust gives the thrust a moment arm.",
   ],
+  [
+    "Propeller",
+    "A bent propeller",
+    15,
+    null,
+    null,
+    "rotorLift",
+    "At 0.6 s the front-left prop in B loses 36% of modeled thrust effectiveness. Compare rotor 1 thrust, RPM and vibration just before and after the event.",
+    "Can a spinning shaft produce less lift after a strike?",
+    ["Yes, the blade can lose effectiveness", "No, RPM alone determines lift"],
+    0,
+    "A damaged blade can move less air at the same RPM. The controller may request more motor output to compensate.",
+  ],
+  [
+    "Motor",
+    "Motor failure",
+    16,
+    null,
+    null,
+    "rpm",
+    "At 0.6 s the front-left motor in B loses drive. Inspect rotor 1 RPM and the requested motor output separately.",
+    "Which signal confirms that the shaft is slowing down?",
+    ["The requested motor output", "Measured rotor speed"],
+    1,
+    "The controller can demand more torque even as the simulated shaft coasts to a stop. Compare the change in attitude.",
+  ],
+  [
+    "Weather",
+    "A passing shower",
+    17,
+    null,
+    null,
+    "wind",
+    "Compare a steady map pattern in A with a seeded shower in B. Check the wind vector, air density and horizontal travel.",
+    "Which plot helps separate an external gust from a change in controller settings?",
+    ["Wind X / Y / Z", "Flight timer"],
+    0,
+    "Air motion changes the relative velocity seen by the rotors and frame. This comparison changes a bundle of weather conditions, so isolate individual terms before assigning a cause.",
+  ],
 ];
 export function explain(m) {
   const points = [];
+  if (m.propLoss > 0)
+    points.push(
+      "Peak prop loss was " +
+        m.propLoss.toFixed(1) +
+        "%. Compare individual rotor thrust with RPM and inspect vibration around the change. Asymmetric inflow can also reduce thrust.",
+    );
+  if (m.motorLoss > 0)
+    points.push(
+      "Motor wear peaked at " +
+        m.motorLoss.toFixed(1) +
+        "%. Look for a commanded output that stays high while shaft speed falls. Battery sag and saturation can also limit speed.",
+    );
+  if (m.rain > 0)
+    points.push(
+      "During the shower, wind peaked at " +
+        m.maxWind.toFixed(1) +
+        " m/s. Compare wind with drift and density. Rain visuals alone do not create a force.",
+    );
   if (m.clip > 1)
     points.push(
       "Output limits were reached for " +

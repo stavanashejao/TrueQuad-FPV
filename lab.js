@@ -96,7 +96,7 @@ export function laboratory(root, config, apply, flightLog = null) {
       ? ""
       : '<canvas width="440" height="302" aria-label="Experiment 3D pose"></canvas>') +
     "</div>" +
-    '<div class="labKey"><span style="color:#59e6b5">Thrust</span><span style="color:#ff707c">Weight</span><span style="color:#c895ff">Drag</span><span style="color:#ffcb5a">Wind</span> · body-centered · arrows capped</div>' +
+    '<div class="labKey"><span style="color:#59e6b5">Thrust</span><span style="color:#ff707c">Weight</span><span style="color:#c895ff">Drag</span><span style="color:#ffcb5a">Wind</span> · Orange marks component loss · body-centered · arrows capped</div>' +
     '<div class="labTools"><label>Channel<select id="channel">' +
     options(Object.values(channels).map((x) => x[0])) +
     '</select></label><label>Window<select id="window">' +
@@ -248,7 +248,10 @@ export function laboratory(root, config, apply, flightLog = null) {
     }
     runs = result.runs;
     $("viewRun").hidden = false;
-    index = archived ? runs[0].length - 1 : Math.round(0.275 / dt) - 1;
+    index = archived
+      ? runs[0].length - 1
+      : Math.round((scenario === 15 || scenario === 16 ? 0.68 : 0.275) / dt) -
+        1;
     $("seek").max = runs[0].length - 1;
     const m = runs.map((r) => summary(r, !archived && scenario < 3));
     const fmt = (x) => (x === null ? "—" : x.toFixed(2));
@@ -262,6 +265,9 @@ export function laboratory(root, config, apply, flightLog = null) {
         ["settling", "Settle ±5% ms"],
         ["clip", "Limited %"],
         ["wake", "Peak wake %"],
+        ["maxWind", "Peak wind m/s"],
+        ["propLoss", "Peak prop loss %"],
+        ["motorLoss", "Peak motor wear %"],
       ]
         .map(([k, n]) => {
           const a = m[0][k],
@@ -322,7 +328,11 @@ export function laboratory(root, config, apply, flightLog = null) {
       setTimeout(() => {
         if (r !== request || disposed) return;
         try {
-          show({ runs: payload.options.map((o) => record(o, scenario)) });
+          show({
+            runs: payload.options.map((o, i) =>
+              record(o, payload.scenario, i === 1),
+            ),
+          });
         } catch (e) {
           msg(e.message);
         }
@@ -396,6 +406,10 @@ export function laboratory(root, config, apply, flightLog = null) {
     };
     $("scenario").onchange = (e) => {
       scenario = +e.target.value;
+      if (scenario >= 15) {
+        key = { 15: "rotorLift", 16: "rpm", 17: "wind" }[scenario];
+        $("channel").value = Object.keys(channels).indexOf(key);
+      }
       execute();
     };
     $("run").onclick = () => {
@@ -503,7 +517,7 @@ export function laboratory(root, config, apply, flightLog = null) {
       $("lessonRun").onclick = () => {
         scenario = id;
         baseline = { ...factory(), frame: test.frame };
-        test = { ...baseline, [field]: value };
+        test = field ? { ...baseline, [field]: value } : { ...baseline };
         key = channel;
         $("channel").value = Object.keys(channels).indexOf(key);
         $("scenario").value = id;

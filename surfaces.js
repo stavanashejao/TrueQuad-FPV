@@ -2,7 +2,8 @@
 // Keep the sky, reflected lighting, terrain and water in that same space.
 export const lightingGLSL = `
 uniform vec3 sun, fogC, directC, ambientC;
-uniform float mist, clock;
+uniform float mist, clock, rain, dynamicSky;
+uniform vec3 skyTint;
 uniform vec2 breeze;
 uniform highp sampler2DShadow shadeMap;
 uniform mat4 shadowVP;
@@ -28,7 +29,7 @@ vec3 air(vec3 color,vec3 pos){
  float glow=pow(max(dot(normalize(delta),sun),0.),6.);
  float low=exp(-max(0.,pos.y+abs(cameraPosition.y))*.002);
  float thickness=.00023+.00018*low+.00015*glow+mist*(.0013+.0028*low);
- vec3 tint=mix(fogC,vec3(1.,.846,.645),.46*glow*(1.-mist));
+ vec3 tint=mix(fogC,vec3(1.,.846,.645),.46*glow*(1.-mist)*mix(1.,directC.r,dynamicSky));
  return mix(color,tint,1.-exp(-d*thickness));
 }`;
 export const skySource = `
@@ -40,7 +41,7 @@ vec3 panorama(vec3 dir){
  dx.x-=round(dx.x);dy.x-=round(dy.x);
  vec3 col=textureGrad(sky,uv,dx,dy).rgb;
  col+=vec3(1.,.74,.42)*(.09*pow(max(dot(sun,dir),0.),55.)+.09*pow(max(dot(sun,dir),0.),2100.));
- return mix(col,fogC,clamp(.8*mist+.49*exp(-max(0.,dir.y)*12.),0.,1.));
+ return mix(col*skyTint,fogC,clamp(.8*mist+.49*exp(-max(0.,dir.y)*12.),0.,1.));
 }`;
 export const groundVS = `
 varying vec3 pos,n;
@@ -146,13 +147,13 @@ void main(){
  }
 #endif
  N=bumped(N,pos,detail*.086);
- float lit=min(shade,mix(1.,sunlight(pos+N*1.15),.68));
+ float lit=min(mix(shade,1.,dynamicSky),mix(1.,sunlight(pos+N*1.15),.68));
  float cliff=1.-smoothstep(.09,.47,N.y);
  float direct=mix(max(dot(N,sun),0.),.27+.38*largeRock.r,.51*cliff)*lit;
  vec3 light=ambientC*(.74+.26*max(N.y,0.))+directC*(direct+.07);
  float shadow=mix(.84,1.,lit);
  float wet=mix(.61,1.,smoothstep(.2,1.52,pos.y+grit));
- gl_FragColor=vec4(air(albedo*light*shadow*wet*(1.+detail*.55),pos),1.);
+ gl_FragColor=vec4(air(albedo*light*shadow*wet*(1.-rain*.19)*(1.+detail*.55),pos),1.);
 }`;
 export const oceanFS =
   lightingGLSL +
@@ -187,7 +188,7 @@ void main(){
  vec2 small=texture2D(noiseMap,(q.yx+clock*.19)*vec2(.106,.19)).gr-.5;
  vec2 ripples=large+small*.52+.95*(texture2D(noiseMap,s*vec2(.0043,.0074)+large*.0018).gb-.5);
  ripples=mat2(u.x,u.y,-u.y,u.x)*ripples;
- float chop=(.043+.105*wind+.074*surf)*mix(1.,.52,smoothstep(15.,540.,d));
+ float chop=(.043+.105*wind+.074*surf+.055*rain)*mix(1.,.52,smoothstep(15.,540.,d));
  vec2 slope=ripples*chop;
  vec2 away=x-wash.xy+speedXZ*.042;
  float radius=length(away);
@@ -208,11 +209,11 @@ void main(){
  float light=sunlight(pos);
  vec3 shallow=mix(base,base.r>base.g*.89?vec3(.53,.47,.31):vec3(.26,.65,.59),.65);
  vec3 bedColor=mix(shallow,base,1.-exp(-depth*.35));
- vec3 sea=bedColor*(.68+.32*light)*(1.+large.x*.16);
+ vec3 sea=bedColor*skyTint*(.68+.32*light)*(1.+large.x*.16);
  vec3 reflectedSky=env*(.92+.12*large.r);
  vec3 color=mix(sea,reflectedSky,.11+.82*fresnel);
  color+=light*directC*(.17*pow(glint,47.)+1.92*pow(glint,1240.))*(1.-mist);
  float foam=smoothstep(.39,.95,foamNoise+.31*swell+.19*shore)*shore*(1.-smoothstep(120.,710.,d));
- color=mix(color,vec3(.87,.925,.92)*(.7+.28*light),min(1.,foam*(.31+surf*.71)+agitation*.24));
+ color=mix(color,skyTint*vec3(.87,.925,.92)*(.7+.28*light),min(1.,foam*(.31+surf*.71)+agitation*.24));
  gl_FragColor=vec4(air(color,pos),1.);
 }`;

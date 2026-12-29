@@ -1,6 +1,8 @@
 import { Vector3 as V } from "three";
 import { Flight, dt, rad } from "./physics.js";
 import { contact } from "./contact.js";
+import { requestFault } from "./damage.js";
+import { scenario } from "./director.js";
 export const channels = {
   tracking: ["Setpoint / gyro", "°/s", ["target", "gyro"]],
   motion: ["Body angular rate", "°/s", ["trueRate"]],
@@ -18,7 +20,21 @@ export const channels = {
     ["flow1", "flow2", "flow3", "flow4"],
   ],
   torque: ["Motor torque", "mN·m", ["q1", "q2", "q3", "q4"]],
-  damage: ["Blade damage", "%", ["damage"]],
+  damage: ["Worst blade loss", "%", ["damage"]],
+  props: ["Prop loss · FL FR RR RL", "%", ["prop1", "prop2", "prop3", "prop4"]],
+  drives: [
+    "Motor wear · FL FR RR RL",
+    "%",
+    ["wear1", "wear2", "wear3", "wear4"],
+  ],
+  rotorLift: [
+    "Rotor thrust · FL FR RR RL",
+    "N",
+    ["lift1", "lift2", "lift3", "lift4"],
+  ],
+  structure: ["Frame / worst guard damage", "%", ["frameLoss", "guardLoss"]],
+  weather: ["Rain / mist / humidity", "%", ["rain", "mist", "humidity"]],
+  ambient: ["Air temperature", "°C", ["ambient"]],
   cg: ["Thrust center X / Z", "mm", ["centerX", "centerZ"]],
   pressure: ["Air pressure", "hPa", ["pressure"]],
   density: ["Air density", "kg/m³", ["density"]],
@@ -48,6 +64,9 @@ export const scenarios = [
   "Near wall",
   "Near ceiling",
   "Ground cushion",
+  "Bent prop · B at 0.6 s",
+  "Motor failure · B at 0.6 s",
+  "Passing rain · B only",
 ];
 export function sample(s, axis = 2) {
   const target = -s.setpoint[axis] / rad,
@@ -90,6 +109,12 @@ export function sample(s, axis = 2) {
     wash: 100 * (s.fx?.wash || 0),
     clipped: s.clipped || b.limited ? 1 : 0,
     damage: Math.max(...s.damage) * 100,
+    rain: 100 * (s.director?.rain ?? 0),
+    mist: 100 * (s.director?.mist ?? 0),
+    humidity: Math.max(s.o.humidity, s.director?.humidity ?? 0),
+    ambient: s.airState.T - 273.15,
+    frameLoss: s.frameDamage * 100,
+    guardLoss: Math.max(...s.guardDamage) * 100,
     pressure: s.airState.p / 100,
     density: s.rho,
     centerX: s.centerThrust.x * 1000,
@@ -99,6 +124,9 @@ export function sample(s, axis = 2) {
     thermalLimit: b.limited,
   };
   for (let i = 0; i < 4; i++) {
+    data["prop" + (i + 1)] = 100 * s.damage[i];
+    data["wear" + (i + 1)] = 100 * s.motorDamage[i];
+    data["lift" + (i + 1)] = s.thrust[i];
     data["q" + (i + 1)] = 1000 * b.torque[i];
     data["flow" + (i + 1)] = s.wake.externalFlow[i];
     data["m" + (i + 1)] = s.outputs[i] * 100;
@@ -106,13 +134,13 @@ export function sample(s, axis = 2) {
   }
   return data;
 }
-export function record(options, id) {
+export function record(options, id, experiment = true) {
   const indoor = id === 8;
   const height = { 8: 3, 11: 1.8, 13: 4.84, 14: 0.12 }[id] ?? 25;
   const weather = {
     alt: 100,
     indoor,
-    speed: id === 7 ? 5 : id === 9 ? 3 : 0,
+    speed: id === 7 ? 5 : id === 9 || id === 17 ? 3 : 0,
     az: 0,
   };
   const s = new Flight(
@@ -120,11 +148,20 @@ export function record(options, id) {
     new V(0, height, 0),
     weather,
   );
+  if (id === 17 && experiment)
+    s.director = scenario(
+      { mode: "fixed", start: "shower", seed: 357, hour: 15, scale: 0 },
+      3,
+      false,
+    );
   if (id === 5 || id === 6) s.v.set(id === 6 ? 8 : 0, -6, 0);
   if (id === 10) s.q.setFromAxisAngle(new V(0, 0, 1), Math.PI / 3);
   if (id === 11) s.v.y = -3;
   const out = [];
   for (let i = 0; i < Math.round(2.5 / dt); i++) {
+    // Same pilot command in A and B. Only B receives the selected fault.
+    if (experiment && i === 288 && (id === 15 || id === 16))
+      requestFault(s, id === 15 ? "bent" : "stop", 0);
     const rc = {};
     if (id < 3 && i >= 96 && i < 384) rc[["roll", "pitch", "yaw"][id]] = 0.48;
     if (id === 3 || id === 11) rc.throttle = 0;
@@ -161,6 +198,12 @@ export function summary(rows, step = false) {
     rms: rms("error"),
     vibration: rms("vibration"),
     wake: max("wash"),
+    propLoss: max("damage"),
+    motorLoss: Math.max(...[1, 2, 3, 4].map((i) => max("wear" + i))),
+    maxWind: Math.max(
+      ...rows.map((r) => Math.hypot(r.windX, r.windY, r.windZ)),
+    ),
+    rain: max("rain"),
     clip: (100 * rows.filter((r) => r.clipped).length) / rows.length,
     overshoot: response.length
       ? Math.max(0, 100 * (Math.max(...response.map((r) => r.gyro)) / peak - 1))

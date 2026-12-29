@@ -1,3 +1,10 @@
+import { directorOptions, fronts, clock, Director } from "./director.js";
+import {
+  weatherEditor,
+  damageEditor,
+  healthReport,
+  overview,
+} from "./scenario-panel.js";
 import { curves, layouts, layoutDescription } from "./sticks.js";
 import { areas, lighting } from "./survey.js";
 import { openings } from "./routes.js";
@@ -72,6 +79,52 @@ const put = (k, v) => {
     localStorage.setItem(k, JSON.stringify(v));
   } catch {}
 };
+let conditions = directorOptions(read("apex.weather", {}));
+function weatherButton(source) {
+  return btn(
+    icon(Wind) +
+      "Weather director" +
+      (conditions.mode !== "off" ? " · " + fronts[conditions.start][0] : ""),
+    "weather:" + source,
+  );
+}
+function editWeather(source) {
+  const sim = game?.info().sim;
+  weatherEditor({
+    panel,
+    close,
+    back: sim ? () => openPause(game.info()) : source === 1 ? hangar : trip,
+    config: conditions,
+    sim,
+    options: o,
+    base: sim?.weather ?? worlds[id],
+    save(n, time) {
+      game?.changeWeather(n, time);
+      conditions = n;
+      put("apex.weather", conditions);
+      render();
+    },
+  });
+}
+function editDamage() {
+  const sim = game.info().sim;
+  damageEditor({
+    panel,
+    sim,
+    drills: mode === 0,
+    back: () => openPause(game.info()),
+    change(...args) {
+      game.practiceFault(...args);
+      editDamage();
+    },
+    setImpacts(value) {
+      game.configure({ damageOn: value });
+      o.damageOn = value;
+      put("apex.build", o);
+      editDamage();
+    },
+  });
+}
 let mix = mixSettings(read("apex.mix", {}));
 let id = read("apex.world", 0),
   mode = read("apex.mode", 0),
@@ -133,8 +186,16 @@ function trip() {
       '"><span>' +
       (real ? areas[id].credit : "Fictional flight park") +
       "</span></div>" +
+      weatherButton(0) +
+      (conditions.mode !== "off"
+        ? "<p>Choosing a static sky below turns off the director.</p>"
+        : "") +
       '<h4>Light & visibility</h4><div class="travelGrid">' +
-      lighting.map((l, i) => label(l, "sky:" + i, light === i)).join("") +
+      lighting
+        .map((l, i) =>
+          label(l, "sky:" + i, light === i && conditions.mode === "off"),
+        )
+        .join("") +
       "</div>" +
       (mode === 0
         ? '<h4>Free Flight start</h4><div class="travelGrid">' +
@@ -225,6 +286,7 @@ function render() {
   $("credit").textContent = real ? areas[id].credit : "";
   $("sound").innerHTML = icon(o.sound ? Volume2 : VolumeX, 22);
   $("cover").className = ["alpine", "canyon", "coast"][id];
+  const front = conditions.mode !== "off" ? new Director(conditions, id) : null;
   $("place").innerHTML =
     '<div class="location">' +
     icon(MapPin, 18) +
@@ -232,12 +294,15 @@ function render() {
     "</div><h1>" +
     w.name.replace(" ", "<br><span>") +
     "</span>" +
-    '</h1><button class="conditions" data-act="trip" aria-label="Light and launch point"><span>' +
+    '</h1><button class="conditions" data-act="trip" aria-label="Weather, light and launch point"><span>' +
     icon([Sunrise, Sunset, Sun, Wind][light]) +
-    lighting[light] +
+    (front ? clock(front.hour) + " " + fronts[front.key][0] : lighting[light]) +
     "</span><em></em><span>" +
     icon(Wind) +
-    (o.windOn ? (worlds[id].speed * o.wind) / 100 : 0).toFixed(1) +
+    (o.windOn
+      ? (worlds[id].speed * o.wind * (front?.speed ?? 1)) / 100
+      : 0
+    ).toFixed(1) +
     " m/s</span>" +
     icon(ChevronDown, 16) +
     '</button><button class="quad" data-act="nav:1">' +
@@ -618,6 +683,7 @@ function hangar() {
       btn("Quick comparison", "bench") +
       "</div>" +
       tuningLinks() +
+      weatherButton(1) +
       '<h4>Practice spaces</h4><div class="choices">' +
       btn("Indoor gym", "practice:1") +
       btn("Open field", "practice:2") +
@@ -1020,6 +1086,13 @@ function openPause(s, retry = false, disconnected = false) {
       ? "<p role=alert>Controller disconnected. Reconnect and center both sticks, or resume with touch.</p>"
       : "") +
       summary(s) +
+      overview(f) +
+      '<div class="choices">' +
+      (f.weather.indoor
+        ? ""
+        : btn(icon(Wind) + "Weather director", "weather:2")) +
+      btn("Damage & repairs", "damage") +
+      "</div>" +
       tuningLinks() +
       "<p>" +
       objective() +
@@ -1075,6 +1148,12 @@ function finish(message, won, s) {
   panel(
     message,
     summary(s) +
+      overview(s.sim) +
+      (s.sim.incidents.length || s.sim.damage.some(Boolean)
+        ? "<details open><summary>Damage report</summary>" +
+          healthReport(s.sim) +
+          "</details>"
+        : "") +
       "<p>" +
       (won ? "Activity completed. Your progress is saved." : objective()) +
       "</p>" +
@@ -1132,6 +1211,7 @@ async function launch() {
       venue,
       real,
       light,
+      conditions,
       launchIndex,
       finish,
       save,
@@ -1216,7 +1296,15 @@ document.addEventListener("click", async (e) => {
     case "trip":
       trip();
       break;
+    case "weather":
+      editWeather(n);
+      break;
+    case "damage":
+      editDamage();
+      break;
     case "sky":
+      conditions = directorOptions({ ...conditions, mode: "off" });
+      put("apex.weather", conditions);
       light = n;
       trip();
       break;

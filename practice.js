@@ -1,3 +1,4 @@
+import { skyLighting } from "./weather-view.js";
 import * as T from "three";
 export function practice(scene, room) {
   const { Vector3: V } = T;
@@ -7,10 +8,15 @@ export function practice(scene, room) {
   const land = { ground };
   scene.background = new T.Color(room ? 0x202833 : 0x9accfa);
   scene.fog = new T.Fog(scene.background, 60, 230);
-  scene.add(new T.HemisphereLight(0xf9faff, 0x847862, 2.1));
+  const fill = new T.HemisphereLight(0xf9faff, 0x847862, 2.1);
+  scene.add(fill);
   const sun = new T.DirectionalLight(0xffe6c0, 1.6);
   sun.position.set(4, 8, 3);
   scene.add(sun);
+  if (!room) {
+    const illuminate = skyLighting(scene, sun, fill);
+    world.reflect = (_r, _c, _t, _active, sim) => illuminate(sim?.director);
+  }
   function box(x, y, z, w, h, d, c, solid = true) {
     let obj = new T.Mesh(
       new T.BoxGeometry(w, h, d),

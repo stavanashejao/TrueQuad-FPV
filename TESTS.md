@@ -2,7 +2,11 @@
 
 ## Current source
 
-**56 tests passed, zero failed** with `npm run check-source`. The source integration harness passed all six game modes, both practice spaces, the three mapped regions, control selection and saved preferences. No new APK was built or signed.
+**68 tests passed, zero failed** with `npm run check-source`. The source integration harness passed all six game modes, both practice spaces, the three mapped regions, control selection and saved preferences. No new APK was built or signed.
+
+Twelve weather and damage tests cover time rollover, input validation, adaptive decisions, repeatability at different display rates, atmospheric response, impact geometry, guard wear, fault scheduling and repair, rotor dynamics, all six frames under faults, weather rendering state and matched lab runs. The integration harness also checks weather selection and persistence, pause restrictions, indoor isolation, deliberate faults, repairs, all eleven quizzes and the replay plots.
+
+Touch-enabled Chromium with software WebGL tested the weather and damage panels at 390 × 844 and the flight HUD at 844 × 390. The session saved a shower, reloaded it, flew the practice field, changed to crosswind, applied a rear-right bent prop, resumed, repaired wear, canceled a scheduled fault and switched off impact damage. It then flew Oeschinen Lake in evening rain and restored map lighting. A separate Balanced-quality test rendered the Alpine Valley through morning, noon, evening, night and static lighting without WebGL errors. None of these tests establish device frame rate or physical calibration.
 
 Six tuning tests check the two firmware catalogs and control coverage, saved profile isolation, five rate curves, paused retuning, deterministic flight across six frames and bounded output at parameter extremes. The source integration test also exercises settings search after a redraw, direct PID editing, RPM filter weights, save and refresh, controller switching and preservation of the paused flight and replay.
 
@@ -35,10 +39,10 @@ APK SHA-256 `d472c00aa7d763e64ccd88e2e6f9b4a31ee19eb105dbab34e1e3921d8fd36618`
 | Hardware | Battery circuit power balance in the feasible branch, charge units, polarization recovery, motor heating, KV, lag, ESC response and voltage sag. |
 | Controller and sensors | Delay, PID and feedforward, specific force, torque exchange, directional roll/pitch/yaw, stabilization, noise, vibration and sensor filtering. |
 | Contact | Friction, angular impulse, restitution, non-increasing collision energy in a reference impact, simulated damage and opt-out. |
-| Numerical regression | All 15 scenarios sampled for finite telemetry with six profiles represented. Another sweep used 96 deterministic hardware, atmosphere and controller combinations with 600 ticks each. Identical command ticks at 30, 60 and 120 Hz presentation schedules yielded identical final samples. Fixed ticks do not synchronize arbitrary real input-device timestamps. |
+| Numerical regression | All 18 scenarios sampled for finite telemetry with six profiles represented. Another sweep used 96 deterministic hardware, atmosphere and controller combinations with 600 ticks each. Identical command ticks at 30, 60 and 120 Hz presentation schedules yielded identical final samples. Fixed ticks do not synchronize arbitrary real input-device timestamps. |
 | Lab | Physical controls exercised during a moving maneuver, effect switches, invalid values, intersecting disks, known 47 Hz spectrum tone, rolling timestamp order and exact position/quaternion correspondence. |
 | Gamepad | Mock Gamepad API and native event snapshots. Asymmetric endpoints, incomplete calibration rejection, center, deadband, inversion, axis reassignment, button conflicts, held buttons, save/restore, loss of device, reactivation at neutral. |
-| Integration | DOM interaction, all channel groups, eight quizzes, saved pairs, map and frame selection, all six flight modes, two practice venues, camera changes, throttle, a full Acro flip, live chart and controller-loss pause. Three scene graphs and 30 gate centerlines were checked with no sampled course contacts. |
+| Integration | DOM interaction, all channel groups, eleven quizzes, saved pairs, map and frame selection, all six flight modes, two practice venues, camera changes, throttle, a full Acro flip, live chart and controller-loss pause. Three scene graphs and 30 gate centerlines were checked with no sampled course contacts. |
 
 ## Landscape checks
 

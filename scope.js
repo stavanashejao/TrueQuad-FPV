@@ -129,8 +129,11 @@ export function drawPose(canvas, d, i, rows, index) {
   const origin = new V();
   for (let x of [-1, 1])
     for (let z of [-1, 1]) {
+      const number = z < 0 ? (x < 0 ? 1 : 2) : x > 0 ? 3 : 4;
+      const loss = d["prop" + number],
+        wear = d["wear" + number];
       const center = new V(x, 0, z).applyQuaternion(q);
-      line(origin, center, "#a6b5c1", 11);
+      line(origin, center, wear > 0 ? "#ff7b53" : "#a6b5c1", 11);
       let p;
       for (let a = 0; a <= 32; a++) {
         const point = new V(
@@ -138,7 +141,13 @@ export function drawPose(canvas, d, i, rows, index) {
           0,
           z + 0.68 * Math.cos((a * Math.PI) / 16),
         ).applyQuaternion(q);
-        if (p) line(p, point, z < 0 ? palette[i][0] : "#e1e7eb", 4);
+        if (p && a <= 32 * (1 - loss / 100))
+          line(
+            p,
+            point,
+            loss > 0 ? "#ff875d" : z < 0 ? palette[i][0] : "#e1e7eb",
+            4,
+          );
         p = point;
       }
     }

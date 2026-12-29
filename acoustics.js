@@ -17,6 +17,7 @@ export function flightSound(s, { active, chase, floor, id, venue }) {
     : Math.exp(-height / (id === 2 ? 48 : 17)) *
       (floor < 0 ? 1 : Math.exp(-floor / 5) * 0.55);
   return {
+    rain: venue === 1 ? 0 : (s.director?.rain ?? 0),
     blades: Math.round(s.o.blades),
     duct,
     motor,
@@ -32,7 +33,11 @@ export function flightSound(s, { active, chase, floor, id, venue }) {
                 0.3 * Math.sqrt(Math.max(0, s.thrust[i]) / (s.mass * 9.80665)),
             )
           : 0,
-        fault: s.damage[i] + (i === 0 ? s.o.bearing * 0.003 : 0),
+        intact: 1 - s.damage[i],
+        fault:
+          (s.damage[i] === 1 ? 0 : s.damage[i]) +
+          0.45 * s.motorDamage[i] +
+          (i === 0 ? s.o.bearing * 0.003 : 0),
       };
     }),
     pass: (chase ? 3000 : 4150) + 2400 * tip - 650 * Number(duct),
@@ -132,6 +137,7 @@ export class FlightVoices {
     this.space = room(c, this.dry);
     this.tone = filter(c, this.dry, "lowpass", 3400);
     this.tone.connect(this.space.send);
+    this.rain = gain(c, bus.world);
     this.wind = gain(c, bus.air);
     this.pan = pan(c, this.wind, 0);
     this.rush = filter(c, this.pan, "lowpass", 650);
@@ -139,6 +145,7 @@ export class FlightVoices {
     this.buffet = filter(c, this.body, "bandpass", 880, 0.85);
     this.rough = gain(c, this.tone);
     this.stoppable.push(
+      loop(c, noise, filter(c, this.rain, "highpass", 1750), 0.62),
       loop(c, noise, this.rush, 1.1),
       loop(c, noise, this.buffet, 0.15),
       loop(c, noise, filter(c, this.rough, "lowpass", 225), 2.2),
@@ -189,6 +196,7 @@ export class FlightVoices {
     glide(this.rough.gain, m.ground * 0.2 + m.wash * m.motor * 0.72, t);
     glide(this.flutter.frequency, 14 + 38 * m.motor, t, 0.05);
     glide(this.mod.gain, m.turbulence * (0.09 + 0.61 * m.wash), t);
+    glide(this.rain.gain, m.rain * 0.083, t, 0.1);
     glide(this.wind.gain, m.wind, t, 0.068);
     glide(this.pan.pan, m.pan, t, 0.095);
     glide(this.rush.frequency, m.rushHz, t);
@@ -197,18 +205,25 @@ export class FlightVoices {
       glide(shaft.src.frequency, p.shaft, t, 0.012);
       glide(blade.src.frequency, p.blade, t, 0.012);
       glide(shaft.amp.gain, (0.039 + 0.045 * p.fault) * p.load, t, 0.018);
-      glide(blade.amp.gain, (m.duct ? 0.049 : 0.034) * p.load, t, 0.017);
+      glide(
+        blade.amp.gain,
+        (m.duct ? 0.049 : 0.034) * p.load * p.intact,
+        t,
+        0.017,
+      );
       glide(shaft.src.detune, p.fault * 12 * Math.sin(170 * t + i), t, 0.006);
     });
   }
   stop() {
     const t = this.c.currentTime;
     glide(this.dry.gain, 0, t, 0.014);
+    glide(this.rain.gain, 0, t, 0.014);
     glide(this.wind.gain, 0, t, 0.014);
     for (const src of this.stoppable) src.stop(t + 0.1);
     // Break the reflection feedback paths once the tail is inaudible.
     this.stoppable[0].onended = () => {
       this.dry.disconnect();
+      this.rain.disconnect();
       this.wind.disconnect();
       this.tone.disconnect();
       for (const delay of this.space.taps) delay.disconnect();

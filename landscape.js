@@ -1,3 +1,4 @@
+import { skyLighting } from "./weather-view.js";
 import { terrainPatches } from "./terrain-mesh.js";
 import * as T from "three";
 import { clamp } from "./physics.js";
@@ -113,6 +114,9 @@ export async function landscape(scene, id, land, quality, course, light = id) {
     },
     mist: { value: light === 3 ? 1 : 0 },
     clock: { value: 0 },
+    rain: { value: 0 },
+    dynamicSky: { value: 0 },
+    skyTint: { value: v(1, 1, 1) },
     breeze: { value: new T.Vector2(world.speed, 0) },
     leafFloor: { value: leafFloor },
     wood: { value: wood },
@@ -217,7 +221,9 @@ export async function landscape(scene, id, land, quality, course, light = id) {
     light === 3 ? 0.57 : 2.28,
   );
   sunlight.position.copy(sun);
-  scene.add(sunlight, new T.HemisphereLight(0xe0eeff, 0x977e63, 1.63));
+  const fill = new T.HemisphereLight(0xe0eeff, 0x977e63, 1.63);
+  scene.add(sunlight, fill);
+  const illuminate = skyLighting(scene, sunlight, fill, shared);
   const forest = vegetation(
     scene,
     id,
@@ -229,12 +235,14 @@ export async function landscape(scene, id, land, quality, course, light = id) {
     shared,
   );
   outcrops(scene, forest.stones, shared);
-  // One fixed orthographic depth capture for the whole course, including
-  // cutout foliage. No full-world shadow pass per frame on a phone.
+  // Reuse one orthographic depth atlas including cutout foliage.
+  // Update only when the sun direction changes appreciably.
   let atlas;
+  const bakedSun = new T.Vector3();
   function bake(renderer) {
     const size = quality === 2 ? 3072 : 1536;
-    atlas = new T.WebGLRenderTarget(size, size, {
+    bakedSun.copy(sun);
+    atlas ??= new T.WebGLRenderTarget(size, size, {
       depthTexture: new T.DepthTexture(size, size),
     });
     atlas.depthTexture.compareFunction = T.LessEqualCompare;
@@ -249,6 +257,9 @@ export async function landscape(scene, id, land, quality, course, light = id) {
       eye.matrixWorldInverse,
     );
     dome.visible = water.visible = false;
+    // Detach the previous sampler before drawing back to the same texture.
+    shared.shadeMap.value = null;
+    shared.texel.value = 0;
     renderer.setRenderTarget(atlas);
     renderer.render(scene, eye);
     renderer.setRenderTarget(null);
@@ -278,6 +289,7 @@ export async function landscape(scene, id, land, quality, course, light = id) {
       atlas?.dispose();
     },
     reflect(renderer, cam, t, active, sim) {
+      illuminate(sim?.director);
       shared.clock.value = t;
       if (sim) {
         shared.breeze.value.set(sim.wind.x, sim.wind.z);
@@ -290,7 +302,8 @@ export async function landscape(scene, id, land, quality, course, light = id) {
         );
         speedXZ.set(sim.v.x, sim.v.z);
       }
-      if (!atlas && quality) bake(renderer);
+      // Refresh the depth atlas at intervals as the sun moves.
+      if (quality && (!atlas || bakedSun.dot(sun) < 0.995)) bake(renderer);
       forest.update(cam.position);
       if (!quality || !active) return;
       mirrorCam.copy(cam);

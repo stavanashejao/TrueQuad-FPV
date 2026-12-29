@@ -13,7 +13,10 @@ import { Flight, signal, clamp, rad, dt } from "./physics.js";
 import { landscape } from "./landscape.js";
 import { landmarks, collisionGrid } from "./landmarks.js";
 import { makeLand, course, worlds, tasks, HALF } from "./world.js";
-import { craft } from "./craft.js";
+import { craft, rotorPose } from "./craft.js";
+import { scenario, clock, fronts } from "./director.js";
+import { precipitation } from "./weather-view.js";
+import { requestFault } from "./damage.js";
 import { updateAudio, effect, audioScene } from "./sound.js";
 const $ = (id) => document.getElementById(id);
 const V = (...a) => new T.Vector3(...a);
@@ -60,6 +63,7 @@ export async function enterGame({
   real = false,
   launchIndex = 0,
   light = id,
+  conditions,
   finish,
   log,
   rendererForTest,
@@ -121,6 +125,16 @@ export async function enterGame({
   const detect = collisionGrid(stuff.boxes, world, land, pad);
   const rings = mode === 1 ? buildGates(scene, markers) : [];
   const sim = new Flight(o, start, weather);
+  const biome = venue ? 3 : id;
+  sim.director = scenario(conditions, biome, weather.indoor);
+  if (sim.director) sim.refreshAir();
+  let announced = sim.director?.history[0],
+    incident = null;
+  const rain = precipitation(
+    scene,
+    o.quality,
+    matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
   let radius = sim.arm * 1.58;
   o = sim.o;
   sim.q.setFromAxisAngle(axis, startOption?.heading || 0);
@@ -287,9 +301,7 @@ export async function enterGame({
     drone.visible = camMode === 1;
     drone.position.copy(p);
     drone.quaternion.copy(sim.q).multiply(turn);
-    drone.userData.rotors.forEach(
-      (obj, i) => (obj.rotation.y = sim.rotorPhase[[2, 1, 3, 0][i]]),
-    );
+    rotorPose(drone, sim);
     if (!camMode) {
       const delayed = history[0] || sim;
       cam.position.copy(delayed.p);
@@ -484,15 +496,8 @@ export async function enterGame({
         pointInfo.hit ? pointInfo.depth : contactRadius - height,
       );
       if (impact > 0.4) effect("impact", Math.min(1, impact / 14));
-      if (impact > 2.5)
-        credit(
-          0,
-          "Impact · " +
-            impact.toFixed(1) +
-            " m/s · Blade damage " +
-            Math.round(100 * Math.max(...sim.damage)) +
-            "%",
-        );
+      if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
+        credit(0, "Impact · " + impact.toFixed(1) + " m/s");
       if (impact > 16) return end("Severe impact");
       if (!pointInfo.hit && speed < 2.5 && sim.up.y > 0.88) {
         if (mode === 5 && pointInfo.padDist < 3)
@@ -501,6 +506,21 @@ export async function enterGame({
         if (contactTime > 0.12) return end("Soft landing");
       } else contactTime = 0;
     } else if (height > contactRadius + 0.01) contactTime = 0;
+    if (sim.director && sim.director.history[0] !== announced) {
+      announced = sim.director.history[0];
+      credit(0, "Weather · " + fronts[announced.key][0]);
+    }
+    if (sim.incidents[0] && sim.incidents[0] !== incident) {
+      incident = sim.incidents[0];
+      credit(
+        0,
+        incident.what +
+          (incident.what.includes("impact")
+            ? " · " + Math.round(100 * Math.max(...sim.damage)) + "% blade loss"
+            : ""),
+        "warning",
+      );
+    }
     if (max(abs(p.x), abs(p.z)) > HALF || p.y > 980)
       return end("Map boundary reached");
     if (sim.energy <= 0) return end("Pack depleted");
@@ -636,7 +656,21 @@ export async function enterGame({
           "%") +
       " · " +
       sim.wind.length().toFixed(1) +
-      " m/s WIND</div>";
+      " m/s WIND" +
+      (sim.director
+        ? "<br>" +
+          clock(sim.director.hour) +
+          " · " +
+          fronts[sim.director.key][0]
+        : "") +
+      (Math.max(...sim.damage, ...sim.motorDamage) > 0.001
+        ? '<br><b style="color:#ffb775">PROP ' +
+          Math.round(100 * Math.max(...sim.damage)) +
+          "% · MOTOR " +
+          Math.round(100 * Math.max(...sim.motorDamage)) +
+          "% LOSS</b>"
+        : "") +
+      "</div>";
     $("hint").hidden = active;
     if (!active)
       $("hint").textContent = matchMedia("(pointer:coarse)").matches
@@ -660,7 +694,8 @@ export async function enterGame({
     }
   }
   let batteryAlert = false;
-  let skyTime = 0,
+  let windRotation = 0,
+    skyTime = 0,
     lastIdleFrame = 0;
   const quietMenu = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function draw() {
@@ -670,15 +705,19 @@ export async function enterGame({
     stuff.blades.forEach(
       (b) =>
         (b.rotation.z =
-          (sim.t + skyTime) * (o.windOn ? weather.speed * o.wind * 0.0016 : 0)),
+          windRotation +
+          skyTime * (o.windOn ? weather.speed * o.wind * 0.0016 : 0)),
     );
     rings.forEach(({ group, ring }, i) => {
       group.visible = i >= step && i < step + 3;
       ring.material.color.setHex(i === step ? 0xff6515 : 0x495d68);
     });
     drone.visible = false;
+    // Keep the near-camera rain volume out of shadow and reflection passes.
+    rain(null, sim.wind);
     world.reflect(renderer, cam, sim.t + skyTime, true, sim);
     drone.visible = camMode === 1;
+    rain(sim.director, sim.wind);
     renderer.render(scene, cam);
   }
   function loop(now) {
@@ -716,6 +755,8 @@ export async function enterGame({
         } catch (e) {
           return end(e.message);
         }
+        if (stuff.blades.length)
+          windRotation += dt * 0.16 * Math.hypot(sim.wind.x, sim.wind.z);
         acc -= dt;
         info = detect(sim.p, radius);
         check(info, dt);
@@ -798,6 +839,32 @@ export async function enterGame({
     resume,
     dispose,
     info,
+    changeWeather(options, hour) {
+      if (running || closing) throw new Error("Pause before changing weather.");
+      sim.director = scenario(
+        options,
+        biome,
+        weather.indoor,
+        sim.t,
+        sim.director,
+      );
+      if (sim.director && Number.isFinite(hour)) {
+        sim.director.initialHour = hour;
+        sim.director.update(0);
+      }
+      sim.refreshAir();
+      announced = sim.director?.history[0];
+      windField(sim, land.ground(sim.p.x, sim.p.z), Infinity, 0, 0);
+      firstFrame = true;
+    },
+    practiceFault(key, corner, delay) {
+      if (running || closing)
+        throw new Error("Pause before changing components.");
+      if (mode !== 0)
+        throw new Error("Fault drills are available in Free Flight.");
+      requestFault(sim, key, corner, delay);
+      firstFrame = true;
+    },
     configure(options) {
       if (running || closing)
         throw new Error("Pause before changing the quad.");

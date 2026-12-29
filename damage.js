@@ -1,0 +1,110 @@
+// Virtual component wear. Rotor indices run clockwise from front left
+// when viewed from above, with -Z forward. Damage is an effectiveness
+// reduction, not a measurement of missing material or a fracture model.
+export const corners = ["Front left", "Front right", "Rear right", "Rear left"];
+export const short = ["FL", "FR", "RR", "RL"];
+export const xs = [-1, 1, 1, -1],
+  zs = [-1, -1, 1, 1];
+const clip = (x) => Math.min(1, Math.max(0, x));
+const add = (old, loss) => 1 - (1 - old) * (1 - clip(loss));
+export function initDamage(s) {
+  s.damage = [s.o.fault / 100, 0, 0, 0];
+  s.propWear = [0, 0, 0, 0];
+  s.motorDamage = [0, 0, 0, 0];
+  s.guardDamage = [0, 0, 0, 0];
+  s.frameDamage = 0;
+  s.incidents = [];
+  s.pending = null;
+}
+export function refreshProps(s) {
+  for (let i = 0; i < 4; i++)
+    s.damage[i] = add(s.propWear[i], i === 0 ? s.o.fault / 100 : 0);
+}
+function log(s, what) {
+  s.incidents.unshift({ t: s.t, what });
+  s.incidents.length = Math.min(12, s.incidents.length);
+}
+export const faults = {
+  chip: ["Chipped prop", 0.14, 0],
+  bent: ["Bent prop", 0.36, 0],
+  shed: ["Broken prop", 1, 0],
+  bearing: ["Motor wear", 0, 0.35],
+  stop: ["Motor failure", 0, 1],
+};
+export function requestFault(s, key, i, delay = 0) {
+  if (key === "repair" || key === "cancel") {
+    s.pending = null;
+    if (key === "repair") {
+      for (const a of [s.propWear, s.motorDamage, s.guardDamage]) a.fill(0);
+      s.frameDamage = 0;
+      refreshProps(s);
+      log(s, "Repaired in-flight wear");
+    } else log(s, "Canceled scheduled fault");
+    return;
+  }
+  if (
+    !Object.hasOwn(faults, key) ||
+    !Number.isInteger(i) ||
+    i < 0 ||
+    i > 3 ||
+    ![0, 3, 10, 30].includes(delay)
+  )
+    throw new RangeError("Invalid practice fault");
+  s.pending = { key, i, due: s.t + delay };
+  checkFault(s);
+}
+export function checkFault(s) {
+  if (!s.pending || s.t + 1e-8 < s.pending.due) return;
+  const { i, key } = s.pending,
+    [name, prop, motor] = faults[key];
+  s.pending = null;
+  s.propWear[i] = add(s.propWear[i], prop);
+  s.motorDamage[i] = add(s.motorDamage[i], motor);
+  refreshProps(s);
+  log(s, short[i] + " · " + name + " · practice");
+}
+// The contact plane is known, not the exact struck blade. Project the
+// hub locations onto its body-space normal, allowing tied leading edges.
+// Closing speed at each hub includes the pre-impact body rotation.
+export function impactDamage(s, n, v, w) {
+  if (!s.o.damageOn) return;
+  const guarded = s.f.duct && s.o.guardOn;
+  const side = Math.hypot(n.x, n.z);
+  const exposure = clip(side + Math.max(0, -n.y));
+  const leading = Math.abs(n.x) + Math.abs(n.z);
+  let maxSpeed = 0,
+    hit = [];
+  for (let i = 0; i < 4; i++) {
+    const gap = (leading + n.x * xs[i] + n.z * zs[i]) * s.arm;
+    const proximity = clip(1 - gap / (0.22 * s.d));
+    if (!proximity) continue;
+    const x = xs[i] * s.arm - s.o.cg * 0.001,
+      z = zs[i] * s.arm - s.cgZ;
+    const approach = -(
+      v.dot(n) +
+      w.y * z * n.x +
+      (w.z * x - w.x * z) * n.y -
+      w.y * x * n.z
+    );
+    if (approach <= 2.5) continue;
+    maxSpeed = Math.max(maxSpeed, approach);
+    // Squared closing speed is a proxy for specific impact energy.
+    const load = (proximity * (approach ** 2 - 2.5 ** 2)) / 172;
+    const protection = guarded ? 0.79 * (1 - s.guardDamage[i]) * side : 0;
+    if (guarded) s.guardDamage[i] = add(s.guardDamage[i], load * side * 0.7);
+    const spin = clip(s.rps[i] / s.maxSpin);
+    const blade =
+      load * (0.08 + 0.92 * exposure) * (0.55 + spin) * (1 - protection);
+    const bearing =
+      Math.max(0, load - 0.15) *
+      (0.13 + 0.34 * exposure) *
+      (1 - 0.5 * protection);
+    s.propWear[i] = add(s.propWear[i], blade);
+    s.motorDamage[i] = add(s.motorDamage[i], bearing);
+    hit.push(short[i]);
+  }
+  if (!hit.length) return;
+  s.frameDamage = add(s.frameDamage, Math.max(0, maxSpeed ** 2 - 25) / 450);
+  refreshProps(s);
+  log(s, hit.join(" / ") + " · impact " + maxSpeed.toFixed(1) + " m/s");
+}

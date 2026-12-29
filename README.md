@@ -10,6 +10,8 @@ Apex FPV aims to make the relationship between pilot input, airframe dynamics an
 
 - **Fly** six virtual quads in three mapped landscapes, three flight parks, an indoor gym and an open field. Explore, race, practice landings and photograph discoveries.
 - **Experiment** with mass, motor response, power, wind, air density, rotor wakes and contact physics. Compare two setups with synchronized 3D playback and synthetic traces.
+- **Set the weather** with an offline adaptive director, a repeatable sequence or a fixed front. Fly through a crosswind, fog, thermals or rain as daylight changes.
+- **Practice failures** on individual motors and props. See how wear changes the simulated flight, then check rotor speed, lift and vibration side by side.
 - **Tune** rate curves, PID, feedforward and filters. Save local profiles and inspect a short flight replay.
 - **Play your way** with touch, keyboard or a calibrated gamepad, Level or Acro controls, FPV and chase views, adaptive sound and a local music library.
 
@@ -30,7 +32,7 @@ Open the local address Vite prints, usually [http://localhost:5173](http://local
 
 ## Change settings during flight
 
-Open **Pause** with the on-screen button, **P** or the controller Menu button. The same three editors are available in **Hangar**.
+Open **Pause** with the on-screen button, **P** or the controller Menu button. The same three tuning editors are available in **Hangar**.
 
 | Editor | What to try |
 | --- | --- |
@@ -45,6 +47,14 @@ Open **Pause** with the on-screen button, **P** or the controller Menu button. T
 **Save** applies the draft locally. **Refresh** restores the saved values. Closing the editor cancels the draft. Gamepad calibration and bindings are stored separately. The simulation keeps its position, battery, score and replay when you retune. Held stick inputs clear on pause.
 
 **Search settings** or **Ctrl/Cmd + K** looks up English labels and firmware identifiers. The [coverage report](tuning/README.md) distinguishes editable approximations from read-only entries. The layout draws on Betaflight App. Hardware pages and CLI entries are references. No device operations or executable commands are available.
+
+### Weather and damage
+
+Open **Hangar → Weather director** to choose the starting weather, time of day and speed of the clock. Try **Adaptive AI** to let local rules select conditions using the environment and the quad’s workload. **Seeded sequence** lets you practice the same series of changes. Map settings remain the default.
+
+In Free Flight open **Pause → Damage & repairs** to inspect the four corners, schedule a simulated propeller or motor fault, or repair accumulated wear. For a first comparison, try **Physics Lab → Guided experiments → A bent propeller**. The two traces start together. Only B loses blade effectiveness at 0.6 seconds.
+
+[See the weather controls](docs/views/director.png) · [Read the scenario and damage guide](SCENARIOS.md) · [View a simulated evening shower](docs/views/shower.png)
 
 ### Acro controls
 
@@ -91,7 +101,7 @@ See [Landscape sources and limitations](LANDSCAPES.md) for mapping methods, vege
 
 - Open **Hangar → Physics Lab**. The paired exercises use the Apex controller. Sending B to the Hangar selects Apex and preserves the separate Betaflight slots. Start with Halo 3.5″, then choose a scenario. The orange B trace starts with altered motor lag. A is the saved baseline. Select **Adjust physics** to edit B. Run both traces, set B as A, restore A, or send B back to the virtual Hangar.
 - Beginner surfaces seven main controls. Intermediate adds hardware, gyro and power choices. Advanced exposes 64 numeric controls and 19 effect switches. Some require a suitable situation, such as a nearby surface, warm motor or descending airflow. The camera options affect the flight view only.
-- The time slider, play control and four playback speeds share one cursor across both 3D body views, movement insets and channel plots. The two aircraft share a command sequence and a seed. You can save named pairs and restore them locally. The instructor applies explicit rules to the synthetic measurements. Eight guided experiments include a prediction, an explanation and a saved mastery mark.
+- The time slider, play control and four playback speeds share one cursor across both 3D body views, movement insets and channel plots. The two aircraft share a command sequence and a seed. You can save named pairs and restore them locally. The instructor applies explicit rules to the synthetic measurements. Eleven guided experiments include a prediction, an explanation and a saved mastery mark.
 - During flight tap **Plot** to display a live channel group. Choose **Pause → Inspect flight replay** to examine up to the last four seconds. In-flight rate and PID channels show roll. The controlled pitch and yaw steps select their respective axes automatically. The spectrum uses a Hann-windowed segment. The maximum plotted frequency is 240 Hz.
 - Free Flight, Time Trial, Water Rush, Photo Run, Freestyle and Precision Landing remain available on the original three maps. Training spaces in Hangar offer an indoor gym and an open field. These use simpler geometry for repeatable practice.
 - Level mode helps brake and maintain vertical speed. Acro commands rates. Acro stick release and center power are independent preferences. FPV and chase cameras use the same simulation. Performance options are Eco, Balanced and High.
