@@ -79,6 +79,15 @@ export function brushTree(s, info, dt) {
   s.v.multiplyScalar(
     Math.exp(-dt * (0.4 + 1.65 * info.density) * Math.min(speed, 15)),
   );
+  const dx = s.p.x - tree[0],
+    dz = s.p.z - tree[2],
+    distance = Math.max(0.01, Math.hypot(dx, dz));
+  if (info.density > 0) {
+    s.treeWake = Math.min(1, info.density);
+    s.treeTime = s.t;
+    s.treeX = dx / distance;
+    s.treeZ = dz / distance;
+  }
   s.clearFoliageAt = s.t + 0.12;
   if (s.brushed || speed < 0.35 || info.density < 0.025) return null;
   s.brushed = true;
@@ -90,7 +99,12 @@ export function brushTree(s, info, dt) {
   const guard = s.f.duct && s.o.guardOn ? 1 - 0.8 * (1 - s.guardDamage[i]) : 1;
   const loss =
     s.o.damageOn && s.rps[i] > 1
-      ? Math.min(0.04, 0.004 + 0.002 * speed) * guard
+      ? Math.min(
+          0.04,
+          (0.004 + 0.002 * speed) *
+            (0.5 + info.density) *
+            (0.65 + 0.7 * clip(s.rps[i] / s.maxSpin)),
+        ) * guard
       : 0;
   if (loss) {
     s.onLoss?.("prop", i, loss);

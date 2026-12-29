@@ -1,3 +1,4 @@
+import { coach } from "./intelligence/coach.js";
 import { profile } from "./tuning/profile.js";
 import { alternate, firmware } from "./garage/firmware.js";
 import { recommended } from "./guidance.js";
@@ -142,7 +143,7 @@ export function laboratory(
     '<input type="range" id="seek" aria-label="Replay time" min="0" step="1"><output id="elapsed"></output><select aria-label="Playback speed" id="slow">' +
     options(["1×", "½×", "¼×", "⅛×"], 1) +
     "</select></div>" +
-    '<div id="metrics"></div><details open><summary>Instructor · Evidence</summary><p id="diagnosis"></p></details></div>' +
+    '<div id="metrics"></div><details open><summary>Instructor · Evidence</summary><p id="diagnosis"></p><section id="coach" aria-live="polite" hidden></section></details></div>' +
     (!archived && !compare
       ? '<details id="school"><summary>Guided experiments <span id="badges"></span></summary><select aria-label="Lesson" id="lesson"><option value="-1">Choose a lesson</option>' +
         options(
@@ -173,7 +174,10 @@ export function laboratory(
       (test.frame === 1 && !test.parts
         ? '<label><input type="checkbox" id="vxDrive" ' +
           (test.vxDrive ? "checked" : "") +
-          "> VX3.5 motor response</label><p>Optional fit to one flight log. Changes speed per volt, throttle curve and motor lag. Compare RPM with stock Halo at the same throttle.</p>"
+          "> VX3.5 motor response</label><label><input type=checkbox id=neuralLag " +
+          (test.neuralLag ? "checked " : "") +
+          (test.vxDrive ? "" : "disabled") +
+          "> Learned motor lag</label><p>VX3.5 uses a flight log fit. Learned lag adapts spool time to speed and demand. Compare RPM after a throttle change. Experimental · one craft.</p>"
         : "") +
       controls
         .map(([label, fields]) => {
@@ -228,13 +232,22 @@ export function laboratory(
         : "");
     $("model").onchange = (e) => {
       test.frame = +e.target.value;
-      test.vxDrive = false;
+      test.vxDrive = test.neuralLag = false;
       edit();
       changed();
     };
     if ($("vxDrive"))
       $("vxDrive").onchange = (e) => {
         test.vxDrive = e.target.checked;
+        $("neuralLag").disabled = !test.vxDrive;
+        if (!test.vxDrive) test.neuralLag = $("neuralLag").checked = false;
+        key = "rpm";
+        $("channel").value = Object.keys(channels).indexOf(key);
+        changed();
+      };
+    if ($("neuralLag"))
+      $("neuralLag").onchange = (e) => {
+        test.neuralLag = e.target.checked;
         key = "rpm";
         $("channel").value = Object.keys(channels).indexOf(key);
         changed();
@@ -348,6 +361,70 @@ export function laboratory(
       "</tbody></table><small>— No qualifying step, sustained settling or nonzero reference.</small>";
     $("diagnosis").textContent =
       (archived ? "Flight · " : "Run B · ") + explain(m.at(-1));
+    if (compare || archived) {
+      const box = $("coach");
+      box.hidden = false;
+      box.replaceChildren();
+      const title = document.createElement("strong");
+      title.textContent = "Tuning coach · advice only";
+      box.append(title);
+      const notes = compare
+        ? coach(
+            m[1],
+            m[0],
+            test,
+            scenario,
+            amplitude,
+            runs[1][355].target,
+            runs[0][355].target,
+            baseline,
+          )
+        : [
+            m[0].propLoss || m[0].motorLoss
+              ? "Repair worn parts first. Repeat the flight before changing gains."
+              : "This flight includes changing commands and disturbances. Run a controlled roll pulse in Response test with a firmware profile before adjusting gains.",
+          ];
+      for (const text of notes) {
+        const line = document.createElement("p");
+        line.textContent = text;
+        box.append(line);
+      }
+      if (compare) {
+        const signature = JSON.stringify([
+          test.frame,
+          test.parts,
+          test.wear,
+          test.bf?.v ?? test.altTune.family,
+          scenario,
+          amplitude,
+        ]);
+        const saved = memory("apex.coachMark");
+        const note = document.createElement("p"),
+          pin = document.createElement("button");
+        pin.className = "btn";
+        pin.textContent = "Remember B measurements";
+        if (saved?.signature === signature && Number.isFinite(saved.rms)) {
+          const delta = (x, y) =>
+            Number.isFinite(x) && Number.isFinite(y)
+              ? (x - y > 0 ? "+" : "") + (x - y).toFixed(2)
+              : "—";
+          note.textContent =
+            "Since your saved B · RMS error " +
+            delta(m[1].rms, saved.rms) +
+            " °/s · overshoot " +
+            delta(m[1].overshoot, saved.overshoot) +
+            " points · settling " +
+            delta(m[1].settling, saved.settling) +
+            " ms. Other changes may affect these numbers.";
+        }
+        pin.onclick = () => {
+          note.textContent = store("apex.coachMark", { signature, ...m[1] })
+            ? "Measurements saved. Change one setting manually in Tune, then repeat this test."
+            : "Storage unavailable. Note the readings before editing.";
+        };
+        box.append(pin, note);
+      }
+    }
     if (compare) {
       const name = test.bf
         ? "Betaflight " + test.bf.v
@@ -377,6 +454,8 @@ export function laboratory(
         ([k, label, u]) =>
           label + " " + baseline[k] + " → " + test[k] + " " + u,
       );
+    if (!!test.neuralLag !== !!baseline.neuralLag)
+      changes.push(test.neuralLag ? "Learned lag" : "Fixed lag");
     if (!!test.vxDrive !== !!baseline.vxDrive)
       changes.push(test.vxDrive ? "VX3.5 drive" : "Stock drive");
     for (const [k, title] of Object.entries(switches))

@@ -25,6 +25,8 @@ In all four logs, holding the initial speed beat both simulated configurations a
 
 ### Optional calibrated drive
 
+See the [learned lag comparison](AI.md#learned-lag-experiment) for a further optional change to the time constant.
+
 In **Physics Lab**, select the Halo 3.5″, reset Motor lag to 100% for both runs, enable **VX3.5 motor response** on B and compare RPM traces. The new option is restricted to the loaner Halo. Workshop builds retain their own specifications.
 
 | Log | Use | Stock RMSE at 39.58 ms, RPM | VX3.5 RMSE at 39.58 ms, RPM |
@@ -59,7 +61,7 @@ Run `node firmware-audit.js > docs/firmware-audit.csv`. Each pair uses 180 fixed
 | --- | --- |
 | Gravity and mass | With motors stopped and air resistance disabled, all seven frames fall 4.903325 m from rest in one second. The [flight study](VALIDATION.md) compares drag, extra mass, throttle and banked flight. The assisted hover starts at a calculated equilibrium. |
 | Wind, propwash and damage | Wind affects air-relative velocity. Wake history, guard protection, contact impulses and damaged prop response are reduced models. The [coverage matrix](COVERAGE.md) describes the approximations. Published [propeller sweeps](FLIGHT-STUDY.md) constrain isolated axial behavior. No measured ducted-wake or branch-strike validation is available. |
-| Tree contact | A tapered solid trunk uses rigid contact. A porous crown slows the quad. The first qualifying brush wears one spinning prop on the contact side. At 5 m/s an exposed fresh prop loses 1.4% of remaining effectiveness, or 0.28% behind an intact enabled guard. A pass is capped at 4% before guard protection. Overlapping crowns count as one pass until 0.12 s clear. Impact damage can be disabled. A direct, fast trunk hit can still break parts. The percentages are game choices. |
+| Tree contact | A tapered solid trunk uses rigid contact. A porous crown slows the quad. The first qualifying brush wears one spinning prop on the contact side. At 5 m/s, half crown density and half maximum rotor speed, a fresh exposed prop loses 1.4% of remaining effectiveness, or 0.28% behind an intact enabled guard. A pass is capped at 4% before guard protection. Overlapping crowns count as one pass until 0.12 s clear. Impact damage can be disabled. A direct, fast trunk hit can still break parts. The percentages are game choices. |
 | Battery, heat and video | Energy use, sag, idle heating and cooling respond to load and airflow. Above 68°C the synthetic VTX progressively limits output, down to a 42% scale. Distance, terrain obstruction and wear also affect the FPV signal. Analog interference and digital blocks illustrate degradation. No measured vendor-specific thermal limits, codec, multipath or RF testing. |
 | Frame pacing and input | Physics runs at 480 Hz. Tests compare identical ticks under different render schedules. Lower resolution and turning off reflections reduce GPU work. Blur is a screen-space filter driven by angular velocity and speed near terrain. Desktop Chromium and simulated gamepad checks leave Android frame times, Bluetooth delay and physical vibration strength unverified. |
 

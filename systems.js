@@ -1,3 +1,4 @@
+import { lagFactor } from "./intelligence/lag.js";
 import { evaluate } from "./propellers.js";
 // Lumped electrical equivalent with polarization and first-order heat exchange.
 // All R, heat capacities and losses here are synthetic comparison parameters.
@@ -88,6 +89,9 @@ export class Power {
         (o.esc ? 1 - Math.exp(-h / (o.esc * 0.001)) : 1));
     const tau =
       s.tau *
+      (s.bend && o.neuralLag
+        ? lagFactor(s.rps[i], Math.min(request, limit))
+        : 1) *
       (request < s.rps[i] ? o.brake / 100 : 1) *
       (1 + wear * 0.65) *
       (1 - 0.5 * s.damage[i]);

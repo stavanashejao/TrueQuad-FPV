@@ -615,6 +615,7 @@ export function validated(o, n) {
   if (!Number.isInteger(result.frame) || result.frame < 0 || result.frame >= n)
     result.frame = 0;
   result.vxDrive = result.frame === 1 && !result.parts && o.vxDrive === true;
+  result.neuralLag = result.vxDrive && o.neuralLag === true;
   if ("view" in result) result.view = +(result.view === 1);
   if (![0, 1, 2].includes(result.throttleCenter)) result.throttleCenter = 0;
   if (![0, 1, 2, 3].includes(result.stickMode)) result.stickMode = 0;

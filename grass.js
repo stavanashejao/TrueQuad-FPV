@@ -35,6 +35,7 @@ export function grass(group, id, ground, quality, uniforms, plantCover) {
     vertexShader: `
  uniform float clock,range;
  uniform vec2 breeze;
+uniform vec4 rotorFlow;
  varying vec3 world,albedo;
  void main(){
   vec3 root=instanceMatrix[3].xyz;
@@ -44,6 +45,10 @@ export function grass(group, id, ground, quality, uniforms, plantCover) {
   float gust=sin(dot(root.xz,vec2(.84,.35))-clock*3.71);
   vec3 lean=clamp(vec3(breeze.x,0.,breeze.y),vec3(-10.),vec3(10.))*t*t*(.038+.021*gust);
   world=root+grow*(mat3(instanceMatrix)*position+lean*instanceMatrix[1].y);
+  vec3 offset=world-rotorFlow.xyz;
+ float spread=.35+.3*max(0.,-offset.y);
+ float blast=rotorFlow.w*(1.-smoothstep(0.,3.,-offset.y))*step(offset.y,0.)*(1.-smoothstep(.1,spread,length(offset.xz)));
+ world.xz+=offset.xz*inversesqrt(.01+dot(offset.xz,offset.xz))*blast*t*t*.19;
   albedo=instanceColor*(.47+.66*t);
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
  }`,

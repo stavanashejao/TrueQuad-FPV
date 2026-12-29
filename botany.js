@@ -149,6 +149,7 @@ export function skeleton(tier) {
 export const botanicalVS = `
 attribute vec2 section;
 uniform vec2 breeze;
+uniform vec4 rotorFlow;
 uniform float clock,reach;
 varying vec3 world;
 varying vec3 tint;
@@ -231,6 +232,10 @@ void main(){
  p.xz+=(vec2(hash(key+22.),hash(key+7.))-.5)*height*height*.125;
  p.xz+=clamp(breeze,vec2(-12.),vec2(12.))*gust*height*height*(.0045+.019*bush);
  world=root+p*h;
+ vec3 offset=world-rotorFlow.xyz;
+ float spread=.35+.3*max(0.,-offset.y);
+ float blast=rotorFlow.w*(1.-smoothstep(0.,3.,-offset.y))*step(offset.y,0.)*(1.-smoothstep(.1,spread,length(offset.xz)));
+ world.xz+=offset.xz*inversesqrt(.01+dot(offset.xz,offset.xz))*blast*height*.14;
  tips=i>=0.&&j>.5?1.:0.;
  float tile=floor(hash(k+j*11.+1.)*15.999);
  leaflet=(vec2(mod(tile,4.),floor(tile*.25))+.02+.96*uv)/4.;

@@ -128,6 +128,7 @@ export async function landscape(
     rain: { value: 0 },
     dynamicSky: { value: 0 },
     skyTint: { value: v(1, 1, 1) },
+    rotorFlow: { value: new T.Vector4() },
     breeze: { value: new T.Vector2(world.speed, 0) },
     leafFloor: { value: leafFloor },
     wood: { value: wood },
@@ -323,6 +324,12 @@ export async function landscape(
       illuminate(sim?.director, sim?.o?.night);
       shared.clock.value = t;
       if (sim) {
+        shared.rotorFlow.value.set(
+          sim.p.x,
+          sim.p.y,
+          sim.p.z,
+          Math.max(0, sim.up.y) * Math.min(1, sim.motor * 2),
+        );
         shared.breeze.value.set(sim.wind.x, sim.wind.z);
         wash.set(
           sim.p.x,

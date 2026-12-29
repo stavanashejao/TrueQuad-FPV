@@ -8,13 +8,20 @@ const paths = process.argv.slice(2);
 if (paths.length !== 4)
   throw Error("Pass four decoded fixtures in the order given in RESPONSE.md");
 console.log(
-  "fixture,ticks_480Hz,windows,measured_mean_rpm,predicted_mean_rpm,hold_rmse_rpm,model_rmse_rpm,mae_rpm,kv120_mean_rpm,kv120_rmse_rpm,vx_mean_rpm,vx_rmse_rpm",
+  "fixture,ticks_480Hz,windows,measured_mean_rpm,predicted_mean_rpm,hold_rmse_rpm,model_rmse_rpm,mae_rpm,kv120_mean_rpm,kv120_rmse_rpm,vx_mean_rpm,vx_rmse_rpm,ai_mean_rpm,ai_rmse_rpm",
 );
 for (const [index, path] of paths.entries()) {
-  const [s, fast, vx] = [100, 120, 100].map(
+  const [s, fast, vx, ai] = [100, 120, 100, 100].map(
     (kv, i) =>
       new Flight(
-        { ...factory(), kv, vxDrive: i === 2, frame: 1, assist: false },
+        {
+          ...factory(),
+          kv,
+          vxDrive: i >= 2,
+          neuralLag: i === 3,
+          frame: 1,
+          assist: false,
+        },
         new Vector3(0, 120, 0),
         { alt: 0, az: 0, speed: 0 },
       ),
@@ -31,6 +38,8 @@ for (const [index, path] of paths.entries()) {
     fast: 0,
     fastErr: 0,
     vx: 0,
+    ai: 0,
+    aiErr: 0,
     vxErr: 0,
   }));
   let fields,
@@ -70,7 +79,7 @@ for (const [index, path] of paths.entries()) {
     if (row[0] - window[0][0] < 40000) continue;
     const first = window[0],
       start = first.slice(6).map((x) => (x * 100) / 7);
-    for (const sim of [s, fast, vx])
+    for (const sim of [s, fast, vx, ai])
       for (let i = 0; i < 4; i++)
         sim.rps[i] = sim.powertrain.speeds[i] = start[i] / 60;
     let cursor = 0;
@@ -80,7 +89,7 @@ for (const [index, path] of paths.entries()) {
         cursor++;
       const input = window[cursor],
         volts = input[1];
-      for (const sim of [s, fast, vx]) {
+      for (const sim of [s, fast, vx, ai]) {
         const b = sim.powertrain,
           max = (sim.maxSpin * volts) / (4.2 * sim.f.cells);
         for (let i = 0; i < 4; i++) {
@@ -105,6 +114,8 @@ for (const [index, path] of paths.entries()) {
       for (let i = 0; i < 4; i++) {
         const actual = (observed[6 + i] * 100) / 7,
           pred = s.rps[i] * 60;
+        stat.ai += ai.rps[i] * 60;
+        stat.aiErr += (actual - ai.rps[i] * 60) ** 2;
         stat.vx += vx.rps[i] * 60;
         stat.vxErr += (actual - vx.rps[i] * 60) ** 2;
         stat.fast += fast.rps[i] * 60;
@@ -136,6 +147,8 @@ for (const [index, path] of paths.entries()) {
           Math.sqrt(x.fastErr / x.n),
           x.vx / x.n,
           Math.sqrt(x.vxErr / x.n),
+          x.ai / x.n,
+          Math.sqrt(x.aiErr / x.n),
         ].map((n) => n.toFixed(2)),
       ].join(","),
     );

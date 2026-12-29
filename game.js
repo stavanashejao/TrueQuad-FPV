@@ -146,6 +146,7 @@ export async function enterGame({
   const detect = collisionGrid(stuff.boxes, world, land, pad);
   const rings = mode === 1 ? buildGates(scene, markers) : [];
   const sim = new Flight(o, start, weather);
+  if (!venue) sim.terrainHeight = (x, z) => land.ground(x, z);
   const radioRoot = $("flightRadio");
   const radio = transmitter(radioRoot, sim.hw?.p.radio.style ?? 1, true);
   radioRoot.hidden = true;

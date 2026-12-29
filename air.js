@@ -43,14 +43,33 @@ export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
   const lee = o.shelterOn
     ? Math.max(0, 1 - Math.max(0, wall) / 8) * Math.max(0, -wx * cs - wz * sn)
     : 0;
-  const flow = speed * (1 - 0.7 * lee);
-  const rough = ed + 0.15 * speed * lee;
+  // Sample terrain at 30 Hz. Air rises on the windward slope and
+  // follows descending terrain more weakly as the flow separates.
+  if (s.terrainHeight && o.shelterOn && p === s.p && s.tick % 16 === 0) {
+    const x = s.terrainHeight(p.x + 3, p.z) - s.terrainHeight(p.x - 3, p.z);
+    const z = s.terrainHeight(p.x, p.z + 3) - s.terrainHeight(p.x, p.z - 3);
+    s.gradeX = Number.isFinite(x) ? x / 6 : 0;
+    s.gradeZ = Number.isFinite(z) ? z / 6 : 0;
+  }
+  const grade = o.shelterOn ? (s.gradeX ?? 0) * cs + (s.gradeZ ?? 0) * sn : 0;
+  const ridge = grade
+    ? speed * Math.min(0.65, Math.max(-0.3, grade)) * Math.exp(-height / 24)
+    : 0;
+  const canopy =
+    o.shelterOn && s.treeWake
+      ? s.treeWake *
+        Math.max(0, 1 - (t - s.treeTime) / 0.85) *
+        Math.max(0, cs * s.treeX + sn * s.treeZ)
+      : 0;
+  const flow = speed * (1 - 0.7 * lee) * (1 - 0.3 * canopy);
+  const rough = ed + 0.15 * speed * lee + 0.17 * speed * canopy;
   return out.set(
     flow * cs +
       pulse +
       gust * (Math.sin(1.72 * u) + 0.38 * Math.sin(7 * z)) +
       rough * Math.cos(11 * z + u),
     o.draft +
+      ridge +
       (sky?.draft ?? 0) +
       lift +
       thermal +

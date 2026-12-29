@@ -19,6 +19,9 @@ This project is for virtual flight only. It cannot connect to, program, arm or c
 
 ## Current source · beyond Android 1.4
 
+- **Response test → Tuning coach** explains measured behavior and suggests a manual experiment. Remember B measurements to compare before and after. The coach never edits your tune. [Coach and learned motor lag guide](AI.md)
+- **Physics Lab** adds optional learned motor lag to the VX3.5 model. Outdoor maps now include slope-driven airflow, brief canopy disturbances and rotor-driven vegetation motion.
+
 - **Settings → Game updates** adds optional [signed downloads](ota/README.md) of changed game content on Android. Version 1.4 needs one APK upgrade to receive the updater. This is source for a future build.
 - **Physics Lab → Halo 3.5″ → VX3.5 motor response** compares an empirical drive curve against the stock model. Review [held-out flight results](REALISM.md) before interpreting the difference.
 - **Tune** now has [550 editable settings across four profiles](FIRMWARE.md). This includes receiver calibration, battery monitoring and RPM limits. See [the evidence for each setting](docs/firmware-audit.csv).

@@ -2245,3 +2245,13 @@ dialog.cameraPanel::backdrop {
   #menu nav button {font-size:clamp(10px,1.45vw,15px)}
   #menu nav button svg {display:none}
 }
+
+#coach {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-left: 3px solid #59e6b5;
+  background: rgba(89, 230, 181, 0.06);
+  overflow-wrap: anywhere;
+}
+#coach strong { color: #59e6b5; }
+#coach p { margin: 8px 0; line-height: 1.45; }
