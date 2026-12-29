@@ -180,7 +180,7 @@ function controller(o, locked) {
     '<div class="bfColumns"><div>' +
     box(
       "Flight control",
-      '<button id="mapPad">Gamepad · Calibration & button mapping</button><div class="bfNote">Gamepad mapping saves separately as you edit.</div>' +
+      '<button id="mapPad">Gamepad · Vibration, calibration & buttons</button><div class="bfNote">Gamepad settings save separately as you edit.</div>' +
         (locked
           ? "Freestyle · Acro"
           : list(

@@ -3,6 +3,11 @@ package games.apexfpv.valleys;
 import android.content.Context;
 import android.content.Intent;
 import android.hardware.input.InputManager;
+import android.os.Build;
+import android.os.CombinedVibration;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.Settings;
 import android.util.SparseArray;
 import android.view.InputDevice;
@@ -14,13 +19,18 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 // Android pairs devices. Consume only game-controller events dispatched to this
-// foreground activity. No scanning, Bluetooth permission or outbound device I/O.
+// foreground activity. Rumble uses only that InputDevice's actuators.
+// No Bluetooth scanning, direct pairing or phone vibrator fallback.
 final class PadInput implements InputManager.InputDeviceListener {
     private final WebView view;
     private final Player owner;
     private final InputManager input;
     private final SparseArray<State> states = new SparseArray<>();
-    private boolean scheduled,closed;
+    private boolean scheduled,closed,focused;
+    // The bridge thread reads this snapshot. The UI thread owns all device state.
+    private volatile int[] available = new int[0];
+    private State vibrating;
+
 
     private static final int[] buttons = {
         KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X,
@@ -30,21 +40,75 @@ final class PadInput implements InputManager.InputDeviceListener {
         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
         KeyEvent.KEYCODE_DPAD_RIGHT
     };
+    // Isolate API 31 classes for Android 8–11. Vibrator IDs have no universal
+    // low/high-frequency ordering. Use the first two exposed channels.
+    private static class Motors {
+        final Vibrator first;
+        Motors(Vibrator v){first=v;}
+        int count(){return 1;}
+        VibrationEffect pulse(Vibrator v, int amplitude, int ms){
+            if(v.hasAmplitudeControl())return VibrationEffect.createOneShot(ms,amplitude);
+            // Binary drivers can only vary duration.
+            return VibrationEffect.createOneShot(Math.max(12,ms*amplitude/255),VibrationEffect.DEFAULT_AMPLITUDE);
+        }
+        void play(int strong,int weak,int ms){
+            first.vibrate(pulse(first,Math.max(strong,weak),ms));
+        }
+        void stop(){first.cancel();}
+        @SuppressWarnings("deprecation")
+        static Motors find(InputDevice d){
+            try {
+                if(Build.VERSION.SDK_INT>=31){
+                    Motors m=Multiple.findChannels(d);
+                    if(m!=null)return m;
+                }
+                Vibrator v=d.getVibrator();
+                return v!=null&&v.hasVibrator()?new Motors(v):null;
+            } catch(RuntimeException ignored){return null;}
+        }
+    }
+    @android.annotation.TargetApi(31)
+    private static final class Multiple extends Motors {
+        final VibratorManager manager;
+        final int a,b;
+        final Vibrator second;
+        Multiple(VibratorManager m,int[] ids){
+            super(m.getVibrator(ids[0]));
+            manager=m;
+            a=ids[0]; b=ids[1];
+            second=m.getVibrator(b);
+        }
+        static Motors findChannels(InputDevice d){
+            VibratorManager m=d.getVibratorManager();
+            int[] ids=m.getVibratorIds();
+            if(ids.length>1)return new Multiple(m,ids);
+            return ids.length==1?new Motors(m.getVibrator(ids[0])):null;
+        }
+        @Override int count(){return 2;}
+        @Override void play(int strong,int weak,int ms){
+            manager.vibrate(CombinedVibration.startParallel()
+              .addVibrator(a,pulse(first,strong,ms))
+              .addVibrator(b,pulse(second,weak,ms)).combine());
+        }
+        @Override void stop(){manager.cancel();}
+    }
     private static final class State {
         final int index;
         final String name;
+        final Motors motors;
         final float[] axes = new float[4];
         final boolean[] keys = new boolean[16], motion = new boolean[16];
         State(InputDevice device) {
             index = device.getId();
             name = device.getName();
+            motors = Motors.find(device);
         }
         String snapshot(){
             JSONArray values=new JSONArray(), pressed=new JSONArray();
             for(float v:axes) values.put((Object)Float.valueOf(v));
             for(int i=0;i<keys.length;i++) pressed.put(keys[i]||motion[i]?1:0);
             return "{id:"+JSONObject.quote(name)+",index:"+index+",mapping:'standard',axes:"+values+
-                   ",buttons:"+pressed+",connected:true}";
+                   ",buttons:"+pressed+",rumbleMotors:"+(motors==null?0:motors.count())+",connected:true}";
         }
     }
     PadInput(Player activity, WebView web){
@@ -55,6 +119,30 @@ final class PadInput implements InputManager.InputDeviceListener {
         view.addJavascriptInterface(new PairMenu(), "ApexInput");
     }
     public final class PairMenu {
+        @JavascriptInterface public boolean rumble(int id,int strong,int weak,int ms){
+            if(strong<1||strong>255||weak<1||weak>255||ms<1||ms>300)return false;
+            for(int pad:available)if(pad==id){
+                owner.runOnUiThread(()->{
+                    State s=states.get(id);
+                    if(closed||!focused||s==null||s.motors==null)return;
+                    if(vibrating!=null&&vibrating!=s)stop();
+                    try {
+                        s.motors.play(strong,weak,ms);
+                        vibrating=s;
+                    } catch(RuntimeException ignored){
+                        // Disconnect or a driver that rejects the effect.
+                        stop();
+                    }
+                });
+                return true; // Queued, hardware delivery cannot be confirmed.
+            }
+            return false;
+        }
+        @JavascriptInterface public void stopRumble(int id){
+            owner.runOnUiThread(()->{
+                if(vibrating!=null&&vibrating.index==id)stop();
+            });
+        }
         @JavascriptInterface public void bluetooth(){
             owner.runOnUiThread(()->{
                 try {owner.startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));}
@@ -69,26 +157,44 @@ final class PadInput implements InputManager.InputDeviceListener {
         if(device!=null&&device.supportsSource(InputDevice.SOURCE_JOYSTICK)&&states.get(id)==null)
             states.put(id,new State(device));
     }
+    private void stop(){
+        if(vibrating==null)return;
+        try {vibrating.motors.stop();} catch(RuntimeException ignored){}
+        vibrating=null;
+    }
+    void focus(boolean value){
+        focused=value;
+        if(!value)stop();
+    }
+    private void detach(int id){
+        if(vibrating!=null&&vibrating.index==id)stop();
+        states.remove(id);
+    }
     void refresh(){
+        stop();
         states.clear();
         for(int id:InputDevice.getDeviceIds()) attach(id);
         sync();
     }
     @Override public void onInputDeviceAdded(int id){attach(id);sync();}
-    @Override public void onInputDeviceChanged(int id){states.remove(id);attach(id);sync();}
-    @Override public void onInputDeviceRemoved(int id){states.remove(id);sync();}
-    void close(){closed=true;input.unregisterInputDeviceListener(this);}
+    @Override public void onInputDeviceChanged(int id){detach(id);attach(id);sync();}
+    @Override public void onInputDeviceRemoved(int id){detach(id);sync();}
+    void close(){closed=true;focus(false);available=new int[0];input.unregisterInputDeviceListener(this);}
     private void sync(){
         if(scheduled||closed)return;
         scheduled=true;
         view.postOnAnimation(()->{
             scheduled=false;
             if(closed)return;
+            int[] ids=new int[states.size()];
+            int count=0;
             StringBuilder out=new StringBuilder("window.apexControllers={");
             for(int i=0;i<states.size();i++){
+                if(states.valueAt(i).motors!=null)ids[count++]=states.keyAt(i);
                 if(i>0)out.append(",");
                 out.append("'").append(states.keyAt(i)).append("':").append(states.valueAt(i).snapshot());
             }
+            available=java.util.Arrays.copyOf(ids,count);
             view.evaluateJavascript(out.append("};void 0").toString(),null);
         });
     }

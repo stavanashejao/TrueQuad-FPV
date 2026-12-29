@@ -74,8 +74,10 @@ svg {
   background-position: center 48%;
   background-repeat: no-repeat;
 }
-.alpine {
-  background-image: url("/art/alpine.png");
+#cover.alpine {
+  background-image: url("/art/worlds.png");
+  background-size: 100% 300%;
+  background-position: 50% 0%;
 }
 #cover.canyon,
 #cover.coast,
@@ -786,9 +788,6 @@ summary::-webkit-details-marker {
   right: 6%;
 }
 @media (min-aspect-ratio: 2/1) {
-  #cover.alpine {
-    background-position: 50% 43%;
-  }
   .locations {
     max-width: 55vw;
   }
@@ -854,9 +853,7 @@ summary::-webkit-details-marker {
   }
 }
 @media (max-aspect-ratio: 6/5) {
-  #cover.alpine {
-    background-position: 62% center;
-  }
+  #cover.alpine,
   #cover.canyon,
   #cover.coast {
     background-size: 175% 300%;
@@ -913,13 +910,7 @@ summary::-webkit-details-marker {
   .logo {
     font-size: 26px;
   }
-  #cover.alpine {
-    inset: 0 0 auto;
-    height: 60%;
-    background-size: auto 89%;
-    background-position: 74% bottom;
-    background-color: #111923;
-  }
+  #cover.alpine,
   #cover.canyon,
   #cover.coast {
     inset: 0 0 auto;
@@ -1296,9 +1287,6 @@ summary::-webkit-details-marker {
   #fly svg:last-child {
     display: none;
   }
-  .quad {
-    display: none;
-  }
 }
 @media (max-height: 735px) and (orientation: portrait) {
   #place {
@@ -1465,6 +1453,35 @@ summary::-webkit-details-marker {
 }
 #padStatus {
   color: #ffb586;
+}
+.padRumble {
+  margin: 12px 0 20px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff08;
+}
+.padRumble .range {
+  margin: 0 0 8px;
+}
+.padRumble > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 13px;
+  color: #bfceda;
+}
+.padRumble .btn {
+  margin: 0;
+  font-size: 14px;
+}
+.padRumble :disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.padRumble span {
+  flex: 1 1 150px;
 }
 .padReadings input {
   width: 21px;
@@ -1997,5 +2014,92 @@ dialog.labPanel {
   }
   .soundMix .range {
     font-size: 12px;
+  }
+}
+
+/* Isolated menu stage. The canvas covers only the space occupied by the quad. */
+#menuQuad {
+  position: absolute;
+  width: min(49vw, 86vh);
+  aspect-ratio: 1.6;
+  left: 72%;
+  top: 41%;
+  translate: -50% -50%;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 28%;
+  filter: none;
+}
+#menuQuad canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#menuQuad:active {
+  transform: none;
+  cursor: grabbing;
+}
+@media (max-width: 780px) and (orientation: portrait), (max-aspect-ratio: 3/4) {
+  #menuQuad {
+    width: min(88vw, 56vh);
+    left: 50%;
+    top: calc(25% + 40px);
+  }
+}
+@media (orientation: landscape) and (max-width: 800px) {
+  #menuQuad {
+    width: min(43vw, 80vh);
+    left: 75%;
+  }
+  #place .quad {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  #menuQuad {
+    width: min(85vw, 46vh);
+    top: calc(25% + 34px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #menu #cover {
+    animation: panorama 24s ease-in-out infinite alternate;
+  }
+  #menu.still #cover,
+  body:has(dialog[open]) #menu #cover {
+    animation-play-state: paused;
+  }
+  @keyframes panorama {
+    from {
+      transform: scale(1.01);
+    }
+    to {
+      transform: translate(-0.7%, 0.5%) scale(1.052);
+    }
+  }
+}
+
+#menuMotion:not(.still) svg:last-child,
+#menuMotion.still svg:first-child {
+  display: none;
+}
+@media (max-width: 715px) and (orientation: landscape) {
+  #menu nav {
+    gap: 2vw;
+  }
+  #menu .tools {
+    gap: 3px;
+  }
+}
+@media (max-width: 570px) and (orientation: landscape) {
+  #menu .logo {
+    font-size: 0;
+  }
+  #menu .logo svg {
+    height: 22px;
+  }
+  #menu nav {
+    left: 46%;
   }
 }

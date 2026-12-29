@@ -13,7 +13,7 @@ Apex FPV aims to make the relationship between pilot input, airframe dynamics an
 - **Set the weather** with an offline adaptive director, a repeatable sequence or a fixed front. Fly through a crosswind, fog, thermals or rain as daylight changes.
 - **Practice failures** on individual motors and props. See how wear changes the simulated flight, then check rotor speed, lift and vibration side by side.
 - **Tune** rate curves, PID, feedforward and filters. Save local profiles and inspect a short flight replay.
-- **Play your way** with touch, keyboard or a calibrated gamepad, Level or Acro controls, FPV and chase views, adaptive sound and a local music library.
+- **Play your way** with touch, keyboard or a calibrated gamepad with optional collision rumble, Level or Acro controls, FPV and chase views, adaptive sound and a local music library.
 
 This project is for virtual flight only. It cannot connect to, program, arm or command aircraft. Flight models are educational approximations. Never copy simulated values to a real quad.
 
@@ -30,13 +30,21 @@ npm run dev
 
 Open the local address Vite prints, usually [http://localhost:5173](http://localhost:5173). Start with **Hangar → Halo 3.5″ → Level**, then try **Real places → Oeschinen Lake → Start Flight**. If performance is limited, select **Eco** in Settings. Progress and settings stay on the device. To run the automated source checks, use `npm run check-source`.
 
+## Inspect the quad
+
+Choose an airframe in **Hangar** and return to **Fly**. Drag the hovering 3D quad to rotate it, or focus it and use the left and right arrow keys. Tap the quad to speed up the propellers. The pause button next to Sound freezes the menu animation and saves your preference locally. With reduced motion enabled, the preview stays still until you rotate it.
+
+The four props use the selected blade count and spin in opposing pairs at a deliberately slow display speed. The preview uses the same base geometry as the chase camera. The silhouette distinguishes open and ducted frames, with illustrative proportions. Flight uses the simulated shaft speeds. The menu stops rendering the quad during flight and while a dialog is open.
+
+[See the Halo 3.5″ menu](docs/views/menu.jpg)
+
 ## Change settings during flight
 
 Open **Pause** with the on-screen button, **P** or the controller Menu button. The same three tuning editors are available in **Hangar**.
 
 | Editor | What to try |
 | --- | --- |
-| Controller settings | Choose Acro stick release, center throttle behavior and gamepad calibration or button mapping. |
+| Controller settings | Choose Acro stick release, center throttle behavior and gamepad vibration, calibration or button mapping. |
 | Quad tuning | Change a hardware or environment variable, save and resume the current flight. |
 | PID Tuning | Choose **Betaflight 2026.12.2** or **Betaflight 4.5.5** under **Controller**. Use the profile tabs to edit PID, rate and filter settings. |
 
@@ -44,7 +52,7 @@ Open **Pause** with the on-screen button, **P** or the controller Menu button. T
 
 **Apex** is the default controller. For a first experiment, choose Acro, activate the 2026.12.2 model and open **Rate Profile Settings**. Watch the curve as you change roll expo. Save, resume and compare gentle stick movement with full deflection. Open **Plot** to compare requested and measured rates.
 
-**Save** applies the draft locally. **Refresh** restores the saved values. Closing the editor cancels the draft. Gamepad calibration and bindings are stored separately. The simulation keeps its position, battery, score and replay when you retune. Held stick inputs clear on pause.
+**Save** applies the draft locally. **Refresh** restores the saved values. Closing the editor cancels the draft. Gamepad vibration, calibration and bindings are stored separately. The simulation keeps its position, battery, score and replay when you retune. Held stick inputs clear on pause.
 
 **Search settings** or **Ctrl/Cmd + K** looks up English labels and firmware identifiers. The [coverage report](tuning/README.md) distinguishes editable approximations from read-only entries. The layout draws on Betaflight App. Hardware pages and CLI entries are references. No device operations or executable commands are available.
 
@@ -106,7 +114,7 @@ See [Landscape sources and limitations](LANDSCAPES.md) for mapping methods, vege
 - Free Flight, Time Trial, Water Rush, Photo Run, Freestyle and Precision Landing remain available on the original three maps. Training spaces in Hangar offer an indoor gym and an open field. These use simpler geometry for repeatable practice.
 - Level mode helps brake and maintain vertical speed. Acro commands rates. Acro stick release and center power are independent preferences. FPV and chase cameras use the same simulation. Performance options are Eco, Balanced and High.
 
-## Xbox-style Bluetooth controller
+## Bluetooth gamepad
 
 Pair in Android Bluetooth settings first. The Android source has a shortcut to the system settings. The browser uses the standard Gamepad API. Press A so the device becomes visible, then release the sticks. Open **Settings → Controller**, select the pad, assign the axes, and invert any reversed directions. Tap **Calibrate sticks**, leave them centered during the reading, then rotate both through their entire travel. Finish the sweep and check the four indicators. Adjust the dead zone only as needed. Select a button assignment and press the intended button. A button can own one action at a time. Profiles are stored locally per reported device type. Identical devices may share one profile.
 
@@ -124,12 +132,24 @@ Pair in Android Bluetooth settings first. The Android source has a shortcut to t
 
 If the selected controller disconnects during flight, the game pauses. A reconnected pad must return to neutral. Touch and keyboard still work. Keyboard controls are W/S pitch, A/D roll, E/Q throttle, Z/X yaw, C camera, P pause, R restart and F shutter. Touch may still be needed in settings and menus.
 
+### Collision and damage vibration
+
+Open **Settings → Controller** or **Pause → Controller settings → Gamepad**. Select your controller and tap **Test vibration**. Strength defaults to 75% and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
+
+- Light contact gives a short tap. Faster hits last longer and use more of the strong motor. Damage adds a sharper pulse to the same hit. Water contact has a separate cue.
+- A simulated propeller or motor fault gives a brief shudder when it takes effect in flight. A fault applied while paused is felt when the simulation runs again. Repairs, canceled drills and replay are silent on the pad.
+- Nearby contact samples are combined to avoid sustained buzzing. Pausing, disconnecting, leaving flight or switching controllers cancels active feedback. A final crash pulse can finish on the results screen.
+
+**Compatibility** depends on the controller, operating system, connection and browser. Xbox and PlayStation controllers can report sticks and buttons even when their rumble is inaccessible. If vibration is unavailable, check whether the controller supports another connection mode. Test sent means the request was accepted or queued. Only a physical test can confirm delivery.
+
+The Android wrapper uses the normal `VIBRATE` permission with the selected joystick's [InputDevice](https://developer.android.com/reference/android/view/InputDevice) vibrator. Android 12+ can expose two channels. Their order varies by driver. Single motors combine channels and drivers with fixed strength use pulse length. The web version uses [GamepadHapticActuator](https://developer.mozilla.org/en-US/docs/Web/API/GamepadHapticActuator) with dual rumble or a legacy pulse. There is no phone vibration fallback, direct Bluetooth access or flight hardware interface.
+
 ## Engineering
 
 - Simulation lives in `physics.js`, `dynamics.js`, `air.js`, `propellers.js`, `wake.js`, `systems.js` and `contact.js`. The clocks and state are independent of rendering.
 - `settings.js` contains units, bounds and descriptions for the teaching controls. These are virtual parameters independent of Betaflight CLI values. The optional versioned controller, profile handling, search data and editor live in [tuning/](tuning/README.md).
 - `telemetry.js` records state and computes metrics. `lab-worker.js` runs paired experiments off the main thread when available. The fallback runs locally and may pause briefly during recalculation. `lab.js`, `scope.js`, `guidance.js`, `bench.js` and `tutor.js` contain the scientific views and exercises.
-- `game.js` handles rendering and input scheduling. `practice.js`, `world.js`, `landmarks.js`, `landscape.js` and `craft.js` construct geometry. `controller.js` contains the independent gamepad adapter and calibration. Android source is in `android/`.
+- `game.js` handles rendering and input scheduling. `practice.js`, `world.js`, `landmarks.js`, `landscape.js` and `craft.js` construct geometry. `controller.js` contains the independent gamepad adapter and calibration. `rumble.js` handles actuator output and `menu-quad.js` renders the menu preview. Android source is in `android/`.
 - Source verification uses Node 24 and npm. With dependencies installed, run `npm run check-source`. This command executes tests directly against source. It neither packages an APK nor publishes anything. Run `node experiments.js` for measurements and `node benchmark.js` for local timing. The optional propeller fit script uses Python 3 and NumPy.
 - [Flight study](FLIGHT-STUDY.md) gives evidence and units. [Test report](TESTS.md) records actual checks and missing validation. [Coverage matrix](COVERAGE.md) describes assumptions and computational cost.
 

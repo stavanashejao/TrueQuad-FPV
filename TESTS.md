@@ -2,7 +2,11 @@
 
 ## Current source
 
-**68 tests passed, zero failed** with `npm run check-source`. The source integration harness passed all six game modes, both practice spaces, the three mapped regions, control selection and saved preferences. No new APK was built or signed.
+**74 tests passed, zero failed** with `npm run check-source`. The source integration harness passed all six game modes, both practice spaces, the three mapped regions, control selection and saved preferences. No new APK was built or signed.
+
+Six feedback tests cover contact speeds, component faults, both web actuator paths, rejected effects, Android bridge messages, calibration profile migration, strength zero, selection and disconnection. They also inspect the propeller meshes on all six frames with two, three and four blades, opposing rotation, and a still pose. The integration harness runs a gym flight with a simulated controller. It checks a bent propeller, repair, cancellation, a light landing with wear off, an impact with wear on, and a terminal crash with one combined pulse.
+
+A touch-enabled Chromium session with software WebGL checked the menu and controller panels at 844 × 390, 390 × 844, 1340 × 810, 667 × 375 and 360 × 640. It covered tapping, dragging, keyboard rotation, saved animation pause, reduced motion, changing from Vortex to Halo, and accessing the saved 40% test strength through the in-flight settings. An instrumented browser actuator received the expected test commands. This verifies output requests only. The Android Java sources compiled against API 36 with ECJ. Current source requests the normal Android vibration permission. Bluetooth drivers, motor ordering, actual intensity and device performance still need physical testing.
 
 Twelve weather and damage tests cover time rollover, input validation, adaptive decisions, repeatability at different display rates, atmospheric response, impact geometry, guard wear, fault scheduling and repair, rotor dynamics, all six frames under faults, weather rendering state and matched lab runs. The integration harness also checks weather selection and persistence, pause restrictions, indoor isolation, deliberate faults, repairs, all eleven quizzes and the replay plots.
 

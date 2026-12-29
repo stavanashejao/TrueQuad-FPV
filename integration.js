@@ -441,7 +441,79 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   assert.throws(() => g.changeWeather({ mode: "off" }), /Pause/);
   assert.throws(() => g.configure({ weight: 102 }), /Pause/);
   advance(3);
-  g.dispose();
+  if (venue === 1) {
+    const pulses = [];
+    let stops = 0;
+    globalThis.apexControllers = {
+      4: {
+        index: 4,
+        id: "Haptic controller",
+        mapping: "standard",
+        axes: [0, 0, 0, 0],
+        buttons: Array(16).fill(0),
+        connected: true,
+        vibrationActuator: {
+          playEffect(type, effect) {
+            pulses.push({ type, ...effect });
+            return "complete";
+          },
+          reset() {
+            stops++;
+          },
+        },
+      },
+    };
+    advance(2);
+    assert.equal(pulses.length, 0); // Previously repaired while paused.
+    g.pause();
+    g.practiceFault("bent", 1, 0);
+    assert.equal(pulses.length, 0);
+    g.resume();
+    advance(4);
+    assert.equal(pulses.length, 1);
+    assert(pulses[0].weakMagnitude > pulses[0].strongMagnitude);
+    g.pause();
+    assert.equal(stops, 1);
+    g.practiceFault("repair");
+    g.practiceFault("bearing", 2, 3);
+    g.practiceFault("cancel");
+    g.resume();
+    advance(3);
+    assert.equal(pulses.length, 1);
+    const s = g.info().sim;
+    function drop(speed) {
+      s.q.identity();
+      s.w.set(0, 0, 0);
+      s.p.set(0, 0.01 + s.d * 0.52, 7);
+      s.v.set(0, -speed, 0);
+      advance(1);
+    }
+    g.pause();
+    g.configure({ damageOn: false });
+    g.resume();
+    drop(1.8);
+    assert.equal(pulses.length, 2);
+    g.pause();
+    g.configure({ damageOn: true });
+    g.resume();
+    drop(8);
+    assert.equal(s.incidents[0].kind, "impact");
+    assert.equal(pulses.length, 3); // One combined impact and damage pulse.
+    const beforeCrash = stops;
+    drop(23);
+    assert(done);
+    assert.equal(pulses.length, 4);
+    assert.equal(pulses[3].type, "dual-rumble");
+    assert(
+      pulses[3].strongMagnitude > pulses[2].strongMagnitude &&
+        pulses[2].strongMagnitude > pulses[1].strongMagnitude,
+    );
+    assert.equal(stops, beforeCrash); // The results screen lets the crash finish.
+    g.dispose();
+    assert.equal(stops, beforeCrash + 1);
+    globalThis.apexControllers = {};
+    console.log("Haptic flight sequence passed");
+  } else g.dispose();
 }
 assert.equal(saved, 8);
 console.log(

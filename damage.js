@@ -20,8 +20,8 @@ export function refreshProps(s) {
   for (let i = 0; i < 4; i++)
     s.damage[i] = add(s.propWear[i], i === 0 ? s.o.fault / 100 : 0);
 }
-function log(s, what) {
-  s.incidents.unshift({ t: s.t, what });
+function log(s, what, event) {
+  s.incidents.unshift({ t: s.t, what, ...event });
   s.incidents.length = Math.min(12, s.incidents.length);
 }
 export const faults = {
@@ -38,8 +38,8 @@ export function requestFault(s, key, i, delay = 0) {
       for (const a of [s.propWear, s.motorDamage, s.guardDamage]) a.fill(0);
       s.frameDamage = 0;
       refreshProps(s);
-      log(s, "Repaired in-flight wear");
-    } else log(s, "Canceled scheduled fault");
+      log(s, "Repaired in-flight wear", { kind: "repair" });
+    } else log(s, "Canceled scheduled fault", { kind: "cancel" });
     return;
   }
   if (
@@ -61,7 +61,10 @@ export function checkFault(s) {
   s.propWear[i] = add(s.propWear[i], prop);
   s.motorDamage[i] = add(s.motorDamage[i], motor);
   refreshProps(s);
-  log(s, short[i] + " · " + name + " · practice");
+  log(s, short[i] + " · " + name + " · practice", {
+    kind: "fault",
+    loss: Math.max(prop, motor),
+  });
 }
 // The contact plane is known, not the exact struck blade. Project the
 // hub locations onto its body-space normal, allowing tied leading edges.
@@ -106,5 +109,8 @@ export function impactDamage(s, n, v, w) {
   if (!hit.length) return;
   s.frameDamage = add(s.frameDamage, Math.max(0, maxSpeed ** 2 - 25) / 450);
   refreshProps(s);
-  log(s, hit.join(" / ") + " · impact " + maxSpeed.toFixed(1) + " m/s");
+  log(s, hit.join(" / ") + " · impact " + maxSpeed.toFixed(1) + " m/s", {
+    kind: "impact",
+    speed: maxSpeed,
+  });
 }

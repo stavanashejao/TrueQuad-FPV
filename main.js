@@ -11,6 +11,7 @@ import { openings } from "./routes.js";
 import { laboratory } from "./lab.js";
 import { validated } from "./settings.js";
 import { controller, controllerPanel } from "./controller.js";
+import { menuQuad } from "./menu-quad.js";
 import { plot } from "./bench.js";
 import { atlas } from "./atlas.js";
 import "@fontsource/barlow-condensed/latin-800-italic.css";
@@ -262,6 +263,7 @@ $("tabs").innerHTML = nav
 
 $("fly").innerHTML = icon(Play, 23) + "Start Flight" + icon(ChevronsRight, 26);
 $("gear").innerHTML = icon(Settings, 22);
+$("menuMotion").innerHTML = icon(Pause, 20) + icon(Play, 19);
 $("pause").innerHTML = icon(Pause);
 $("cam").innerHTML = icon(Camera);
 $("restart").innerHTML = icon(RotateCcw);
@@ -1475,9 +1477,32 @@ window.addEventListener("keydown", (e) => {
   }
 });
 render();
-// In flight the fixed-step loop owns the controller. During calibration the
-// settings pane owns it. One consumer at a time preserves button edges.
-function menuPad() {
+// Also cover test pulses in settings and the last impact on the results screen.
+window.addEventListener("blur", () => controller.rumble.stop());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) controller.rumble.stop();
+});
+let preview,
+  initPreview = true;
+// One consumer at a time preserves button edges in flight and calibration.
+function menuPad(now) {
+  // The optional preview must never break menu input on limited WebViews.
+  try {
+    if (initPreview) {
+      initPreview = false;
+      preview = menuQuad($("menuQuad"));
+    }
+    preview?.(
+      now,
+      frames[o.frame],
+      o,
+      !game && !busy && !document.hidden && !dialog.open,
+    );
+  } catch (error) {
+    console.warn("Quad preview unavailable", error);
+    preview = null;
+    $("menuQuad").hidden = $("menuMotion").hidden = true;
+  }
   if (!document.hidden && !busy && !$("padConfig") && (!game || dialog.open)) {
     const { actions } = controller.poll();
     if (

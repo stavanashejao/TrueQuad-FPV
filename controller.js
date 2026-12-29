@@ -1,4 +1,5 @@
 // Gamepad API and optional Android event adapter. Never talks to a radio.
+import { Rumble, defaultStrength, testCue, rumbleType } from "./rumble.js";
 const signals = ["yaw", "lift", "roll", "pitch"];
 const actions = {
   center: "Center held axes",
@@ -50,6 +51,7 @@ export function defaults(p) {
     axes: [0, 1, 2, 3],
     inverted: [false, false, false, false],
     dead: 0.09,
+    rumble: defaultStrength,
     ranges: Array.from(p.axes, () => [-1, 0, 1]),
     buttons: map,
   };
@@ -165,6 +167,7 @@ const save = (k, v) => {
 };
 export class Controller {
   constructor() {
+    this.rumble = new Rumble();
     this.profile = null;
     this.p = null;
     this.previous = [];
@@ -172,7 +175,11 @@ export class Controller {
     this.neutral = false;
     this.which = null;
   }
+  vibrate(cue) {
+    return this.rumble.play(this.p, this.profile?.rumble, cue);
+  }
   choose(p) {
+    this.rumble.stop();
     this.which = p.index;
     this.preferred = identity(p);
     save("apex.preferredPad", this.preferred);
@@ -192,6 +199,7 @@ export class Controller {
       !p !== !old ||
       (p && old && (p.index !== old.index || identity(p) !== identity(old)));
     const lost = !!(change && old);
+    if (lost) this.rumble.stop();
     this.p = p || null;
     this.edges = [];
     if (!p) {
@@ -211,6 +219,9 @@ export class Controller {
         saved.inverted?.length === 4
           ? saved
           : fallback;
+      const strength = this.profile.rumble;
+      if (!Number.isInteger(strength) || strength < 0 || strength > 100)
+        this.profile.rumble = defaultStrength;
       if (this.profile.buttons.center === undefined)
         this.profile.buttons.center =
           p.buttons.length > 11 &&
@@ -285,6 +296,8 @@ export function controllerPanel(root, source = controller) {
           ? standardButtons[i]
           : "Button " + i;
     cfg.innerHTML =
+      '<div class="padRumble"><label class="range">Collision & damage vibration <output id="rumbleValue" for="padRumble"></output><input id="padRumble" type="range" min="0" max="100" step="5" aria-label="Vibration strength" aria-describedby="rumbleStatus"></label>' +
+      '<div><button type="button" class="btn" id="testRumble">Test vibration</button><span role="status" id="rumbleStatus"></span></div></div>' +
       '<div class="padReadings">' +
       signals
         .map(
@@ -364,6 +377,46 @@ export function controllerPanel(root, source = controller) {
         commit();
       };
     });
+    const slider = find("padRumble"),
+      test = find("testRumble"),
+      hint = find("rumbleStatus"),
+      type = rumbleType(p);
+    slider.value = profile.rumble;
+    slider.disabled = !type;
+    function showStrength() {
+      const label = !type
+        ? "Unavailable"
+        : profile.rumble
+          ? profile.rumble + "%"
+          : "Off";
+      find("rumbleValue").textContent = label;
+      slider.setAttribute("aria-valuetext", label);
+      test.disabled = !type || !profile.rumble || !!cal;
+      hint.textContent = !type
+        ? "No vibration reported on this connection."
+        : cal
+          ? "Finish calibration to test."
+          : profile.rumble
+            ? type + " · Set to 0 to turn off."
+            : "Raise strength to enable.";
+    }
+    showStrength();
+    slider.oninput = () => {
+      source.rumble.stop();
+      profile.rumble = Number(slider.value);
+      showStrength();
+      if (!source.commit()) status("Saved for this session only.");
+    };
+    test.onclick = async () => {
+      test.disabled = true;
+      hint.textContent = "Testing…";
+      const ok = await source.vibrate(testCue);
+      if (!test.isConnected || !test.disabled || cal || !profile.rumble) return;
+      test.disabled = false;
+      hint.textContent = ok
+        ? "Test sent. Check the controller."
+        : "Vibration unavailable or interrupted.";
+    };
     find("padDead").oninput = (e) => {
       profile.dead = +e.target.value / 100;
       find("deadValue").textContent = e.target.value + "%";
@@ -372,7 +425,7 @@ export function controllerPanel(root, source = controller) {
     find("resetPad").onclick = () => {
       cal = null;
       capture = null;
-      source.profile = defaults(p);
+      source.profile = { ...defaults(p), rumble: profile.rumble };
       commit();
     };
     find("calibrate").onclick = () => {
@@ -387,7 +440,9 @@ export function controllerPanel(root, source = controller) {
         }
       } else {
         capture = null;
+        source.rumble.stop();
         cal = new Calibration();
+        showStrength();
         until = performance.now() + 850;
         status("Release the sticks now. Reading centers…");
         find("calibrate").disabled = true;
@@ -438,7 +493,7 @@ export function controllerPanel(root, source = controller) {
       }
       options = names;
     }
-    const key = p ? identity(p) + p.index : "none";
+    const key = p ? identity(p) + p.index + rumbleType(p) : "none";
     if (chosen !== key) {
       chosen = key;
       capture = null;
@@ -492,6 +547,7 @@ export function controllerPanel(root, source = controller) {
   }
   tick(performance.now());
   return () => {
+    source.rumble.stop();
     source.neutral = false;
     cancelAnimationFrame(loopId);
   };

@@ -35,6 +35,7 @@ public final class Player extends Activity {
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
         if (focus) immersive();
+        if (pad!=null) pad.focus(focus);
     }
 
     private static String type(String f) {
@@ -99,10 +100,11 @@ public final class Player extends Activity {
     }
     @Override public void onBackPressed(){back();}
     @Override public void onPause() {
+        if(pad!=null)pad.focus(false);
         if(web!=null) {web.evaluateJavascript("window.dispatchEvent(new Event('blur'))",null);web.onPause();}
         super.onPause();
     }
-    @Override public void onResume(){super.onResume();if(web!=null){web.onResume();web.evaluateJavascript("window.dispatchEvent(new Event('focus'))",null);}if(pad!=null)pad.refresh();}
+    @Override public void onResume(){super.onResume();if(web!=null){web.onResume();web.evaluateJavascript("window.dispatchEvent(new Event('focus'))",null);}if(pad!=null){pad.refresh();pad.focus(hasWindowFocus());}}
     @Override public void onDestroy(){if(pad!=null)pad.close();if(web!=null)web.destroy();super.onDestroy();}
 
     final class PhotoExport {

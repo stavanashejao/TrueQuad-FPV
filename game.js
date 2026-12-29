@@ -8,6 +8,7 @@ import { practice } from "./practice.js";
 import { Recorder, channels } from "./telemetry.js";
 import { graph } from "./scope.js";
 import { controller } from "./controller.js";
+import { flightCue } from "./rumble.js";
 import * as T from "three";
 import { Flight, signal, clamp, rad, dt } from "./physics.js";
 import { landscape } from "./landscape.js";
@@ -129,7 +130,8 @@ export async function enterGame({
   sim.director = scenario(conditions, biome, weather.indoor);
   if (sim.director) sim.refreshAir();
   let announced = sim.director?.history[0],
-    incident = null;
+    incident = null,
+    touching = false;
   const rain = precipitation(
     scene,
     o.quality,
@@ -237,6 +239,7 @@ export async function enterGame({
     keys.clear();
   }
   function pause() {
+    if (!closing) controller.rumble.stop();
     running = false;
     cancelAnimationFrame(frame);
     audioScene("pause", id, mode, venue);
@@ -268,6 +271,7 @@ export async function enterGame({
   }
   function dispose() {
     pause();
+    if (closing) controller.rumble.stop();
     audioScene("menu", id, mode);
     sticks.dispose();
     commit();
@@ -487,7 +491,10 @@ export async function enterGame({
       height = p.y - max(pointInfo.floor, 0);
     maxSpeed = max(maxSpeed, speed);
     maxHeight = max(maxHeight, height);
-    if (p.y < 0.08 && pointInfo.floor < 0) return end("Water contact");
+    if (p.y < 0.08 && pointInfo.floor < 0) {
+      controller.vibrate(flightCue(speed, null, true));
+      return end("Water contact");
+    }
     const contactRadius = sim.d * 0.52;
     if (pointInfo.hit || (height < contactRadius && pointInfo.floor >= 0)) {
       const impact = contact(
@@ -495,6 +502,16 @@ export async function enterGame({
         pointInfo.hit ? pointInfo.normal : axis,
         pointInfo.hit ? pointInfo.depth : contactRadius - height,
       );
+      // Judge the contact and its damage together, before a crash can end play.
+      const event = sim.incidents[0] !== incident ? sim.incidents[0] : null;
+      if (
+        (!touching && impact > 0) ||
+        impact > 0.4 ||
+        event?.kind === "impact" ||
+        event?.kind === "fault"
+      )
+        controller.vibrate(flightCue(impact, event));
+      touching = true;
       if (impact > 0.4) effect("impact", Math.min(1, impact / 14));
       if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
         credit(0, "Impact · " + impact.toFixed(1) + " m/s");
@@ -505,17 +522,22 @@ export async function enterGame({
         contactTime += elapsed;
         if (contactTime > 0.12) return end("Soft landing");
       } else contactTime = 0;
-    } else if (height > contactRadius + 0.01) contactTime = 0;
+    } else {
+      touching = false;
+      if (height > contactRadius + 0.01) contactTime = 0;
+    }
     if (sim.director && sim.director.history[0] !== announced) {
       announced = sim.director.history[0];
       credit(0, "Weather · " + fronts[announced.key][0]);
     }
     if (sim.incidents[0] && sim.incidents[0] !== incident) {
       incident = sim.incidents[0];
+      if (!touching && incident.kind === "fault")
+        controller.vibrate(flightCue(0, incident));
       credit(
         0,
         incident.what +
-          (incident.what.includes("impact")
+          (incident.kind === "impact"
             ? " · " + Math.round(100 * Math.max(...sim.damage)) + "% blade loss"
             : ""),
         "warning",

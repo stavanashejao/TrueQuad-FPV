@@ -30,10 +30,14 @@
         </div>
         <nav id="tabs"></nav>
         <div class="tools">
+          <button id="menuMotion" hidden aria-label="Pause menu animation"></button>
           <button aria-label="Sound" id="sound"></button
           ><button id="gear" aria-label="Settings"></button>
         </div>
       </header>
+      <button id="menuQuad" hidden aria-label="Quad preview" title="Drag to rotate · Tap to spin up">
+        <canvas aria-hidden="true"></canvas>
+      </button>
       <div id="place"></div>
       <small id="credit"></small>
       <section id="launch">
