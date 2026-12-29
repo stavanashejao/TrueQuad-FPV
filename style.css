@@ -160,7 +160,7 @@ nav {
   left: 50%;
   transform: translateX(-50%);
   height: 100%;
-  gap: clamp(24px, 3.5vw, 67px);
+  gap: clamp(14px, 2.15vw, 44px);
 }
 nav button {
   height: 100%;
@@ -2229,4 +2229,19 @@ dialog.cameraPanel::backdrop {
 }
 .heatTools select {
   width: 100%;
+}
+#interference.digital {
+  background-image:
+    repeating-conic-gradient(from 90deg,#18314c88 0 25%,transparent 0 75%,#a6beba44 0),
+    repeating-conic-gradient(from 180deg,#28364999 0 25%,transparent 0 75%,#bdced766 0);
+  background-size: 51px 31px,83px 46px;
+}
+@media (orientation:portrait) and (max-width:540px){
+  #menu nav button {font-size:clamp(10px, 2.9vw, 13px);padding:0 2px}
+  #menu nav button svg {display:none}
+}
+@media (orientation:landscape) and (max-width:1180px){
+  #menu nav {gap:1.45vw}
+  #menu nav button {font-size:clamp(10px,1.45vw,15px)}
+  #menu nav button svg {display:none}
 }

@@ -1,5 +1,11 @@
 # Verification and validation status
 
+## Source changes after Android 1.4
+
+**111 automated tests passed, zero failed or skipped** on Node 24.22.3. The web integration run also exercised an FPV video signal with a hot virtual VTX and after cooling, and a live brush through an Alpine Valley pine. The unit tests cover overlapping foliage, a second pass after leaving the canopy, guard protection, the damage switch, trunk deflection, shop wear persistence and repair, four LED modes and virtual crash disarm.
+
+Chromium at 393 × 852, 844 × 390, 667 × 375 and 1280 × 720 was used to check the main navigation. The phone-sized workflow included equipping a Halo, selecting Sequence lighting, saving Betaflight BEEP from Tune and adjusting resolution, reflections and blur during pause. Physical Android hardware and frame pacing still require device tests. The web build reports a large main bundle. See the [realism audit](REALISM.md) for the 394 setting probes and 10,838 real-log windows. These source changes have no Android release yet.
+
 ## Source changes after Android 1.3
 
 **108 automated tests passed, zero failed or skipped.** Ran `npm run check-source` on Node 24.22.3. Integration checks passed for the shop and controller flow, six game modes, pause, resume, settings, haptic requests, lab recordings, quizzes, mapped areas and survey saves. These are source tests. The integration renderer is a spy.

@@ -179,6 +179,19 @@ for v in ("2026.12.2", "4.5.5"):
         ("yaw_spin_threshold", 1950, 500, 1950),
     ]:
         reg[key] = [default, lo, hi, next(row[4] for row in entries if row[0] == key), "Global"]
+    # Crash detector thresholds from pid.c, bounds and option order from cli/settings.c.
+    for key, default in dict(crash_dthreshold=50, crash_gthreshold=400,
+        crash_setpoint_threshold=350, crash_time=500, crash_delay=0,
+        crash_recovery_angle=10, crash_recovery_rate=100, crash_limit_yaw=200,
+        crash_recovery="OFF", level_race_mode="OFF").items():
+        entry = next(row for row in entries if row[0] == key)
+        if key == "crash_recovery":
+            lo, hi = ["OFF", "ON", "BEEP", "DISARM"], None
+        elif key == "level_race_mode":
+            lo, hi = ["OFF", "ON"], None
+        else:
+            lo, hi = map(int, entry[2].split(" – "))
+        reg[key] = [default, lo, hi, entry[4], "PID"]
     weights = re.search(r'\.rpm_filter_weights\s*=\s*\{([^}]+)',read("pg/rpm_filter.c"))[1]
     reg["rpm_filter_weights"] = [[int(x) for x in weights.split(",")],0,100,next(row[4] for row in entries if row[0]=="rpm_filter_weights"),"Global"]
     json.dump(reg, open(v + ".json", "w"), indent=1)

@@ -152,6 +152,9 @@ export const factory = () => ({
   assist: true,
 
   quality: 1,
+  resolution: 0,
+  reflections: 1,
+  ledMode: 0,
   radioHud: 1,
   refresh: 0,
   night: 1,
@@ -204,6 +207,7 @@ export class Flight {
     this.terms = Array.from({ length: 4 }, () => [0, 0, 0]);
     this.setpoint = [0, 0, 0];
     this.heldCommand = [0, 0, 0];
+    this.delayedCommand = [0, 0, 0];
     this.ffSpeed = [0, 0, 0];
     this.targetHistory = [0, 0, 0];
     this.centerThrust = new V();
@@ -531,7 +535,9 @@ export class Flight {
         this.alt ? bank : bound,
       );
       target = [
-        clamp((-a - e.x) * strength, -5, 5),
+        bf?.level_race_mode === "ON"
+          ? target[0]
+          : clamp((-a - e.x) * strength, -5, 5),
         tune || this.alt ? target[1] : -yaw * 2.7,
         clamp((-b - e.z) * (this.alt?.axes[2].level ?? strength), -5, 5),
       ];
@@ -619,9 +625,9 @@ export class Flight {
     }
     const latest = commands[(this.tick + 2) % commands.length],
       earlier = commands[(this.tick + 1) % commands.length];
-    const cmd = latest.map(
-      (x, a) => x + this.commandFraction * (earlier[a] - x),
-    );
+    const cmd = this.delayedCommand;
+    for (let a = 0; a < 3; a++)
+      cmd[a] = latest[a] + this.commandFraction * (earlier[a] - latest[a]);
     this.tick++;
     const lever = (this.d * this.cp) / (2 * Math.PI * this.ct),
       maxRps = this.powered

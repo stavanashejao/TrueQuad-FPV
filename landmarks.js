@@ -409,9 +409,11 @@ export function collisionGrid(boxes, landscape, land, pad) {
       }
   }
   boxes.forEach(put);
-  landscape.items.forEach(([x, y, z, h]) =>
-    put([x, y + 0.44 * h, z, 0.036 * h, 0.44 * h, 0.036 * h]),
-  );
+  landscape.items.forEach((tree) => {
+    const [x, y, z, h] = tree;
+    const spread = (tree.width ?? 0.2) * h;
+    put([x, y + h / 2, z, spread, h / 2, spread, tree]);
+  });
   landscape.stones.forEach(([x, y, z, r]) =>
     put([x, y, z, r * 0.78, r * 0.52, r * 0.78]),
   );
@@ -425,16 +427,51 @@ export function collisionGrid(boxes, landscape, land, pad) {
       hit = false,
       normal,
       depth = 0;
+    let foliage,
+      density = 0,
+      trunk = false;
     let padDist = Math.hypot(pad.x - x, pad.z - z);
     if (padDist < 5) floor = pad.y;
-    for (let [bx, by, bz, w, h, d] of grid.get(
+    for (const [bx, by, bz, w, h, d, tree] of grid.get(
       key(Math.floor(x / size), Math.floor(z / size)),
     ) || []) {
+      if (tree) {
+        const dy = y - by;
+        if (
+          Math.abs(dy) > h + r ||
+          Math.abs(x - bx) > w + r ||
+          Math.abs(z - bz) > w + r
+        )
+          continue;
+        const level = Math.max(0, Math.min(1, (dy + h) / (2 * h)));
+        const distance = Math.hypot(x - bx, z - bz);
+        const core = (0.032 - 0.028 * level) * h;
+        const overlap = r + core - distance;
+        if (overlap > depth && level < 0.96) {
+          depth = overlap;
+          hit = trunk = true;
+          normal = distance
+            ? new T.Vector3((x - bx) / distance, 0, (z - bz) / distance)
+            : new T.Vector3(1, 0, 0);
+        }
+        // Porous boughs resist movement. Only solid wood blocks the airframe.
+        if (level > 0.095 && level < 1) {
+          const extent =
+            w * Math.pow(1 - level, 0.66) * Math.min(1, (level - 0.095) * 16);
+          const inside = (extent + r - distance) / Math.max(extent, r, 0.001);
+          if (inside > density) {
+            density = Math.min(1, inside);
+            foliage = tree;
+          }
+        }
+        continue;
+      }
       let a = Math.abs(bx - x) - w,
         b = Math.abs(by - y) - h,
         c = Math.abs(bz - z) - d;
       const edge = Math.max(a, b, c);
       if (r - edge > depth) {
+        trunk = false;
         hit = true;
         depth = r - edge;
         normal =
@@ -454,6 +491,19 @@ export function collisionGrid(boxes, landscape, land, pad) {
         wz = c >= a ? Math.sign(bz - z) : 0;
       }
     }
-    return { floor, ceiling, wall, wx, wz, hit, normal, depth, padDist };
+    return {
+      floor,
+      ceiling,
+      wall,
+      wx,
+      wz,
+      hit,
+      normal,
+      depth,
+      padDist,
+      foliage,
+      density,
+      trunk,
+    };
   };
 }

@@ -425,7 +425,7 @@ export function pid(c, expert, showAll = false) {
       "Angle",
       rows(
         c,
-        "angle_p_gain angle_limit angle_feedforward angle_feedforward_smoothing_ms angle_earth_ref",
+        "level_race_mode angle_p_gain angle_limit angle_feedforward angle_feedforward_smoothing_ms angle_earth_ref",
       ) + '<div class="bfNote">Level mode only</div>',
     ) +
     box(
@@ -442,6 +442,14 @@ export function pid(c, expert, showAll = false) {
         c,
         "acro_trainer_angle_limit acro_trainer_lookahead_ms acro_trainer_gain",
       ),
+    ) +
+    box(
+      "Crash recovery",
+      rows(
+        c,
+        "crash_recovery crash_dthreshold crash_gthreshold crash_setpoint_threshold crash_delay crash_time crash_recovery_angle crash_recovery_rate crash_limit_yaw",
+      ) +
+        '<div class="bfNote">Virtual recovery needs a saturated mixer and a sudden rate error. DISARM stops the virtual motors for this run.</div>',
     ) +
     box(
       "EZ Landing",

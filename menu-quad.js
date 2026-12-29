@@ -262,6 +262,7 @@ export function menuQuad(button) {
     }
     orbit += (target - orbit) * (motion ? 1 - Math.exp(-dt * 18) : 1);
     displayPose(quad, time, orbit, spin, motion, boost);
+    quad.userData.lights?.(motion ? o.ledMode : 0, time);
     quad.rotation.x += tilt;
     renderer.render(scene, camera);
   };

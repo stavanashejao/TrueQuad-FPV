@@ -1,5 +1,9 @@
 {
   "inav": [
+    "3d_deadband_high",
+    "3d_deadband_low",
+    "3d_deadband_throttle",
+    "3d_neutral",
     "acc_event_threshold_high",
     "acc_event_threshold_low",
     "acc_event_threshold_neg_x",

@@ -41,6 +41,7 @@ import {
 import {
   createElement,
   ShoppingBag,
+  SlidersHorizontal,
   Compass,
   Timer,
   Waves,
@@ -174,6 +175,7 @@ const dialog = $("popup"),
     ["Challenges", Trophy],
     ["Pilot Log", ChartNoAxesCombined],
     ["Shop", ShoppingBag],
+    ["Tune", SlidersHorizontal],
   ];
 let user = account(read("apex.garage", null));
 let first =
@@ -238,6 +240,10 @@ function parkedBuild() {
       bf,
       altTune,
       aid: parked.aid,
+      ledMode: parked.ledMode,
+      resolution: o.resolution,
+      reflections: o.reflections,
+      blur: o.blur,
       quality,
       refresh,
       night,
@@ -260,7 +266,6 @@ function shop(repair = false) {
     first,
     panel,
     repair,
-    gamepad: gamepadSettings,
     save(next, config, stay = false) {
       const options = validated(config, frames.length);
       // Write both records before dismissing onboarding. A failed local save
@@ -774,8 +779,8 @@ function stickOptions(inSettings = false) {
     help
   );
 }
-function tuneEditor(start) {
-  const back = () => (game ? openPause(game.info()) : hangar());
+function tuneEditor(start, returnTo) {
+  const back = () => (game ? openPause(game.info()) : (returnTo || hangar)());
   if (o.altTune && start === "pid") {
     tuneAlternate({
       config: o,
@@ -829,7 +834,7 @@ function tuningLinks() {
     '<div class="choices tuneActions">' +
     (game ? btn("Camera & view", "flightLens") : "") +
     btn("Controller settings", "flightPad") +
-    btn("Quad tuning", "quadTune") +
+    btn("Quad & physics", "quadTune") +
     btn(
       o.altTune
         ? o.altTune.family === "ap"
@@ -890,7 +895,7 @@ function hangar() {
       btn("Physics Lab", "lab", "primary") +
       btn("Quick comparison", "bench") +
       "</div>" +
-      tuningLinks() +
+      (o.bf || o.altTune ? btn("Response test", "response") : "") +
       btn("Thermal test", "heatLab") +
       weatherButton(1) +
       '<h4>Practice spaces</h4><div class="choices">' +
@@ -1104,6 +1109,21 @@ function displayChoices() {
       ["Auto", "Up to 120"],
       ["60 Hz", "Battery saver"],
       ["120 Hz", "High refresh"],
+    ]) +
+    choices("Render resolution", "resolution", [
+      ["Adaptive"],
+      ["80%"],
+      ["65%"],
+    ]) +
+    choices("Water reflections", "reflections", [["Off"], ["Auto"]]) +
+    "<h4>FPV picture</h4>" +
+    slider([
+      "blur",
+      "Motion blur",
+      "%",
+      0,
+      100,
+      "Blur increases with rotation and low-altitude speed.",
     ]) +
     choices("Night visibility", "night", [["Dim"], ["Moonlight"], ["Bright"]]) +
     choices("Color grade", "color", [["Natural"], ["Vivid"], ["Punch"]]) +
@@ -1544,6 +1564,7 @@ document.addEventListener("input", (e) => {
   const k = e.target.dataset.key;
   if (!k) return;
   o[k] = +e.target.value;
+  if (game && k === "blur") game.setDisplay({ blur: o.blur });
   let out = e.target.previousElementSibling;
   out.textContent = out.textContent.replace(/-?\d+/, o[k]);
   if (k === "weight")
@@ -1562,7 +1583,19 @@ document.addEventListener("click", async (e) => {
       shop(!!n);
       break;
     case "nav":
-      [() => {}, hangar, () => selectMode(true), pilot, shop][n]();
+      [
+        () => {},
+        hangar,
+        () => selectMode(true),
+        pilot,
+        shop,
+        () =>
+          tuneEditor("pid", () => {
+            onClose = () => {};
+            close();
+            render();
+          }),
+      ][n]();
       break;
     case "trip":
       trip();
@@ -1774,6 +1807,8 @@ document.addEventListener("click", async (e) => {
       dialog.scrollTop = oldScroll;
       render();
       break;
+    case "resolution":
+    case "reflections":
     case "night":
     case "radioHud":
     case "refresh":

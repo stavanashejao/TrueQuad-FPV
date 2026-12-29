@@ -17,10 +17,10 @@ import { Flight, signal, clamp, rad, dt } from "./physics.js";
 import { landscape } from "./landscape.js";
 import { landmarks, collisionGrid } from "./landmarks.js";
 import { makeLand, course, worlds, tasks, HALF } from "./world.js";
+import { brushTree, requestFault } from "./damage.js";
 import { craft, rotorPose } from "./craft.js";
 import { scenario, clock, fronts } from "./director.js";
 import { precipitation } from "./weather-view.js";
-import { requestFault } from "./damage.js";
 import { updateAudio, effect, audioScene } from "./sound.js";
 const $ = (id) => document.getElementById(id);
 const V = (...a) => new T.Vector3(...a);
@@ -122,7 +122,7 @@ export async function enterGame({
   let oldBlur = -1,
     oldCamera = -1;
   function color(blur = 0) {
-    const b = Math.round(blur * 8) / 8;
+    const b = Math.round(blur * 4) / 4;
     const blurOn = o.blur && !camMode;
     if (oldBlur === (blurOn ? b : -1) && oldCamera === camMode) return;
     oldCamera = camMode;
@@ -208,11 +208,13 @@ export async function enterGame({
   function resize() {
     let x = innerWidth,
       y = innerHeight;
-    const dpr = min(
-      window.devicePixelRatio || 1,
-      [0.8, 1.25, 1.8][o.quality],
-      sqrt([540000, 1200000, 2100000][o.quality] / (x * y)),
-    );
+    const dpr =
+      [1, 0.8, 0.65][o.resolution ?? 0] *
+      min(
+        window.devicePixelRatio || 1,
+        [0.8, 1.25, 1.8][o.quality],
+        sqrt([540000, 1200000, 2100000][o.quality] / (x * y)),
+      );
     // Set dimensions and DPR in one operation to avoid allocating two framebuffers.
     if (renderer.setDrawingBufferSize)
       renderer.setDrawingBufferSize(x, y, dpr * pace.scale);
@@ -348,6 +350,7 @@ export async function enterGame({
       drone.position.copy(p);
       drone.quaternion.copy(q).multiply(turn);
       rotorPose(drone, sim);
+      drone.userData.lights?.(o.ledMode, sim.t + skyTime);
     }
     if (!camMode) {
       cam.position.copy(p);
@@ -373,7 +376,17 @@ export async function enterGame({
         history.vibration *
           (o.cameraVib * 0.01 + (sim.ledger?.camera[0] ?? 0) * 0.08),
       );
-      color(o.blur ? Math.min(3, o.blur * 0.0025 * sim.w.length()) : 0);
+      color(
+        o.blur
+          ? Math.min(
+              3,
+              o.blur *
+                (0.0025 * sim.w.length() +
+                  (0.00075 * sim.v.length()) /
+                    Math.max(1, sim.p.y - land.ground(sim.p.x, sim.p.z))),
+            )
+          : 0,
+      );
     } else {
       color();
       dir.set(0, 0, -1).applyAxisAngle(axis, history.heading);
@@ -550,6 +563,11 @@ export async function enterGame({
       controller.vibrate(flightCue(speed, null, true));
       return end("Water contact");
     }
+    const brush = brushTree(sim, pointInfo, elapsed);
+    if (brush !== null) {
+      controller.vibrate(flightCue(Math.min(4, brush), null));
+      effect("impact", Math.min(0.24, brush / 35));
+    }
     const contactRadius = sim.d * 0.52;
     if (pointInfo.hit || (height < contactRadius && pointInfo.floor >= 0)) {
       const impact = contact(
@@ -598,7 +616,7 @@ export async function enterGame({
         0,
         incident.what +
           (incident.kind === "impact"
-            ? " · " + Math.round(100 * Math.max(...sim.damage)) + "% blade loss"
+            ? " · " + (100 * Math.max(...sim.damage)).toFixed(1) + "% prop wear"
             : ""),
         "warning",
       );
@@ -720,13 +738,35 @@ export async function enterGame({
           ? " · " + Math.round(Math.hypot(sim.v.x, sim.v.z)) + " m/s"
           : "")
       : "";
-    $("link").textContent = "VTX " + signalPct + "%" + gps;
+    const heatLoss = 1 - sim.powertrain.videoScale;
+    $("link").textContent =
+      "VTX " +
+      signalPct +
+      "%" +
+      (heatLoss > 0 ? " · " + Math.round(sim.powertrain.vtx) + "°C" : "") +
+      gps;
     $("bat").textContent =
       sim.volts.toFixed(1) + "V  " + Math.round(sim.energy * 100) + "%";
-    $("interference").style.opacity =
-      video && video.vtx.type !== "Analog"
-        ? Math.max(0, 70 - signalPct) * 0.009
-        : (100 - signalPct) * 0.0045;
+    const interference = $("interference");
+    const digital = video && video.vtx.type !== "Analog";
+    interference.classList.toggle("digital", !!digital);
+    // Receiver breakup is a video effect only. Never skip physics or HUD updates.
+    const severity = digital
+      ? Math.max(0, 70 - signalPct) * 0.009
+      : (100 - signalPct) * 0.0045;
+    const opacity = Math.min(
+      0.85,
+      severity + heatLoss * (digital ? 0.6 : 0.32),
+    );
+    interference.style.opacity = camMode ? 0 : opacity;
+    if (opacity > 0 && !camMode)
+      interference.style.backgroundPosition =
+        (Math.floor((t + sim.powertrain.idleTime) * 89) % 47) +
+        "px " +
+        (Math.floor((t + sim.powertrain.idleTime) * 113) % 31) +
+        "px";
+    if (sim.crashStopped) $("bat").textContent += " · MOTORS STOPPED";
+    else if (sim.tune?.leveling) $("bat").textContent += " · RECOVERY";
     if (sim.powertrain.thermalLimit) {
       const b = sim.powertrain;
       const hot = [];
@@ -895,6 +935,10 @@ export async function enterGame({
           windRotation += dt * 0.16 * Math.hypot(sim.wind.x, sim.wind.z);
         acc -= dt;
         info = detect(sim.p, radius);
+        if (sim.recoveryBeep) {
+          effect("warning");
+          sim.recoveryBeep = false;
+        }
         check(info, dt);
         recorder.push(sim);
         history.push(sim);
@@ -1013,9 +1057,14 @@ export async function enterGame({
     setDisplay(changes) {
       if (running || closing)
         throw new Error("Pause before changing graphics.");
-      const previous = o.quality;
+      const previous = o.quality,
+        priorResolution = o.resolution;
+      if (Number.isFinite(changes.blur))
+        o.blur = Math.max(0, Math.min(100, changes.blur));
       for (const key of [
         "quality",
+        "resolution",
+        "reflections",
         "refresh",
         "night",
         "color",
@@ -1026,15 +1075,24 @@ export async function enterGame({
         if (
           Number.isInteger(value) &&
           value >= 0 &&
-          value <= (key === "meter" || key === "radioHud" ? 1 : 2)
+          value <=
+            (key === "meter" || key === "radioHud" || key === "reflections"
+              ? 1
+              : 2)
         )
           o[key] = value;
       }
+      Object.assign(sim.o, {
+        resolution: o.resolution,
+        reflections: o.reflections,
+        blur: o.blur,
+        night: o.night,
+      });
       if (pace.mode !== o.refresh) {
         pace.mode = o.refresh;
         requestRate(o.refresh);
       }
-      if (previous !== o.quality) {
+      if (previous !== o.quality || o.resolution !== priorResolution) {
         pace.scale = lastScale = 1;
         resize();
       }

@@ -136,6 +136,8 @@ export class Tune {
           ? c.yaw_spin_threshold
           : clamp(maxYaw + Math.max(200, maxYaw / 4), 500, 1950);
     this.recovering = false;
+    this.crashSince = null;
+    this.leveling = false;
     this.until = 0;
     this.h = h;
     this.filters = names.map((_, i) => axisFilters(c, h, i, sensor[i]));
@@ -200,6 +202,63 @@ export class Tune {
             (this.c.thr_hover == null ? 1 - x : 1 + e * (1 - 2 * x))),
     );
   }
+  // Uses the last completed gyro and mixer sample for all three axes.
+  crashCheck(s, target) {
+    const c = this.c;
+    if (
+      !s.powered ||
+      c.crash_recovery === "OFF" ||
+      ((s.o.assist || s.o.aid === 1) && s.t < 1)
+    )
+      return;
+    if (this.crashSince === null) {
+      if (s.mixRange < 1 || !s.mixRange) return;
+      for (let axis = 0; axis < 3; axis++) {
+        if (
+          Math.abs(s.der[axis]) <= c.crash_dthreshold * 1000 * rad ||
+          Math.abs(target[axis] - s.sensor[axis]) <= c.crash_gthreshold * rad ||
+          Math.abs(target[axis]) >= c.crash_setpoint_threshold * rad
+        )
+          continue;
+        if (c.crash_recovery === "DISARM") {
+          s.powered = false;
+          s.crashStopped = true;
+          return;
+        }
+        this.crashSince = s.t;
+        this.crashAxis = axis;
+        break;
+      }
+      if (this.crashSince === null) return;
+    }
+    const elapsed = (s.t - this.crashSince) * 1000;
+    const i = this.crashAxis;
+    if (elapsed < c.crash_delay) {
+      if (
+        Math.abs(target[i] - s.sensor[i]) < c.crash_gthreshold * rad ||
+        Math.abs(target[i]) > c.crash_setpoint_threshold * rad
+      )
+        this.crashSince = null;
+      return;
+    }
+    const e = s.heading;
+    const settled =
+      s.mixRange < 1 &&
+      s.sensor.every((x) => Math.abs(x) < c.crash_recovery_rate * rad);
+    if (
+      (settled || elapsed > c.crash_time) &&
+      Math.max(Math.abs(e.x), Math.abs(e.z)) < c.crash_recovery_angle * rad
+    ) {
+      this.crashSince = null;
+      this.leveling = false;
+      return;
+    }
+    if (!this.leveling && c.crash_recovery === "BEEP") s.recoveryBeep = true;
+    this.leveling = true;
+    target[0] = -e.x * c.angle_p_gain * 0.1;
+    target[2] = -e.z * c.angle_p_gain * 0.1;
+    s.ffSpeed.fill(0);
+  }
   prepare(s, target, rps, sticks) {
     const { c, h } = this,
       p = s.throttle;
@@ -259,10 +318,14 @@ export class Tune {
       const d = (i === 1 ? c.acc_limit_yaw : c.acc_limit) * 100 * rad * h,
         prev = s.targetHistory[i];
       const ff = this.feedforward(filter, i, target[i] / rad, sticks[i]);
-      s.ffSpeed[i] = s.o.assist && i !== 1 ? 0 : ff;
+      s.ffSpeed[i] =
+        s.o.assist && i !== 1 && !(i === 0 && c.level_race_mode === "ON")
+          ? 0
+          : ff;
       const goal = filter.rc(target[i]);
       target[i] = d ? clamp(goal, prev - d, prev + d) : goal;
     }
+    this.crashCheck(s, target);
   }
   // Sample the unsmoothed command. The history advances once per controller
   // update, even when the PID loop is decimated relative to the simulation.
@@ -346,7 +409,10 @@ export class Tune {
     const goal = s.setpoint[i] / rad,
       p = s.throttle;
     y = s.sensor[i] = filter.gyro(y, p);
-    const err = goal - y / rad,
+    const err =
+        this.leveling && isYaw
+          ? clamp(goal - y / rad, -c.crash_limit_yaw, c.crash_limit_yaw)
+          : goal - y / rad,
       dGyro = filter.d(y, p);
     s.der[i] = (dGyro - filter.lastD) / h;
     filter.lastD = dGyro;
@@ -403,6 +469,7 @@ export class Tune {
         (c.tpa_mode === "PD" ? tpa : 1) *
         pBoost) /
       1000;
+    if (this.leveling) s.I[i] = 0;
     terms[1][i] = s.I[i] / 1000;
     terms[2][i] = (-0.000529 * d * der * tpa) / 1000;
     terms[3][i] = (0.013754 * 0.01 * c["f_" + axis] * s.ffSpeed[i]) / 1000;

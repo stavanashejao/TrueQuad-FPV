@@ -11,6 +11,8 @@ These 1,260 trials use the game’s simulation code. They test physical limits, 
 
 The flight series uses Apex, two Betaflight versions, INAV and the Copter game preset. The step series swaps Apex for the Copter reference. The [flight study](FLIGHT-STUDY.md) covers units and aerodynamic assumptions. [Tests and device limits](TESTS.md) are separate from these parameter sweeps.
 
+See the [additional realism audit](REALISM.md) for real-log motor errors, controller coverage and tree contacts.
+
 ## Flight, wind and failures
 
 Free-flight tests start at 120 m with the floor moved out of reach. The solver advances at 480 Hz. The strike test applies a single 9 m/s normal impact with 1 m/s tangential velocity, then integrates the response in free space. This isolates the contact impulse from subsequent bounces. Fault cases introduce a single fault at 0.2 s. Hover and fault cases have level assistance. The other trials use rate control.

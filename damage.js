@@ -66,6 +66,40 @@ export function checkFault(s) {
     loss: Math.max(prop, motor),
   });
 }
+// A brush with flexible foliage removes some translational energy. Register
+// wear once per pass. The separate rigid contact handles trunk strikes.
+export function brushTree(s, info, dt) {
+  const tree = info.foliage;
+  if (info.trunk) return null;
+  if (!tree) {
+    if (s.t >= (s.clearFoliageAt ?? 0)) s.brushed = false;
+    return null;
+  }
+  const speed = s.v.length();
+  s.v.multiplyScalar(
+    Math.exp(-dt * (0.4 + 1.65 * info.density) * Math.min(speed, 15)),
+  );
+  s.clearFoliageAt = s.t + 0.12;
+  if (s.brushed || speed < 0.35 || info.density < 0.025) return null;
+  s.brushed = true;
+  const toward = s.p
+    .clone()
+    .set(tree[0] - s.p.x, 0, tree[2] - s.p.z)
+    .applyQuaternion(s.q.clone().conjugate());
+  const i = toward.z < 0 ? (toward.x < 0 ? 0 : 1) : toward.x < 0 ? 3 : 2;
+  const guard = s.f.duct && s.o.guardOn ? 1 - 0.8 * (1 - s.guardDamage[i]) : 1;
+  const loss =
+    s.o.damageOn && s.rps[i] > 1
+      ? Math.min(0.04, 0.004 + 0.002 * speed) * guard
+      : 0;
+  if (loss) {
+    s.onLoss?.("prop", i, loss);
+    s.propWear[i] = add(s.propWear[i], loss);
+    refreshProps(s);
+    log(s, short[i] + " · branch contact", { kind: "impact", speed, loss });
+  }
+  return speed;
+}
 // The contact plane is known, not the exact struck blade. Project the
 // hub locations onto its body-space normal, allowing tied leading edges.
 // Closing speed at each hub includes the pre-impact body rotation.

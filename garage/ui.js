@@ -17,7 +17,7 @@ import {
 import { firmware, alternate, specs, starter } from "./firmware.js";
 import { frames } from "../physics.js";
 import { turntable } from "./preview.js";
-import { editor } from "../tuning/editor.js";
+
 import { profile, current } from "../tuning/profile.js";
 import names from "./names.json" with { type: "json" };
 
@@ -61,22 +61,20 @@ const notes = {
     "Wear follows each owned part, even in storage. A replacement restores the selected set.",
 };
 const families = Object.keys(firmware);
-export function garage({
-  user,
-  config,
-  first,
-  panel,
-  save,
-  gamepad,
-  repair = false,
-}) {
-  let preview;
+export function garage({ user, config, first, panel, save, repair = false }) {
+  let preview,
+    ledMode = config.ledMode ?? 0;
   function dispose() {
     preview?.dispose();
     preview = undefined;
   }
   function buy() {
-    const { next, equipped } = purchase(user, config, parts, repairs);
+    const { next, equipped } = purchase(
+      user,
+      { ...config, ledMode },
+      parts,
+      repairs,
+    );
     // Persist both records before showing the firmware chooser. An
     // interrupted first setup resumes at that chooser on the next launch.
     save(next, equipped, true);
@@ -97,52 +95,13 @@ export function garage({
     flashed = false;
     assist = config.assist;
   }
-  function openEditor() {
+  function finishSetup() {
     const altTune = alternate(family, tune);
-    const draft = {
-      ...config,
-      assist,
-      altTune,
-      bf: altTune ? null : profile(tune),
-    };
-    const complete = (next) => {
-      save({ ...user, pending: false }, next);
-      dispose();
-    };
-    const back = () => draw();
+    save(
+      { ...user, pending: false },
+      { ...config, assist, altTune, bf: altTune ? null : profile(tune) },
+    );
     dispose();
-    if (altTune) {
-      tuneAlternate({
-        config: draft,
-        panel,
-        back,
-        save: complete,
-        onboarding: true,
-      });
-    } else {
-      editor({
-        config: draft,
-        start: "pid",
-        locked: false,
-        gamepad,
-        cancel: back,
-        save: complete,
-        onboarding: true,
-        show(cancel) {
-          panel(
-            "04  /  Tune & equip · Betaflight",
-            '<section id="tuneEditor"></section>',
-            cancel,
-            true,
-          );
-          document
-            .getElementById("tuneEditor")
-            .closest("dialog")
-            .classList.add("tunePanel");
-          return document.getElementById("tuneEditor");
-        },
-      });
-    }
   }
   let group = repair ? "Repairs" : "Airframe",
     category = repair ? "repair" : "frame",
@@ -236,7 +195,11 @@ export function garage({
           })
           .join("");
       }
-      stage = `<div class="shopTabs">${tabs}</div><div class="shopSub">${sub}</div><p>${notes[group]}</p><div class="skuGrid">${cards}</div>`;
+      const effects =
+        category === "led" && p.led.color
+          ? `<h3>Light pattern</h3><div class="shopSub">${["Static", "Flash", "Sequence", "Rainbow"].map((name, i) => button("pattern-" + i, name, ledMode === i)).join("")}</div>`
+          : "";
+      stage = `<div class="shopTabs">${tabs}</div><div class="shopSub">${sub}</div>${effects}<p>${notes[group]}</p><div class="skuGrid">${cards}</div>`;
       next = quickRepair
         ? unlimited
           ? "Repair now"
@@ -255,7 +218,7 @@ export function garage({
         .join("")}</div>`;
       if (damage.length)
         stage += button("group-Repairs", "Review repairs · " + damage.length);
-      stage += `<p>${pending ? "Next up · Set up your new flight controller." : "Your firmware and tune stay with the fitted controller. Further tuning is optional."}</p>`;
+      stage += `<p>${pending ? "Next up · Set up your new flight controller." : "Your current controller settings will be preserved."}</p>`;
       next = cart.length || repairs.length ? "Buy & equip" : "Equip";
       back = "Edit parts";
     } else if (phase === 2) {
@@ -264,10 +227,10 @@ export function garage({
       if (family === "ap")
         stage +=
           "<p>New Copter builds use a game preset for compact frames. Response test compares it with stock gains.</p>";
-      next = flashed ? "Tune quad →" : "Flash virtually";
+      next = flashed ? "Equip & finish" : "Flash virtually";
       back = first ? "" : "Cancel";
     } else if (phase === 3) {
-      stage = `<h3>Parts equipped</h3><p>${p.fc.name} · ${config.altTune || config.bf ? label(family) : "Apex"}</p><p>Your controller settings are saved. Fly now or tune whenever you like from Pause or Hangar.</p><div class="shopSub">${config.bf || config.altTune ? button("tune", "Tune quad") : ""}${button("switch", "Change firmware")}</div>`;
+      stage = `<h3>Parts equipped</h3><p>${p.fc.name} · ${config.altTune || config.bf ? label(family) : "Apex"}</p><p>Ready to fly. Your controller settings are saved.</p><div class="shopSub">${button("switch", "Change firmware")}</div>`;
       next = "Done";
     }
     const title = [
@@ -296,7 +259,7 @@ export function garage({
           wear[k] = [0, 0, 0, 0];
           if (k === "frame") wear.guards = [0, 0, 0, 0];
         }
-      preview?.mount(root.querySelector(".previewRig"), hw, wear);
+      preview?.mount(root.querySelector(".previewRig"), hw, wear, ledMode);
     } catch (err) {
       console.warn("3D shop preview unavailable", err);
       dispose();
@@ -334,6 +297,7 @@ export function garage({
           message = "Matched " + also.map((k) => sections[k]).join(", ");
         if (before.fc !== parts.fc) flashed = false;
       }
+      if (act === "pattern") ledMode = Number(key);
       if (act === "stack") {
         parts = fit({
           ...parts,
@@ -357,11 +321,6 @@ export function garage({
         resetFirmware();
         phase = 2;
       }
-      if (act === "tune") {
-        resetFirmware();
-        openEditor();
-        return;
-      }
       if (act === "back") {
         if (phase === 2) {
           resetFirmware();
@@ -380,7 +339,7 @@ export function garage({
             flashed = true;
             message = "✓ Virtual flash complete · " + label(family);
           } else {
-            openEditor();
+            finishSetup();
             return;
           }
         } catch (err) {

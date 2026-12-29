@@ -200,7 +200,9 @@ export function vegetation(
     list.forEach(([x, y, z, h], i) => {
       const small = h < 3.5;
       const width = small ? 0.47 + random() * 0.52 : 0.165 + random() * 0.123;
-      m.makeScale(1 + random() * 235, h, width);
+      const seed = 1 + random() * 235;
+      m.makeScale(seed, h, width);
+      list[i].width = width;
       m.setPosition(x, y, z);
       mesh.setMatrixAt(i, m);
       const lum = 0.49 + random() * 0.38;

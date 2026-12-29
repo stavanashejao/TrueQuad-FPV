@@ -336,7 +336,9 @@ export async function landscape(
       // Refresh the depth atlas at intervals as the sun moves.
       if (quality && (!atlas || bakedSun.dot(sun) < 0.995)) bake(renderer);
       forest.update(cam);
-      if (!quality || !active) return;
+      const reflections = quality > 0 && sim?.o?.reflections !== 0;
+      water.material.uniforms.reflecting.value = reflections ? 1 : 0;
+      if (!reflections || !active) return;
       // The mirrored layer is a cache, including its own view/projection.
       // Avoid the pass when the entire viewing cone is above the water.
       const diagonal = Math.atan(

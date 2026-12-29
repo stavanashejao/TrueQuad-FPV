@@ -48,6 +48,7 @@ export class AttitudeAid {
       ref = c.angle_earth_ref / 100,
       limit = c.angle_limit * rad;
     for (const i of [0, 2]) {
+      if (i === 0 && c.level_race_mode === "ON") continue;
       const goal = -limit * (i === 0 ? pitch : roll);
       this.slope[i] +=
         (1 - Math.exp((-1000 * dt) / c.angle_feedforward_smoothing_ms)) *

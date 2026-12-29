@@ -17,6 +17,13 @@ Apex FPV aims to make the relationship between pilot input, airframe dynamics an
 
 This project is for virtual flight only. It cannot connect to, program, arm or command aircraft. Flight models are educational approximations. Never copy simulated values to a real quad.
 
+## Current source · beyond Android 1.4
+
+- **Brush a tree** in a mapped landscape. Branches slow the quad and can nick a spinning prop. Guards reduce the wear. A solid trunk can still cause a crash.
+- **Tune** sits next to **Shop**. Finish the build first, then open the installed virtual controller from the main menu or pause screen. Betaflight gains Level Race Mode and crash recovery settings.
+- **Airframe → LEDs** offers Static, Flash, Sequence and Rainbow after you fit a light. Monitor VTX temperature as the transmitter heats up. Watch for analog interference or digital breakup in FPV.
+- **Pause → Graphics & FPS** adds resolution, water reflections and motion blur. See the [realism audit](REALISM.md) for motor prediction errors, firmware coverage and test conditions.
+
 ## New in Android 1.4
 
 - **Pause → Graphics & FPS → Night visibility** offers Dim, Moonlight and Bright. Moonlight lifts dark terrain and preserves a cool night sky. Compare [before](docs/views/night-before.png), [Moonlight](docs/views/night.png) and [Bright](docs/views/night-bright.png) from the same midnight position.
@@ -58,7 +65,7 @@ npm ci
 npm run dev
 ```
 
-Open the local address Vite prints, usually [http://localhost:5173](http://localhost:5173). On first launch choose **Halo 3.5″** in the workshop. Tap **Review build → Buy & equip**. Select **Betaflight → Flash virtually**, choose **Level**, then open **Tune quad** and save. Then try **Real places → Oeschinen Lake → Start Flight**. If performance is limited, select **Eco** in Settings. Progress and settings stay on the device. To run the automated source checks, use `npm run check-source`.
+Open the local address Vite prints, usually [http://localhost:5173](http://localhost:5173). On first launch choose **Halo 3.5″** in the workshop. Tap **Review build → Buy & equip**. Select **Betaflight → Flash virtually**, choose **Level**, then tap **Equip & finish**. Use **Tune** next to **Shop** when you want to adjust the controller. Then try **Real places → Oeschinen Lake → Start Flight**. If performance is limited, select **Eco** in Settings. Progress and settings stay on the device. To run the automated source checks, use `npm run check-source`.
 
 ## Inspect the quad
 

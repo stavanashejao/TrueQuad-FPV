@@ -1,6 +1,43 @@
 export function explain(k) {
   const rules = [
     [
+      /^level_race_mode$/,
+      "Self-level roll while keeping pitch under direct rate control.",
+    ],
+    [
+      /^crash_recovery$/,
+      "Try to level after a detected crash. BEEP also sounds a warning. DISARM stops simulated propulsion.",
+    ],
+    [
+      /^crash_dthreshold/,
+      "Minimum measured rate change for crash detection. A lower threshold can react to vibration.",
+    ],
+    [
+      /^crash_gthreshold/,
+      "Minimum rate error for detection. Excessively high thresholds can miss an impact.",
+    ],
+    [
+      /^crash_setpoint_threshold/,
+      "Ignore rapid commanded turns above this rate.",
+    ],
+    [
+      /^crash_delay/,
+      "Wait before intervening. A disappearing error can cancel a pending recovery.",
+    ],
+    [
+      /^crash_time/,
+      "Once level, allow recovery to end after this time even if rates remain high.",
+    ],
+    [/^crash_recovery_angle/, "Maximum roll and pitch tilt to exit recovery."],
+    [
+      /^crash_recovery_rate/,
+      "All axes must slow below this rate to exit early with mixer headroom.",
+    ],
+    [
+      /^crash_limit_yaw/,
+      "Clamp yaw error during leveling to conserve motor authority.",
+    ],
+    [
       /^mixer_type/,
       "Legacy shifts collective at the limits. Linear and Dynamic reshape motor corrections with throttle. EZLANDING reduces authority near idle. Compare motor traces.",
     ],
@@ -201,6 +238,18 @@ export function metadata(k) {
         : "Level or Horizon";
   if (k.startsWith("ez_landing"))
     depends = "EZLANDING mixer. Speed requires a virtual GPS";
+  if (k.startsWith("crash_")) {
+    depends =
+      k === "crash_recovery" ? "Virtual Betaflight" : "Enable crash recovery";
+    unit =
+      k === "crash_dthreshold"
+        ? "1,000 °/s²"
+        : k === "crash_recovery_angle"
+          ? "°"
+          : /time|delay/.test(k)
+            ? "ms"
+            : "°/s";
+  }
   if (k === "yaw_spin_threshold") {
     unit = "°/s";
     depends = "yaw_spin_recovery ON";

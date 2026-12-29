@@ -1,8 +1,14 @@
+import { collisionGrid } from "./landmarks.js";
+import { brushTree } from "./damage.js";
+import { contact } from "./contact.js";
+import { craft } from "./craft.js";
+import { profile, current } from "./tuning/profile.js";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
 import { Flight, factory, frames, dt, g } from "./physics.js";
-import { account, checkout, equip } from "./garage/store.js";
+import { account, checkout, equip, settle, quote } from "./garage/store.js";
 import { temperature } from "./systems.js";
 import { heatTrial } from "./heat-lab.js";
 import { AirFeedback, flightCue, handset } from "./rumble.js";
@@ -211,4 +217,103 @@ test("A small collision immediately interrupts a propwash pulse", async () => {
 test("Rate tests keep even inverted racing cases clear of the ground", () => {
   for (const axis of [0, 1])
     assert(record(build(5), axis, true, 0.75).every((r) => r.height > 1));
+});
+
+test("Branch drag and wear occur on a pass, not on every physics tick or overlapping crown", () => {
+  const tree = [0, 0, 0, 10];
+  const detect = collisionGrid(
+    [],
+    { items: [tree], stones: [] },
+    { ground: () => 0 },
+    new Vector3(100, 0, 100),
+  );
+  function fly(guardOn, damageOn = true, speed = 5) {
+    const s = model({ ...build(), guardOn, damageOn });
+    s.p.set(1, 4, 0);
+    s.v.set(-speed, 0, 0);
+    s.rps.fill(120);
+    const info = detect(s.p, 0.1);
+    assert.equal(info.foliage, tree);
+    assert.equal(info.hit, false);
+    close(brushTree(s, info, dt), speed);
+    assert(s.v.length() < speed);
+    assert.deepEqual(s.ledger.prop, s.propWear);
+    const wear = s.propWear.slice();
+    for (let i = 0; i < 150; i++) {
+      s.t += dt;
+      assert.equal(
+        brushTree(s, { ...info, foliage: i % 2 ? tree : tree.slice() }, dt),
+        null,
+      );
+    }
+    assert.deepEqual(s.propWear, wear);
+    assert.equal(
+      s.motorDamage.reduce((a, b) => a + b),
+      0,
+    );
+    assert.equal(s.frameDamage, 0);
+    return s;
+  }
+  const s = fly(false);
+  const wear = Math.max(...s.propWear);
+  assert(wear > 0 && wear < 0.04);
+  assert.equal(s.propWear.filter(Boolean).length, 1);
+  const user = checkout(account(), s.o.parts);
+  const worn = settle(user, { sim: s, time: 1, score: 0 });
+  const { damage } = quote(worn, worn.parts);
+  assert.deepEqual(
+    damage.map((x) => x.item.id),
+    [worn.parts.prop],
+  );
+  assert.deepEqual(model(equip(factory(), worn)).propWear, s.propWear);
+  const fixed = checkout(worn, worn.parts, [worn.parts.prop]);
+  assert.equal(Math.max(...model(equip(factory(), fixed)).propWear), 0);
+  close(Math.max(...fly(true).propWear), wear * 0.2);
+  close(Math.max(...fly(false, false).propWear), 0);
+  close(Math.max(...fly(false, true, 40).propWear), 0.04);
+  const outside = detect(new Vector3(4, 4, 0), 0.1);
+  assert.equal(outside.foliage, undefined);
+  s.t += 0.15;
+  brushTree(s, outside, dt);
+  s.v.set(-3, 0, 0);
+  brushTree(s, detect(s.p, 0.1), dt);
+  assert(Math.max(...s.propWear) > wear);
+  s.p.x = 0.05;
+  const wood = detect(s.p, 0.1);
+  assert(wood.hit && wood.trunk);
+  assert.equal(brushTree(s, wood, dt), null);
+  contact(s, wood.normal, wood.depth);
+  assert(s.p.x > 0.1 && s.v.x >= 0);
+});
+
+test("LED modes drive glow color and visibility", () => {
+  const { lights, glow } = craft({ ...frames[1], led: 0xff00ff }).userData;
+  const tint = () => glow.material.uniforms.tint.value.getHex();
+  lights(1, 0.5);
+  assert.equal(glow.visible, false);
+  lights(1, 1);
+  assert.equal(glow.visible, true);
+  lights(2, 0.6);
+  assert.equal(tint(), 0x15ceff);
+  lights(3, 0.5);
+  const a = tint();
+  lights(3, 1);
+  assert.notEqual(a, tint());
+  lights(0, 2);
+  assert.equal(tint(), 0xff00ff);
+});
+test("Virtual crash disarm requires both a gyro shock and mixer saturation", () => {
+  const s = model({
+    ...factory(),
+    bf: profile({ v: current, crash_recovery: "DISARM" }),
+  });
+  s.t = 2;
+  s.der[0] = 100000;
+  s.sensor[0] = 14;
+  s.mixRange = 0.2;
+  s.tune.crashCheck(s, [0, 0, 0]);
+  assert(s.powered);
+  s.mixRange = 1.2;
+  s.tune.crashCheck(s, [0, 0, 0]);
+  assert(s.crashStopped && !s.powered);
 });

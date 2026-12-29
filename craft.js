@@ -593,6 +593,7 @@ export function craft(c) {
         depthWrite: false,
       }),
     );
+    drone.userData.glow = glow;
     glow.name = "LED glow";
     drone.add(glow);
   }
@@ -605,6 +606,26 @@ export function craft(c) {
       emissive: col === lit ? led : col === accent ? col : 0,
       emissiveIntensity: col === lit ? 2.2 : 0.14,
     });
+    if (col === lit) {
+      const base = new T.Color(led);
+      const glow = drone.userData.glow;
+      drone.userData.lights = (mode, time) => {
+        const tint = glow.material.uniforms.tint.value;
+        if (mode === 3) tint.setHSL((time * 0.16) % 1, 1, 0.52);
+        else if (mode === 2)
+          tint.setHex(
+            [led, 0x15ceff, 0xb147ff, 0xff7431, 0x1aff79][
+              Math.floor(time * 2) % 5
+            ],
+          );
+        else tint.copy(base);
+        const litNow = mode !== 1 || time % 0.85 < 0.42;
+        glow.visible = litNow;
+        mat.emissive.copy(tint);
+        mat.emissiveIntensity = litNow ? 2.2 : 0;
+        mat.color.copy(tint).multiplyScalar(litNow ? 1 : 0.04);
+      };
+    }
     drone.add(new T.Mesh(mergeGeometries(geo), mat));
   }
   drone.userData.rotors = drone.children.slice(0, 4);

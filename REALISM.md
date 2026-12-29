@@ -1,0 +1,51 @@
+# Apex FPV · realism audit
+
+**The strongest agreement is with basic mechanics. The largest measured discrepancy here is rotor speed.** Use the simulator for comparing virtual builds, practicing stick movements and learning cause and effect. The available data cannot support a percentage score for overall realism or predictions for a particular aircraft.
+
+## Motor response against flight logs
+
+I drove the simulator's [motor and ESC model](systems.js) with logged voltage and motor commands from four public Betaflight 4.5.2 Blackbox recordings. All identify the craft as VX3.5. The comparison uses the stock Halo 3.5″ loaner. Similar propeller diameter alone does not establish a match in motor, battery, prop, ducts or ESC configuration.
+
+The table shows the point 19 physics ticks (39.58 ms) after initializing each motor to its observed speed. Each row pools four motors over the indicated non-overlapping windows. RMSE is the root mean square prediction error. The hold baseline simply predicts that each rotor stays at its starting speed.
+
+| Log in [fixture order](RESPONSE.md) | Windows | Observed mean RPM | Halo mean RPM | Mean shortfall | Hold RMSE (RPM) | Halo RMSE (RPM) | Halo at 120% virtual KV RMSE (RPM) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 2,655 | 14,794 | 11,113 | 24.9% | 1,483 | 3,752 | 2,118 |
+| 2 | 1,728 | 14,395 | 10,767 | 25.2% | 1,839 | 3,712 | 2,115 |
+| 3 | 3,757 | 15,538 | 11,750 | 24.4% | 1,332 | 3,840 | 2,123 |
+| 4 | 2,698 | 14,304 | 10,722 | 25.0% | 1,625 | 3,696 | 2,094 |
+
+In all four logs, holding the initial speed beat both simulated configurations at both measured times. Raising only the simulated KV by 20% narrowed the mean shortfall to 13.3–14.3% at 39.58 ms. This indicates sensitivity to the drive scale. KV, command mapping, motor loading and transient response remain confounded. **The experiment leaves the game defaults unchanged.** A better benchmark would pair synchronized command, voltage, RPM and thrust measurements with the exact hardware and a separate validation flight.
+
+[Raw results at 20.83 and 39.58 ms](docs/reality-check.csv) · [Comparison script](reality-check.js) · [Original recordings and decoder instructions](RESPONSE.md)
+
+- Use the four decoded CSVs in the same order as the table in RESPONSE.md. Run `node reality-check.js first.csv second.csv third.csv fourth.csv > docs/reality-check.csv`.
+- Convert logged eRPM in hundreds to shaft RPM with seven pole pairs. Scale DShot commands over 48–2047, including the idle offset. Skip missing or nonpositive RPM, voltages outside 10–18 V, idle or clipped outputs, and break windows at sample gaps outside 0.9–1.1 ms. The last log uses 48 for idle, the others 158. This selection excludes several hard cases including motor stops.
+- Initialize the ESC lag state and shaft speed from the first observation. Sample-and-hold commands and voltage at 480 Hz for each 40 ms window. Compare against the nearest logged timestamps. This isolates the drive response from closed-loop pilot, tune, heat and battery behavior. The prior local regression in RESPONSE.md fits a different model at 1 ms. It cannot validate the game's motor predictor.
+
+## Controller coverage
+
+| Virtual profile | Unique upstream names indexed | Editable | Changed simulated rotation in a probe | Reference only |
+| --- | ---: | ---: | ---: | ---: |
+| Betaflight 2026.12.2 | 937 | 159 | 159 | 778 |
+| Betaflight 4.5.5 | 683 | 158 | 158 | 525 |
+| INAV 9.0.1 | 663 | 35 | 35 | 628 |
+| ArduPilot Copter 4.6.3 | 4,517 | 42 | 42 | 4,475 |
+
+[Betaflight definitions and sources](tuning/README.md) · [INAV and Copter sources](WORKSHOP.md) · [Per-setting results](docs/firmware-audit.csv) · [Probe code](firmware-audit.js)
+
+These counts cover deduplicated identifiers across the pinned source tables or parameter documentation. Actual availability depends on build options, board and vehicle. Betaflight CLI commands and App search labels are counted separately. The INAV index includes four names beginning with `3d_`. Rows from different versions can describe the same feature. **Zero profiles have verified firmware equivalence.** Read-only entries provide lookup only.
+
+Run `node firmware-audit.js > docs/firmware-audit.csv`. Each pair uses 180 fixed ticks of identical input. Change one setting through the simulator's profile logic, including dependent recalculations, and record the peak motor command and angular velocity differences. A change above 0.0000001 rad/s on any axis counts. Standard probes include relevant preconditions such as enabling recovery before testing its thresholds. Conditional probes enable additional dependencies. The impact case injects an angular disturbance. Each setting needs only one positive case. These checks establish activity in the solver. They cannot establish accurate magnitude, direction, behavior across all modes, UI parity or matching flight firmware.
+
+## What a pilot can expect
+
+| Scenario | Evidence and limits |
+| --- | --- |
+| Gravity and mass | With motors stopped and air resistance disabled, all seven frames fall 4.903325 m from rest in one second. The [flight study](VALIDATION.md) compares drag, extra mass, throttle and banked flight. The assisted hover starts at a calculated equilibrium. |
+| Wind, propwash and damage | Wind affects air-relative velocity. Wake history, guard protection, contact impulses and damaged prop response are reduced models. The [coverage matrix](COVERAGE.md) describes the approximations. Published [propeller sweeps](FLIGHT-STUDY.md) constrain isolated axial behavior. No measured ducted-wake or branch-strike validation is available. |
+| Tree contact | A tapered solid trunk uses rigid contact. A porous crown slows the quad. The first qualifying brush wears one spinning prop on the contact side. At 5 m/s an exposed fresh prop loses 1.4% of remaining effectiveness, or 0.28% behind an intact enabled guard. A pass is capped at 4% before guard protection. Overlapping crowns count as one pass until 0.12 s clear. Impact damage can be disabled. A direct, fast trunk hit can still break parts. The percentages are game choices. |
+| Battery, heat and video | Energy use, sag, idle heating and cooling respond to load and airflow. Above 68°C the synthetic VTX progressively limits output, down to a 42% scale. Distance, terrain obstruction and wear also affect the FPV signal. Analog interference and digital blocks illustrate degradation. No measured vendor-specific thermal limits, codec, multipath or RF testing. |
+| Frame pacing and input | Physics runs at 480 Hz. Tests compare identical ticks under different render schedules. Lower resolution and turning off reflections reduce GPU work. Blur is a screen-space filter driven by angular velocity and speed near terrain. Desktop Chromium and simulated gamepad checks leave Android frame times, Bluetooth delay and physical vibration strength unverified. |
+
+Use `npm run verify` for unit, web build and integration checks. The tests include actual generated Alpine Valley foliage, thermal signal loss and cooling, wear persistence and shop repair. For a manual check, fly slowly along the edge of a pine crown, inspect the prop wear message, then open repairs after flight. Repeat with a guarded build at the same speed. A solid trunk impact is a different experiment.

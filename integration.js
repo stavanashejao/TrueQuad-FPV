@@ -77,14 +77,12 @@ assert(purchased.pending && purchased.owned.includes("frame-1"));
 click('[data-step="fw-inav"]');
 click('[data-step="next"]');
 click('[data-step="next"]');
-assert(document.querySelector("#altSettings.inav"));
-click('[data-step="save"]');
+assert(!document.querySelector("dialog").open);
 assert.equal(
   JSON.parse(localStorage.getItem("apex.build")).altTune.family,
   "inav",
 );
-click('[data-act="nav:1"]');
-click('[data-act="pidTune"]');
+click('[data-act="nav:5"]');
 const inavGain = document.querySelector('[data-gain="mc_p_roll"]');
 inavGain.value = "67";
 inavGain.dispatchEvent(new window.Event("input", { bubbles: true }));
@@ -93,19 +91,22 @@ assert.equal(
   JSON.parse(localStorage.getItem("apex.build")).altTune.values.mc_p_roll,
   67,
 );
-// Existing FC stays programmed through cosmetic buys. Tune is optional.
-click('[data-act="close"]');
+// Existing FC stays programmed through cosmetic buys.
+assert(!document.querySelector("dialog").open);
 click('[data-act="nav:4"]');
 click('[data-step="category-led"]');
 click('[data-step="pick-led-3"]');
+click('[data-step="pattern-3"]');
 click('[data-step="next"]');
 click('[data-step="next"]');
 assert(!document.querySelector('[data-step="fw-inav"]'));
 assert(!JSON.parse(localStorage.getItem("apex.garage")).pending);
-click('[data-step="tune"]');
+assert(!document.querySelector('[data-step="tune"]'));
+assert.equal(JSON.parse(localStorage.getItem("apex.build")).ledMode, 3);
+click('[data-step="next"]');
+click('[data-act="nav:5"]');
 assert.equal(document.querySelector('[data-gain="mc_p_roll"]').value, "67");
 click('[data-act="close"]');
-click('[data-step="next"]');
 assert(!document.querySelector("dialog").open);
 click('[data-act="nav:4"]');
 click('[data-step="group-Stack"]');
@@ -116,6 +117,7 @@ assert(JSON.parse(localStorage.getItem("apex.garage")).pending);
 click('[data-step="fw-ap"]');
 click('[data-step="next"]');
 click('[data-step="next"]');
+click('[data-act="nav:5"]');
 assert(document.querySelector("#altSettings.ap"));
 click('[data-step="save"]');
 click('[data-act="nav:4"]');
@@ -126,6 +128,7 @@ click('[data-step="next"]');
 click('[data-step="fw-bf"]');
 click('[data-step="next"]');
 click('[data-step="next"]');
+click('[data-act="nav:5"]');
 assert(document.querySelector("#bfSave"));
 click("#bfSave");
 click('[data-act="nav:4"]');
@@ -198,7 +201,7 @@ for (let i = 1; i < 4; i++) {
     click('[data-act="defaults"]');
     click('[data-act="frame:1"]');
     assert(document.querySelector("#mass").textContent.includes("315"));
-    click('[data-act="pidTune"]');
+    click('[data-act="nav:5"]');
     click("#activate");
     click("#showAll");
     window.dispatchEvent(
@@ -219,12 +222,13 @@ for (let i = 1; i < 4; i++) {
     const saved = JSON.parse(localStorage.getItem("apex.build"));
     assert.equal(saved.bf.p_roll, 51);
     assert.equal(saved.bf.rpm_filter_weights[0], 40);
-    click('[data-act="pidTune"]');
+    click('[data-act="nav:5"]');
     choose('[data-bf="p_roll"]', 61);
     click("#bfRefresh");
     assert.equal(document.querySelector('[data-bf="p_roll"]').value, "51");
     choose("#modelTune", 0);
     click("#bfSave");
+    click('[data-act="nav:1"]');
     click('[data-act="bench"]');
     for (let k = 0; k < 15; k++) {
       const sel = document.getElementById("experiment");
@@ -312,6 +316,7 @@ T.TextureLoader.prototype.loadAsync = async function (url) {
   assert(fs.existsSync((source ? "public" : "dist") + url));
   return new T.Texture();
 };
+let alpineBrush;
 for (let id = 0; id < 3; id++) {
   const scene = new T.Scene(),
     land = makeLand(id),
@@ -320,6 +325,20 @@ for (let id = 0; id < 3; id++) {
   let structures = landmarks(scene, id, land.ground, route);
   world.prepare(structures);
   const collision = collisionGrid(structures.boxes, world, land, route.pad);
+  if (id === 0) {
+    // Pick a point inside a generated pine, away from solid wood and the ground.
+    for (const tree of world.items) {
+      const [x, y, z, h] = tree;
+      if (Math.max(Math.abs(x), Math.abs(z)) > 750 || h < 10) continue;
+      const pos = new T.Vector3(x + tree.width * h * 0.55, y + h * 0.42, z);
+      const info = collision(pos, 0.15);
+      if (info.foliage === tree && !info.hit && pos.y - info.floor > 3) {
+        alpineBrush = pos;
+        break;
+      }
+    }
+    assert(alpineBrush);
+  }
   for (let j = 1; j < 4; j++) {
     let gap = route.gaps[j - 1];
     let exit = gap.p.clone();
@@ -517,9 +536,15 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     quality: (was + 1) % 3,
     meter: 1,
     color: 2,
+    resolution: 1,
+    reflections: 0,
+    blur: 40,
     weight: 200,
   });
   assert.equal(pausedState.sim.o.refresh, 2);
+  assert.equal(pausedState.sim.o.resolution, 1);
+  assert.equal(pausedState.sim.o.reflections, 0);
+  assert.equal(pausedState.sim.o.blur, 40);
   assert.equal(pausedState.sim.o.quality, (was + 1) % 3);
   assert.equal(pausedState.sim.o.weight, 100);
   assert.equal(document.getElementById("frameRate").hidden, false);
@@ -558,6 +583,31 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   assert.throws(() => g.setCamera({ view: 1 }), /Pause/);
   assert.throws(() => g.setDisplay({ quality: 1 }), /Pause/);
   advance(3);
+  if (run === 0) {
+    const s = g.info().sim;
+    if (g.info().view) document.getElementById("cam").click();
+    const interference = document.getElementById("interference");
+    s.powertrain.vtx = 89;
+    advance(6);
+    assert.match(document.getElementById("link").textContent, /°C/);
+    assert(Number(interference.style.opacity) > 0.25);
+    s.powertrain.vtx = 25;
+    advance(6);
+    assert.equal(Number(interference.style.opacity), 0);
+    s.p.copy(alpineBrush);
+    s.v.set(-5, 0, 0);
+    advance(4);
+    assert.equal(
+      s.incidents.filter((event) => event.what.includes("branch contact"))
+        .length,
+      1,
+    );
+    assert(Math.max(...s.propWear) > 0 && Math.max(...s.propWear) <= 0.04);
+    assert(!done);
+    console.log(
+      "FPV thermal interference, cooling and live Alpine Valley branch contact passed",
+    );
+  }
   if (venue === 1) {
     const pulses = [];
     let stops = 0;

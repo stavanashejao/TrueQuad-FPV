@@ -1125,6 +1125,84 @@
   688,
   "Global"
  ],
+ "crash_dthreshold": [
+  50,
+  10,
+  2000,
+  1119,
+  "PID"
+ ],
+ "crash_gthreshold": [
+  400,
+  100,
+  2000,
+  1120,
+  "PID"
+ ],
+ "crash_setpoint_threshold": [
+  350,
+  50,
+  2000,
+  1121,
+  "PID"
+ ],
+ "crash_time": [
+  500,
+  100,
+  5000,
+  1122,
+  "PID"
+ ],
+ "crash_delay": [
+  0,
+  0,
+  500,
+  1123,
+  "PID"
+ ],
+ "crash_recovery_angle": [
+  10,
+  5,
+  30,
+  1124,
+  "PID"
+ ],
+ "crash_recovery_rate": [
+  100,
+  50,
+  255,
+  1125,
+  "PID"
+ ],
+ "crash_limit_yaw": [
+  200,
+  0,
+  1000,
+  1126,
+  "PID"
+ ],
+ "crash_recovery": [
+  "OFF",
+  [
+   "OFF",
+   "ON",
+   "BEEP",
+   "DISARM"
+  ],
+  null,
+  1127,
+  "PID"
+ ],
+ "level_race_mode": [
+  "OFF",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  1234,
+  "PID"
+ ],
  "rpm_filter_weights": [
   [
    100,

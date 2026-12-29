@@ -142,11 +142,13 @@ export function turntable() {
     e.preventDefault();
     e.stopPropagation();
   };
+  let animation;
   const observer = new ResizeObserver(paint);
   observer.observe(canvas);
   canvas.addEventListener("webglcontextrestored", paint);
   return {
-    mount(el, hw, wear) {
+    mount(el, hw, wear, mode) {
+      cancelAnimationFrame(animation);
       const key = JSON.stringify([Object.values(hw.p).map((x) => x.id), wear]);
       if (key !== lastKey) {
         if (object) release(object);
@@ -187,9 +189,28 @@ export function turntable() {
         resize();
       };
       el.querySelector(".resetModel").onclick = reset;
+      object.userData.lights?.(0, 0);
+      if (
+        mode &&
+        object.userData.lights &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        let previous = -Infinity;
+        function animate(now) {
+          if (!canvas.isConnected) return;
+          if (now - previous >= 40) {
+            previous = now;
+            object.userData.lights(mode, now / 1000);
+            renderer.render(scene, camera);
+          }
+          animation = requestAnimationFrame(animate);
+        }
+        animation = requestAnimationFrame(animate);
+      }
       resize();
     },
     dispose() {
+      cancelAnimationFrame(animation);
       observer.disconnect();
       pointers.clear();
       if (object) release(object);
