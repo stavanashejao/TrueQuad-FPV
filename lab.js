@@ -1,3 +1,4 @@
+import { assistant } from "./intelligence/panel.js";
 import { coach } from "./intelligence/coach.js";
 import { profile } from "./tuning/profile.js";
 import { alternate, firmware } from "./garage/firmware.js";
@@ -80,6 +81,7 @@ export function laboratory(
     memoryTime = 0,
     scale = 1,
     request = 0;
+  let stopAssistant = () => {};
   let amplitude = 0.48;
   if (compare) {
     test = { ...config, assist: false, aid: 0, banks: undefined };
@@ -177,7 +179,9 @@ export function laboratory(
           "> VX3.5 motor response</label><label><input type=checkbox id=neuralLag " +
           (test.neuralLag ? "checked " : "") +
           (test.vxDrive ? "" : "disabled") +
-          "> Learned motor lag</label><p>VX3.5 uses a flight log fit. Learned lag adapts spool time to speed and demand. Compare RPM after a throttle change. Experimental · one craft.</p>"
+          "> Learned motor lag</label><label><input type=checkbox id=learnedFlow " +
+          (test.learnedFlow ? "checked" : "") +
+          "> Learned crossflow drag</label><p>Crossflow adds up to 12% extra body drag in oblique airflow. Synthetic training cases. </p><p>VX3.5 uses a flight log fit. Learned lag adapts spool time to speed and demand. Compare RPM after a throttle change. Experimental · one craft.</p>"
         : "") +
       controls
         .map(([label, fields]) => {
@@ -232,7 +236,7 @@ export function laboratory(
         : "");
     $("model").onchange = (e) => {
       test.frame = +e.target.value;
-      test.vxDrive = test.neuralLag = false;
+      test.learnedFlow = test.vxDrive = test.neuralLag = false;
       edit();
       changed();
     };
@@ -243,6 +247,11 @@ export function laboratory(
         if (!test.vxDrive) test.neuralLag = $("neuralLag").checked = false;
         key = "rpm";
         $("channel").value = Object.keys(channels).indexOf(key);
+        changed();
+      };
+    if ($("learnedFlow"))
+      $("learnedFlow").onchange = (e) => {
+        test.learnedFlow = e.target.checked;
         changed();
       };
     if ($("neuralLag"))
@@ -274,6 +283,7 @@ export function laboratory(
     msg("Adjustments pending. Tap Run A / B to update the measurements.");
     playing = false;
     request++;
+    stopAssistant();
     worker?.terminate();
     $("viewRun").hidden = true;
   }
@@ -425,6 +435,21 @@ export function laboratory(
         box.append(pin, note);
       }
     }
+    if (compare || archived) {
+      stopAssistant();
+      stopAssistant = assistant(
+        $("coach"),
+        m.at(-1),
+        $("coach").textContent.slice(0, 420),
+        (k) => {
+          if (Object.hasOwn(channels, k)) {
+            key = k;
+            $("channel").value = Object.keys(channels).indexOf(k);
+            draw();
+          }
+        },
+      );
+    }
     if (compare) {
       const name = test.bf
         ? "Betaflight " + test.bf.v
@@ -454,6 +479,10 @@ export function laboratory(
         ([k, label, u]) =>
           label + " " + baseline[k] + " → " + test[k] + " " + u,
       );
+    if (!!test.learnedFlow !== !!baseline.learnedFlow)
+      changes.push(
+        test.learnedFlow ? "Learned crossflow" : "Standard crossflow",
+      );
     if (!!test.neuralLag !== !!baseline.neuralLag)
       changes.push(test.neuralLag ? "Learned lag" : "Fixed lag");
     if (!!test.vxDrive !== !!baseline.vxDrive)
@@ -476,6 +505,7 @@ export function laboratory(
   }
   function execute() {
     playing = false;
+    stopAssistant();
     worker?.terminate();
     const r = ++request;
     $("viewRun").hidden = true;
@@ -701,6 +731,7 @@ export function laboratory(
   }
   return () => {
     disposed = true;
+    stopAssistant();
     worker?.terminate();
     cancelAnimationFrame(handle);
   };

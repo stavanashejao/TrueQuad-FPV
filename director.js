@@ -1,3 +1,4 @@
+import { predict } from "./intelligence/models.js";
 // Offline utility AI. These dimensionless preferences and synthetic weather
 // envelopes are game design parameters, not measured climatology.
 export const fronts = {
@@ -120,6 +121,14 @@ export class Director {
       shower: arid ? 0.16 : coast ? 1.22 : 0.77,
       squall: this.key === "shower" ? 0.97 : 0.21,
     };
+    const climate = [
+      day,
+      Math.max(this.rain, this.mist),
+      Number(coast),
+      Number(arid),
+    ];
+    for (const k of Object.keys(weight))
+      weight[k] *= 1 + 0.4 * predict(k, climate);
     // Seeded utility selection with a penalty on repeating a recent scene.
     let best = -1,
       choice = "breeze";

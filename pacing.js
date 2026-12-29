@@ -1,3 +1,4 @@
+import { FrameForecast } from "./intelligence/models.js";
 // Measured RAF cadence, independent of the 480 Hz simulation. Ask Android
 // for a mode but never synthesize callbacks or count a skipped draw as FPS.
 export function requestRate(mode) {
@@ -15,11 +16,13 @@ export function grade(mode) {
 export class Pacer {
   constructor(mode = 0) {
     this.mode = mode;
+    this.forecast = new FrameForecast();
     this.scale = 1;
     this.fps = 0;
     this.reset();
   }
   reset() {
+    this.forecast.reset();
     this.last = this.start = this.next = this.mirror = -Infinity;
     this.frames = this.fast = this.mid = this.spare = 0;
     this.hz = 60;
@@ -34,6 +37,8 @@ export class Pacer {
       else if (gap >= 9.7 && gap < 12.6 && ++this.mid >= 8 && this.fast < 6)
         this.hz = 90;
     }
+    if (!this.mode && !this.cooldown)
+      this.forecast.observe(gap, 1000 / this.hz);
     const period = 1000 / (this.mode === 1 || this.cooldown ? 60 : 120);
     // RAF timestamps drift slightly even on a locked panel. Don't skip a
     // real refresh for arriving 1 ms early, then draw twice in quick succession.
@@ -63,7 +68,8 @@ export class Pacer {
           this.next = now + 1000 / 60;
         }
       } else this.overload = 0;
-      if (this.fps < target * 0.88) {
+      const pressure = this.forecast.stressed();
+      if (this.fps < target * 0.88 || (pressure && this.fps < target * 0.97)) {
         this.scale = Math.max(0.6, +(this.scale - 0.1).toFixed(2));
         this.spare = 0;
       } else if (this.fps > target * 0.97 && ++this.spare >= 5) {

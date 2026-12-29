@@ -1,3 +1,4 @@
+import { predict } from "./intelligence/models.js";
 // Virtual component wear. Rotor indices run clockwise from front left
 // when viewed from above, with -Z forward. Damage is an effectiveness
 // reduction, not a measurement of missing material or a fracture model.
@@ -149,7 +150,14 @@ export function impactDamage(s, n, v, w) {
     if (approach <= 2.5) continue;
     maxSpeed = Math.max(maxSpeed, approach);
     // Squared closing speed is a proxy for specific impact energy.
-    const load = (proximity * (approach ** 2 - 2.5 ** 2)) / 172;
+    const severity = predict("impact", [
+      Math.min(1, approach / 16),
+      s.mass / (s.mass + 0.45),
+      exposure,
+      s.o.stiffness / 200,
+    ]);
+    const load =
+      ((proximity * (approach ** 2 - 2.5 ** 2)) / 172) * (1 + 0.25 * severity);
     const protection = guarded ? 0.79 * (1 - s.guardDamage[i]) * side : 0;
     if (guarded) s.onLoss?.("guards", i, load * side * 0.7);
     if (guarded) s.guardDamage[i] = add(s.guardDamage[i], load * side * 0.7);

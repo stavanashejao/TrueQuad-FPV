@@ -1,3 +1,4 @@
+import { predict } from "./intelligence/models.js";
 import { alternate, RateLoop } from "./garage/firmware.js";
 import { mixFirmware, spin, copterThrust } from "./tuning/mixer.js";
 import { AttitudeAid } from "./tuning/level.js";
@@ -892,7 +893,19 @@ export class Flight {
     // Euler rigid body dynamics and rotor angular momentum.
 
     const drag = o.bodyOn ? 0.5 * rho * this.dragArea * airSpeed : 0;
+    // Optional learned crossflow correction on the VX experimental profile.
+    if (o.learnedFlow && this.tick % 8 === 1) {
+      this.flowInputs ??= new Float32Array(3);
+      this.flowInputs[0] = Math.min(1, airSpeed / 25);
+      this.flowInputs[1] = Math.abs(this.air.y) / Math.max(0.001, airSpeed);
+      this.flowInputs[2] = Number(f.duct && o.guardOn);
+      this.flowGain = clamp(predict("flow", this.flowInputs));
+    }
     this.dragVelocity.copy(this.air);
+    if (o.learnedFlow && airSpeed > 0)
+      this.dragVelocity.multiplyScalar(
+        1 + (0.12 * (this.flowGain ?? 0) * across) / airSpeed,
+      );
     this.dragVelocity.y *= 1.65;
     // Resolve forces in the same orientation used to compute local airflow.
     this.force

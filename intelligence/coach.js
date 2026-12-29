@@ -1,3 +1,4 @@
+import { fault } from "./models.js";
 import vectors from "./examples.json" with { type: "json" };
 // Standardized nearest-neighbor lookup on virtual roll-response measurements.
 const feature = (m) =>
@@ -118,6 +119,15 @@ export function coach(
         labels[match.change] +
         ". Similar traces can have other causes.",
     );
+  if (match) {
+    const pattern = fault(m);
+    if (pattern)
+      lines.push(
+        "Offline XGBoost comparison suggests checking " +
+          pattern +
+          ". This is a synthetic pattern match, not a confirmed fault.",
+      );
+  }
   const field = (term) =>
     bf
       ? term + "_" + name

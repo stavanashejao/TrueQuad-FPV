@@ -19,6 +19,8 @@ This project is for virtual flight only. It cannot connect to, program, arm or c
 
 ## Current source · beyond Android 1.4
 
+[Local AI and voice guide](AI.md) covers weather, impact response, optional crossflow, frame pacing, rock detail, diagnostic hints and Piper lessons. Whisper commands and Qwen3 questions need separate local model packs. These features are in source only.
+
 - **Response test → Tuning coach** explains measured behavior and suggests a manual experiment. Remember B measurements to compare before and after. The coach never edits your tune. [Coach and learned motor lag guide](AI.md)
 - **Physics Lab** adds optional learned motor lag to the VX3.5 model. Outdoor maps now include slope-driven airflow, brief canopy disturbances and rotor-driven vegetation motion.
 

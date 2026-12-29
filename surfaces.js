@@ -1,3 +1,4 @@
+import learnedDetail from "./intelligence/detail.json" with { type: "json" };
 // Texture colors here are display-referred, including the aerial mosaics.
 // Keep the sky, reflected lighting, terrain and water in that same space.
 export const lightingGLSL = `
@@ -105,6 +106,15 @@ void main(){
  vec2 uv=pos.xz;
  float patchiness=texture2D(gravel,uv/91.).r-.45;
  vec3 fine=crag(pos*.247,w);
+ // Reconstruct limited high-frequency luminance from adjacent mip levels.
+ if(fastShadow<.5){
+   vec3 p=pos*.247;
+   vec3 low=texture2D(rock,p.yz,1.5).rgb*w.x+texture2D(rock,p.xy,1.5).rgb*w.z+texture2D(rock,p.xz,1.5).rgb*w.y;
+   float band=dot(fine-low,vec3(.299,.587,.114));
+   vec3 coefficients=vec3(${learnedDetail.join(",")});
+   float gain=dot(coefficients,vec3(band,clamp(band,-.035,.035),clamp(band,-.09,.09)));
+   fine=clamp(fine+clamp(gain,-.05,.05)*(1.-smoothstep(5.,40.,d)),0.,1.);
+ }
  float grit=fine.g-.41;
  float bend=.45*sin(pos.x*.086)+.55*sin(pos.z*.055)+.24*patchiness+2.4*sin(pos.x*.021+pos.z*.003)+1.3*sin(pos.z*.038);
  vec3 macro=crag(pos*.00303,w);

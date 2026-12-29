@@ -69,7 +69,7 @@ export function pack(dir, out, build, sequence, keyFile, baseline) {
     if (
       !fs.lstatSync(f).isFile() ||
       file.includes("..") ||
-      !/^([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(html|js|css|webmanifest|svg|png|jpg|ogg|woff2|bin|txt)$/.test(
+      !/^([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(html|js|wasm|mjs|css|webmanifest|svg|png|jpg|ogg|woff2|bin|txt)$/.test(
         file,
       )
     )

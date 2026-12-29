@@ -336,3 +336,12 @@ Apex FPV retains identifiers from these references for local lookup. The
 controllers and graphical settings panels are independent simulation code.
 See WORKSHOP.md for limitations, regeneration and product references.
 Product names belong to their owners and imply no endorsement.
+
+Offline assistant
+Transformers.js (Apache-2.0) https://github.com/huggingface/transformers.js
+ONNX Runtime Web (MIT) https://github.com/microsoft/onnxruntime
+See AI-LICENSES.txt for runtime licenses and notices.
+English lesson audio generated with Piper using en_US-ljspeech-medium
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
+Source dataset LJ Speech (public domain) https://keithito.com/LJ-Speech-Dataset/
+Qwen3 and Whisper weights are optional user imports, excluded from the distribution.

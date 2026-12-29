@@ -19,6 +19,40 @@ public final class Player extends Activity {
     private byte[] pending;
     private PadInput pad;
     private GameUpdates updates;
+    private ValueCallback<Uri[]> choosing;
+    private PermissionRequest mic;
+    private final String audioPermission=android.Manifest.permission.RECORD_AUDIO;
+    private final class LocalChrome extends WebChromeClient {
+        @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> cb,FileChooserParams params) {
+            if(choosing!=null)return false;
+            choosing=cb;
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            i.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
+            try{startActivityForResult(i,11);}
+            catch(android.content.ActivityNotFoundException e){choosing=null;cb.onReceiveValue(null);}
+            return true;
+        }
+        @Override public void onPermissionRequest(PermissionRequest req){
+            if(mic!=null||!HOST.equals(req.getOrigin().getHost())||!"https".equals(req.getOrigin().getScheme())||
+               req.getResources().length!=1||!PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(req.getResources()[0])){
+                req.deny();return;
+            }
+            if(checkSelfPermission(audioPermission)==android.content.pm.PackageManager.PERMISSION_GRANTED)
+                req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else {mic=req;requestPermissions(new String[]{audioPermission},12);}
+        }
+        @Override public void onPermissionRequestCanceled(PermissionRequest req){if(req==mic)mic=null;}
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==12&&mic!=null){
+            if(results.length==1&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
+                mic.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else mic.deny();
+            mic=null;
+        }
+    }
+
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         return (pad!=null&&pad.key(e))||super.dispatchKeyEvent(e);
     }
@@ -42,7 +76,8 @@ public final class Player extends Activity {
     private static String type(String f) {
         if (f.endsWith(".ogg")) return "audio/ogg";
         if (f.endsWith(".bin")) return "application/octet-stream";
-        if (f.endsWith(".js")) return "application/javascript";
+        if (f.endsWith(".wasm")) return "application/wasm";
+        if (f.endsWith(".js")||f.endsWith(".mjs")) return "application/javascript";
         if (f.endsWith(".css")) return "text/css";
         if (f.endsWith(".woff2")) return "font/woff2";
         if (f.endsWith(".svg")) return "image/svg+xml";
@@ -92,6 +127,7 @@ public final class Player extends Activity {
             ()->runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())web.loadUrl("https://"+HOST+"/");}),
             ()->runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())recreate();}));
         web.addJavascriptInterface(updates, "ApexUpdates");
+        web.setWebChromeClient(new LocalChrome());
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView v,String url){pad.refresh();}
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
@@ -107,7 +143,7 @@ public final class Player extends Activity {
                         String mime=type(f);
                         WebResourceResponse response=new WebResourceResponse(mime,mime.equals("application/octet-stream")||mime.startsWith("audio")||mime.startsWith("image")||mime.startsWith("font")?null:"UTF-8",updates.open(f));
                         response.setResponseHeaders(java.util.Collections.singletonMap("Content-Security-Policy",
-                            "default-src 'self' blob: data:; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"));
+                            "default-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"));
                         return response;
                     } catch(IOException ignored) {}
                 }
@@ -152,6 +188,11 @@ public final class Player extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent intent) {
         super.onActivityResult(request,result,intent);
+        if(request==11&&choosing!=null){
+            Uri u=result==RESULT_OK&&intent!=null?intent.getData():null;
+            choosing.onReceiveValue(u!=null&&"content".equals(u.getScheme())?new Uri[]{u}:null);
+            choosing=null;return;
+        }
         if(request!=9)return;
         byte[] bytes=pending; pending=null;
         if(result!=RESULT_OK || bytes==null || intent==null || intent.getData()==null)return;

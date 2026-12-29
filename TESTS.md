@@ -1,5 +1,14 @@
 # Verification and validation status
 
+## Local intelligence · source only
+
+* The 125 Node tests passed, including command restrictions, audio clip checks, fitted weather and load response, forecast recovery and optional crossflow energy loss. The production browser bundle and integration suite exercised maps, menus, firmware, the lab, controller setup, thermal effects and canopy contact.
+* Chromium compiled the terrain shader and ran Whisper Tiny English locally. The worker transcribed a Piper-generated “Show tracking.” clip correctly. A longer P explanation contained recognition errors. No live microphone, physical Android controller or phone frame-rate measurements were made.
+* Five Node runs of 100,000 paired crossflow and frame forecast calls averaged 41.8, 10.6, 0.7, 2.1 and 1.6 microseconds per pair on this shared host. This excludes rendering. It cannot establish 60 or 120 FPS. Held-out synthetic blur recovery reduced normalized luminance RMS error on cliff_side from 0.01849 to 0.01449. The in-game shader uses mip levels, so visual quality still needs device review.
+* Weather, damage, crossflow and diagnosis use synthetic targets. Historical flight trials predate this impact model. No measured crash, outdoor weather or crossflow validation has been performed.
+* The haptics integration check missed one pulse in an early run under load and passed in two later full runs. Device vibration is unverified. The local delta test exercised resumption, rollback and integrity checks with test keys. No APK or live update was produced.
+* Chromium loaded Qwen3 1.7B Q4 with separated weights and emitted 21 token callbacks before the external seven-minute test cutoff. A complete response and its quality are unverified. This path is experimental and too slow for live coaching on the test host.
+
 ## Delta updates and controller audit · source only
 
 **116 automated tests passed with zero failures or skips** in `npm run verify` on Node 24.22.3. The production web build and integration suite passed, including the Android menu with a simulated update bridge. The service worker test uses an in-memory cache and checks changed-file downloads, integrity and old-version availability.

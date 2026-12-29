@@ -63,7 +63,7 @@ final class Updates {
                 }
                 String[] row=rows[i].split(" ");
                 require(row.length==3 && row[0].length()<256 && !row[0].contains("..") &&
-                    row[0].matches("([A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(html|js|css|webmanifest|svg|png|jpg|ogg|woff2|bin|txt)") &&
+                    row[0].matches("([A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(html|js|wasm|mjs|css|webmanifest|svg|png|jpg|ogg|woff2|bin|txt)") &&
                     row[1].matches("[0-9a-f]{64}"));
                 Entry entry=new Entry(row[0],row[1]);
                 require(files.put(row[0],entry)==null);
