@@ -72,7 +72,9 @@ const appTabs = {
   "Blackbox viewer": "tabBlackboxViewer",
 };
 const catalogs = { [current]: modern };
+import { panelFor } from "../firmware/panel.js";
 const tabs = {
+  systems: "Virtual systems",
   controller: "Controller settings",
   quad: "Quad tuning",
   sensors: t("tabSensorConfig"),
@@ -122,6 +124,7 @@ const simulatedPanels = {
 const icons = {
   controller: Gamepad2,
   quad: Drone,
+  systems: Settings,
   sensors: Cpu,
   configuration: Settings,
   power: Battery,
@@ -304,9 +307,9 @@ function quad(o) {
     "</div>"
   );
 }
-function source(c, [key, g, bounds, scope, n, guard]) {
+function source(c, [key, g, bounds, scope, n, guard], ext) {
   const meta = versions[c.v][key],
-    active = meta && !reference(key);
+    active = ext.fields[key] || (meta && !reference(key));
   const file = g === "CLI" ? "cli" : "settings";
   const url =
     "https://github.com/betaflight/betaflight/blob/" +
@@ -317,7 +320,11 @@ function source(c, [key, g, bounds, scope, n, guard]) {
     n;
   return (
     '<div class="bfEntry">' +
-    (active ? field(c, key) : "<strong>" + esc(key) + "</strong>") +
+    (ext.fields[key]
+      ? ext.field(key)
+      : active
+        ? field(c, key)
+        : "<strong>" + esc(key) + "</strong>") +
     "<div>" +
     esc(key) +
     " · " +
@@ -375,7 +382,9 @@ export function editor({
     ver = current,
     msg = "",
     area = "";
+  let ext;
   function reset() {
+    ext = panelFor("bf", config);
     o = { ...config, bf: profile(config.bf) };
     ver = o.bf?.v ?? current;
     banks = Object.fromEntries(
@@ -383,8 +392,34 @@ export function editor({
     );
     if (o.bf) writeBank(banks, o.bf);
     c = selected(banks, ver);
+    if (o.bf) syncSlot();
     expert = config.expert !== false;
     if (locked) o.assist = false;
+  }
+  function syncSlot() {
+    const bank = banks[ver],
+      data = ext.draft.bf;
+    for (const [id, value] of [
+      ["profile_name", bank.names.PID[bank.PID]],
+      ["rateprofile_name", bank.names.Rates[bank.Rates]],
+      ["auto_profile_cell_count", bank.cellProfiles[bank.PID]],
+    ]) {
+      if (value || Object.hasOwn(data, id))
+        data[id] =
+          typeof value === "string" ? value.replace(/[^\w .+-]/g, "") : value;
+    }
+  }
+  function extensionInput(e) {
+    if (!o.bf || !ext.change(e)) return false;
+    const bank = banks[ver],
+      d = ext.draft.bf;
+    if (e.dataset.option === "auto_profile_cell_count")
+      bank.cellProfiles[bank.PID] = d.auto_profile_cell_count;
+    if (e.dataset.option === "profile_name")
+      bank.names.PID[bank.PID] = d.profile_name;
+    if (e.dataset.option === "rateprofile_name")
+      bank.names.Rates[bank.Rates] = d.rateprofile_name;
+    return true;
   }
   reset();
   const get = (id) => root.querySelector("#" + id);
@@ -401,7 +436,7 @@ export function editor({
     if (kind !== "App")
       for (const row of catalogs[ver]) {
         const [k, g, , scope] = row,
-          active = versions[ver][k] && !reference(k);
+          active = ext.fields[k] || (versions[ver][k] && !reference(k));
         if (
           (kind === "Editable" && !active) ||
           (kind === "Reference" && active) ||
@@ -410,7 +445,7 @@ export function editor({
         )
           continue;
         if (match([k, g, scope, title(k)].join(" ")))
-          result.push(() => source(c, row));
+          result.push(() => source(c, row, ext));
       }
     if (["All", "App", "Reference"].includes(kind))
       for (const [name, tab, sub, section, advanced, key] of app) {
@@ -448,7 +483,9 @@ export function editor({
         .map((make) => make())
         .join("");
     if (!o.bf)
-      for (const el of get("hits").querySelectorAll("[data-bf], [data-weight]"))
+      for (const el of get("hits").querySelectorAll(
+        "[data-bf], [data-weight], [data-option], [data-coord]",
+      ))
         el.disabled = true;
   }
   function header() {
@@ -551,14 +588,30 @@ export function editor({
         .filter((key) => o.bf && Object.hasOwn(versions[ver], key))
         .map((key) => field(c, key))
         .join("");
+      const section = {
+        osd: "OSD",
+        logging: "Logging",
+        vtx: "Video",
+        sensors: "Sensors",
+        power: "Power",
+        motors: "Flight",
+        configuration: "Flight records",
+        auxiliary: "LED strip",
+        failsafe: "Receiver",
+      }[page];
       body =
-        (supported ? box("Simulated settings", supported) : "") +
-        '<div class="bfNote">Betaflight App ' +
-        current +
-        " · Upstream reference entries below. Search settings for firmware names, source lines and availability.</div>" +
-        Array.from(groups, ([heading, entries]) =>
-          box(heading, entries.join("")),
-        ).join("");
+        page === "systems"
+          ? o.bf
+            ? ext.markup()
+            : "Select Betaflight to edit these systems."
+          : (section && o.bf ? ext.markup([section]) : "") +
+            (supported ? box("Simulated settings", supported) : "") +
+            '<div class="bfNote">Betaflight App ' +
+            current +
+            " · Upstream reference entries below. Search settings for firmware names, source lines and availability.</div>" +
+            Array.from(groups, ([heading, entries]) =>
+              box(heading, entries.join("")),
+            ).join("");
     }
     if (bfPage) {
       const view =
@@ -695,17 +748,21 @@ export function editor({
     root = show(cancel);
     render();
     root.oninput = ({ target: e }) => {
+      if (extensionInput(e)) return;
       if (e.id === "query") {
         q = e.value;
         offset = 0;
         search();
       }
-      if (e.id === "slotName")
+      if (e.id === "slotName") {
         banks[ver].names[scope()][banks[ver][scope()]] = e.value.slice(0, 8);
+        syncSlot();
+      }
       if (e.dataset.local) local(e);
       if (e.dataset.move) edit(e.dataset.move, +e.value);
     };
     root.onchange = ({ target: e }) => {
+      if (extensionInput(e)) return;
       const id = e.id,
         k = e.dataset.bf;
       msg = "";
@@ -762,6 +819,7 @@ export function editor({
       } else if (id === "slot") {
         use();
         banks[ver][scope()] = +e.value;
+        syncSlot();
         c = selected(banks, ver);
         use();
       } else if (id === "bfExpert") expert = e.checked;
@@ -805,9 +863,11 @@ export function editor({
         return;
       }
       if (id === "bfSave") {
+        for (const n of root.querySelectorAll(".extField input"))
+          if (!n.reportValidity()) return;
         use();
         try {
-          save({ ...o, banks, expert });
+          save({ ...o, banks, expert, extensions: ext.draft });
         } catch (err) {
           get("bfStatus").textContent = err.message;
         }
@@ -829,12 +889,15 @@ export function editor({
         const dst = +get("dest").value;
         b.data[s][dst] = { ...b.data[s][b[s]] };
         b.names[s][dst] = b.names[s][b[s]];
+        if (s === "PID") b.cellProfiles[dst] = b.cellProfiles[b.PID];
         msg = "Copied to slot " + (dst + 1) + " · Save to keep";
       }
       if (id === "resetSlot") {
         const defaults = slots(null, ver);
         b.data[s][b[s]] = defaults.data[s][0];
         b.names[s][b[s]] = "";
+        if (s === "PID") b.cellProfiles[b.PID] = 0;
+        syncSlot();
         c = selected(banks, ver);
         use();
       }

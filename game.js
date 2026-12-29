@@ -1,3 +1,4 @@
+import { canStart } from "./firmware/flight.js";
 import { PoseBuffer, cameraSettings } from "./flight-camera.js";
 import { transmitter } from "./garage/radio.js";
 import { Pacer, grade, requestRate } from "./pacing.js";
@@ -13,6 +14,8 @@ import { graph } from "./scope.js";
 import { controller } from "./controller.js";
 import { flightCue, AirFeedback } from "./rumble.js";
 import * as T from "three";
+import { FlightLog, lap, collect } from "./firmware/records.js";
+import { link, paint } from "./firmware/display.js";
 import { Flight, signal, clamp, rad, dt } from "./physics.js";
 import { landscape } from "./landscape.js";
 import { landmarks, collisionGrid } from "./landmarks.js";
@@ -161,6 +164,8 @@ export async function enterGame({
   const detect = collisionGrid(stuff.boxes, world, land, pad);
   const rings = mode === 1 ? buildGates(scene, markers) : [];
   const sim = new Flight(o, start, weather);
+  const firmwareLog = new FlightLog();
+  $("firmwareOSD").replaceChildren();
   if (!venue) sim.terrainHeight = (x, z) => land.ground(x, z);
   const radioRoot = $("flightRadio");
   const radio = transmitter(radioRoot, sim.hw?.p.radio.style ?? 1, true);
@@ -249,6 +254,7 @@ export async function enterGame({
   }
   const info = () => ({
     time: sim.t,
+    firmwareLog,
     view: camMode,
     recorder,
     travel,
@@ -366,7 +372,13 @@ export async function enterGame({
       drone.position.copy(p);
       drone.quaternion.copy(q).multiply(turn);
       rotorPose(drone, sim);
-      drone.userData.lights?.(o.ledMode, sim.t + skyTime);
+      drone.userData.lights?.(
+        o.ledMode,
+        sim.t + skyTime,
+        sim.ext?.c,
+        active,
+        sim.meter.alert || sim.recoveryBeep,
+      );
     }
     if (!camMode) {
       cam.position.copy(p);
@@ -606,6 +618,8 @@ export async function enterGame({
       if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
         credit(0, "Impact · " + impact.toFixed(1) + " m/s");
       if (impact > 16) return end("Severe impact");
+      if (!pointInfo.hit && sim.ext?.landing(impact, sim))
+        return end("Landing disarm");
       if (!pointInfo.hit && speed < 2.5 && sim.up.y > 0.88) {
         if (mode === 5 && pointInfo.padDist < 3)
           return end("Precision landing", true);
@@ -673,6 +687,7 @@ export async function enterGame({
         ring = rings[step];
       let side = dir.copy(p).sub(pos).dot(ring.direction);
       if (side >= 0 && previous < 0 && p.distanceTo(pos) < 7) {
+        if (sim.ext) lap(sim.ext, sim.t);
         ring.group.visible = false;
         credit(30, "Gate " + (step + 1), "gate");
         step++;
@@ -738,10 +753,13 @@ export async function enterGame({
       }
     }
     const video = sim.hw?.p;
-    const strength = video?.power.mw ? Math.sqrt(video.power.mw / 100) : 1;
+    const tx = active ? sim.ext?.radio : sim.ext?.standby;
+    const strength = Math.sqrt((tx?.mw ?? video?.power.mw ?? 100) / 100);
     const distance = p.distanceTo(start);
     const received =
-      signal(distance / strength, o.band, blocked) *
+      (strength
+        ? signal(distance / strength, tx ? tx.mhz / 1000 : o.band, blocked)
+        : 0) *
       sim.powertrain.videoScale *
       (1 - 0.75 * (sim.ledger?.vtx[0] ?? 0));
     const videoTime = t + sim.powertrain.idleTime;
@@ -760,6 +778,13 @@ export async function enterGame({
       videoQuality += (received - videoQuality) * -Math.expm1(-gap / recovery);
     videoSampleAt = videoTime;
     signalPct = Math.round(100 * videoQuality);
+    if (sim.ext)
+      link(
+        sim.ext,
+        signal(distance, 2.4, blocked),
+        Number.isFinite(gap) ? gap : 0.075,
+      );
+    paint($("firmwareOSD"), sim);
     const gps = video?.gps.g
       ? " · " +
         Math.round(distance) +
@@ -770,13 +795,18 @@ export async function enterGame({
       : "";
     const heatLoss = 1 - sim.powertrain.videoScale;
     $("link").textContent =
+      (tx ? tx.mhz + " MHz · " : "") +
       "VTX " +
       signalPct +
       "%" +
       (heatLoss > 0 ? " · " + Math.round(sim.powertrain.vtx) + "°C" : "") +
       gps;
     $("bat").textContent =
-      (sim.meter.display ?? sim.volts).toFixed(1) +
+      (sim.meter.absent ? "NO BAT · " : sim.ext?.rejected ? "RX LOST · " : "") +
+      (
+        (sim.meter.display ?? sim.volts) /
+        (sim.ext?.c.report_cell_voltage ? sim.meter.cells : 1)
+      ).toFixed(1) +
       "V  " +
       Math.round((sim.meter.percent ?? sim.energy) * 100) +
       "%" +
@@ -947,6 +977,11 @@ export async function enterGame({
           (x) => abs(x) > 0.025,
         ))
     ) {
+      if (!canStart(sim)) {
+        $("hint").textContent = "Tilt exceeds small_angle";
+        frame = requestAnimationFrame(loop);
+        return;
+      }
       active = true;
       effect("start");
       previous = -1;
@@ -963,6 +998,7 @@ export async function enterGame({
             : 0;
         sim.powertrain.idle(sim, 0.05, cooling);
         sim.meter.update(sim, 0.05);
+        firmwareLog.push(sim, false);
         idleSeconds -= 0.05;
         if (sim.energy <= 0) return end("Pack depleted");
       }
@@ -993,6 +1029,10 @@ export async function enterGame({
         }
         check(info, dt);
         recorder.push(sim);
+        if (sim.ext && !closing) {
+          collect(sim);
+          firmwareLog.push(sim, true);
+        }
         history.push(sim);
       }
     }

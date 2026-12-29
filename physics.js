@@ -1,3 +1,10 @@
+import {
+  extensions,
+  autoProfile,
+  controlsChanged,
+  updateDisplay,
+} from "./firmware/flight.js";
+import { inertial, attitude, instruments } from "./firmware/sensors.js";
 import { predict } from "./intelligence/models.js";
 import { alternate, RateLoop } from "./garage/firmware.js";
 import { mixFirmware, spin, copterThrust } from "./tuning/mixer.js";
@@ -195,11 +202,17 @@ export class Flight {
     this.powered = true;
     opt = validated({ ...factory(), ...opt }, frames.length);
     this.origin = pos.clone();
+    autoProfile(
+      opt,
+      opt.parts ? hardware(opt.parts).frame.cells : frames[opt.frame].cells,
+    );
+
     if (opt.bf) opt.bf = profile(opt.bf);
     this.tune = opt.bf ? new Tune(opt.bf, dt * opt.bf.pid_process_denom) : null;
     opt.altTune = opt.bf
       ? null
       : alternate(opt.altTune?.family, opt.altTune?.values);
+    this.ext = extensions(opt, dt);
     this.alt = opt.altTune ? new RateLoop(opt.altTune, dt) : null;
     this.aid = new AttitudeAid();
     this.o = opt;
@@ -381,6 +394,7 @@ export class Flight {
     }
     this.specific.y = g;
     this.meter = new Instruments(this);
+    this.ext?.setupMeter(this);
   }
   // Construct first so invalid geometry never partially mutates an active run.
   configureAccelerometer() {
@@ -407,6 +421,19 @@ export class Flight {
       throw new RangeError(
         "Choose another airframe in Hangar after this flight.",
       );
+    if (
+      !controlsChanged(previous, o) &&
+      Object.keys({ ...previous, ...o }).every(
+        (k) =>
+          ["extensions", "banks", "expert"].includes(k) ||
+          previous[k] === o[k] ||
+          JSON.stringify(previous[k]) === JSON.stringify(o[k]),
+      )
+    ) {
+      updateDisplay(this, next);
+      this.o = o;
+      return;
+    }
     if (o.charge !== previous.charge) this.energy = o.charge / 100;
     if (this.d !== next.d || this.arm !== next.arm) this.wake = next.wake;
     if (o.latency !== previous.latency) {
@@ -418,6 +445,7 @@ export class Flight {
       this.cmdDelay = next.cmdDelay.map(() => cmd.slice());
     }
     if (
+      controlsChanged(previous, o) ||
       JSON.stringify(o.altTune) !== JSON.stringify(previous.altTune) ||
       o.aid !== previous.aid ||
       JSON.stringify(o.bf) !== JSON.stringify(previous.bf) ||
@@ -431,6 +459,21 @@ export class Flight {
       this.mixRange = 0;
       this.clipped = false;
       this.alt = next.alt;
+      if (this.ext && next.ext && this.ext.f === next.ext.f) {
+        for (const k of [
+          "distance",
+          "laps",
+          "peak",
+          "spool",
+          "raised",
+          "wind",
+          "rssi",
+        ])
+          next.ext[k] = this.ext[k];
+        if (this.ext.c.launch === next.ext.c.launch)
+          next.ext.launch = this.ext.launch;
+      }
+      this.ext = next.ext;
       if (this.meter.bf === next.meter.bf && this.meter.ap === next.meter.ap) {
         next.meter.used = this.meter.used;
         next.meter.usedWh = this.meter.usedWh;
@@ -442,7 +485,10 @@ export class Flight {
       this.der.fill(0);
       this.ffSpeed.fill(0);
       this.targetHistory.fill(0);
-    }
+    } else if (
+      JSON.stringify(o.extensions) !== JSON.stringify(previous.extensions)
+    )
+      updateDisplay(this, next);
     this.powertrain.ambient = next.powertrain.ambient;
     for (const key of [
       "o",
@@ -500,13 +546,17 @@ export class Flight {
     const { p, v, w, q, o, f, J, t } = this;
     const up = this.up.set(0, 1, 0).applyQuaternion(q);
     this.heading.setFromQuaternion(q, "YXZ");
-    const e = (this.controlAttitude = this.meter.attitude(this));
+    const ex = this.ext,
+      att = this.meter.attitude(this);
+    const e = (this.controlAttitude = ex ? attitude(ex, this, att) : att);
     this.meter.update(this, dt);
     if (this.pending) checkFault(this);
     const sky = this.director;
     if (sky) sky.observe(this, floor, dt);
     windField(this, floor, wall, wallX, wallZ);
-    const rc = this.receiver.read(input, t, o);
+    const received = this.receiver.read(input, t, o),
+      rc = ex ? ex.receive(this, received) : received;
+    if (ex) ex.rc = rc;
     const tune = this.tune,
       bf = o.bf;
     const axis = (k) => {
@@ -589,6 +639,7 @@ export class Flight {
       this.throttle = clamp(
         throttle ?? this.trim + lift * (lift > 0 ? 1 - this.trim : this.trim),
       );
+      if (ex) ex.rawThrottle = this.throttle;
       if (tune) {
         const raw = this.throttle;
         const span = 2000 - bf.min_check;
@@ -616,6 +667,7 @@ export class Flight {
     // A damped frame mode driven by rotor imbalance, sampled by the gyro.
     const sampledFrame = o.vibrationOn ? frameResponse(this, dt, mean) : 0;
     this.vibration = sampledFrame;
+    if (ex) ex.shape(this, target, e, pitch, roll);
     if (this.alt) this.alt.shape(this, target, pitch, roll, e);
     if (bf) this.aid.shape(this, target, pitch, roll, e, dt);
     const updatePID = !tune || this.tick % bf.pid_process_denom === 0;
@@ -638,6 +690,7 @@ export class Flight {
             o.electrical * 0.000015 * this.amps) +
         (a === 2 ? (o.bias + (t * o.drift) / 60) * rad : 0);
     }
+    if (ex) inertial(ex, this, measurement);
     this.meter.gyro(measurement);
     // Interpolate adjacent samples for delays shorter than a tick.
     const sensed = buffer[(this.tick + 2) % buffer.length],
@@ -715,6 +768,7 @@ export class Flight {
         direction,
         Math.max(Math.abs(pitch), Math.abs(roll), Math.abs(yaw)),
       );
+      if (ex) ex.afterMix(this);
       if (!maxRps) this.outputs.fill(0);
     } else {
       // The original Apex controller commands physical torque.
@@ -788,7 +842,7 @@ export class Flight {
     for (let i = 0; i < 4; i++) {
       const x = xdir[i],
         z = zdir[i],
-        s = spin[i] * direction;
+        s = spin[i] * direction * (ex?.sign ?? 1);
       const previous = this.rps[i],
         rotation = (this.rps[i] = drive.nextSpeed[i]);
       this.rotorPhase[i] =
@@ -885,8 +939,8 @@ export class Flight {
           exposure * (0.135 - perturbation)) *
         intact;
       const force = (this.thrust[i] =
-        thrust(rho, rotation, this.d, ct) * aeroFactor);
-      if (o.wakeOn)
+        thrust(rho, rotation, this.d, ct) * aeroFactor * (ex?.sign ?? 1));
+      if (o.wakeOn && force >= 0)
         this.wake.emit(
           i,
           hub,
@@ -944,6 +998,11 @@ export class Flight {
         this.specific.getComponent(a) +
         o.noise * 0.0015 * this.rand() +
         (a === 0 ? (o.bias + (t * o.drift) / 60) * 0.005 : 0);
+    }
+    if (ex) {
+      inertial(ex, this, current, true);
+      ex.distance += v.length() * dt;
+      if (ex.f === "ap") instruments(ex, this, dt);
     }
     this.meter.gyro(current);
     for (let a = 0; a < 3; a++) {

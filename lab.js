@@ -87,6 +87,7 @@ export function laboratory(
     test = { ...config, assist: false, aid: 0, banks: undefined };
     baseline = {
       ...test,
+      extensions: undefined,
       bf: profile({ v: config.bf?.v }),
       altTune: alternate(config.altTune?.family),
     };

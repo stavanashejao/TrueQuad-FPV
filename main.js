@@ -240,6 +240,7 @@ function parkedBuild() {
       bf,
       altTune,
       aid: parked.aid,
+      extensions: parked.extensions,
       ledMode: parked.ledMode,
       resolution: o.resolution,
       reflections: o.reflections,
@@ -1336,7 +1337,14 @@ function gallery() {
         "</div>"
     : "";
 }
+import {
+  instrumentsPanel,
+  saveRecords,
+  downloadRecord,
+} from "./firmware/records.js";
 function save(s) {
+  saveRecords(o, s.sim, s.firmwareLog);
+  put("apex.build", o);
   user = settle(user, s);
   put("apex.garage", user);
   if (o.parts) {
@@ -1437,6 +1445,7 @@ function openPause(s, retry = false, disconnected = false) {
       tuningLinks() +
       summary(s) +
       overview(f) +
+      instrumentsPanel(s, btn) +
       '<div class="choices">' +
       (f.weather.indoor
         ? ""
@@ -1505,6 +1514,7 @@ function finish(message, won, s) {
     message,
     summary(s) +
       overview(s.sim) +
+      instrumentsPanel(s, btn) +
       (s.sim.incidents.length || s.sim.damage.some(Boolean)
         ? "<details open><summary>Damage report</summary>" +
           healthReport(s.sim) +
@@ -1655,6 +1665,9 @@ document.addEventListener("click", async (e) => {
   const oldScroll = dialog.scrollTop;
   n = +n;
   switch (action) {
+    case "virtualLog":
+      downloadRecord(game.info().firmwareLog, n);
+      break;
     case "shop":
       shop(!!n);
       break;

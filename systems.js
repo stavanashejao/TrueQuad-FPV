@@ -131,9 +131,13 @@ export class Power {
     // Heat and RF share the video supply. Other accessories are counted once.
     // Loaners have generic video. A fixed wattage replaces the old fixed
     // 1.3 A load which charged six-cell quads over 30 W for electronics.
-    const rf = parts ? parts.power.mw * 0.001 : 0.1;
-    const video = parts ? parts.vtx.watts + 3 * rf : 2.5;
-    const auxiliary = 1.8 + (parts ? s.hw.watts - video : 0);
+    const rated = parts ? parts.power.mw * 0.001 : 0.1;
+    const tx = s.tick ? s.ext?.radio : s.ext?.standby;
+    const rf = tx ? tx.mw * 0.001 : rated;
+    const video =
+      tx && !rf ? 0 : parts ? parts.vtx.watts + 3 * rf : 2.2 + 3 * rf;
+    const auxiliary =
+      1.8 + (parts ? s.hw.watts - (parts.vtx.watts + 3 * rated) : 0);
     const escIdle = 0.18;
     this.videoScale = o.heatOn ? clip(1 - 0.025 * (this.vtx - 68), 0.42, 1) : 1;
     this.escScale = o.heatOn ? clip(1 - 0.018 * (this.esc - 85), 0.38, 1) : 1;
@@ -142,7 +146,12 @@ export class Power {
     this.videoWatts = video;
     this.rf = rf;
     this.resistance = resistance;
-    this.open = Math.max(0.1, f.cells * (3.45 + 0.75 * s.energy) - this.polar);
+    this.open = Math.max(
+      0.1,
+      (s.ext?.c.SIM_BATT_VOLTAGE
+        ? s.ext.c.SIM_BATT_VOLTAGE * ((3.45 + 0.75 * s.energy) / 4.2)
+        : f.cells * (3.45 + 0.75 * s.energy)) - this.polar,
+    );
   }
   // Solve U*(Uoc-U)=R*P(U) on the high-voltage branch. Frozen PID
   // commands, rotor inflow and previous state are shared by all trials.
@@ -220,7 +229,11 @@ export class Power {
       (1 - Math.exp(-h / 0.85)) * (0.25 * resistance * s.amps - this.polar);
     s.energy = Math.max(
       0,
-      s.energy - (s.amps * h) / (3.6 * f.capacity * o.capacity * 0.01),
+      s.energy -
+        (s.amps * h) /
+          (3.6 *
+            (s.ext?.c.SIM_BATT_CAP_AH * 1000 ||
+              f.capacity * o.capacity * 0.01)),
     );
     this.thermalLimit = false;
     if (!o.heatOn) return;

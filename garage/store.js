@@ -14,10 +14,12 @@ const losses = () => [0, 0, 0, 0];
 const safeArray = (a) => losses().map((_, i) => clip(a?.[i]));
 // Tuning travels with an owned FC. Never apply arbitrary stored keys to
 // the simulation, and never replace a parked controller with a loaner tune.
+import { clean } from "../firmware/registry.js";
 function snapshot(o) {
   const bf = profile(o?.bf);
   return {
     bf,
+    extensions: clean(o?.extensions),
     altTune: bf ? null : alternate(o?.altTune?.family, o?.altTune?.values),
     banks: o?.banks
       ? Object.fromEntries(
@@ -54,6 +56,7 @@ export function purchase(user, config, parts, repairs = []) {
     delete next.tunes[fc];
     Object.assign(equipped, {
       bf: profile({ v: current }),
+      extensions: {},
       altTune: null,
       banks: undefined,
     });

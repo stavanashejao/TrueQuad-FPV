@@ -1,5 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { led as firmwareLED } from "./firmware/lights.js";
 const pi = Math.PI;
 // The mesh faces +Z locally and is turned by pi on the simulated body.
 export function rotorPose(drone, s) {
@@ -585,9 +586,13 @@ export function craft(c) {
         new T.Float32BufferAttribute(lamps, 3),
       ),
       new T.ShaderMaterial({
-        uniforms: { tint: { value: new T.Color(led) } },
-        vertexShader: `void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=projectionMatrix[2][3]==0.?clamp(100.*projectionMatrix[1][1]*length(modelViewMatrix[0].xyz),6.,54.):clamp(390.*length(modelViewMatrix[0].xyz)/max(.01,-p.z),2.,64.); }`,
-        fragmentShader: `uniform vec3 tint;void main(){float d=distance(gl_PointCoord,vec2(.5));float a=pow(max(0.,1.-2.*d),2.6);gl_FragColor=vec4(tint+vec3(.07),a*.92);}`,
+        uniforms: {
+          tint: { value: new T.Color(led) },
+          delta: { value: 0 },
+          hue: { value: -1 },
+        },
+        vertexShader: `uniform float hue,delta; varying vec3 rainbow;void main(){rainbow=hue<0.?vec3(-1.):clamp(abs(fract(hue+delta*float(gl_VertexID)+vec3(0.,.66667,.33333))*6.-3.)-1.,0.,1.);vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=projectionMatrix[2][3]==0.?clamp(100.*projectionMatrix[1][1]*length(modelViewMatrix[0].xyz),6.,54.):clamp(390.*length(modelViewMatrix[0].xyz)/max(.01,-p.z),2.,64.); }`,
+        fragmentShader: `uniform vec3 tint;varying vec3 rainbow;void main(){float d=distance(gl_PointCoord,vec2(.5));float a=pow(max(0.,1.-2.*d),2.6);gl_FragColor=vec4((rainbow.r<0.?tint:rainbow*max(tint.r,max(tint.g,tint.b)))+vec3(.07),a*.92);}`,
         blending: T.AdditiveBlending,
         transparent: true,
         depthWrite: false,
@@ -609,8 +614,29 @@ export function craft(c) {
     if (col === lit) {
       const base = new T.Color(led);
       const glow = drone.userData.glow;
-      drone.userData.lights = (mode, time) => {
+      drone.userData.lights = (
+        mode,
+        time,
+        c,
+        armed = true,
+        warning = false,
+      ) => {
         const tint = glow.material.uniforms.tint.value;
+        const ledState = firmwareLED(c, time, armed, warning);
+        glow.material.uniforms.hue.value = ledState?.hue ?? -1;
+        glow.material.uniforms.delta.value =
+          (c?.ledstrip_rainbow_delta || 0) / 360;
+        if (ledState) {
+          if (ledState.hue != null) tint.setHSL(ledState.hue, 1, 0.5);
+          else tint.setHex(ledState.color);
+          tint.multiplyScalar(ledState.brightness);
+          glow.visible =
+            !!ledState.brightness && (ledState.hue != null || !!ledState.color);
+          mat.emissive.copy(tint);
+          mat.emissiveIntensity = 2.2;
+          mat.color.copy(tint);
+          return;
+        }
         if (mode === 3) tint.setHSL((time * 0.16) % 1, 1, 0.52);
         else if (mode === 2)
           tint.setHex(

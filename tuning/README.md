@@ -1,12 +1,12 @@
 # Virtual controller coverage
 
-The in-game editor follows the English Betaflight App 2026.12.2 naming and grouping where matches exist. Select the desired firmware profile in **Controller**, then use **PID Tuning** or **Receiver**. The older profile uses the same editor shell with its own field set, ranges and defaults. **Search settings** also works when Apex is active.
+The in-game editor follows the English Betaflight App 2026.12.2 naming and grouping where matches exist. Select the desired firmware profile in **Controller**, then use **PID Tuning** or **Receiver**. The selectable version is 2026.12.2. **Virtual systems** includes the overlay, logging, LED, video and other additional settings. **Search settings** also works when Apex is active.
 
 ## What the counts mean
 
 | Firmware tag | Indexed setting identifiers | Editable approximations | Reference only | Verified firmware-equivalent | Additional command names |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [2026.12.2](https://github.com/betaflight/betaflight/releases/tag/2026.12.2) | 937 | 194 | 743 | 0 | 65 |
+| [2026.12.2](https://github.com/betaflight/betaflight/releases/tag/2026.12.2) | 937 | 357 | 580 | 0 | 65 |
 
 These are unique names extracted from the tagged firmware's CLI value table, across conditional builds. A particular board exposes only a subset. Command descriptions are searchable text. The game has no command interpreter, hardware transport or firmware export.
 
@@ -51,6 +51,6 @@ node tuning/app-index.mjs /path/to/betaflight-app
 node --test test-tuning.js
 ```
 
-The short JSON file holds 194 curated entries with a default, minimum or enum choices, maximum, source line and scope. The generator includes explicit mappings for tables, macros and array defaults. Review these mappings against the upstream tag when updating. The larger catalog stores identifier, group, raw bounds or lookup, scope, source line and condition. The search index uses the App's static extraction plugin with English labels and stripped display markup.
+[Virtual systems](../VIRTUAL-SYSTEMS.md) provides 163 additional Betaflight records in [options.json](../firmware/options.json). The short JSON file here holds 194 curated entries with a default, minimum or enum choices, maximum, source line and scope. The generator includes explicit mappings for tables, macros and array defaults. Review these mappings against the upstream tag when updating. The larger catalog stores identifier, group, raw bounds or lookup, scope, source line and condition. The search index uses the App's static extraction plugin with English labels and stripped display markup.
 
 `profile.js` handles validation, rates, slider conversions and local storage structure. `controller.js` runs inside the physics tick. `editor.js`, `fields.js` and `help.js` present the values and dependencies. `level.js` handles the attitude aids and the low-throttle envelope. The original Apex control model remains available. See [workshop coverage](../WORKSHOP.md) for the separate INAV and Copter profiles. See the [test report](../TESTS.md) and [license notices](../public/THIRD-PARTY.txt).

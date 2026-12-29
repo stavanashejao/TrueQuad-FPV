@@ -560,7 +560,7 @@ export class RateLoop {
             : c.ACRO_Y_RATE_TC;
       let goal = target[i];
       if (level && b.maxRate) goal = clamp(goal, -b.maxRate, b.maxRate);
-      if (!c.ATC_RATE_FF_ENAB) {
+      if ((!level && s.ext?.c.ACRO_OPTIONS & 2) || !c.ATC_RATE_FF_ENAB) {
         target[i] = goal;
         continue;
       }
@@ -576,6 +576,8 @@ export class RateLoop {
       last = s.sensor[i],
       before = b.target,
       h = this.h;
+    const filters = s.ext?.filters[i];
+    if (filters) reading = filters.gyro(s, reading, i);
     s.sensor[i] = this.ap
       ? last + this.gyro * (reading - last)
       : this.filters.apply(s, i, reading);
@@ -583,8 +585,10 @@ export class RateLoop {
       const bound = b.accel * h * rad;
       s.setpoint[i] = clamp(s.setpoint[i], before - bound, before + bound);
     }
-    b.target += b.tf * (s.setpoint[i] - before);
-    const error = b.err + b.ef * (b.target - s.sensor[i] - b.err);
+    b.target +=
+      b.tf * ((filters?.target?.(s.setpoint[i]) ?? s.setpoint[i]) - before);
+    const raw = b.target - s.sensor[i];
+    const error = b.err + b.ef * ((filters?.error?.(raw) ?? raw) - b.err);
     s.der[i] = b.df((this.ap ? error - b.err : last - s.sensor[i]) / h);
     s.ffSpeed[i] = b.cf((b.target - before) / h);
     b.err = error;
@@ -596,9 +600,9 @@ export class RateLoop {
     const [P, I, D, F] = s.terms;
     if (!s.o.antiWindup || !s.clipped || s.I[i] * b.err < 0)
       s.I[i] = clamp(s.I[i] + b.i * this.h * b.err, -b.ilim, b.ilim);
-    P[i] = b.p * b.err;
+    P[i] = b.p * b.err * (s.ext?.gain ?? 1);
     I[i] = s.I[i];
-    D[i] = b.d * s.der[i];
+    D[i] = b.d * s.der[i] * (s.ext?.gain ?? 1);
     // Reduced slew protection for the combined feedback terms.
     if (b.slewLimit > 0) {
       const pd = P[i] + D[i];
@@ -655,7 +659,10 @@ export class RateLoop {
       : 1;
     const kt = s.o.antiWindup && kp > 0 && b.i ? 2 / (kp / b.i + kd / kp) : 0;
     const next =
-      s.I[i] + this.h * room * (b.i * error * relax + kt * (output - sum));
+      s.I[i] +
+      this.h *
+        room *
+        (b.i * error * relax * (s.ext?.ag ?? 1) + kt * (output - sum));
     const cap = b.ilim ? b.ilim * limit : Infinity;
     s.I[i] = clamp(next, -cap, cap);
     return output / 1000;

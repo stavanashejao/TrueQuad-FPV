@@ -1,4 +1,5 @@
 // Virtual measurements never alter actual cell count, energy or part specifications.
+import { current, voltage } from "../firmware/sensors.js";
 import { Euler, Quaternion, Vector3 } from "three";
 import { clamp } from "./profile.js";
 const rad = Math.PI / 180;
@@ -71,8 +72,16 @@ export class Instruments {
   update(s, h) {
     const c = this.c;
     if (!c) return;
-    this.used += (s.amps * h) / 3.6;
-    this.usedWh += (s.volts * s.amps * h) / 3.6;
+    const amps = s.ext ? current(s.ext, s, h) : s.amps,
+      measured = s.ext ? voltage(s.ext, s) : s.volts;
+    if (s.ext) s.ext.volts = measured;
+    this.used += (amps * h) / 3.6;
+    this.usedWh += (measured * amps * h) / 3.6;
+    if (this.absent) {
+      this.alert = false;
+      this.stage = 0;
+      return;
+    }
     if (this.bf) {
       const volts = s.volts * this.scale;
       this.display +=
@@ -135,13 +144,13 @@ export class Instruments {
         (this.voltageStage > 0 && c.use_vbat_alerts === "ON");
       return;
     }
-    this.display = s.volts;
+    this.display = measured;
     if (this.ap) {
       const remaining = c.BATT_CAPACITY - this.used;
       this.percent =
         c.BATT_CAPACITY > 0 ? clamp(remaining / c.BATT_CAPACITY) : null;
-      this.elapsed = s.volts < c.BATT_LOW_VOLT ? this.elapsed + h : 0;
-      this.critical = s.volts < c.BATT_CRT_VOLT ? this.critical + h : 0;
+      this.elapsed = measured < c.BATT_LOW_VOLT ? this.elapsed + h : 0;
+      this.critical = measured < c.BATT_CRT_VOLT ? this.critical + h : 0;
       const low = (seconds, minimum) =>
         (c.BATT_LOW_TIMER > 0 && seconds > c.BATT_LOW_TIMER) ||
         (minimum > 0 && c.BATT_CAPACITY > 0 && remaining < minimum);
@@ -154,7 +163,7 @@ export class Instruments {
       const remaining =
         c.battery_capacity -
         (c.battery_capacity_unit ? this.usedWh : this.used);
-      const cv = (s.volts / this.cells) * 100;
+      const cv = (measured / this.cells) * 100;
       this.percent = c.battery_capacity
         ? clamp(remaining / c.battery_capacity)
         : clamp(

@@ -156,6 +156,10 @@ export function slots(raw, v) {
   const slot = (x) => ([0, 1, 2, 3].includes(x) ? x : 0);
   const s = {
     PID: slot(a.PID),
+    cellProfiles: Array.from({ length: 4 }, (_, i) => {
+      const x = a.cellProfiles?.[i];
+      return Number.isInteger(x) && x >= -1 && x <= 8 ? x : 0;
+    }),
     Rates: slot(a.Rates),
     Global: 0,
     data: {},

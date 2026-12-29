@@ -80,6 +80,7 @@ export function release(quad) {
   for (const resource of resources) resource.dispose();
 }
 
+import { resolve } from "./firmware/registry.js";
 export function menuQuad(button) {
   if (!globalThis.WebGL2RenderingContext) return;
   const canvas = button.querySelector("canvas");
@@ -262,7 +263,12 @@ export function menuQuad(button) {
     }
     orbit += (target - orbit) * (motion ? 1 - Math.exp(-dt * 18) : 1);
     displayPose(quad, time, orbit, spin, motion, boost);
-    quad.userData.lights?.(motion ? o.ledMode : 0, time);
+    quad.userData.lights?.(
+      motion ? o.ledMode : 0,
+      time,
+      o.bf && o.extensions?.bf?.strip ? resolve("bf", o.extensions.bf) : null,
+      false,
+    );
     quad.rotation.x += tilt;
     renderer.render(scene, camera);
   };

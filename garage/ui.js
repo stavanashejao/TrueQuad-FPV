@@ -362,6 +362,7 @@ function numeric(k, v, { min, max, step, unit = "", options }) {
     return `<label>${k}<select aria-label="${k}" data-gain="${k}">${options.map((label, i) => `<option value="${i}" ${i === v ? "selected" : ""}>${label}</option>`).join("")}</select></label>`;
   return `<label>${k}<input type="number" required value="${v}" min="${min}" max="${max}" step="${step}" data-gain="${k}"><small>${unit}</small></label>`;
 }
+import { panelFor } from "../firmware/panel.js";
 export function tuneAlternate({
   config,
   panel,
@@ -373,6 +374,7 @@ export function tuneAlternate({
     config.altTune.family,
     config.altTune.values,
   );
+  const ext = panelFor(family, config);
   const ap = family === "ap",
     registry = specs[family];
   let group = ap ? "Extended Tuning" : "PID gains",
@@ -382,6 +384,7 @@ export function tuneAlternate({
   const pages = ap
     ? ["Extended Tuning", "Acro", "Filters", "Full Parameter List"]
     : ["PID gains", "Rates & Expo", "Filters", "Settings"];
+  pages.push("Virtual systems");
   function matrix() {
     const axes = ["Roll", "Pitch", "Yaw"];
     const headers = ["P", "I", "D", "CD"];
@@ -409,23 +412,25 @@ export function tuneAlternate({
     panel(
       (onboarding ? "04  /  Tune & equip · " : "") + firmware[family],
       `<section id="altSettings" class="${family}"><header>${ap ? "CONFIG / TUNING" : "INAV · PID tuning"}</header><nav class="shopTabs" aria-label="Firmware settings">${pages.map((k) => button(k, k, group === k)).join("")}</nav><main>${
-        search
-          ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><label>Simulated settings only<input id="editableOnly" type="checkbox"></label><div id="indexResults"></div>'
-          : (!ap && group === pages[0]
-              ? matrix() +
-                `<label>Manual throttle mode<select id="inavAid"><option value="0">Acro</option><option value="1" ${aid ? "selected" : ""}>Horizon</option></select></label>`
-              : "") +
-            groups
-              .filter((g) => ap || !["Roll", "Pitch", "Yaw"].includes(g))
-              .map(
-                (g) =>
-                  `<fieldset><legend>${g}</legend>${items
-                    .filter((x) => x.group === g)
-                    .map((x) => numeric(x.k, values[x.k], x))
-                    .join("")}</fieldset>`,
-              )
-              .join("")
-      }</main><footer>Virtual · ${Object.keys(registry).length} approximated controls${button("save", onboarding ? "Save & equip" : ap ? "Write Params" : "Save and Reboot", false, "buy")}</footer><output role="status">Rates apply in Acro. Level gains need Level. D filters need D. Game presets and ranges. Signal band ends at 240 Hz.</output></section>`,
+        group === pages[4]
+          ? ext.markup()
+          : search
+            ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><label>Simulated settings only<input id="editableOnly" type="checkbox"></label><div id="indexResults"></div>'
+            : (!ap && group === pages[0]
+                ? matrix() +
+                  `<label>Manual throttle mode<select id="inavAid"><option value="0">Acro</option><option value="1" ${aid ? "selected" : ""}>Horizon</option></select></label>`
+                : "") +
+              groups
+                .filter((g) => ap || !["Roll", "Pitch", "Yaw"].includes(g))
+                .map(
+                  (g) =>
+                    `<fieldset><legend>${g}</legend>${items
+                      .filter((x) => x.group === g)
+                      .map((x) => numeric(x.k, values[x.k], x))
+                      .join("")}</fieldset>`,
+                )
+                .join("")
+      }</main><footer>Virtual · ${Object.keys(registry).length + Object.keys(ext.fields).length - Number(ap)} approximated controls${button("save", onboarding ? "Save & equip" : ap ? "Write Params" : "Save and Reboot", false, "buy")}</footer><output role="status">Rates apply in Acro. Level gains need Level. D filters need D. Game presets and ranges. Signal band ends at 240 Hz.</output></section>`,
       back,
       true,
     );
@@ -433,7 +438,10 @@ export function tuneAlternate({
     root.closest("dialog").classList.add("workshop");
     function filter() {
       const entries = editableOnly
-        ? Object.keys(registry)
+        ? [
+            ...Object.keys(registry),
+            ...Object.keys(ext.fields).filter((k) => k !== "VTX_FREQ"),
+          ]
         : [...new Set([...Object.keys(registry), ...names[family]])];
       const term = query.trim().toLowerCase();
       const rows = entries.filter((k) => k.toLowerCase().includes(term));
@@ -444,7 +452,9 @@ export function tuneAlternate({
           .map((k) =>
             registry[k]
               ? numeric(k, values[k], registry[k])
-              : `<div>${k}<small>Reference only</small></div>`,
+              : ext.fields[k]
+                ? ext.field(k)
+                : `<div>${k}<small>Reference only</small></div>`,
           )
           .join("");
     }
@@ -455,6 +465,7 @@ export function tuneAlternate({
     }
     root.oninput = (e) => {
       const el = e.target;
+      if (ext.change(el)) return;
       if (el.id === "firmwareSearch") {
         query = el.value;
         filter();
@@ -496,6 +507,7 @@ export function tuneAlternate({
           save({
             ...config,
             aid: ap ? 0 : aid,
+            extensions: ext.draft,
             bf: null,
             altTune: alternate(family, values),
           });

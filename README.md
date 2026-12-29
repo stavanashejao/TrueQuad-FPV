@@ -17,6 +17,12 @@ Apex FPV aims to make the relationship between pilot input, airframe dynamics an
 
 This project is for virtual flight only. It cannot connect to, program, arm or command aircraft. Flight models are educational approximations. Never copy simulated values to a real quad.
 
+## In development for the next build
+
+**Tune → Virtual systems** adds 922 editable controls and a live Copter frequency readout. Configure the FPV overlay, explore sensor errors, try a reversible drive in Acro or compare the current measured by the virtual instrument with the pack's actual drain. Use **Pause → Virtual instruments & logs** to inspect results and save synthetic JSON.
+
+The source now has [1,297 editable settings across three profiles](VIRTUAL-SYSTEMS.md). See the [core controls](docs/firmware-audit.csv) and [additional settings](docs/virtual-systems-audit.csv) for individual test results. Full firmware equivalence remains unverified. These changes are pending an Android release.
+
 ## New in Android 1.5
 
 [Local AI and voice guide](AI.md) covers weather, impact response, optional crossflow, frame pacing, rock detail, diagnostic hints and Piper lessons. Whisper commands and Qwen3 questions need separate local model packs. Qwen3 is experimental and very slow in desktop CPU testing. The standard tuning coach and Piper clips work immediately.
@@ -26,7 +32,7 @@ This project is for virtual flight only. It cannot connect to, program, arm or c
 
 - **Settings → Game updates** adds optional [signed downloads](ota/README.md) of changed game content on Android. Version 1.4 needs one APK upgrade to receive the updater.
 - **Physics Lab → Halo 3.5″ → VX3.5 motor response** compares an empirical drive curve against the stock model. Review [held-out flight results](REALISM.md) before interpreting the difference.
-- **Tune** now has [375 editable settings across three profiles](FIRMWARE.md). This includes receiver calibration, battery monitoring and RPM limits. See [the evidence for each setting](docs/firmware-audit.csv).
+- **Tune** includes receiver calibration, battery monitoring and RPM limits. See the [controller guide](FIRMWARE.md).
 
 - **Brush a tree** in a mapped landscape. Branches slow the quad and can nick a spinning prop. Guards reduce the wear. A solid trunk can still cause a crash.
 - **Tune** sits next to **Shop**. Finish the build first, then open the installed virtual controller from the main menu or pause screen. Betaflight gains Level Race Mode and crash recovery settings.

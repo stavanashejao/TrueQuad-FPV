@@ -1,0 +1,924 @@
+firmware,key,group,from,to,changed_simulation_output
+bf,3d_deadband_high,Flight,1514,1610,motors+rotation+meter+sensors+wind+battery
+bf,3d_deadband_low,Flight,1406,1300,motors+rotation+meter+sensors+wind+battery
+bf,3d_deadband_throttle,Flight,50,115,motors+rotation+meter+sensors+wind+battery
+bf,3d_limit_high,Flight,2000,1900,motors+rotation+meter+sensors+wind+battery
+bf,3d_limit_low,Flight,1000,1100,motors+rotation+meter+sensors+wind+battery
+bf,3d_neutral,Flight,1460,1600,motors+rotation+meter+sensors+wind+battery
+bf,3d_switched_mode,Flight,0,1,motors+rotation+meter+sensors+wind+battery
+bf,acc_high_range,Sensors,0,1,range
+bf,auto_profile_cell_count,Flight,0,6,motors+rotation+meter+sensors+wind+battery
+bf,battery_continue,Power,0,1,meter
+bf,battery_profile_name,Flight records,,LAB,records
+bf,blackbox_disable_acc,Logging,0,1,log
+bf,blackbox_disable_alt,Logging,0,1,log
+bf,blackbox_disable_attitude,Logging,0,1,log
+bf,blackbox_disable_bat,Logging,0,1,log
+bf,blackbox_disable_gps,Logging,0,1,log
+bf,blackbox_disable_gyro,Logging,0,1,log
+bf,blackbox_disable_gyrounfilt,Logging,0,1,log
+bf,blackbox_disable_motors,Logging,0,1,log
+bf,blackbox_disable_pids,Logging,0,1,log
+bf,blackbox_disable_rc,Logging,0,1,log
+bf,blackbox_disable_rpm,Logging,0,1,log
+bf,blackbox_disable_rssi,Logging,0,1,log
+bf,blackbox_disable_setpoint,Logging,0,1,log
+bf,blackbox_high_resolution,Logging,0,1,log
+bf,blackbox_mode,Logging,0,1,log
+bf,blackbox_sample_rate,Logging,0,1,log
+bf,craft_name,Flight records,,LAB,records
+bf,esc_sensor_current_offset,Power,0,500,meter
+bf,gyro_calib_duration,Sensors,125,250,motors+rotation+meter+sensors+wind+battery
+bf,gyro_calib_noise_limit,Sensors,48,1,motors+rotation+meter+sensors+wind+battery
+bf,gyro_high_range,Sensors,0,1,range
+bf,gyro_overflow_detect,Sensors,2,0,range
+bf,ibat_lpf_period,Power,10,1,meter
+bf,ibata_offset,Power,0,500,meter
+bf,ibata_scale,Power,400,600,meter
+bf,ibatv_offset,Power,0,30,meter
+bf,ibatv_scale,Power,400,650,meter
+bf,imu_dcm_ki,Sensors,0,15000,motors+rotation+meter+sensors+control+wind+battery
+bf,imu_dcm_kp,Sensors,2500,15000,motors+rotation+meter+sensors+control+wind+battery
+bf,imu_process_denom,Sensors,2,4,motors+rotation+meter+sensors+control+wind+battery
+bf,landing_disarm_threshold,Flight,0,1,landing
+bf,launch_angle_limit,Flight,0,8,motors+rotation+meter+sensors+control+wind+battery
+bf,launch_control_gain,Flight,40,120,motors+rotation+meter+sensors+wind+battery
+bf,launch_control_mode,Flight,0,1,motors+rotation+meter+sensors+control+wind+battery
+bf,launch_trigger_allow_reset,Flight,0,1,motors+rotation+meter+sensors+control+wind+battery
+bf,launch_trigger_throttle_percent,Flight,20,50,motors+rotation+meter+sensors+control+wind+battery
+bf,ledstrip_beacon_armed_only,LED strip,0,1,light
+bf,ledstrip_beacon_color,LED strip,1,0,light
+bf,ledstrip_beacon_percent,LED strip,50,10,light
+bf,ledstrip_beacon_period_ms,LED strip,500,900,light
+bf,ledstrip_brightness,LED strip,100,25,light
+bf,ledstrip_profile,LED strip,0,1,light
+bf,ledstrip_race_color,LED strip,2,0,light
+bf,ledstrip_rainbow_delta,LED strip,0,30,light
+bf,ledstrip_rainbow_freq,LED strip,120,60,light
+bf,ledstrip_visual_beeper,LED strip,0,1,light
+bf,ledstrip_visual_beeper_color,LED strip,9,0,light
+bf,motor_output_reordering,Flight,0,1,motors+rotation+meter+sensors+wind+battery
+bf,osd_ah_invert,OSD,0,1,screen
+bf,osd_ah_max_pit,OSD,20,7,screen
+bf,osd_ah_max_rol,OSD,40,15,screen
+bf,osd_ah_pos,OSD,0,2281,screen
+bf,osd_ah_sbar_pos,OSD,0,2281,screen
+bf,osd_alt_alarm,OSD,200,12,screen
+bf,osd_altitude_pos,OSD,0,2281,screen
+bf,osd_anti_gravity_pos,OSD,0,2281,screen
+bf,osd_avg_cell_voltage_pos,OSD,0,2281,screen
+bf,osd_battery_profile_name_pos,OSD,0,2281,screen
+bf,osd_battery_usage_pos,OSD,0,2281,screen
+bf,osd_camera_frame_height,OSD,12,13,screen
+bf,osd_camera_frame_pos,OSD,0,2281,screen
+bf,osd_camera_frame_width,OSD,24,36,screen
+bf,osd_cap_alarm,OSD,2200,100,screen
+bf,osd_compass_bar_pos,OSD,0,2281,screen
+bf,osd_craft_name_pos,OSD,0,2281,screen
+bf,osd_crosshairs_pos,OSD,0,2281,screen
+bf,osd_current_pos,OSD,0,2281,screen
+bf,osd_distance_alarm,OSD,0,50,screen
+bf,osd_efficiency_pos,OSD,0,2281,screen
+bf,osd_esc_current_alarm,OSD,-1,1,screen
+bf,osd_esc_rpm_alarm,OSD,-1,16000,screen
+bf,osd_esc_rpm_freq_pos,OSD,0,2281,screen
+bf,osd_esc_rpm_pos,OSD,0,2281,screen
+bf,osd_esc_temp_alarm,OSD,0,5,screen
+bf,osd_esc_tmp_pos,OSD,0,2281,screen
+bf,osd_flight_dist_pos,OSD,0,2281,screen
+bf,osd_flymode_pos,OSD,0,2281,screen
+bf,osd_g_force_pos,OSD,0,2281,screen
+bf,osd_gps_lap_best3_pos,OSD,0,2281,screen
+bf,osd_gps_lap_curr_pos,OSD,0,2281,screen
+bf,osd_gps_lap_prev_pos,OSD,0,2281,screen
+bf,osd_gps_lat_pos,OSD,0,2281,screen
+bf,osd_gps_lon_pos,OSD,0,2281,screen
+bf,osd_gps_speed_pos,OSD,0,2281,screen
+bf,osd_home_dir_pos,OSD,0,2281,screen
+bf,osd_home_dist_pos,OSD,0,2281,screen
+bf,osd_link_quality_alarm,OSD,80,20,screen
+bf,osd_link_quality_pos,OSD,0,2281,screen
+bf,osd_log_status_pos,OSD,0,2281,screen
+bf,osd_mah_drawn_pos,OSD,0,2281,screen
+bf,osd_motor_diag_pos,OSD,0,2281,screen
+bf,osd_nheading_pos,OSD,0,2281,screen
+bf,osd_nvario_pos,OSD,0,2281,screen
+bf,osd_pid_pitch_pos,OSD,0,2281,screen
+bf,osd_pid_profile_name_pos,OSD,0,2281,screen
+bf,osd_pid_roll_pos,OSD,0,2281,screen
+bf,osd_pid_yaw_pos,OSD,0,2281,screen
+bf,osd_pidrate_profile_pos,OSD,0,2281,screen
+bf,osd_pilot_name_pos,OSD,0,2281,screen
+bf,osd_pit_ang_pos,OSD,0,2281,screen
+bf,osd_power_pos,OSD,0,2281,screen
+bf,osd_profile,OSD,1,2,screen
+bf,osd_profile_name_pos,OSD,0,2281,screen
+bf,osd_rate_profile_name_pos,OSD,0,2281,screen
+bf,osd_remaining_time_estimate_pos,OSD,0,2281,screen
+bf,osd_rol_ang_pos,OSD,0,2281,screen
+bf,osd_rssi_alarm,OSD,20,50,screen
+bf,osd_rssi_dbm_alarm,OSD,-60,-90,screen
+bf,osd_rssi_dbm_pos,OSD,0,2281,screen
+bf,osd_rssi_pos,OSD,0,2281,screen
+bf,osd_stat_avg_cell_value,OSD,0,1,screen
+bf,osd_stat_bitmask,OSD,2147483647,0,screen
+bf,osd_stick_overlay_left_pos,OSD,0,2281,screen
+bf,osd_stick_overlay_right_pos,OSD,0,2281,screen
+bf,osd_throttle_pos,OSD,0,2281,screen
+bf,osd_tim1,OSD,0,16,screen
+bf,osd_tim2,OSD,2,32,screen
+bf,osd_tim_1_pos,OSD,0,2281,screen
+bf,osd_tim_2_pos,OSD,0,2281,screen
+bf,osd_total_flights_pos,OSD,0,2281,screen
+bf,osd_units,OSD,1,0,screen
+bf,osd_up_down_reference_pos,OSD,0,2281,screen
+bf,osd_vbat_pos,OSD,0,2281,screen
+bf,osd_vtx_channel_pos,OSD,0,2281,screen
+bf,osd_warn_bitmask,OSD,1048575,0,screen
+bf,osd_warnings_pos,OSD,0,2281,screen
+bf,osd_wh_drawn_pos,OSD,0,2281,screen
+bf,pilot_name,Flight records,,LAB,records
+bf,profile_name,Flight records,,LAB,records
+bf,rateprofile_name,Flight records,,LAB,records
+bf,rssi_invert,Receiver,0,1,receiver
+bf,rssi_offset,Receiver,0,-20,receiver
+bf,rssi_scale,Receiver,100,50,receiver
+bf,rssi_smoothing,Receiver,30,0,receiver
+bf,rx_max_usec,Receiver,2115,1550,motors+rotation+meter+sensors+control+wind+battery
+bf,rx_min_usec,Receiver,885,1450,motors+rotation+meter+sensors+control+wind+battery
+bf,small_angle,Receiver,25,10,start
+bf,stats_mah_used,Flight records,0,12,records
+bf,stats_min_armed_time_s,Flight records,0,100,records
+bf,stats_save_move_limit,Flight records,0,2,records
+bf,stats_total_dist_m,Flight records,0,12,records
+bf,stats_total_flights,Flight records,0,12,records
+bf,stats_total_time_s,Flight records,0,12,records
+bf,thr_corr_angle,Flight,800,150,motors+rotation+meter+sensors+control+wind+battery
+bf,thr_corr_value,Flight,0,120,motors+rotation+meter+sensors+control+wind+battery
+bf,vbat_detect_cell_voltage,Power,300,1200,meter
+bf,vtx_band,Video,5,2,transmitter
+bf,vtx_channel,Video,1,2,transmitter
+bf,vtx_freq,Video,5800,5300,transmitter
+bf,vtx_low_power_disarm,Video,0,1,transmitter
+bf,vtx_pit_mode_freq,Video,0,5600,transmitter
+bf,vtx_power,Video,1,3,transmitter
+inav,3d_deadband_high,Flight,1514,1610,motors+rotation+meter+sensors+wind+battery
+inav,3d_deadband_low,Flight,1406,1300,motors+rotation+meter+sensors+wind+battery
+inav,3d_deadband_throttle,Flight,50,115,motors+rotation+meter+sensors+wind+battery
+inav,3d_neutral,Flight,1460,1600,motors+rotation+meter+sensors+wind+battery
+inav,acc_notch_cutoff,Sensors,1,42,sensors
+inav,acc_notch_hz,Sensors,0,50,sensors
+inav,accgain_x,Sensors,4096,5000,sensors
+inav,accgain_y,Sensors,4096,5000,sensors
+inav,accgain_z,Sensors,4096,5000,sensors
+inav,acczero_x,Sensors,0,50,sensors
+inav,acczero_y,Sensors,0,50,sensors
+inav,acczero_z,Sensors,0,50,sensors
+inav,ahrs_acc_ignore_rate,Sensors,15,30,motors+rotation+meter+sensors+control+wind+battery
+inav,ahrs_acc_ignore_slope,Sensors,5,10,motors+rotation+meter+sensors+control+wind+battery
+inav,ahrs_dcm_ki,Sensors,50,5000,motors+rotation+meter+sensors+control+wind+battery
+inav,ahrs_dcm_kp,Sensors,2000,5000,motors+rotation+meter+sensors+control+wind+battery
+inav,airmode_throttle_threshold,Flight,1150,1700,motors+rotation+meter+sensors+control+wind+battery
+inav,airmode_type,Flight,0,1,motors+rotation+meter+sensors+control+wind+battery
+inav,antigravity_accelerator,Flight,1,5,motors+rotation+meter+sensors+control+wind+battery
+inav,antigravity_cutoff_lpf_hz,Flight,15,2,motors+rotation+meter+sensors+control+wind+battery
+inav,antigravity_gain,Flight,1,5,motors+rotation+meter+sensors+control+wind+battery
+inav,bat_cells,Power,0,6,meter
+inav,bat_voltage_src,Power,0,1,meter
+inav,blackbox_arm_control,Logging,0,-1,log
+inav,blackbox_rate_denom,Logging,1,4,log
+inav,blackbox_rate_num,Logging,1,2,log
+inav,current_meter_offset,Power,0,100,meter
+inav,current_meter_scale,Power,400,500,meter
+inav,dynamic_gyro_notch_3d_q,Filters,200,50,motors+rotation+meter+sensors+wind+battery
+inav,dynamic_gyro_notch_mode,Filters,0,1,motors+rotation+meter+sensors+wind+battery
+inav,gyro_zero_x,Sensors,0,50,motors+rotation+meter+sensors+wind+battery
+inav,gyro_zero_y,Sensors,0,50,motors+rotation+meter+sensors+wind+battery
+inav,gyro_zero_z,Sensors,0,50,motors+rotation+meter+sensors+wind+battery
+inav,init_gyro_cal,Flight,0,1,motors+rotation+meter+sensors+wind+battery
+inav,limit_attn_filter_cutoff,Power,1.2,12,motors+rotation+meter+sensors+wind+battery
+inav,limit_burst_current,Power,0,100,motors+rotation+meter+sensors+wind+battery
+inav,limit_burst_current_falldown_time,Power,0,1,motors+rotation+meter+sensors+wind+battery
+inav,limit_burst_current_time,Power,0,5,motors+rotation+meter+sensors+wind+battery
+inav,limit_burst_power,Power,0,1250,motors+rotation+meter+sensors+wind+battery
+inav,limit_burst_power_falldown_time,Power,0,1,motors+rotation+meter+sensors+wind+battery
+inav,limit_burst_power_time,Power,0,5,motors+rotation+meter+sensors+wind+battery
+inav,limit_cont_current,Power,0,10,motors+rotation+meter+sensors+wind+battery
+inav,limit_cont_power,Power,0,120,motors+rotation+meter+sensors+wind+battery
+inav,limit_pi_i,Power,100,200,motors+rotation+meter+sensors+wind+battery
+inav,limit_pi_p,Power,100,450,motors+rotation+meter+sensors+wind+battery
+inav,motorstop_on_low,Flight,1,0,motors+rotation+sensors+wind
+inav,name,Flight records,,LAB,records
+inav,osd_ahi_bordered,OSD,0,1,screen
+inav,osd_ahi_camera_uptilt_comp,OSD,0,1,screen
+inav,osd_ahi_height,OSD,162,174,screen
+inav,osd_ahi_max_pitch,OSD,20,32,screen
+inav,osd_ahi_pitch_interval,OSD,0,10,screen
+inav,osd_ahi_reverse_roll,OSD,0,1,screen
+inav,osd_ahi_style,OSD,0,1,screen
+inav,osd_ahi_vertical_offset,OSD,-18,-6,screen
+inav,osd_ahi_width,OSD,132,144,screen
+inav,osd_alt_alarm,OSD,200,12,screen
+inav,osd_arm_screen_display_time,OSD,1500,4900,screen
+inav,osd_camera_fov_h,OSD,135,147,screen
+inav,osd_camera_fov_v,OSD,85,97,screen
+inav,osd_camera_uptilt,OSD,0,38,screen
+inav,osd_coordinate_digits,OSD,9,10,screen
+inav,osd_crosshairs_style,OSD,0,1,screen
+inav,osd_current_alarm,OSD,0,3,screen
+inav,osd_decimals_altitude,OSD,3,4,screen
+inav,osd_decimals_distance,OSD,3,4,screen
+inav,osd_dist_alarm,OSD,1000,3,screen
+inav,osd_esc_rpm_precision,OSD,3,6,screen
+inav,osd_esc_temp_alarm_max,OSD,900,10,screen
+inav,osd_esc_temp_alarm_min,OSD,-200,800,screen
+inav,osd_force_grid,OSD,0,1,screen
+inav,osd_gforce_alarm,OSD,5,1,screen
+inav,osd_gforce_axis_alarm_max,OSD,5,0,screen
+inav,osd_gforce_axis_alarm_min,OSD,-5,0,screen
+inav,osd_horizon_offset,OSD,0,1,screen
+inav,osd_hud_homepoint,OSD,0,1,screen
+inav,osd_hud_homing,OSD,0,1,screen
+inav,osd_hud_margin_h,OSD,3,1,screen
+inav,osd_hud_margin_v,OSD,3,1,screen
+inav,osd_left_sidebar_scroll,OSD,0,1,screen
+inav,osd_left_sidebar_scroll_step,OSD,0,12,screen
+inav,osd_link_quality_alarm,OSD,70,20,screen
+inav,osd_mah_precision,OSD,4,5,screen
+inav,osd_main_voltage_decimals,OSD,1,2,screen
+inav,osd_neg_alt_alarm,OSD,5,200,screen
+inav,osd_right_sidebar_scroll,OSD,0,1,screen
+inav,osd_right_sidebar_scroll_step,OSD,0,12,screen
+inav,osd_row_shiftdown,OSD,0,1,screen
+inav,osd_rssi_alarm,OSD,20,50,screen
+inav,osd_rssi_dbm_alarm,OSD,0,-50,screen
+inav,osd_rssi_dbm_max,OSD,-30,-50,screen
+inav,osd_rssi_dbm_min,OSD,-120,-60,screen
+inav,osd_sidebar_height,OSD,3,4,screen
+inav,osd_sidebar_horizontal_offset,OSD,0,1,screen
+inav,osd_sidebar_scroll_arrows,OSD,0,1,screen
+inav,osd_speed_source,OSD,0,1,screen
+inav,osd_stats_energy_unit,OSD,0,1,screen
+inav,osd_stats_page_auto_swap_time,OSD,3,10,screen
+inav,osd_stats_show_metric_efficiency,OSD,0,1,screen
+inav,osd_system_msg_display_time,OSD,1000,4500,screen
+inav,osd_time_alarm,OSD,10,1,screen
+inav,osd_units,OSD,1,0,screen
+inav,osd_video_system,OSD,0,1,screen
+inav,pilot_name,Flight records,,LAB,records
+inav,report_cell_voltage,Power,0,1,screen
+inav,rssi_max,Receiver,100,80,receiver
+inav,rssi_min,Receiver,0,30,receiver
+inav,rx_max_usec,Receiver,2115,1550,motors+rotation+meter+sensors+control+wind+battery
+inav,rx_min_usec,Receiver,885,1450,motors+rotation+meter+sensors+control+wind+battery
+inav,setpoint_kalman_enabled,Filters,0,1,motors+rotation+meter+sensors+wind+battery
+inav,setpoint_kalman_q,Filters,100,450,motors+rotation+meter+sensors+wind+battery
+inav,small_angle,Receiver,25,10,start
+inav,smith_predictor_delay,Filters,0,7,motors+rotation+meter+sensors+wind+battery
+inav,smith_predictor_lpf_hz,Filters,50,120,motors+rotation+meter+sensors+wind+battery
+inav,smith_predictor_strength,Filters,0.5,0.8,motors+rotation+meter+sensors+wind+battery
+inav,stats,Flight records,0,1,records
+inav,stats_flight_count,Flight records,0,12,records
+inav,stats_total_dist,Flight records,0,12,records
+inav,stats_total_energy,Flight records,0,12,records
+inav,stats_total_time,Flight records,0,12,records
+inav,throttle_tilt_comp_str,Flight,0,80,motors+rotation+meter+sensors+control+wind+battery
+inav,tz_offset,Flight records,0,12,records
+inav,vbat_cell_detect_voltage,Power,425,300,meter
+inav,vbat_scale,Power,1100,900,meter
+inav,vtx_band,Video,1,2,transmitter
+inav,vtx_channel,Video,1,2,transmitter
+inav,vtx_frequency_group,Video,0,1,transmitter
+inav,vtx_low_power_disarm,Video,0,1,transmitter
+inav,vtx_max_power_override,Video,0,10,transmitter
+inav,vtx_pit_mode_chan,Video,1,4,transmitter
+inav,vtx_power,Video,1,3,transmitter
+ap,ACRO_BAL_PITCH,Flight,1,2,motors+rotation+meter+sensors+gps+control+wind+battery
+ap,ACRO_BAL_ROLL,Flight,1,2,motors+rotation+sensors+gps+control+wind
+ap,ACRO_OPTIONS,Flight,0,2,motors+rotation+meter+sensors+gps+control+wind+battery
+ap,ACRO_TRAINER,Flight,0,1,motors+rotation+meter+sensors+gps+control+wind+battery
+ap,ATC_ANG_YAW_P,Flight,4.5,10,motors+rotation+meter+sensors+gps+control+wind+battery
+ap,ATC_PIRO_COMP,Flight,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,ATC_RAT_PIT_NEF,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,ATC_RAT_PIT_NTF,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,ATC_RAT_RLL_NEF,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,ATC_RAT_RLL_NTF,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,ATC_RAT_YAW_NEF,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,ATC_RAT_YAW_NTF,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,ATC_SLEW_YAW,Flight,6000,500,motors+rotation+meter+sensors+gps+control+wind+battery
+ap,ATC_THR_G_BOOST,Flight,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,ATC_THR_MIX_MAN,Flight,0.5,0.85,motors+rotation+sensors+gps+wind
+ap,ATC_THR_MIX_MAX,Flight,0.5,0.9,motors+rotation+meter+sensors+gps+control+wind+battery
+ap,ATC_THR_MIX_MIN,Flight,0.1,0.24,motors+rotation+meter+sensors+gps+control+wind+battery
+ap,BATT_AMP_OFFSET,Power,0,1,meter
+ap,BATT_AMP_PERVLT,Power,20,32,meter
+ap,BATT_CURR_MULT,Power,1,2,meter
+ap,BATT_VLT_OFFSET,Power,0,1,meter
+ap,BATT_VOLT_MULT,Power,10,22,meter
+ap,FILT1_NOTCH_ATT,Filters,40,15,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT1_NOTCH_FREQ,Filters,80,50,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT1_NOTCH_Q,Filters,2,8,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT1_TYPE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT2_NOTCH_ATT,Filters,40,15,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT2_NOTCH_FREQ,Filters,80,50,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT2_NOTCH_Q,Filters,2,8,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT2_TYPE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT3_NOTCH_ATT,Filters,40,15,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT3_NOTCH_FREQ,Filters,80,50,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT3_NOTCH_Q,Filters,2,8,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT3_TYPE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT4_NOTCH_ATT,Filters,40,15,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT4_NOTCH_FREQ,Filters,80,50,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT4_NOTCH_Q,Filters,2,8,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT4_TYPE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT5_NOTCH_ATT,Filters,40,15,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT5_NOTCH_FREQ,Filters,80,50,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT5_NOTCH_Q,Filters,2,8,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT5_TYPE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT6_NOTCH_ATT,Filters,40,15,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT6_NOTCH_FREQ,Filters,80,50,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT6_NOTCH_Q,Filters,2,8,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT6_TYPE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT7_NOTCH_ATT,Filters,40,15,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT7_NOTCH_FREQ,Filters,80,50,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT7_NOTCH_Q,Filters,2,8,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT7_TYPE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT8_NOTCH_ATT,Filters,40,15,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT8_NOTCH_FREQ,Filters,80,50,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT8_NOTCH_Q,Filters,2,8,motors+rotation+meter+sensors+gps+wind+battery
+ap,FILT8_TYPE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_ACCOFFS_X,Sensors,0,0.3,sensors
+ap,INS_ACCOFFS_Y,Sensors,0,0.3,sensors
+ap,INS_ACCOFFS_Z,Sensors,0,0.3,sensors
+ap,INS_ACCSCAL_X,Sensors,1,1.15,sensors
+ap,INS_ACCSCAL_Y,Sensors,1,1.15,sensors
+ap,INS_ACCSCAL_Z,Sensors,1,1.15,sensors
+ap,INS_GYROFFS_X,Sensors,0,0.3,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_GYROFFS_Y,Sensors,0,0.3,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_GYROFFS_Z,Sensors,0,0.3,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTC2_ATT,Filters,40,10,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTC2_BW,Filters,40,12,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTC2_ENABLE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTC2_FM_RAT,Filters,0.25,0.98,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTC2_FREQ,Filters,80,45,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTC2_HMNCS,Filters,3,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTC2_MODE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTC2_OPTS,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTC2_REF,Filters,0,0.24,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTCH_ATT,Filters,40,10,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTCH_BW,Filters,40,12,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTCH_ENABLE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTCH_FM_RAT,Filters,0.25,0.98,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTCH_FREQ,Filters,80,45,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTCH_HMNCS,Filters,3,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTCH_MODE,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTCH_OPTS,Filters,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,INS_HNTCH_REF,Filters,0,0.24,motors+rotation+meter+sensors+gps+wind+battery
+ap,LOG_BITMASK,Logging,65535,0,log
+ap,LOG_DISARMED,Logging,0,1,log
+ap,LOG_FILE_RATEMAX,Logging,0,10,log
+ap,LOG_MAX_FILES,Logging,10,2,retained
+ap,MOT_BAT_CURR_MAX,Power,0,3,motors+rotation+meter+sensors+gps+wind+battery
+ap,MOT_BAT_CURR_TC,Power,5,0.04,motors+rotation+meter+sensors+gps+wind+battery
+ap,MOT_BAT_VOLT_MAX,Power,0,21,motors+rotation+meter+sensors+gps+wind+battery
+ap,MOT_BAT_VOLT_MIN,Power,0,18,motors+rotation+meter+sensors+gps+wind+battery
+ap,MOT_HOVER_LEARN,Flight,0,1,control
+ap,MOT_SPIN_ARM,Flight,0.1,0.18,motors+rotation+meter+sensors+gps+wind+battery
+ap,MOT_SPOOL_TIME,Flight,0.5,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,MOT_SPOOL_TIM_DN,Flight,0,0.08,motors+rotation+sensors+gps+wind
+ap,OSD1_ALTITUDE_EN,Screen 1,0,1,screen
+ap,OSD1_ALTITUDE_X,Screen 1,0,1,screen
+ap,OSD1_ALTITUDE_Y,Screen 1,0,1,screen
+ap,OSD1_AVGCELLV_EN,Screen 1,0,1,screen
+ap,OSD1_AVGCELLV_X,Screen 1,0,1,screen
+ap,OSD1_AVGCELLV_Y,Screen 1,0,1,screen
+ap,OSD1_BATTBAR_EN,Screen 1,0,1,screen
+ap,OSD1_BATTBAR_X,Screen 1,0,1,screen
+ap,OSD1_BATTBAR_Y,Screen 1,0,1,screen
+ap,OSD1_BATUSED_EN,Screen 1,0,1,screen
+ap,OSD1_BATUSED_X,Screen 1,0,1,screen
+ap,OSD1_BATUSED_Y,Screen 1,0,1,screen
+ap,OSD1_BAT_VOLT_EN,Screen 1,0,1,screen
+ap,OSD1_BAT_VOLT_X,Screen 1,0,1,screen
+ap,OSD1_BAT_VOLT_Y,Screen 1,0,1,screen
+ap,OSD1_BTEMP_EN,Screen 1,0,1,screen
+ap,OSD1_BTEMP_X,Screen 1,0,1,screen
+ap,OSD1_BTEMP_Y,Screen 1,0,1,screen
+ap,OSD1_CELLVOLT_EN,Screen 1,0,1,screen
+ap,OSD1_CELLVOLT_X,Screen 1,0,1,screen
+ap,OSD1_CELLVOLT_Y,Screen 1,0,1,screen
+ap,OSD1_CHAN_MAX,Screen 1,2100,1100,screen
+ap,OSD1_CHAN_MIN,Screen 1,900,1700,screen
+ap,OSD1_CLIMBEFF_EN,Screen 1,0,1,screen
+ap,OSD1_CLIMBEFF_X,Screen 1,0,1,screen
+ap,OSD1_CLIMBEFF_Y,Screen 1,0,1,screen
+ap,OSD1_CLK_EN,Screen 1,0,1,screen
+ap,OSD1_CLK_X,Screen 1,0,1,screen
+ap,OSD1_CLK_Y,Screen 1,0,1,screen
+ap,OSD1_COMPASS_EN,Screen 1,0,1,screen
+ap,OSD1_COMPASS_X,Screen 1,0,1,screen
+ap,OSD1_COMPASS_Y,Screen 1,0,1,screen
+ap,OSD1_CRSSHAIR_EN,Screen 1,0,1,screen
+ap,OSD1_CRSSHAIR_X,Screen 1,0,1,screen
+ap,OSD1_CRSSHAIR_Y,Screen 1,0,1,screen
+ap,OSD1_CURRENT_EN,Screen 1,0,1,screen
+ap,OSD1_CURRENT_X,Screen 1,0,1,screen
+ap,OSD1_CURRENT_Y,Screen 1,0,1,screen
+ap,OSD1_DIST_EN,Screen 1,0,1,screen
+ap,OSD1_DIST_X,Screen 1,0,1,screen
+ap,OSD1_DIST_Y,Screen 1,0,1,screen
+ap,OSD1_EFF_EN,Screen 1,0,1,screen
+ap,OSD1_EFF_X,Screen 1,0,1,screen
+ap,OSD1_EFF_Y,Screen 1,0,1,screen
+ap,OSD1_ENABLE,Screen 1,0,1,screen
+ap,OSD1_ESCAMPS_EN,Screen 1,0,1,screen
+ap,OSD1_ESCAMPS_X,Screen 1,0,1,screen
+ap,OSD1_ESCAMPS_Y,Screen 1,0,1,screen
+ap,OSD1_ESCRPM_EN,Screen 1,0,1,screen
+ap,OSD1_ESCRPM_X,Screen 1,0,1,screen
+ap,OSD1_ESCRPM_Y,Screen 1,0,1,screen
+ap,OSD1_ESCTEMP_EN,Screen 1,0,1,screen
+ap,OSD1_ESCTEMP_X,Screen 1,0,1,screen
+ap,OSD1_ESCTEMP_Y,Screen 1,0,1,screen
+ap,OSD1_ESC_IDX,Screen 1,0,1,screen
+ap,OSD1_FLTIME_EN,Screen 1,0,1,screen
+ap,OSD1_FLTIME_X,Screen 1,0,1,screen
+ap,OSD1_FLTIME_Y,Screen 1,0,1,screen
+ap,OSD1_FLTMODE_EN,Screen 1,0,1,screen
+ap,OSD1_FLTMODE_X,Screen 1,0,1,screen
+ap,OSD1_FLTMODE_Y,Screen 1,0,1,screen
+ap,OSD1_GPSLAT_EN,Screen 1,0,1,screen
+ap,OSD1_GPSLAT_X,Screen 1,0,1,screen
+ap,OSD1_GPSLAT_Y,Screen 1,0,1,screen
+ap,OSD1_GPSLONG_EN,Screen 1,0,1,screen
+ap,OSD1_GPSLONG_X,Screen 1,0,1,screen
+ap,OSD1_GPSLONG_Y,Screen 1,0,1,screen
+ap,OSD1_GSPEED_EN,Screen 1,0,1,screen
+ap,OSD1_GSPEED_X,Screen 1,0,1,screen
+ap,OSD1_GSPEED_Y,Screen 1,0,1,screen
+ap,OSD1_HEADING_EN,Screen 1,0,1,screen
+ap,OSD1_HEADING_X,Screen 1,0,1,screen
+ap,OSD1_HEADING_Y,Screen 1,0,1,screen
+ap,OSD1_HOMEDIR_EN,Screen 1,0,1,screen
+ap,OSD1_HOMEDIR_X,Screen 1,0,1,screen
+ap,OSD1_HOMEDIR_Y,Screen 1,0,1,screen
+ap,OSD1_HOMEDIST_EN,Screen 1,0,1,screen
+ap,OSD1_HOMEDIST_X,Screen 1,0,1,screen
+ap,OSD1_HOMEDIST_Y,Screen 1,0,1,screen
+ap,OSD1_HORIZON_EN,Screen 1,0,1,screen
+ap,OSD1_HORIZON_X,Screen 1,0,1,screen
+ap,OSD1_HORIZON_Y,Screen 1,0,1,screen
+ap,OSD1_LINK_Q_EN,Screen 1,0,1,screen
+ap,OSD1_LINK_Q_X,Screen 1,0,1,screen
+ap,OSD1_LINK_Q_Y,Screen 1,0,1,screen
+ap,OSD1_MESSAGE_EN,Screen 1,0,1,screen
+ap,OSD1_MESSAGE_X,Screen 1,0,1,screen
+ap,OSD1_MESSAGE_Y,Screen 1,0,1,screen
+ap,OSD1_PITCH_EN,Screen 1,0,1,screen
+ap,OSD1_PITCH_X,Screen 1,0,1,screen
+ap,OSD1_PITCH_Y,Screen 1,0,1,screen
+ap,OSD1_POWER_EN,Screen 1,0,1,screen
+ap,OSD1_POWER_X,Screen 1,0,1,screen
+ap,OSD1_POWER_Y,Screen 1,0,1,screen
+ap,OSD1_ROLL_EN,Screen 1,0,1,screen
+ap,OSD1_ROLL_X,Screen 1,0,1,screen
+ap,OSD1_ROLL_Y,Screen 1,0,1,screen
+ap,OSD1_RSSI_EN,Screen 1,0,1,screen
+ap,OSD1_RSSI_X,Screen 1,0,1,screen
+ap,OSD1_RSSI_Y,Screen 1,0,1,screen
+ap,OSD1_SIDEBARS_EN,Screen 1,0,1,screen
+ap,OSD1_SIDEBARS_X,Screen 1,0,1,screen
+ap,OSD1_SIDEBARS_Y,Screen 1,0,1,screen
+ap,OSD1_STATS_EN,Screen 1,0,1,screen
+ap,OSD1_STATS_X,Screen 1,0,1,screen
+ap,OSD1_STATS_Y,Screen 1,0,1,screen
+ap,OSD1_THROTTLE_EN,Screen 1,0,1,screen
+ap,OSD1_THROTTLE_X,Screen 1,0,1,screen
+ap,OSD1_THROTTLE_Y,Screen 1,0,1,screen
+ap,OSD1_VSPEED_EN,Screen 1,0,1,screen
+ap,OSD1_VSPEED_X,Screen 1,0,1,screen
+ap,OSD1_VSPEED_Y,Screen 1,0,1,screen
+ap,OSD1_VTX_PWR_EN,Screen 1,0,1,screen
+ap,OSD1_VTX_PWR_X,Screen 1,0,1,screen
+ap,OSD1_VTX_PWR_Y,Screen 1,0,1,screen
+ap,OSD1_WIND_EN,Screen 1,0,1,screen
+ap,OSD1_WIND_X,Screen 1,0,1,screen
+ap,OSD1_WIND_Y,Screen 1,0,1,screen
+ap,OSD2_ALTITUDE_EN,Screen 2,0,1,screen
+ap,OSD2_ALTITUDE_X,Screen 2,0,1,screen
+ap,OSD2_ALTITUDE_Y,Screen 2,0,1,screen
+ap,OSD2_AVGCELLV_EN,Screen 2,0,1,screen
+ap,OSD2_AVGCELLV_X,Screen 2,0,1,screen
+ap,OSD2_AVGCELLV_Y,Screen 2,0,1,screen
+ap,OSD2_BATTBAR_EN,Screen 2,0,1,screen
+ap,OSD2_BATTBAR_X,Screen 2,0,1,screen
+ap,OSD2_BATTBAR_Y,Screen 2,0,1,screen
+ap,OSD2_BATUSED_EN,Screen 2,0,1,screen
+ap,OSD2_BATUSED_X,Screen 2,0,1,screen
+ap,OSD2_BATUSED_Y,Screen 2,0,1,screen
+ap,OSD2_BAT_VOLT_EN,Screen 2,0,1,screen
+ap,OSD2_BAT_VOLT_X,Screen 2,0,1,screen
+ap,OSD2_BAT_VOLT_Y,Screen 2,0,1,screen
+ap,OSD2_BTEMP_EN,Screen 2,0,1,screen
+ap,OSD2_BTEMP_X,Screen 2,0,1,screen
+ap,OSD2_BTEMP_Y,Screen 2,0,1,screen
+ap,OSD2_CELLVOLT_EN,Screen 2,0,1,screen
+ap,OSD2_CELLVOLT_X,Screen 2,0,1,screen
+ap,OSD2_CELLVOLT_Y,Screen 2,0,1,screen
+ap,OSD2_CHAN_MAX,Screen 2,2100,1100,screen
+ap,OSD2_CHAN_MIN,Screen 2,900,1700,screen
+ap,OSD2_CLIMBEFF_EN,Screen 2,0,1,screen
+ap,OSD2_CLIMBEFF_X,Screen 2,0,1,screen
+ap,OSD2_CLIMBEFF_Y,Screen 2,0,1,screen
+ap,OSD2_CLK_EN,Screen 2,0,1,screen
+ap,OSD2_CLK_X,Screen 2,0,1,screen
+ap,OSD2_CLK_Y,Screen 2,0,1,screen
+ap,OSD2_COMPASS_EN,Screen 2,0,1,screen
+ap,OSD2_COMPASS_X,Screen 2,0,1,screen
+ap,OSD2_COMPASS_Y,Screen 2,0,1,screen
+ap,OSD2_CRSSHAIR_EN,Screen 2,0,1,screen
+ap,OSD2_CRSSHAIR_X,Screen 2,0,1,screen
+ap,OSD2_CRSSHAIR_Y,Screen 2,0,1,screen
+ap,OSD2_CURRENT_EN,Screen 2,0,1,screen
+ap,OSD2_CURRENT_X,Screen 2,0,1,screen
+ap,OSD2_CURRENT_Y,Screen 2,0,1,screen
+ap,OSD2_DIST_EN,Screen 2,0,1,screen
+ap,OSD2_DIST_X,Screen 2,0,1,screen
+ap,OSD2_DIST_Y,Screen 2,0,1,screen
+ap,OSD2_EFF_EN,Screen 2,0,1,screen
+ap,OSD2_EFF_X,Screen 2,0,1,screen
+ap,OSD2_EFF_Y,Screen 2,0,1,screen
+ap,OSD2_ENABLE,Screen 2,0,1,screen
+ap,OSD2_ESCAMPS_EN,Screen 2,0,1,screen
+ap,OSD2_ESCAMPS_X,Screen 2,0,1,screen
+ap,OSD2_ESCAMPS_Y,Screen 2,0,1,screen
+ap,OSD2_ESCRPM_EN,Screen 2,0,1,screen
+ap,OSD2_ESCRPM_X,Screen 2,0,1,screen
+ap,OSD2_ESCRPM_Y,Screen 2,0,1,screen
+ap,OSD2_ESCTEMP_EN,Screen 2,0,1,screen
+ap,OSD2_ESCTEMP_X,Screen 2,0,1,screen
+ap,OSD2_ESCTEMP_Y,Screen 2,0,1,screen
+ap,OSD2_ESC_IDX,Screen 2,0,1,screen
+ap,OSD2_FLTIME_EN,Screen 2,0,1,screen
+ap,OSD2_FLTIME_X,Screen 2,0,1,screen
+ap,OSD2_FLTIME_Y,Screen 2,0,1,screen
+ap,OSD2_FLTMODE_EN,Screen 2,0,1,screen
+ap,OSD2_FLTMODE_X,Screen 2,0,1,screen
+ap,OSD2_FLTMODE_Y,Screen 2,0,1,screen
+ap,OSD2_GPSLAT_EN,Screen 2,0,1,screen
+ap,OSD2_GPSLAT_X,Screen 2,0,1,screen
+ap,OSD2_GPSLAT_Y,Screen 2,0,1,screen
+ap,OSD2_GPSLONG_EN,Screen 2,0,1,screen
+ap,OSD2_GPSLONG_X,Screen 2,0,1,screen
+ap,OSD2_GPSLONG_Y,Screen 2,0,1,screen
+ap,OSD2_GSPEED_EN,Screen 2,0,1,screen
+ap,OSD2_GSPEED_X,Screen 2,0,1,screen
+ap,OSD2_GSPEED_Y,Screen 2,0,1,screen
+ap,OSD2_HEADING_EN,Screen 2,0,1,screen
+ap,OSD2_HEADING_X,Screen 2,0,1,screen
+ap,OSD2_HEADING_Y,Screen 2,0,1,screen
+ap,OSD2_HOMEDIR_EN,Screen 2,0,1,screen
+ap,OSD2_HOMEDIR_X,Screen 2,0,1,screen
+ap,OSD2_HOMEDIR_Y,Screen 2,0,1,screen
+ap,OSD2_HOMEDIST_EN,Screen 2,0,1,screen
+ap,OSD2_HOMEDIST_X,Screen 2,0,1,screen
+ap,OSD2_HOMEDIST_Y,Screen 2,0,1,screen
+ap,OSD2_HORIZON_EN,Screen 2,0,1,screen
+ap,OSD2_HORIZON_X,Screen 2,0,1,screen
+ap,OSD2_HORIZON_Y,Screen 2,0,1,screen
+ap,OSD2_LINK_Q_EN,Screen 2,0,1,screen
+ap,OSD2_LINK_Q_X,Screen 2,0,1,screen
+ap,OSD2_LINK_Q_Y,Screen 2,0,1,screen
+ap,OSD2_MESSAGE_EN,Screen 2,0,1,screen
+ap,OSD2_MESSAGE_X,Screen 2,0,1,screen
+ap,OSD2_MESSAGE_Y,Screen 2,0,1,screen
+ap,OSD2_PITCH_EN,Screen 2,0,1,screen
+ap,OSD2_PITCH_X,Screen 2,0,1,screen
+ap,OSD2_PITCH_Y,Screen 2,0,1,screen
+ap,OSD2_POWER_EN,Screen 2,0,1,screen
+ap,OSD2_POWER_X,Screen 2,0,1,screen
+ap,OSD2_POWER_Y,Screen 2,0,1,screen
+ap,OSD2_ROLL_EN,Screen 2,0,1,screen
+ap,OSD2_ROLL_X,Screen 2,0,1,screen
+ap,OSD2_ROLL_Y,Screen 2,0,1,screen
+ap,OSD2_RSSI_EN,Screen 2,0,1,screen
+ap,OSD2_RSSI_X,Screen 2,0,1,screen
+ap,OSD2_RSSI_Y,Screen 2,0,1,screen
+ap,OSD2_SIDEBARS_EN,Screen 2,0,1,screen
+ap,OSD2_SIDEBARS_X,Screen 2,0,1,screen
+ap,OSD2_SIDEBARS_Y,Screen 2,0,1,screen
+ap,OSD2_STATS_EN,Screen 2,0,1,screen
+ap,OSD2_STATS_X,Screen 2,0,1,screen
+ap,OSD2_STATS_Y,Screen 2,0,1,screen
+ap,OSD2_THROTTLE_EN,Screen 2,0,1,screen
+ap,OSD2_THROTTLE_X,Screen 2,0,1,screen
+ap,OSD2_THROTTLE_Y,Screen 2,0,1,screen
+ap,OSD2_VSPEED_EN,Screen 2,0,1,screen
+ap,OSD2_VSPEED_X,Screen 2,0,1,screen
+ap,OSD2_VSPEED_Y,Screen 2,0,1,screen
+ap,OSD2_VTX_PWR_EN,Screen 2,0,1,screen
+ap,OSD2_VTX_PWR_X,Screen 2,0,1,screen
+ap,OSD2_VTX_PWR_Y,Screen 2,0,1,screen
+ap,OSD2_WIND_EN,Screen 2,0,1,screen
+ap,OSD2_WIND_X,Screen 2,0,1,screen
+ap,OSD2_WIND_Y,Screen 2,0,1,screen
+ap,OSD3_ALTITUDE_EN,Screen 3,0,1,screen
+ap,OSD3_ALTITUDE_X,Screen 3,0,1,screen
+ap,OSD3_ALTITUDE_Y,Screen 3,0,1,screen
+ap,OSD3_AVGCELLV_EN,Screen 3,0,1,screen
+ap,OSD3_AVGCELLV_X,Screen 3,0,1,screen
+ap,OSD3_AVGCELLV_Y,Screen 3,0,1,screen
+ap,OSD3_BATTBAR_EN,Screen 3,0,1,screen
+ap,OSD3_BATTBAR_X,Screen 3,0,1,screen
+ap,OSD3_BATTBAR_Y,Screen 3,0,1,screen
+ap,OSD3_BATUSED_EN,Screen 3,0,1,screen
+ap,OSD3_BATUSED_X,Screen 3,0,1,screen
+ap,OSD3_BATUSED_Y,Screen 3,0,1,screen
+ap,OSD3_BAT_VOLT_EN,Screen 3,0,1,screen
+ap,OSD3_BAT_VOLT_X,Screen 3,0,1,screen
+ap,OSD3_BAT_VOLT_Y,Screen 3,0,1,screen
+ap,OSD3_BTEMP_EN,Screen 3,0,1,screen
+ap,OSD3_BTEMP_X,Screen 3,0,1,screen
+ap,OSD3_BTEMP_Y,Screen 3,0,1,screen
+ap,OSD3_CELLVOLT_EN,Screen 3,0,1,screen
+ap,OSD3_CELLVOLT_X,Screen 3,0,1,screen
+ap,OSD3_CELLVOLT_Y,Screen 3,0,1,screen
+ap,OSD3_CHAN_MAX,Screen 3,2100,1100,screen
+ap,OSD3_CHAN_MIN,Screen 3,900,1700,screen
+ap,OSD3_CLIMBEFF_EN,Screen 3,0,1,screen
+ap,OSD3_CLIMBEFF_X,Screen 3,0,1,screen
+ap,OSD3_CLIMBEFF_Y,Screen 3,0,1,screen
+ap,OSD3_CLK_EN,Screen 3,0,1,screen
+ap,OSD3_CLK_X,Screen 3,0,1,screen
+ap,OSD3_CLK_Y,Screen 3,0,1,screen
+ap,OSD3_COMPASS_EN,Screen 3,0,1,screen
+ap,OSD3_COMPASS_X,Screen 3,0,1,screen
+ap,OSD3_COMPASS_Y,Screen 3,0,1,screen
+ap,OSD3_CRSSHAIR_EN,Screen 3,0,1,screen
+ap,OSD3_CRSSHAIR_X,Screen 3,0,1,screen
+ap,OSD3_CRSSHAIR_Y,Screen 3,0,1,screen
+ap,OSD3_CURRENT_EN,Screen 3,0,1,screen
+ap,OSD3_CURRENT_X,Screen 3,0,1,screen
+ap,OSD3_CURRENT_Y,Screen 3,0,1,screen
+ap,OSD3_DIST_EN,Screen 3,0,1,screen
+ap,OSD3_DIST_X,Screen 3,0,1,screen
+ap,OSD3_DIST_Y,Screen 3,0,1,screen
+ap,OSD3_EFF_EN,Screen 3,0,1,screen
+ap,OSD3_EFF_X,Screen 3,0,1,screen
+ap,OSD3_EFF_Y,Screen 3,0,1,screen
+ap,OSD3_ENABLE,Screen 3,0,1,screen
+ap,OSD3_ESCAMPS_EN,Screen 3,0,1,screen
+ap,OSD3_ESCAMPS_X,Screen 3,0,1,screen
+ap,OSD3_ESCAMPS_Y,Screen 3,0,1,screen
+ap,OSD3_ESCRPM_EN,Screen 3,0,1,screen
+ap,OSD3_ESCRPM_X,Screen 3,0,1,screen
+ap,OSD3_ESCRPM_Y,Screen 3,0,1,screen
+ap,OSD3_ESCTEMP_EN,Screen 3,0,1,screen
+ap,OSD3_ESCTEMP_X,Screen 3,0,1,screen
+ap,OSD3_ESCTEMP_Y,Screen 3,0,1,screen
+ap,OSD3_ESC_IDX,Screen 3,0,1,screen
+ap,OSD3_FLTIME_EN,Screen 3,0,1,screen
+ap,OSD3_FLTIME_X,Screen 3,0,1,screen
+ap,OSD3_FLTIME_Y,Screen 3,0,1,screen
+ap,OSD3_FLTMODE_EN,Screen 3,0,1,screen
+ap,OSD3_FLTMODE_X,Screen 3,0,1,screen
+ap,OSD3_FLTMODE_Y,Screen 3,0,1,screen
+ap,OSD3_GPSLAT_EN,Screen 3,0,1,screen
+ap,OSD3_GPSLAT_X,Screen 3,0,1,screen
+ap,OSD3_GPSLAT_Y,Screen 3,0,1,screen
+ap,OSD3_GPSLONG_EN,Screen 3,0,1,screen
+ap,OSD3_GPSLONG_X,Screen 3,0,1,screen
+ap,OSD3_GPSLONG_Y,Screen 3,0,1,screen
+ap,OSD3_GSPEED_EN,Screen 3,0,1,screen
+ap,OSD3_GSPEED_X,Screen 3,0,1,screen
+ap,OSD3_GSPEED_Y,Screen 3,0,1,screen
+ap,OSD3_HEADING_EN,Screen 3,0,1,screen
+ap,OSD3_HEADING_X,Screen 3,0,1,screen
+ap,OSD3_HEADING_Y,Screen 3,0,1,screen
+ap,OSD3_HOMEDIR_EN,Screen 3,0,1,screen
+ap,OSD3_HOMEDIR_X,Screen 3,0,1,screen
+ap,OSD3_HOMEDIR_Y,Screen 3,0,1,screen
+ap,OSD3_HOMEDIST_EN,Screen 3,0,1,screen
+ap,OSD3_HOMEDIST_X,Screen 3,0,1,screen
+ap,OSD3_HOMEDIST_Y,Screen 3,0,1,screen
+ap,OSD3_HORIZON_EN,Screen 3,0,1,screen
+ap,OSD3_HORIZON_X,Screen 3,0,1,screen
+ap,OSD3_HORIZON_Y,Screen 3,0,1,screen
+ap,OSD3_LINK_Q_EN,Screen 3,0,1,screen
+ap,OSD3_LINK_Q_X,Screen 3,0,1,screen
+ap,OSD3_LINK_Q_Y,Screen 3,0,1,screen
+ap,OSD3_MESSAGE_EN,Screen 3,0,1,screen
+ap,OSD3_MESSAGE_X,Screen 3,0,1,screen
+ap,OSD3_MESSAGE_Y,Screen 3,0,1,screen
+ap,OSD3_PITCH_EN,Screen 3,0,1,screen
+ap,OSD3_PITCH_X,Screen 3,0,1,screen
+ap,OSD3_PITCH_Y,Screen 3,0,1,screen
+ap,OSD3_POWER_EN,Screen 3,0,1,screen
+ap,OSD3_POWER_X,Screen 3,0,1,screen
+ap,OSD3_POWER_Y,Screen 3,0,1,screen
+ap,OSD3_ROLL_EN,Screen 3,0,1,screen
+ap,OSD3_ROLL_X,Screen 3,0,1,screen
+ap,OSD3_ROLL_Y,Screen 3,0,1,screen
+ap,OSD3_RSSI_EN,Screen 3,0,1,screen
+ap,OSD3_RSSI_X,Screen 3,0,1,screen
+ap,OSD3_RSSI_Y,Screen 3,0,1,screen
+ap,OSD3_SIDEBARS_EN,Screen 3,0,1,screen
+ap,OSD3_SIDEBARS_X,Screen 3,0,1,screen
+ap,OSD3_SIDEBARS_Y,Screen 3,0,1,screen
+ap,OSD3_STATS_EN,Screen 3,0,1,screen
+ap,OSD3_STATS_X,Screen 3,0,1,screen
+ap,OSD3_STATS_Y,Screen 3,0,1,screen
+ap,OSD3_THROTTLE_EN,Screen 3,0,1,screen
+ap,OSD3_THROTTLE_X,Screen 3,0,1,screen
+ap,OSD3_THROTTLE_Y,Screen 3,0,1,screen
+ap,OSD3_VSPEED_EN,Screen 3,0,1,screen
+ap,OSD3_VSPEED_X,Screen 3,0,1,screen
+ap,OSD3_VSPEED_Y,Screen 3,0,1,screen
+ap,OSD3_VTX_PWR_EN,Screen 3,0,1,screen
+ap,OSD3_VTX_PWR_X,Screen 3,0,1,screen
+ap,OSD3_VTX_PWR_Y,Screen 3,0,1,screen
+ap,OSD3_WIND_EN,Screen 3,0,1,screen
+ap,OSD3_WIND_X,Screen 3,0,1,screen
+ap,OSD3_WIND_Y,Screen 3,0,1,screen
+ap,OSD4_ALTITUDE_EN,Screen 4,0,1,screen
+ap,OSD4_ALTITUDE_X,Screen 4,0,1,screen
+ap,OSD4_ALTITUDE_Y,Screen 4,0,1,screen
+ap,OSD4_AVGCELLV_EN,Screen 4,0,1,screen
+ap,OSD4_AVGCELLV_X,Screen 4,0,1,screen
+ap,OSD4_AVGCELLV_Y,Screen 4,0,1,screen
+ap,OSD4_BATTBAR_EN,Screen 4,0,1,screen
+ap,OSD4_BATTBAR_X,Screen 4,0,1,screen
+ap,OSD4_BATTBAR_Y,Screen 4,0,1,screen
+ap,OSD4_BATUSED_EN,Screen 4,0,1,screen
+ap,OSD4_BATUSED_X,Screen 4,0,1,screen
+ap,OSD4_BATUSED_Y,Screen 4,0,1,screen
+ap,OSD4_BAT_VOLT_EN,Screen 4,0,1,screen
+ap,OSD4_BAT_VOLT_X,Screen 4,0,1,screen
+ap,OSD4_BAT_VOLT_Y,Screen 4,0,1,screen
+ap,OSD4_BTEMP_EN,Screen 4,0,1,screen
+ap,OSD4_BTEMP_X,Screen 4,0,1,screen
+ap,OSD4_BTEMP_Y,Screen 4,0,1,screen
+ap,OSD4_CELLVOLT_EN,Screen 4,0,1,screen
+ap,OSD4_CELLVOLT_X,Screen 4,0,1,screen
+ap,OSD4_CELLVOLT_Y,Screen 4,0,1,screen
+ap,OSD4_CHAN_MAX,Screen 4,2100,1100,screen
+ap,OSD4_CHAN_MIN,Screen 4,900,1700,screen
+ap,OSD4_CLIMBEFF_EN,Screen 4,0,1,screen
+ap,OSD4_CLIMBEFF_X,Screen 4,0,1,screen
+ap,OSD4_CLIMBEFF_Y,Screen 4,0,1,screen
+ap,OSD4_CLK_EN,Screen 4,0,1,screen
+ap,OSD4_CLK_X,Screen 4,0,1,screen
+ap,OSD4_CLK_Y,Screen 4,0,1,screen
+ap,OSD4_COMPASS_EN,Screen 4,0,1,screen
+ap,OSD4_COMPASS_X,Screen 4,0,1,screen
+ap,OSD4_COMPASS_Y,Screen 4,0,1,screen
+ap,OSD4_CRSSHAIR_EN,Screen 4,0,1,screen
+ap,OSD4_CRSSHAIR_X,Screen 4,0,1,screen
+ap,OSD4_CRSSHAIR_Y,Screen 4,0,1,screen
+ap,OSD4_CURRENT_EN,Screen 4,0,1,screen
+ap,OSD4_CURRENT_X,Screen 4,0,1,screen
+ap,OSD4_CURRENT_Y,Screen 4,0,1,screen
+ap,OSD4_DIST_EN,Screen 4,0,1,screen
+ap,OSD4_DIST_X,Screen 4,0,1,screen
+ap,OSD4_DIST_Y,Screen 4,0,1,screen
+ap,OSD4_EFF_EN,Screen 4,0,1,screen
+ap,OSD4_EFF_X,Screen 4,0,1,screen
+ap,OSD4_EFF_Y,Screen 4,0,1,screen
+ap,OSD4_ENABLE,Screen 4,0,1,screen
+ap,OSD4_ESCAMPS_EN,Screen 4,0,1,screen
+ap,OSD4_ESCAMPS_X,Screen 4,0,1,screen
+ap,OSD4_ESCAMPS_Y,Screen 4,0,1,screen
+ap,OSD4_ESCRPM_EN,Screen 4,0,1,screen
+ap,OSD4_ESCRPM_X,Screen 4,0,1,screen
+ap,OSD4_ESCRPM_Y,Screen 4,0,1,screen
+ap,OSD4_ESCTEMP_EN,Screen 4,0,1,screen
+ap,OSD4_ESCTEMP_X,Screen 4,0,1,screen
+ap,OSD4_ESCTEMP_Y,Screen 4,0,1,screen
+ap,OSD4_ESC_IDX,Screen 4,0,1,screen
+ap,OSD4_FLTIME_EN,Screen 4,0,1,screen
+ap,OSD4_FLTIME_X,Screen 4,0,1,screen
+ap,OSD4_FLTIME_Y,Screen 4,0,1,screen
+ap,OSD4_FLTMODE_EN,Screen 4,0,1,screen
+ap,OSD4_FLTMODE_X,Screen 4,0,1,screen
+ap,OSD4_FLTMODE_Y,Screen 4,0,1,screen
+ap,OSD4_GPSLAT_EN,Screen 4,0,1,screen
+ap,OSD4_GPSLAT_X,Screen 4,0,1,screen
+ap,OSD4_GPSLAT_Y,Screen 4,0,1,screen
+ap,OSD4_GPSLONG_EN,Screen 4,0,1,screen
+ap,OSD4_GPSLONG_X,Screen 4,0,1,screen
+ap,OSD4_GPSLONG_Y,Screen 4,0,1,screen
+ap,OSD4_GSPEED_EN,Screen 4,0,1,screen
+ap,OSD4_GSPEED_X,Screen 4,0,1,screen
+ap,OSD4_GSPEED_Y,Screen 4,0,1,screen
+ap,OSD4_HEADING_EN,Screen 4,0,1,screen
+ap,OSD4_HEADING_X,Screen 4,0,1,screen
+ap,OSD4_HEADING_Y,Screen 4,0,1,screen
+ap,OSD4_HOMEDIR_EN,Screen 4,0,1,screen
+ap,OSD4_HOMEDIR_X,Screen 4,0,1,screen
+ap,OSD4_HOMEDIR_Y,Screen 4,0,1,screen
+ap,OSD4_HOMEDIST_EN,Screen 4,0,1,screen
+ap,OSD4_HOMEDIST_X,Screen 4,0,1,screen
+ap,OSD4_HOMEDIST_Y,Screen 4,0,1,screen
+ap,OSD4_HORIZON_EN,Screen 4,0,1,screen
+ap,OSD4_HORIZON_X,Screen 4,0,1,screen
+ap,OSD4_HORIZON_Y,Screen 4,0,1,screen
+ap,OSD4_LINK_Q_EN,Screen 4,0,1,screen
+ap,OSD4_LINK_Q_X,Screen 4,0,1,screen
+ap,OSD4_LINK_Q_Y,Screen 4,0,1,screen
+ap,OSD4_MESSAGE_EN,Screen 4,0,1,screen
+ap,OSD4_MESSAGE_X,Screen 4,0,1,screen
+ap,OSD4_MESSAGE_Y,Screen 4,0,1,screen
+ap,OSD4_PITCH_EN,Screen 4,0,1,screen
+ap,OSD4_PITCH_X,Screen 4,0,1,screen
+ap,OSD4_PITCH_Y,Screen 4,0,1,screen
+ap,OSD4_POWER_EN,Screen 4,0,1,screen
+ap,OSD4_POWER_X,Screen 4,0,1,screen
+ap,OSD4_POWER_Y,Screen 4,0,1,screen
+ap,OSD4_ROLL_EN,Screen 4,0,1,screen
+ap,OSD4_ROLL_X,Screen 4,0,1,screen
+ap,OSD4_ROLL_Y,Screen 4,0,1,screen
+ap,OSD4_RSSI_EN,Screen 4,0,1,screen
+ap,OSD4_RSSI_X,Screen 4,0,1,screen
+ap,OSD4_RSSI_Y,Screen 4,0,1,screen
+ap,OSD4_SIDEBARS_EN,Screen 4,0,1,screen
+ap,OSD4_SIDEBARS_X,Screen 4,0,1,screen
+ap,OSD4_SIDEBARS_Y,Screen 4,0,1,screen
+ap,OSD4_STATS_EN,Screen 4,0,1,screen
+ap,OSD4_STATS_X,Screen 4,0,1,screen
+ap,OSD4_STATS_Y,Screen 4,0,1,screen
+ap,OSD4_THROTTLE_EN,Screen 4,0,1,screen
+ap,OSD4_THROTTLE_X,Screen 4,0,1,screen
+ap,OSD4_THROTTLE_Y,Screen 4,0,1,screen
+ap,OSD4_VSPEED_EN,Screen 4,0,1,screen
+ap,OSD4_VSPEED_X,Screen 4,0,1,screen
+ap,OSD4_VSPEED_Y,Screen 4,0,1,screen
+ap,OSD4_VTX_PWR_EN,Screen 4,0,1,screen
+ap,OSD4_VTX_PWR_X,Screen 4,0,1,screen
+ap,OSD4_VTX_PWR_Y,Screen 4,0,1,screen
+ap,OSD4_WIND_EN,Screen 4,0,1,screen
+ap,OSD4_WIND_X,Screen 4,0,1,screen
+ap,OSD4_WIND_Y,Screen 4,0,1,screen
+ap,OSD_CELL_COUNT,OSD,0,6,screen
+ap,OSD_H_OFFSET,OSD,32,0,screen
+ap,OSD_MSG_TIME,OSD,10,1,screen
+ap,OSD_SB_H_OFS,OSD,0,1,screen
+ap,OSD_SB_V_EXT,OSD,0,1,screen
+ap,OSD_UNITS,OSD,0,1,screen
+ap,OSD_V_OFFSET,OSD,16,0,screen
+ap,OSD_W_AVGCELLV,OSD,3.6,5,screen
+ap,OSD_W_BATVOLT,OSD,10,16,screen
+ap,OSD_W_LQ,OSD,50,20,screen
+ap,OSD_W_RSSI,OSD,0,95,screen
+ap,RCMAP_PITCH,Receiver,2,1,motors+rotation+meter+sensors+gps+control+wind+battery
+ap,RCMAP_ROLL,Receiver,1,2,motors+rotation+meter+sensors+gps+control+wind+battery
+ap,RCMAP_THROTTLE,Receiver,3,4,motors+rotation+meter+sensors+gps+wind+battery
+ap,RCMAP_YAW,Receiver,4,3,motors+rotation+meter+sensors+gps+control+wind+battery
+ap,SIM_ACC1_BIAS_X,Sensors,0,12,sensors
+ap,SIM_ACC1_BIAS_Y,Sensors,0,12,sensors
+ap,SIM_ACC1_BIAS_Z,Sensors,0,12,sensors
+ap,SIM_ACC1_RND,Sensors,0,1,sensors
+ap,SIM_ACC1_SCAL_X,Sensors,0,1.15,sensors
+ap,SIM_ACC1_SCAL_Y,Sensors,0,1.15,sensors
+ap,SIM_ACC1_SCAL_Z,Sensors,0,1.15,sensors
+ap,SIM_BARO_DELAY,Sensors,0,80,gps
+ap,SIM_BARO_DRIFT,Sensors,0,12,gps
+ap,SIM_BARO_FREEZE,Sensors,0,1,gps
+ap,SIM_BARO_GLITCH,Sensors,0,12,gps
+ap,SIM_BARO_RND,Sensors,0,12,gps
+ap,SIM_BATT_CAP_AH,Power,0,0.45,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_BATT_VOLTAGE,Power,0,13,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_GPS_ACC,Sensors,0.3,12.3,gps
+ap,SIM_GPS_DISABLE,Sensors,0,1,gps
+ap,SIM_GPS_DRIFTALT,Sensors,0,12,gps
+ap,SIM_GPS_GLITCH_X,Sensors,0,12,gps
+ap,SIM_GPS_GLITCH_Y,Sensors,0,12,gps
+ap,SIM_GPS_GLITCH_Z,Sensors,0,12,gps
+ap,SIM_GPS_HZ,Sensors,5,25,gps
+ap,SIM_GPS_LAG_MS,Sensors,100,450,gps
+ap,SIM_GPS_LOCKTIME,Sensors,0,12,gps
+ap,SIM_GPS_NOISE,Sensors,0,12,gps
+ap,SIM_GPS_NUMSATS,Sensors,12,24,gps
+ap,SIM_GPS_VERR_X,Sensors,0,12,gps
+ap,SIM_GPS_VERR_Y,Sensors,0,12,gps
+ap,SIM_GPS_VERR_Z,Sensors,0,12,gps
+ap,SIM_GYR1_BIAS_X,Sensors,0,12,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_GYR1_BIAS_Y,Sensors,0,12,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_GYR1_BIAS_Z,Sensors,0,12,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_GYR1_RND,Sensors,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_GYR1_SCALE_X,Sensors,0,12,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_GYR1_SCALE_Y,Sensors,0,12,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_GYR1_SCALE_Z,Sensors,0,12,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_WIND_DIR,Wind,0,135,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_WIND_DIR_Z,Wind,0,30,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_WIND_SPD,Wind,5,11,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_WIND_T,Wind,2,0,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_WIND_TC,Wind,0,12,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_WIND_TURB,Wind,0,1,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_WIND_T_ALT,Wind,20,100,motors+rotation+meter+sensors+gps+wind+battery
+ap,SIM_WIND_T_COEF,Wind,0.1,0.25,motors+rotation+meter+sensors+gps+wind+battery
+ap,VTX_BAND,Video,0,4,transmitter
+ap,VTX_CHANNEL,Video,0,3,transmitter
+ap,VTX_ENABLE,Video,1,0,transmitter
+ap,VTX_FREQ,derived,RaceBand 8,5917,frequency
+ap,VTX_MAX_POWER,Video,1000,50,transmitter
+ap,VTX_POWER,Video,100,500,transmitter

@@ -17,6 +17,8 @@ export function copterDrive(c, thrust) {
   return c.MOT_SPIN_MIN + (c.MOT_SPIN_MAX - c.MOT_SPIN_MIN) * u;
 }
 export function mixFirmware(s, cmd, direction, deflection) {
+  const ex = s.ext;
+  ex?.beforeMix(s, cmd, deflection);
   const { tune, alt, mix, outputs } = s,
     c = tune?.c,
     ap = alt?.ap,
@@ -93,6 +95,14 @@ export function mixFirmware(s, cmd, direction, deflection) {
       Math.max(1 - s.mixRange * 0.5, floor + 0.665),
     );
   }
+  if (ap && ex?.mixing) {
+    const priority = s.o.assist
+      ? deflection > 0.1
+        ? ex.c.ATC_THR_MIX_MAX
+        : ex.c.ATC_THR_MIX_MIN
+      : ex.c.ATC_THR_MIX_MAN;
+    if (common > throttle) common = throttle + (common - throttle) * priority;
+  } else if (ex?.airEnabled && !ex.airmode) common = throttle;
   s.clipped = gain < 1 || yaw !== cmd[1] || Math.abs(common - throttle) > 1e-6;
   for (let i = 0; i < 4; i++) {
     const raw = common + gain * mix[i],

@@ -41,18 +41,21 @@ Crash damage is stored locally per prop and motor position plus frame and duct w
 
 ## Firmware references and limits
 
-| Virtual profile | Indexed names | Editable approximations | Reference only |
-| --- | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 937 | 194 | 743 |
-| INAV 9.0.1 | 663 | 91 | 572 |
-| ArduPilot Copter 4.6.3 | 4,517 | 90 | 4,427 |
+| Virtual profile | Indexed names | Editable approximations | Derived | Reference only |
+| --- | ---: | ---: | ---: | ---: |
+| Betaflight 2026.12.2 | 937 | 357 | 0 | 580 |
+| INAV 9.0.1 | 663 | 222 | 0 | 441 |
+| ArduPilot Copter 4.6.3 | 4,517 | 718 | 1 | 3,798 |
+| **Total** | **6,117** | **1,297** | **1** | **4,819** |
+
+See [Virtual systems](VIRTUAL-SYSTEMS.md) for dependencies, examples and the [923 additional results](docs/virtual-systems-audit.csv). Copter derives `VTX_FREQ` from band and channel.
 
 See the [per-setting audit](REALISM.md) for the measured effects and test conditions. No controller has been validated as firmware-equivalent. Names are deduplicated across compile options and parameter groups, including identifiers unavailable on some vehicles. Read-only results do not affect the quad. UI layouts adapt familiar groupings to a touchscreen. The panels differ from the official applications in layout and coverage. The virtual controllers use separate rate loops and normalized motor mixing with shared rotor and airframe physics. See [response study and references](RESPONSE.md) for the Copter game preset, equations and stability limits. Flight assistance, synthetic latency and controller limits are game-specific. Navigation, hardware setup, missions, calibration of real sensors, motor tests, real firmware flashing and device protocols are excluded.
 
 - [Betaflight coverage and generation](tuning/README.md). Betaflight tag-specific fields include assisted modes and mixer behavior. The generic yaw sensor assumes 16.4 counts per degree per second. Flight uses a reduced-order feedforward filter, angle intervention and a Quad X motor-command mixer. Simulated yaw spin recovery holds a zero yaw command and prioritizes yaw torque. PID decimation holds the last command between updates. The 480 Hz base makes it unsuitable for reproducing high-frequency firmware behavior.
 - [INAV 9.0.1 settings](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/fc/settings.yaml), [multicopter control](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/flight/pid.c) and [configurator](https://github.com/iNavFlight/inav-configurator/blob/9.0.1/tabs/pid_tuning.html). CD responds to setpoint change. Rate inputs use units of 10 degrees per second. Level limits use tenths of a degree.
 - [Copter 4.6.3 parameter reference](https://ardupilot.org/copter/docs/parameters-Copter-stable-V4.6.3.html), [multicopter rate defaults](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AC_AttitudeControl/AC_AttitudeControl_Multi.h) and [Mission Planner tuning](https://ardupilot.org/planner/docs/mission-planner-configuration-and-tuning.html). The model uses filtered rate targets, D on filtered error change, feedforward from desired rate and per-axis integrator caps. Game presets, precision and selectable ranges can differ from an individual vehicle.
-- To regenerate the INAV and Copter identifier lists, download the linked settings YAML and Copter reference HTML and run `python3 garage/registry.py settings.yaml copter.html`. Only identifiers are retained. Active control metadata lives in `garage/firmware.js`.
+- To regenerate the INAV and Copter identifier lists, download the linked settings YAML and Copter reference HTML and run `python3 garage/registry.py settings.yaml copter.html`. Only identifiers are retained. Active control metadata lives in `garage/firmware.js` and `firmware/options.json`.
 
 ## 3D size reference
 

@@ -13,19 +13,41 @@ export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
   const { t, o, weather, director: sky } = s;
   if (!o.windOn || weather.indoor) return out.set(0, 0, 0);
   const height = Math.max(0, p.y - Math.max(floor, 0));
-  const speed = Math.max(
+  let speed = Math.max(
     0,
     (weather.speed * o.wind * (sky?.speed ?? 1)) / 100 +
       o.shear * Math.min(5, height / 10),
   );
-  const angle = weather.az + (sky?.turn ?? 0) + (o.heading * Math.PI) / 180,
+  const c = s.ext?.c,
+    custom = c?.wind;
+  let updraft = 0;
+  if (custom) {
+    if (p === s.p)
+      s.ext.wind += (c.SIM_WIND_SPD - s.ext.wind) / (1 + 480 * c.SIM_WIND_TC);
+    const z = (c.SIM_WIND_DIR_Z * Math.PI) / 180;
+    const adjusted =
+      c.SIM_WIND_T === 0
+        ? s.ext.wind * Math.sqrt(Math.min(1, height / c.SIM_WIND_T_ALT))
+        : c.SIM_WIND_T === 2
+          ? Math.max(
+              0,
+              s.ext.wind +
+                Math.min(0, height - c.SIM_WIND_T_ALT) * c.SIM_WIND_T_COEF,
+            )
+          : s.ext.wind;
+    speed = adjusted * Math.cos(z);
+    updraft = adjusted * Math.sin(z);
+  }
+  const angle = custom
+      ? ((c.SIM_WIND_DIR + 90) * Math.PI) / 180
+      : weather.az + (sky?.turn ?? 0) + (o.heading * Math.PI) / 180,
     cs = Math.cos(angle),
     sn = Math.sin(angle);
   const pulse = o.squall * Math.exp(-(((t - 1.1) / 0.115) ** 2));
   const time = sky?.gustTime ?? t;
   const u = time + 0.011 * p.x,
     z = time + 0.018 * p.z,
-    gust = (speed * o.gust * (sky?.gust ?? 1)) / 100;
+    gust = custom ? c.SIM_WIND_TURB : (speed * o.gust * (sky?.gust ?? 1)) / 100;
   const thermal =
     o.thermal *
     Math.exp(-((p.x - s.origin.x) ** 2 + (p.z - s.origin.z) ** 2) / 800);
@@ -68,7 +90,8 @@ export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
       pulse +
       gust * (Math.sin(1.72 * u) + 0.38 * Math.sin(7 * z)) +
       rough * Math.cos(11 * z + u),
-    o.draft +
+    updraft +
+      o.draft +
       ridge +
       (sky?.draft ?? 0) +
       lift +

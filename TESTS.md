@@ -1,5 +1,12 @@
 # Verification and validation status
 
+## Virtual systems · next build source
+
+**142 tests passed, zero failures or skips** on Node 24.22.3 with `npm run verify`. The production web build and integration checks passed. The renderer and Android export bridge in the automated tests are simulated. The Java sources compiled against Android API 36. The large web bundle warning remains. No APK or OTA was generated for this change.
+
+- Repeated the [375 core probes](docs/firmware-audit.csv) with identical results. [New probes](docs/virtual-systems-audit.csv) covered the 922 additional controls and one derived readout. All 923 names matched the original candidate list and upstream references. A positive probe establishes a change for the tested inputs. The [test scope](VIRTUAL-SYSTEMS.md#what-the-tests-establish) describes the isolated upstream comparisons and remaining limitations.
+- The suite covers the board alignment start check, overlay-only edits during flight, INAV idle logging, virtual video load, a matching battery profile and the separation of navigation sensor faults from true motion. Hardware, phone layouts, sustained Android frame rates and the native file picker still need device testing for this change.
+
 ## Local intelligence · source only
 
 * The 125 Node tests passed, including command restrictions, audio clip checks, fitted weather and load response, forecast recovery and optional crossflow energy loss. The production browser bundle and integration suite exercised maps, menus, firmware, the lab, controller setup, thermal effects and canopy contact.

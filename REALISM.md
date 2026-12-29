@@ -42,17 +42,22 @@ Three other logs from the same named craft beat the hold baseline at both horizo
 
 ## Controller coverage
 
-| Virtual profile | Unique upstream names indexed | Editable | Changed simulated rotation in a probe | Reference only |
+| Virtual profile | Indexed names | Editable approximations | Derived | Reference only |
 | --- | ---: | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 937 | 194 | 178 | 743 |
-| INAV 9.0.1 | 663 | 91 | 82 | 572 |
-| ArduPilot Copter 4.6.3 | 4,517 | 90 | 83 | 4,427 |
+| Betaflight 2026.12.2 | 937 | 357 | 0 | 580 |
+| INAV 9.0.1 | 663 | 222 | 0 | 441 |
+| ArduPilot Copter 4.6.3 | 4,517 | 718 | 1 | 3,798 |
+| **Total** | **6,117** | **1,297** | **1** | **4,819** |
 
-[Betaflight definitions and sources](tuning/README.md) · [INAV and Copter sources](WORKSHOP.md) · [Per-setting results](docs/firmware-audit.csv) · [Probe code](firmware-audit.js)
+See [Virtual systems](VIRTUAL-SYSTEMS.md) for dependencies, examples and the [923 additional results](docs/virtual-systems-audit.csv). Copter derives `VTX_FREQ` from band and channel.
+
+[Betaflight definitions and sources](tuning/README.md) · [INAV and Copter sources](WORKSHOP.md) · [Core controller results](docs/firmware-audit.csv) · [Probe code](firmware-audit.js)
 
 These counts cover deduplicated identifiers across the pinned source tables or parameter documentation. Actual availability depends on build options, board and vehicle. Betaflight CLI commands and App search labels are counted separately. The INAV index includes four names beginning with `3d_`. Rows from different versions can describe the same feature. **Whole-profile firmware equivalence remains unverified.** Read-only entries provide lookup only.
 
-Run `node firmware-audit.js > docs/firmware-audit.csv`. Each pair uses 180 fixed ticks of identical input, extended to 720 ticks for battery and adaptive filter trials. Change one setting through the simulator's profile logic, including dependent recalculations, and record the peak motor command and angular velocity differences. A change above 0.0000001 rad/s on any axis counts for rotation. The other 32 entries affect simulated instruments or a filter state. Instrument and filter differences use the maximum absolute change among displayed volts, remaining fraction, warning flags, cutoff fraction adaptive cutoff in Hz and filtered accelerometer readings. The mixed-unit column is only an activity check. See [model dependencies](FIRMWARE.md). Standard probes include relevant preconditions such as enabling recovery before testing its thresholds. Conditional probes enable additional dependencies. The impact case injects an angular disturbance. Each setting needs only one positive case. These checks establish activity in the solver. They cannot establish accurate magnitude, direction, behavior across all modes, UI parity or matching flight firmware.
+For the original 375 settings, 178 Betaflight, 82 INAV and 83 Copter controls changed rotation in the core audit. The additional audit uses a different test for a change. It compares output samples directly, including instrument and display changes. Its rotation counts are reported separately.
+
+Run `node firmware-audit.js > docs/firmware-audit.csv` for the core audit. Each pair uses 180 fixed ticks of identical input, extended to 720 ticks for battery and adaptive filter trials. Change one setting through the simulator's profile logic, including dependent recalculations, and record the peak motor command and angular velocity differences. A change above 0.0000001 rad/s on any axis counts for rotation. The other 32 entries affect simulated instruments or a filter state. Instrument and filter differences use the maximum absolute change among displayed volts, remaining fraction, warning flags, cutoff fraction adaptive cutoff in Hz and filtered accelerometer readings. The mixed-unit column is only an activity check. See [model dependencies](FIRMWARE.md). Standard probes include relevant preconditions such as enabling recovery before testing its thresholds. Conditional probes enable additional dependencies. The impact case injects an angular disturbance. Each setting needs only one positive case. These checks establish activity in the solver. They cannot establish accurate magnitude, direction, behavior across all modes, UI parity or matching flight firmware.
 
 ## What a pilot can expect
 

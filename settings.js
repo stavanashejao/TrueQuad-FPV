@@ -605,8 +605,10 @@ export const initial = Object.fromEntries([
   ...fields.map(([k, , , v]) => [k, v]),
   ...Object.keys(switches).map((k) => [k, true]),
 ]);
+import { clean } from "./firmware/registry.js";
 export function validated(o, n) {
   const result = { ...initial, ...o };
+  if (o.extensions) result.extensions = clean(o.extensions);
   for (const [key, , , def, min, max] of fields) {
     const v = result[key];
     result[key] = Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def;

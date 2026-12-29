@@ -171,6 +171,23 @@ public final class Player extends Activity {
     @Override public void onDestroy(){if(updates!=null)updates.close();if(pad!=null)pad.close();if(web!=null)web.destroy();super.onDestroy();}
 
     final class PhotoExport {
+        // A local, user-selected document. No filesystem path comes from the game.
+        @JavascriptInterface public void saveTelemetry(String json) {
+            if(json==null || json.length()>6000000 || !json.startsWith("{\"synthetic\":true,")) return;
+            final byte[] bytes=json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            runOnUiThread(()->{
+                if(pending!=null || isFinishing() || isDestroyed())return;
+                pending=bytes;
+                Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/json").putExtra(Intent.EXTRA_LOCAL_ONLY,true)
+                    .putExtra(Intent.EXTRA_TITLE,"Apex-log-"+System.currentTimeMillis()+".json");
+                try{startActivityForResult(intent,9);}catch(android.content.ActivityNotFoundException ex){
+                    pending=null;
+                    Toast.makeText(Player.this,"Could not open file picker",Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
         @JavascriptInterface public void save(String data) {
             if (data==null || data.length()>12000000 || !data.startsWith("data:image/jpeg;base64,")) return;
             byte[] bytes;
@@ -198,6 +215,6 @@ public final class Player extends Activity {
         if(result!=RESULT_OK || bytes==null || intent==null || intent.getData()==null)return;
         try(OutputStream out=getContentResolver().openOutputStream(intent.getData())) {
             if(out!=null)out.write(bytes);
-        }catch(IOException | SecurityException ex){Toast.makeText(this,"Could not save photo",Toast.LENGTH_SHORT).show();}
+        }catch(IOException | SecurityException ex){Toast.makeText(this,"Could not save file",Toast.LENGTH_SHORT).show();}
     }
 }

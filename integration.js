@@ -99,14 +99,19 @@ assert.equal(
   "inav",
 );
 click('[data-act="nav:5"]');
+function editSystem(key,x){
+ const el=document.querySelector('[data-option="'+key+'"]');assert(el,key);el.value=String(x);el.dispatchEvent(new window.Event("input",{bubbles:true}));assert(el.validity.valid,key);
+}
 const inavGain = document.querySelector('[data-gain="mc_p_roll"]');
 inavGain.value = "67";
 inavGain.dispatchEvent(new window.Event("input", { bubbles: true }));
+click('[data-step="Virtual systems"]');editSystem("osd_units",2);
 click('[data-step="save"]');
 assert.equal(
   JSON.parse(localStorage.getItem("apex.build")).altTune.values.mc_p_roll,
   67,
 );
+assert.equal(JSON.parse(localStorage.getItem("apex.build")).extensions.inav.osd_units,2);
 // Existing FC stays programmed through cosmetic buys.
 assert(!document.querySelector("dialog").open);
 click('[data-act="nav:4"]');
@@ -137,6 +142,8 @@ click('[data-act="nav:5"]');
 assert(document.querySelector("#altSettings.ap"));
 for (const tab of ["Acro", "Filters", "Extended Tuning"])
   click(`#altSettings nav [data-step="${tab}"]`);
+click('[data-step="Virtual systems"]');editSystem("VTX_BAND",4);editSystem("VTX_CHANNEL",7);
+assert.match(document.querySelector("[data-freq]").textContent,/5917/);
 click('[data-step="Full Parameter List"]');
 const apSearch = document.querySelector("#firmwareSearch");
 apSearch.value = "ATC_RAT_RLL_P";
@@ -157,7 +164,9 @@ for (const { dataset: { page } } of document.querySelectorAll(".bfShell aside [d
   click(`.bfShell aside [data-page="${page}"]`);
   assert(document.querySelector(`.bfShell aside [data-page="${page === "cli" ? "catalog" : page}"][aria-pressed="true"]`), page);
 }
+click('[data-page="systems"]');editSystem("overlay",1);editSystem("osd_crosshairs_pos",3111);
 click("#bfSave");
+assert.equal(JSON.parse(localStorage.getItem("apex.build")).extensions.bf.osd_crosshairs_pos,3111);
 click('[data-act="nav:4"]');
 click('[data-step="group-Stack"]');
 click('[data-step="stack-0"]');
@@ -364,7 +373,8 @@ console.log(
   "Physics lab navigation, twin recording, all channels, saved settings, quizzes, controller panel passed",
 );
 for (let frame of frames) assert(craft(frame).children.length >= 5);
-document.createElement = () => createCanvas(384, 768);
+const makeNode=document.createElement.bind(document);
+document.createElement = (tag,...args) => tag==="canvas"?createCanvas(384, 768):makeNode(tag,...args);
 T.TextureLoader.prototype.loadAsync = async function (url) {
   assert(fs.existsSync((source ? "public" : "dist") + url));
   return new T.Texture();
@@ -623,6 +633,10 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   assert.equal(g.info().score, pausedState.score);
   assert(original.equals(g.info().sim.p));
   assert.equal(g.info().sim.tune.c.p_roll, 66);
+  const pid=g.info().sim.tune;
+  g.configure({extensions:{bf:{overlay:1,pilot_name:"TEST",osd_pilot_name_pos:2100}}});
+  assert.equal(g.info().sim.tune,pid);
+  assert.match(document.querySelector("#firmwareOSD").textContent,/TEST/);
   if (venue) {
     g.changeWeather({ mode: "sequence", start: "shower" });
     assert.equal(Boolean(g.info().sim.director), venue === 2);
