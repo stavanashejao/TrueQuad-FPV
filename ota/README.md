@@ -2,6 +2,8 @@
 
 ## TrueQuad FPV 1.7
 
+Pack 1 replaces the Q in the game header with the launcher drone. Open **Game updates → Check for updates → Install changes → Restart game**. The updater shows 91 KiB before compression. Five compressed blocks plus the signed index total 40,574 bytes.
+
 Build 8 includes the new main-menu Game updates button with status. Tap it to open the update panel. Checking for new content is optional. Install the [current APK](../README.md#android-download) for the new launcher name and icon. The following Pack 1 instructions apply only to Android 1.5.
 
 ## Android 1.5 · Pack 1

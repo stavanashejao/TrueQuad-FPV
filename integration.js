@@ -192,6 +192,7 @@ assert.equal(restored.parts.vtx, "vtx-4");
 assert.equal(restored.altTune.values.mc_p_roll, 67);
 click('[data-act="defaults"]');
 click('[data-act="close"]');
+assert.equal(document.querySelector("#menu .logo img").getAttribute("src"), "/icon192.png");
 assert(!document.querySelector("#menuUpdates").hidden);
 assert.equal(document.querySelector("#menuUpdateState").textContent,"Check now");
 click("#menuUpdates");

@@ -147,12 +147,14 @@ h2,
   line-height: 1;
   gap: 4px;
 }
-.logo span,
-.logo svg {
+.logo span {
   color: var(--hot);
 }
-.logo svg {
-  height: 1.02em;
+.logo img {
+  width: clamp(30px, 1.45em, 48px);
+  height: auto;
+  border-radius: 24%;
+  flex: none;
   margin-right: 2px;
 }
 nav {
@@ -2093,8 +2095,8 @@ dialog.labPanel {
   #menu .logo {
     font-size: 0;
   }
-  #menu .logo svg {
-    height: 22px;
+  #menu .logo img {
+    width: 28px;
   }
   #menu nav {
     left: 46%;
@@ -2385,7 +2387,7 @@ dialog.cameraPanel::backdrop {
 
 @media (orientation: landscape) and (min-width: 681px) {
   #menu .logo { font-size: clamp(16px, 2.15vw, 38px); gap: 2px; }
-  #menu .logo svg { height: 1.25em; }
+
 }
 
 #videoWarning {
@@ -2468,7 +2470,7 @@ dialog.cameraPanel::backdrop {
 }
 @media (orientation: landscape) and (max-width: 680px), (orientation: portrait) and (max-width: 392px), (orientation: portrait) and (min-width: 781px) and (max-width: 900px) {
   #menu header:has(#menuUpdates:not([hidden])) .logo {font-size: 0}
-  #menu header:has(#menuUpdates:not([hidden])) .logo svg {height: 24px}
+  #menu header:has(#menuUpdates:not([hidden])) .logo img {width: 28px}
 }
 @media (orientation: landscape) and (max-width: 610px) {
   #menu header:has(#menuUpdates:not([hidden])) #tabs {gap: 1.4vw}

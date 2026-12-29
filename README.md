@@ -70,6 +70,8 @@ This is a game assist shared by the three controller models. It uses virtual coo
 
 **New in Android 1.7** · Install over 1.6 to keep your saved builds. This release fixes the black digital FPV view at launch, adds GPS Return to Home and includes a new drone launcher icon.
 
+**Android 1.7 · OTA Pack 1** replaces the old Q in the main menu with the orange drone launcher artwork. Choose **Game updates → Check for updates → Install changes → Restart game**.
+
 Tap **Game updates** in the main menu. The button shows the last known status, download progress or a restart prompt. Choose **Check for updates** to contact GitHub. You can close the panel while it installs and watch progress on the button.
 
 ![Game updates button with status in the main menu](docs/views/menu-updates.jpg)
