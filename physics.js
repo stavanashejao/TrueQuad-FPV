@@ -1,5 +1,6 @@
 import { alternate, RateLoop } from "./garage/firmware.js";
-import { AttitudeAid, landing } from "./tuning/level.js";
+import { mixFirmware, spin, copterThrust } from "./tuning/mixer.js";
+import { AttitudeAid } from "./tuning/level.js";
 import { hardware } from "./garage/parts.js";
 import { setWear, prepareLedger, logImpact } from "./garage/store.js";
 import {
@@ -125,6 +126,22 @@ export const frames = [
     drag: 0.011,
     res: 205,
   },
+  {
+    name: "Atlas 10″",
+    class: "Large cruiser",
+    mass: 1880,
+    span: 418,
+    diam: 10,
+    pitch: 5,
+    prop: 18,
+    rpm: 13800,
+    lag: 40,
+    duct: false,
+    cells: 6,
+    capacity: 6000,
+    drag: 0.037,
+    res: 98,
+  },
 ];
 export const factory = () => ({
   ...initial,
@@ -137,6 +154,7 @@ export const factory = () => ({
   quality: 1,
   radioHud: 1,
   refresh: 0,
+  night: 1,
   color: 1,
   meter: 0,
   view: 0,
@@ -166,7 +184,7 @@ export function aero(distance, top, side, diam, descent, vi, across, up = 1) {
     Math.exp(-sq((descent / vi - 0.86) / 0.55) - sq((across / vi) * 1.65));
   return { floor, ceiling, wall, wash };
 }
-const spin = [1, -1, 1, -1];
+
 export class Flight {
   constructor(opt, pos, weather) {
     this.powered = true;
@@ -216,6 +234,8 @@ export class Flight {
     this.heading = new Euler(0, 0, 0, "YXZ");
     this.wind = new V();
     this.hubWind = new V();
+    this.hubWinds = Array.from({ length: 4 }, () => new V());
+    this.flows = Array.from({ length: 4 }, () => new V());
     this.hubAir = new V();
     this.air = new V();
     this.dragVelocity = new V();
@@ -265,7 +285,7 @@ export class Flight {
       opt.pressure,
     );
     this.rho = this.airState.rho;
-    this.curve = curves[[0, 1, 2, 1, 1, 0][opt.frame]];
+    this.curve = curves[[0, 1, 2, 1, 1, 0, 2][opt.frame]];
     this.ct =
       this.curve.ct[0] *
       (1 + 0.003 * (opt.pitch - 100)) *
@@ -337,6 +357,11 @@ export class Flight {
     this.trim = clamp((this.trim * 4.2 * f.cells) / this.volts);
     this.throttle = this.trim;
     this.outputs.fill(this.trim);
+    if (this.alt?.ap) this.trim = copterThrust(this.alt.c, this.trim);
+    else if (this.alt || this.tune) {
+      const idle = this.tune?.idle ?? 0.045;
+      this.trim = clamp((this.trim - idle) / (1 - idle));
+    }
     this.specific.y = g;
   }
   // Construct first so invalid geometry never partially mutates an active run.
@@ -368,6 +393,9 @@ export class Flight {
         ? new Tune(o.bf, dt * o.bf.pid_process_denom, this.sensor)
         : null;
       this.heldCommand.fill(0);
+      for (const slot of this.cmdDelay) slot.fill(0);
+      this.mixRange = 0;
+      this.clipped = false;
       this.alt = next.alt;
       this.aid = next.aid;
       this.I.fill(0);
@@ -511,7 +539,7 @@ export class Flight {
         (this.mass * clamp(g + 3.6 * (lift * 7 - v.y), 0, 4 * g)) /
         Math.max(0.45, up.y);
     } else {
-      // In Acro the throttle requests motor speed, not altitude or vertical velocity.
+      // Manual throttle in Acro. Copter commands thrust, other profiles command drive.
       this.throttle = clamp(
         throttle ?? this.trim + lift * (lift > 0 ? 1 - this.trim : this.trim),
       );
@@ -532,7 +560,7 @@ export class Flight {
     this.vibration = sampledFrame;
     if (bf) this.aid.shape(this, target, pitch, roll, e, dt);
     const updatePID = !tune || this.tick % bf.pid_process_denom === 0;
-    if (tune && updatePID) tune.prepare(this, target, mean);
+    if (tune && updatePID) tune.prepare(this, target, mean, [pitch, yaw, roll]);
     if (updatePID) this.setpoint = target;
     const omega = [w.x, w.y, w.z],
       buffer = this.gyroDelay,
@@ -613,62 +641,54 @@ export class Flight {
       this.throttle = maxRps
         ? clamp(Math.sqrt((collective * inverse) / 4) / maxRps)
         : 0;
-    // Shift collective at the limits to preserve available attitude authority.
-    const ceilingThrust = (maxRps * maxRps) / inverse,
-      idleThrust = ceilingThrust * (tune?.idle ?? 0.045) ** 2;
     const direction = bf?.yaw_motors_reversed === "ON" ? -1 : 1;
-    let high = -Infinity,
-      low = Infinity;
-    for (let i = 0; i < 4; i++) {
-      let demand =
-        0.25 *
-        ((-zdir[i] * cmd[0]) / this.armZ +
-          (spin[i] * direction * cmd[1]) / lever +
-          (xdir[i] *
-            (cmd[2] +
-              (cmd[1] * direction * this.arm * (f.sweep || 0)) / lever)) /
-            (this.arm * (f.aspect || 1)));
-      this.mix[i] = demand;
-      low = Math.min(low, demand);
-      high = Math.max(high, demand);
-    }
-    // Mixer adjustments act on thrust in Apex. Firmware works in output units.
-    if (bf && (bf.mixer_type === "LINEAR" || bf.mixer_type === "DYNAMIC")) {
-      const delta = 0.5 * (high - low),
-        tilt = 1 - 2 * this.throttle;
-      high = -Infinity;
-      low = Infinity;
+    if (tune || this.alt) {
+      mixFirmware(
+        this,
+        cmd,
+        direction,
+        Math.max(Math.abs(pitch), Math.abs(roll), Math.abs(yaw)),
+      );
+      if (!maxRps) this.outputs.fill(0);
+    } else {
+      // The original Apex controller commands physical torque.
+      const ceilingThrust = (maxRps * maxRps) / inverse,
+        idleThrust = ceilingThrust * 0.045 ** 2;
+
+      let high = -Infinity,
+        low = Infinity;
       for (let i = 0; i < 4; i++) {
-        this.mix[i] +=
-          tilt * (bf.mixer_type === "LINEAR" ? delta : Math.abs(this.mix[i]));
-        high = Math.max(high, this.mix[i]);
-        low = Math.min(low, this.mix[i]);
+        let demand =
+          0.25 *
+          ((-zdir[i] * cmd[0]) / this.armZ +
+            (spin[i] * direction * cmd[1]) / lever +
+            (xdir[i] *
+              (cmd[2] +
+                (cmd[1] * direction * this.arm * (f.sweep || 0)) / lever)) /
+              (this.arm * (f.aspect || 1)));
+        this.mix[i] = demand;
+        low = Math.min(low, demand);
+        high = Math.max(high, demand);
+      }
+      this.mixRange = (high - low) / Math.max(ceilingThrust - idleThrust, 1e-9);
+      let authority = Math.min(
+        1,
+        (ceilingThrust - idleThrust) / Math.max(high - low, 1e-9),
+      );
+      const common = clamp(
+        0.25 * collective,
+        idleThrust - authority * low,
+        ceilingThrust - authority * high,
+      );
+      this.clipped =
+        authority < 1 || Math.abs(common - 0.25 * collective) > 0.000001;
+      for (let i = 0; i < 4; i++) {
+        const force = common + authority * this.mix[i];
+        this.outputs[i] = maxRps
+          ? clamp(Math.sqrt(Math.max(0, force) * inverse) / maxRps)
+          : 0;
       }
     }
-    this.mixRange = (high - low) / Math.max(ceilingThrust - idleThrust, 1e-9);
-    let authority = Math.min(
-      1,
-      (ceilingThrust - idleThrust) / Math.max(high - low, 1e-9),
-    );
-    if (bf?.mixer_type === "EZLANDING" && low < 0) {
-      const bound = landing(
-        bf,
-        this.throttle,
-        Math.max(Math.abs(pitch), Math.abs(roll), Math.abs(yaw)),
-        this.hw?.p.gps.g ? v.length() : 0,
-      );
-      authority = Math.min(
-        authority,
-        ((ceilingThrust - idleThrust) * bound) / -low,
-      );
-    }
-    const common = clamp(
-      0.25 * collective,
-      idleThrust - authority * low,
-      ceilingThrust - authority * high,
-    );
-    this.clipped =
-      authority < 1 || Math.abs(common - 0.25 * collective) > 0.000001;
     this.centerThrust.set(0, 0, 0);
     this.wake.start(t);
     fx.envelope = fx.wash;
@@ -678,45 +698,48 @@ export class Flight {
     // Vertical offsets of the four hubs for near-surface inflow.
     const vx = 2 * (q.x * q.y + q.z * q.w),
       vzHub = 2 * (q.y * q.z - q.x * q.w);
+    const drive = this.powertrain;
+    for (let i = 0; i < 4; i++) {
+      const rx = xdir[i] * this.armX[i] - o.cg * 0.001,
+        rz = zdir[i] * this.armZ - this.cgZ;
+      const hub = this.wake.hubs[i].set(rx, 0, rz).applyQuaternion(q).add(p);
+      windField(this, floor, wall, wallX, wallZ, hub, this.hubWind);
+      this.hubWinds[i].copy(this.hubWind);
+      const flow = this.flows[i]
+        .copy(v)
+        .sub(this.hubWind)
+        .applyQuaternion(this._q);
+      drive.axial[i] = flow.y + w.z * rx - w.x * rz + this.wake.externalFlow[i];
+    }
+    drive.solve(
+      this,
+      dt,
+      this.powered ? (this.maxSpin * outputScale) / (4.2 * f.cells) : 0,
+    );
     for (let i = 0; i < 4; i++) {
       const x = xdir[i],
         z = zdir[i],
         s = spin[i] * direction;
-      let motorForce = common + authority * this.mix[i];
-      let desired = Math.sqrt(Math.max(0, motorForce) * inverse);
-
-      if (tune && !o.assist && maxRps)
-        desired = tune.motor(desired / maxRps) * maxRps;
-      let previous = this.rps[i];
-      this.outputs[i] = maxRps ? clamp(desired / maxRps) : 0;
-      this.rps[i] = this.powertrain.motor(this, i, desired, maxRps, dt);
-      const rotation = this.rps[i];
+      const previous = this.rps[i],
+        rotation = (this.rps[i] = drive.nextSpeed[i]);
       this.rotorPhase[i] =
         (this.rotorPhase[i] - s * rotation * dt * 2 * Math.PI) % (2 * Math.PI);
-      // Each rotor moves with both the center of mass and the angular motion.
       const rx = x * this.armX[i] - o.cg * 0.001,
         rz = z * this.armZ - this.cgZ;
-      const hub = this.wake.hubs[i].set(rx, 0, rz).applyQuaternion(q).add(p);
-      windField(this, floor, wall, wallX, wallZ, hub, this.hubWind);
-      this.hubAir.copy(v).sub(this.hubWind).applyQuaternion(this._q);
-      const hubX = this.hubAir.x + w.y * rz,
-        hubZ = this.hubAir.z - w.y * rx;
-      // Delay cross-rotor inflow by a tick so all four disks use the same history.
-      const axial =
-        this.hubAir.y + w.z * rx - w.x * rz + this.wake.externalFlow[i];
+      const hub = this.wake.hubs[i],
+        flow = this.flows[i];
+      this.hubWind.copy(this.hubWinds[i]);
+      this.hubAir.copy(flow);
+      const hubX = flow.x + w.y * rz,
+        hubZ = flow.z - w.y * rx;
+      const axial = drive.axial[i];
       const advance = axial / (Math.max(rotation, 1) * this.d);
       const ct =
         (this.ct * evaluate(this.curve.ct, advance)) / this.curve.ct[0];
-      const cp =
-        (this.cp * evaluate(this.curve.cp, advance)) / this.curve.cp[0];
-      // Lost blade authority reduces aerodynamic load as well as lift.
-      // Retain a hub inertia for a spinning shaft with a lost propeller.
-      const intact = 1 - this.damage[i];
-      const moment = this.propInertia * (1 - 0.78 * this.damage[i]);
-      const torque =
-        (intact * cp * rho * rotation ** 2 * this.d ** 5) / (2 * Math.PI);
+      const intact = 1 - this.damage[i],
+        moment = this.propInertia * (1 - 0.78 * this.damage[i]);
+      const torque = drive.aeroTorque[i];
       power += torque * rotation * 2 * Math.PI;
-      this.powertrain.load(this, i, torque, rotation, previous, dt, moment);
       const dragK = o.rotorOn
         ? (intact * this.rotorDrag * rotation * rho) / 1.225
         : 0;

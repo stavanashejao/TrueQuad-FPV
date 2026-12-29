@@ -39,6 +39,7 @@ export function grass(group, id, ground, quality, uniforms, plantCover) {
  void main(){
   vec3 root=instanceMatrix[3].xyz;
   float grow=1.-smoothstep(.69*range,range,distance(root,cameraPosition));
+  if(instanceMatrix[3].w==0. || grow==0.){ gl_Position=vec4(2.,2.,2.,1.);return; }
   float t=position.y;
   float gust=sin(dot(root.xz,vec2(.84,.35))-clock*3.71);
   vec3 lean=clamp(vec3(breeze.x,0.,breeze.y),vec3(-10.),vec3(10.))*t*t*(.038+.021*gust);
@@ -53,44 +54,51 @@ export function grass(group, id, ground, quality, uniforms, plantCover) {
  void main(){gl_FragColor=vec4(air(albedo*(ambientC+.56*sunlight(world+vec3(0.,1.,0.))*directC),world),1.);}
  `,
   });
-  const mesh = new T.InstancedMesh(g, mat, [1700, 5200, 9600][quality]);
+  // Persistent slots for an odd square of world tiles. Steady movement
+  // only samples the entering strip, never the entire disc. Tile collisions
+  // are impossible inside a window whose diameter equals the modulo.
+  const step = 0.79,
+    side = 8,
+    span = step * side,
+    radius = Math.ceil(range / span),
+    width = 2 * radius + 1,
+    slots = width * width,
+    size = side * side;
+  const mesh = new T.InstancedMesh(g, mat, slots * size);
   const tmp = new T.Object3D(),
-    color = new T.Color(),
-    previous = new T.Vector3(1e4, 0, 0);
-  mesh.setColorAt(0, new T.Color());
+    color = new T.Color();
+  mesh.setColorAt(0, color);
   mesh.count = 0;
+  const cacheMatrices = new Float32Array(slots * size * 16);
+  const cacheColors = new Float32Array(slots * size * 3);
+  const counts = new Uint8Array(slots);
+  mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   mesh.frustumCulled = false;
+  mesh.boundingSphere = new T.Sphere(new T.Vector3(), range);
   group.add(mesh);
-  return (p) => {
-    if (p.distanceToSquared(previous) < 4) return;
-    previous.copy(p);
-    mesh.count = 0;
-    const extent = range + 2,
-      step = 0.79;
-    for (
-      let i = Math.floor((p.x - extent) / step);
-      i < (p.x + extent) / step;
-      i++
-    )
-      for (
-        let k = Math.floor((p.z - extent) / step);
-        k < (p.z + extent) / step;
-        k++
-      ) {
+  const ids = new Float64Array(slots).fill(NaN);
+  const mod = (i) => ((i % width) + width) % width;
+  function tile(tx, tz) {
+    const slot = mod(tx) * width + mod(tz),
+      key = tx * 100000 + tz;
+    ids[slot] = key;
+    const start = slot * size;
+    let count = start;
+    for (let i = tx * side; i < (tx + 1) * side; i++)
+      for (let k = tz * side; k < (tz + 1) * side; k++) {
         const rand = rng(Math.imul(i, 73244475) ^ Math.imul(k, 192809789));
         const x = (i + rand()) * step,
           z = (k + rand()) * step;
-        if ((x - p.x) ** 2 + (z - p.z) ** 2 > extent * extent) continue;
         const y = ground(x, z);
         if (
           y < 1.4 ||
           y > 560 ||
-          Math.abs(y - p.y) > extent ||
           Math.abs(ground(x + 1, z) - y) > 1.24 ||
-          Math.abs(ground(x, z + 1) - y) > 1.24
+          Math.abs(ground(x, z + 1) - y) > 1.24 ||
+          rand() > plantCover(x, z)
         )
           continue;
-        if (rand() > plantCover(x, z)) continue;
         const golden = id === 1 || rand() < 0.17;
         const h =
           (0.092 + rand() * 0.34) *
@@ -99,20 +107,77 @@ export function grass(group, id, ground, quality, uniforms, plantCover) {
         tmp.rotation.y = rand() * 6.283;
         tmp.scale.setScalar(h);
         tmp.updateMatrix();
-        const i0 = mesh.count++;
-        mesh.setMatrixAt(i0, tmp.matrix);
-        mesh.setColorAt(
-          i0,
-          color
-            .setHex(golden ? 0xc39554 : 0x95a955)
-            .multiplyScalar(0.63 + 0.85 * rand()),
-        );
+        tmp.matrix.toArray(cacheMatrices, 16 * count);
+        color
+          .setHex(golden ? 0xc39554 : 0x95a955)
+          .multiplyScalar(0.63 + 0.85 * rand())
+          .toArray(cacheColors, 3 * count++);
       }
-    for (let attr of [mesh.instanceMatrix, mesh.instanceColor])
-      if (attr && mesh.count) {
-        attr.clearUpdateRanges();
-        attr.addUpdateRange(0, mesh.count * attr.itemSize);
-        attr.needsUpdate = true;
+    counts[slot] = count - start;
+  }
+  // Fill from the centre out. While descending toward the visibility
+  // boundary, spread the cold cache across frames. A normal crossing
+  // samples only a thin strip outside the visible radius.
+  const offsets = [];
+  for (let i = -radius; i <= radius; i++)
+    for (let j = -radius; j <= radius; j++) {
+      const distance =
+        Math.hypot(Math.max(0, Math.abs(i) - 1), Math.max(0, Math.abs(j) - 1)) *
+        span;
+      if (distance <= range) offsets.push({ i, j, distance });
+    }
+  offsets.sort((a, b) => a.distance - b.distance);
+  let lastX,
+    lastZ,
+    complete = false;
+  const update = (p) => {
+    const x = Math.floor(p.x / span),
+      z = Math.floor(p.z / span);
+    const height = Math.abs(p.y - ground(p.x, p.z));
+    mesh.visible = height < range * 1.8;
+    if (height > range * 3 || (x === lastX && z === lastZ && complete)) return;
+    lastX = x;
+    lastZ = z;
+    complete = true;
+    let remaining = mesh.visible ? 24 : 10;
+    let count = 0;
+    for (const off of offsets) {
+      const tx = x + off.i,
+        tz = z + off.j;
+      const slot = mod(tx) * width + mod(tz);
+      if (ids[slot] !== tx * 100000 + tz) {
+        if (remaining <= 0) {
+          complete = false;
+          continue;
+        }
+        remaining--;
+        tile(tx, tz);
       }
+      const n = counts[slot];
+      if (!n) continue;
+      const start = slot * size;
+      mesh.instanceMatrix.array.set(
+        cacheMatrices.subarray(start * 16, (start + n) * 16),
+        count * 16,
+      );
+      mesh.instanceColor.array.set(
+        cacheColors.subarray(start * 3, (start + n) * 3),
+        count * 3,
+      );
+      count += n;
+    }
+    mesh.count = count;
+    for (const attr of [mesh.instanceMatrix, mesh.instanceColor]) {
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0, Math.max(1, count) * attr.itemSize);
+      attr.needsUpdate = true;
+    }
   };
+  update.dispose = () => {
+    group.remove(mesh);
+    mesh.dispose();
+    g.dispose();
+    mat.dispose();
+  };
+  return update;
 }

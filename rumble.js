@@ -62,6 +62,7 @@ export class Rumble {
   until = 0;
   peak = 0;
   cancel = null;
+  texture = false;
 
   stop() {
     this.until = this.peak = 0;
@@ -87,6 +88,7 @@ export class Rumble {
     if (
       cue !== testCue &&
       now < this.until &&
+      !(this.texture && !cue.texture) &&
       peak < this.peak + 0.12 &&
       !(cue.strong === 1 && this.peak < 1)
     )
@@ -99,6 +101,7 @@ export class Rumble {
         duration = cue.duration;
       this.until = now + Math.max(95, duration);
       this.peak = peak;
+      this.texture = !!cue.texture;
       let result;
       if (output.native) {
         const api = globalThis.ApexInput;
@@ -130,5 +133,55 @@ export class Rumble {
       // Web permissions, unsupported transports and unplugging can all reject.
       return false;
     }
+  }
+}
+
+// Use one output by default. An explicitly muted pad must stay muted.
+export function handset() {
+  try {
+    const api = globalThis.ApexInput;
+    if (api?.phoneAvailable) {
+      if (!api.phoneAvailable()) return null;
+      return {
+        vibrationActuator: {
+          pulse: (level, ms) =>
+            api.phonePulse(Math.max(1, Math.round(level * 255)), ms),
+          reset: () => api.cancelPhone(),
+        },
+      };
+    }
+    const nav = globalThis.navigator;
+    if (typeof nav?.vibrate === "function")
+      return {
+        vibrationActuator: {
+          pulse: (level, ms) =>
+            nav.vibrate(Math.max(10, Math.round(ms * level))),
+          reset: () => nav.vibrate(0),
+        },
+      };
+  } catch {}
+  return null;
+}
+
+// Sample simulated aerodynamics at solver time. Leave a quiet interval
+// between gusts so a continuous descent never becomes one long vibration.
+export class AirFeedback {
+  next = 0;
+  sample(s) {
+    if (s.t < this.next) return null;
+    this.next = s.t + 0.025;
+    if (!s.powered || !s.o.wakeOn) return null;
+    const wake = Math.min(1, s.fx?.wash || 0);
+    if (wake < 0.12) return null;
+    const load = Math.min(1, s.thrustVector.length() / (s.mass * 9.80665));
+    if (load < 0.08) return null;
+    const magnitude = wake * Math.sqrt(load);
+    this.next = s.t + 0.32 - 0.19 * magnitude;
+    return {
+      texture: true,
+      strong: 0.07 + 0.32 * magnitude,
+      weak: 0.16 + 0.56 * magnitude,
+      duration: Math.round(23 + 49 * magnitude),
+    };
   }
 }

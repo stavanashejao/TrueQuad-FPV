@@ -1,3 +1,4 @@
+import { PoseBuffer, cameraSettings } from "./flight-camera.js";
 import { transmitter } from "./garage/radio.js";
 import { Pacer, grade, requestRate } from "./pacing.js";
 import { attachSticks } from "./sticks.js";
@@ -10,7 +11,7 @@ import { practice } from "./practice.js";
 import { Recorder, channels } from "./telemetry.js";
 import { graph } from "./scope.js";
 import { controller } from "./controller.js";
-import { flightCue } from "./rumble.js";
+import { flightCue, AirFeedback } from "./rumble.js";
 import * as T from "three";
 import { Flight, signal, clamp, rad, dt } from "./physics.js";
 import { landscape } from "./landscape.js";
@@ -111,22 +112,21 @@ export async function enterGame({
       : landmarks(scene, id, land.ground, path));
   world.prepare?.(stuff);
   const recorder = new Recorder(),
-    history = [],
     pace = new Pacer(o.refresh);
   requestRate(o.refresh);
-  let head = 0,
-    lastScale = 1;
+  let lastScale = 1;
   const screen = $("viewport"),
     fpsLabel = $("frameRate");
   fpsLabel.hidden = !o.meter;
-  const filter = training ? grade(o.color) : "";
+  let filter = training ? grade(o.color) : "";
   let oldBlur = -1,
     oldCamera = -1;
   function color(blur = 0) {
     const b = Math.round(blur * 8) / 8;
-    if (oldBlur === b && oldCamera === camMode) return;
+    const blurOn = o.blur && !camMode;
+    if (oldBlur === (blurOn ? b : -1) && oldCamera === camMode) return;
     oldCamera = camMode;
-    oldBlur = b;
+    oldBlur = blurOn ? b : -1;
     screen.style.filter =
       (o.blur && !camMode ? "blur(" + b + "px)" : "") + filter;
   }
@@ -220,12 +220,18 @@ export async function enterGame({
       renderer.setPixelRatio(dpr * pace.scale);
       renderer.setSize(x, y, false);
     }
-    cam.fov = x < y ? Math.min(125, o.fov + 23) : o.fov;
+    projection();
+  }
+  function projection() {
+    const x = innerWidth,
+      y = innerHeight;
+    cam.fov = o.fov;
     cam.aspect = x / y;
     cam.updateProjectionMatrix();
   }
   const info = () => ({
     time: sim.t,
+    view: camMode,
     recorder,
     travel,
     score,
@@ -267,7 +273,7 @@ export async function enterGame({
     keys.clear();
   }
   function pause() {
-    if (!closing) controller.rumble.stop();
+    if (!closing) controller.stopFeedback();
     running = false;
     cancelAnimationFrame(frame);
     audioScene("pause", id, mode, venue);
@@ -300,7 +306,7 @@ export async function enterGame({
   }
   function dispose() {
     pause();
-    if (closing) controller.rumble.stop();
+    if (closing) controller.stopFeedback();
     audioScene("menu", id, mode);
     sticks.dispose();
     commit();
@@ -330,14 +336,13 @@ export async function enterGame({
   // Interpolate the two most recent integration poses. The render clock can
   // land between ticks on 90 Hz and variable-refresh displays. Never change
   // the physical pose or the telemetry to smooth out that sampling jitter.
-  const prior = { p: sim.p.clone(), q: sim.q.clone(), vibration: 0 };
+  const history = new PoseBuffer(sim, dt);
   const blended = { p: V(), q: new T.Quaternion() };
-  const chase = new T.Euler(0, 0, 0, "YXZ");
+
   function camera() {
     const mix = active ? clamp(acc / dt, 0, 1) : 1;
-    const p = blended.p.lerpVectors(prior.p, sim.p, mix);
-    const q = blended.q.slerpQuaternions(prior.q, sim.q, mix);
-    const e = chase.setFromQuaternion(q, "YXZ");
+    const { p, q } = blended;
+    history.sample(p, q, mix, camMode ? 0 : o.video);
     drone.visible = camMode === 1;
     if (camMode) {
       drone.position.copy(p);
@@ -345,33 +350,33 @@ export async function enterGame({
       rotorPose(drone, sim);
     }
     if (!camMode) {
-      // In the delay ring, head is the oldest sample. Blend forward one
-      // interval for display, using one extra history slot for interpolation.
-      const old = history[head] || prior;
-      const recent = history.length
-        ? history[(head + 1) % history.length]
-        : sim;
-      cam.position.lerpVectors(old.p, recent.p, mix);
-      cam.quaternion.slerpQuaternions(old.q, recent.q, mix);
-      const pose = angle.setFromQuaternion(cam.quaternion, "YXZ");
-      const ex = pose.x,
-        ey = pose.y,
-        ez = pose.z;
-      if (o.assist)
-        cam.quaternion.setFromEuler(
-          angle.set(ex * 0.42 - 0.09, ey, ez * 0.56, "YXZ"),
+      cam.position.copy(p);
+      cam.quaternion.copy(q);
+      if (o.assist) {
+        // Preserve the old Level sight line at the default 12 degree mount.
+        const pose = angle.setFromQuaternion(cam.quaternion, "YXZ");
+        const upright = Math.max(
+          0,
+          Math.min(1, 2 * (1 - 2 * (q.x * q.x + q.z * q.z))),
         );
-      else {
-        cam.rotateX(o.tilt * rad);
+        cam.quaternion.setFromEuler(
+          angle.set(
+            pose.x * 0.42 - 0.09,
+            history.heading,
+            pose.z * 0.56 * upright,
+            "YXZ",
+          ),
+        );
       }
+      cam.rotateX((o.tilt - (o.assist ? 12 : 0)) * rad);
       cam.rotateZ(
-        (old.vibration + (recent.vibration - old.vibration) * mix) *
+        history.vibration *
           (o.cameraVib * 0.01 + (sim.ledger?.camera[0] ?? 0) * 0.08),
       );
       color(o.blur ? Math.min(3, o.blur * 0.0025 * sim.w.length()) : 0);
     } else {
       color();
-      dir.set(0, 0, -1).applyAxisAngle(axis, e.y);
+      dir.set(0, 0, -1).applyAxisAngle(axis, history.heading);
       cam.position.copy(p).addScaledVector(dir, -0.92);
       cam.position.y += 0.34;
       cam.position.y = max(
@@ -533,6 +538,7 @@ export async function enterGame({
     if (!radioRoot.hidden) radio(input, controller.previous, data);
     return input;
   }
+  const airFeedback = new AirFeedback();
   let nextBeep = 0;
   function check(pointInfo, elapsed) {
     const { p, v, w } = sim,
@@ -575,6 +581,10 @@ export async function enterGame({
     } else {
       touching = false;
       if (height > contactRadius + 0.01) contactTime = 0;
+    }
+    if (!touching) {
+      const cue = airFeedback.sample(sim);
+      if (cue) controller.vibrate(cue);
     }
     if (sim.director && sim.director.history[0] !== announced) {
       announced = sim.director.history[0];
@@ -660,26 +670,31 @@ export async function enterGame({
     }
     lastPosition.copy(p);
   }
+  // Keep the cue locked to the interpolated camera, independent of the
+  // lower-frequency battery/radio readouts. Transforms avoid layout work.
+  const marker = $("marker");
+  function updateMarker() {
+    const sight = target();
+    if (marker.hidden === !!sight) marker.hidden = !sight;
+    if (!sight) return;
+    const m = point.copy(sight).project(cam);
+    if (!Number.isFinite(m.z) || m.z > 1) {
+      m.x = m.x >= 0 ? -2 : 2;
+      m.y = 0;
+    }
+    const x = clamp(0.5 * m.x, -0.41, 0.41) * innerWidth;
+    const y = clamp(0.5 - 0.5 * m.y, 0.18, 0.78) * innerHeight;
+    marker.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) translate(-50%,-145%)`;
+    const label =
+      (abs(m.x) > 0.83 ? (m.x > 0 ? "▶ " : "◀ ") : "◇ ") +
+      Math.round(sight.distanceTo(blended.p)) +
+      " m";
+    if (marker.textContent !== label) marker.textContent = label;
+  }
   function hud() {
     const { p, t } = sim,
       alt = p.y - max(land.ground(p.x, p.z), 0);
-    const sight = target(),
-      tag = $("marker");
-    tag.hidden = !sight;
-    if (sight) {
-      const dist = sight.distanceTo(p);
-      let m = point.copy(sight).project(cam);
-      if (!Number.isFinite(m.z) || m.z > 1) {
-        m.x = m.x >= 0 ? -2 : 2;
-        m.y = 0;
-      }
-      tag.style.left = clamp(50 + 50 * m.x, 9, 91) + "%";
-      tag.style.top = clamp(50 - 50 * m.y, 18, 78) + "%";
-      tag.textContent =
-        (abs(m.x) > 0.83 ? (m.x > 0 ? "▶ " : "◀ ") : "◇ ") +
-        Math.round(dist) +
-        " m";
-    }
+    const sight = target();
     blocked = false;
     for (let j = 1; j < 36; j++) {
       dir.copy(p).lerp(start, j / 36);
@@ -693,6 +708,7 @@ export async function enterGame({
     const distance = p.distanceTo(start);
     signalPct = Math.round(
       signal(distance / strength, o.band, blocked) *
+        sim.powertrain.videoScale *
         (1 - 0.75 * (sim.ledger?.vtx[0] ?? 0)) *
         100,
     );
@@ -711,6 +727,14 @@ export async function enterGame({
       video && video.vtx.type !== "Analog"
         ? Math.max(0, 70 - signalPct) * 0.009
         : (100 - signalPct) * 0.0045;
+    if (sim.powertrain.thermalLimit) {
+      const b = sim.powertrain;
+      const hot = [];
+      if (b.videoScale < 1) hot.push("VTX");
+      if (b.escScale < 1) hot.push("ESC");
+      if (Math.max(...b.temp) > 70) hot.push("MOTOR");
+      $("bat").textContent += " · " + hot.join(" + ") + " HOT";
+    }
     $("objective").textContent = tasks[mode][0] + "  /  " + t.toFixed(1) + " s";
     $("progress").textContent = active
       ? [
@@ -790,6 +814,7 @@ export async function enterGame({
   const quietMenu = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function draw(now = performance.now()) {
     camera();
+    updateMarker();
     flock?.(sim.t + skyTime, sim);
     stuff.update?.(sim);
     stuff.blades.forEach(
@@ -813,9 +838,10 @@ export async function enterGame({
       sim,
     );
     drone.visible = camMode === 1;
-    rain(sim.director, sim.wind);
+    rain(sim.director, sim.wind, o.quality);
     renderer.render(scene, cam);
   }
+  let idleSeconds = 0;
   function loop(now) {
     if (!running) return;
     let elapsed = clamp((now - then) * 0.001, 0, 0.075);
@@ -835,16 +861,25 @@ export async function enterGame({
       previous = -1;
       uiTime = 0;
     }
+    if (!active) {
+      // Only the Ready screen is powered idle. Pause freezes this too.
+      // Batch fixed 50 ms electrical steps without running the flight loop.
+      idleSeconds += elapsed;
+      while (idleSeconds >= 0.05) {
+        const cooling =
+          o.windOn && !weather.indoor
+            ? weather.speed * o.wind * 0.01 * (sim.director?.speed ?? 1)
+            : 0;
+        sim.powertrain.idle(sim, 0.05, cooling);
+        idleSeconds -= 0.05;
+        if (sim.energy <= 0) return end("Pack depleted");
+      }
+    }
     if (active) {
       acc += elapsed;
       let info = detect(sim.p, radius);
       while (acc >= dt && !closing) {
         try {
-          if (acc < 2 * dt) {
-            prior.p.copy(sim.p);
-            prior.q.copy(sim.q);
-            prior.vibration = sim.vibration;
-          }
           sim.step(
             input,
             max(info.floor, 0),
@@ -862,16 +897,7 @@ export async function enterGame({
         info = detect(sim.p, radius);
         check(info, dt);
         recorder.push(sim);
-        if (o.video) {
-          const size = 2 + Math.round((o.video * 0.001) / dt);
-          const index = history.length < size ? history.length : head;
-          const slot = (history[index] ??= { p: V(), q: new T.Quaternion() });
-          slot.q.copy(sim.q);
-          slot.p.copy(sim.p);
-          slot.vibration = sim.vibration;
-          if (index === head && history.length === size)
-            head = (head + 1) % size;
-        }
+        history.push(sim);
       }
     }
     if (!closing) {
@@ -879,7 +905,7 @@ export async function enterGame({
       if (
         (active && pace.due(now)) ||
         firstFrame ||
-        (!venue && !quietMenu && now - lastIdleFrame > 65)
+        (!active && !venue && !quietMenu && now - lastIdleFrame > 65)
       ) {
         if (lastScale !== pace.scale) {
           lastScale = pace.scale;
@@ -984,6 +1010,54 @@ export async function enterGame({
       requestFault(sim, key, corner, delay);
       firstFrame = true;
     },
+    setDisplay(changes) {
+      if (running || closing)
+        throw new Error("Pause before changing graphics.");
+      const previous = o.quality;
+      for (const key of [
+        "quality",
+        "refresh",
+        "night",
+        "color",
+        "meter",
+        "radioHud",
+      ]) {
+        const value = changes[key];
+        if (
+          Number.isInteger(value) &&
+          value >= 0 &&
+          value <= (key === "meter" || key === "radioHud" ? 1 : 2)
+        )
+          o[key] = value;
+      }
+      if (pace.mode !== o.refresh) {
+        pace.mode = o.refresh;
+        requestRate(o.refresh);
+      }
+      if (previous !== o.quality) {
+        pace.scale = lastScale = 1;
+        resize();
+      }
+      pace.reset();
+      fpsLabel.hidden = !o.meter;
+      if (o.meter) fpsLabel.textContent = "Measuring FPS";
+      if (!o.radioHud) radioRoot.hidden = true;
+      filter = training ? grade(o.color) : "";
+      oldCamera = -1;
+      world.display?.(o.quality, o.color);
+      uiTime = 0;
+      draw();
+    },
+    setCamera(values) {
+      if (running || closing)
+        throw new Error("Pause before adjusting the camera.");
+      const settings = cameraSettings(values, { ...o, view: camMode });
+      Object.assign(o, settings);
+      camMode = settings.view;
+      projection();
+      draw();
+      return settings;
+    },
     configure(options) {
       if (running || closing)
         throw new Error("Pause before changing the quad.");
@@ -997,7 +1071,7 @@ export async function enterGame({
         drone = craft({ ...sim.f, blades: sim.o.blades });
         scene.add(drone);
       }
-      if (o.video !== sim.o.video) history.length = head = 0;
+
       o = sim.o;
       radius = sim.arm * 1.58;
       drone.scale.setScalar(sim.arm / (sim.f.duct ? 0.99 : 1.08));
@@ -1005,8 +1079,9 @@ export async function enterGame({
         rotor.scale.setScalar(o.diameter / o.span);
       sticks.dispose();
       sticks = attachSticks(sim);
-      resize();
+      projection();
       hud();
+      firstFrame = true;
     },
     mark(i) {
       waypoint = typeof i === "number" ? null : i;

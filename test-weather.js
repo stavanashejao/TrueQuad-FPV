@@ -205,7 +205,7 @@ test("A shed prop loses lift and aerodynamic torque while a failed drive spins d
   rotorPose(drone, shed);
   assert(drone.userData.rotors.every((o) => o.visible));
 });
-test("All six frames remain finite under each induced fault with severe weather", () => {
+test("All seven frames remain finite under each induced fault with severe weather", () => {
   for (const frame of frames.keys())
     for (const key of Object.keys(faults)) {
       const s = create({ frame }, { ...config, start: "squall" });
@@ -228,12 +228,20 @@ test("Rain and night lighting restore the original scene without advancing the s
   const rain = precipitation(scene, 0, false);
   const reduced = precipitation(scene, 0, true);
   light(s.director);
+  const middle = fill.intensity;
+  light(s.director, 0);
+  assert(fill.intensity < middle);
+  light(s.director, 2);
+  assert(fill.intensity > middle);
   reduced(s.director, s.wind);
   assert.equal(scene.children.length, 0);
   rain(s.director, s.wind);
   assert(
     sun.intensity === 0 && scene.fog.far < 230 && scene.children[0].visible,
   );
+  assert.equal(scene.children[0].geometry.drawRange.count, 880);
+  rain(s.director, s.wind, 2);
+  assert.equal(scene.children[0].geometry.drawRange.count, 3600);
   rain(null, s.wind);
   light(null);
   assert(!scene.children[0].visible && scene.background.equals(before));

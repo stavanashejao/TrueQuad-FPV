@@ -1,20 +1,41 @@
+import { evaluate } from "./propellers.js";
 // Lumped electrical equivalent with polarization and first-order heat exchange.
 // All R, heat capacities and losses here are synthetic comparison parameters.
 const clip = (x, a, b) => Math.max(a, Math.min(b, x));
+// Exact update of C dT/dt = Q - K(T - air) over one interval with
+// constant heat input W, conductance W/K and thermal capacity J/K.
+export function temperature(t, air, watts, conductance, capacity, h) {
+  return (
+    t +
+    (air + watts / conductance - t) * -Math.expm1((-conductance * h) / capacity)
+  );
+}
 export class Power {
   constructor(s, ambient) {
     this.ambient = ambient;
     this.pack = ambient;
     this.temp = new Float64Array(4).fill(ambient);
+    this.esc = ambient;
+    this.vtx = ambient;
+    this.escHeat = 0;
+    this.vtxHeat = 0;
+    this.escScale = 1;
+    this.videoScale = 1;
+    this.idleTime = 0;
+    this.thermalLimit = false;
     this.polar = 0;
     this.speeds = s.rps.slice();
     this.losses = new Float64Array(4);
     this.rotorPower = new Float64Array(4);
     this.torque = new Float64Array(4);
     this.friction = new Float64Array(4);
+    this.nextSpeed = new Float64Array(4);
+    this.escState = new Float64Array(4);
+    this.axial = new Float64Array(4);
+    this.aeroTorque = new Float64Array(4);
     this.limited = false;
   }
-  motor(s, i, desired, max, h) {
+  motor(s, i, desired, max, h, voltage = s.volts) {
     const o = s.o;
     const spread = [-1, 0.4, 1, -0.4][i] * o.motorSpread * 0.01;
     const wear = s.motorDamage[i];
@@ -25,7 +46,8 @@ export class Power {
     const maxPower = s.hw
       ? s.hw.p.esc.current *
         (1 - 0.85 * s.ledger.esc[0]) *
-        s.volts *
+        this.escScale *
+        voltage *
         o.efficiency *
         0.01
       : Infinity;
@@ -36,25 +58,32 @@ export class Power {
       Math.min(max, powerCap) *
       (1 + spread) *
       hot *
+      (s.hw ? 1 : this.escScale) *
       (1 - 0.06 * bearing) *
       (1 - wear);
-    if ((wear > 0 || powerCap < max) && desired > limit) s.clipped = true;
+    if (
+      (wear > 0 || hot < 1 || this.escScale < 1 || powerCap < max) &&
+      desired > limit
+    )
+      s.clipped = true;
     const command = clip(
       desired * (1 + spread) * (1 - wear),
-      (s.tune?.idle ?? 0.045) * limit,
+      (s.tune?.idle ?? (s.alt?.ap ? s.alt.c.MOT_SPIN_MIN : 0.045)) * limit,
       limit,
     );
-    this.speeds[i] +=
+    const request = (this.escState[i] =
+      this.speeds[i] +
       (command - this.speeds[i]) *
-      (o.esc ? 1 - Math.exp(-h / (o.esc * 0.001)) : 1);
+        (o.esc ? 1 - Math.exp(-h / (o.esc * 0.001)) : 1));
     const tau =
       s.tau *
-      (command < s.rps[i] ? o.brake / 100 : 1) *
+      (request < s.rps[i] ? o.brake / 100 : 1) *
       (1 + wear * 0.65) *
       (1 - 0.5 * s.damage[i]);
+    if (this.steady) return s.powered ? command : 0;
     const next =
       s.rps[i] +
-      (Math.min(this.speeds[i], limit) - s.rps[i]) * (1 - Math.exp(-h / tau));
+      (Math.min(request, limit) - s.rps[i]) * (1 - Math.exp(-h / tau));
     this.friction[i] = bearing * 0.06;
     return s.powered ? next : 0;
   }
@@ -70,37 +99,184 @@ export class Power {
     this.rotorPower[i] = (useful + friction) / (s.o.efficiency * 0.01);
     this.losses[i] = this.rotorPower[i] - useful;
   }
-  update(s, h) {
+  idle(s, h, airspeed = 0) {
+    // Powered electronics, rotors stationary. Never step the rigid body
+    // or overwrite the flight controller's initial hover state here.
+    if (!(h > 0) || !Number.isFinite(h) || !Number.isFinite(airspeed)) return;
+    this.update(s, h, Math.max(0, airspeed));
+    this.idleTime += h;
+  }
+  supply(s) {
     const { f, o } = s;
+
+    const parts = s.hw?.p;
     const resistance = o.sagOn
       ? o.resistance * 0.001 * f.cells * (1 + (s.ledger?.pack[0] ?? 0))
       : 0;
-    const demand = this.rotorPower.reduce((a, b) => a + b, s.hw?.watts ?? 0);
-    const open = f.cells * (3.45 + 0.75 * s.energy) - this.polar;
-    // Solve (Vopen - I R) (I - Ibase) = requested watts on the high-voltage branch.
-    const available = open - 1.3 * resistance;
-    const disc = available ** 2 - 4 * resistance * demand;
+    // Heat and RF share the video supply. Other accessories are counted once.
+    // Loaners have generic video. A fixed wattage replaces the old fixed
+    // 1.3 A load which charged six-cell quads over 30 W for electronics.
+    const rf = parts ? parts.power.mw * 0.001 : 0.1;
+    const video = parts ? parts.vtx.watts + 3 * rf : 2.5;
+    const auxiliary = 1.8 + (parts ? s.hw.watts - video : 0);
+    const escIdle = 0.18;
+    this.videoScale = o.heatOn ? clip(1 - 0.025 * (this.vtx - 68), 0.42, 1) : 1;
+    this.escScale = o.heatOn ? clip(1 - 0.018 * (this.esc - 85), 0.38, 1) : 1;
+    const electronics = auxiliary + escIdle + video * this.videoScale;
+    this.electronics = electronics;
+    this.videoWatts = video;
+    this.rf = rf;
+    this.resistance = resistance;
+    this.open = Math.max(0.1, f.cells * (3.45 + 0.75 * s.energy) - this.polar);
+  }
+  // Solve U*(Uoc-U)=R*P(U) on the high-voltage branch. Frozen PID
+  // commands, rotor inflow and previous state are shared by all trials.
+  // No trial advances a clock, ESC, battery, noise source or thermal state.
+  evaluateDrive(s, h, volts, maxPerVolt, clipped) {
+    s.clipped = clipped;
+    let demand = this.electronics;
+    const max = maxPerVolt * volts;
+    for (let i = 0; i < 4; i++) {
+      const rotation = (this.nextSpeed[i] = this.motor(
+        s,
+        i,
+        this.steady === "hover" ? s.hoverSpin : s.outputs[i] * max,
+        max,
+        h,
+        volts,
+      ));
+      const j = this.axial[i] / (Math.max(rotation, 1) * s.d);
+      const cp = (s.cp * evaluate(s.curve.cp, j)) / s.curve.cp[0];
+      const moment = s.propInertia * (1 - 0.78 * s.damage[i]);
+      const torque = (this.aeroTorque[i] =
+        ((1 - s.damage[i]) * cp * s.rho * rotation ** 2 * s.d ** 5) /
+        (2 * Math.PI));
+      this.load(
+        s,
+        i,
+        torque,
+        rotation,
+        this.steady ? rotation : s.rps[i],
+        h,
+        moment,
+      );
+      demand += this.rotorPower[i];
+    }
+    return volts * (this.open - volts) - this.resistance * demand;
+  }
+  solve(s, h, maxPerVolt, steady = null) {
+    this.steady = steady;
+    this.supply(s);
+    const clipped = s.clipped;
+    let low = this.open * 0.5,
+      high = this.open;
+    let v = this.resistance ? clip(s.volts, low, high) : high;
+    let oldV, oldF;
+    for (let n = 0; n < 16; n++) {
+      const f = this.evaluateDrive(s, h, v, maxPerVolt, clipped);
+      if (!this.resistance || Math.abs(f) < 1e-6 * this.open) break;
+      if (f < 0) high = v;
+      else low = v;
+      const slope = n === 0 ? this.open - 2 * v : (f - oldF) / (v - oldV);
+      const next = v - f / slope;
+      oldV = v;
+      oldF = f;
+      v = next > low && next < high ? next : 0.5 * (low + high);
+      if (high - low < 1e-7) break;
+    }
+    this.steady = null;
+    this.speeds.set(this.escState);
+  }
+  update(s, h, idleAir) {
+    const { o, f } = s,
+      parts = s.hw?.p;
+    const idle = idleAir !== undefined;
+    this.supply(s);
+    const { resistance, open, rf, videoWatts: video, electronics } = this;
+    const escIdle = 0.18;
+    let drive = 0;
+    if (!idle) for (let i = 0; i < 4; i++) drive += this.rotorPower[i];
+    const demand = drive + electronics;
+    const disc = open * open - 4 * resistance * demand;
     this.limited = disc < 0;
-    s.volts = (available + Math.sqrt(Math.max(0, disc))) / 2;
-    s.amps =
-      1.3 + (this.limited ? available / (2 * resistance) : demand / s.volts);
+    s.volts = (open + Math.sqrt(Math.max(0, disc))) / 2;
+    s.amps = this.limited ? open / (2 * resistance) : demand / s.volts;
     this.polar +=
       (1 - Math.exp(-h / 0.85)) * (0.25 * resistance * s.amps - this.polar);
     s.energy = Math.max(
       0,
       s.energy - (s.amps * h) / (3.6 * f.capacity * o.capacity * 0.01),
     );
-    if (o.heatOn) {
-      const cooling = 0.55 + 0.03 * s.air.length();
-      this.pack +=
-        (h *
-          (s.amps ** 2 * resistance - cooling * (this.pack - this.ambient))) /
-        (f.capacity * 0.12);
-      for (let i = 0; i < 4; i++)
-        this.temp[i] +=
-          (h * (this.losses[i] - cooling * (this.temp[i] - this.ambient))) /
-          (f.mass * 0.024);
+    this.thermalLimit = false;
+    if (!o.heatOn) return;
+    const air = idle ? idleAir : s.air.length();
+    const ambient = this.ambient;
+    // Approximate prop-driven convection by local tip speed. Sheltered
+    // electronics see less forced air than an exposed motor bell.
+    const motorG = parts ? parts.motor.g / 4 : f.mass * 0.048;
+    const area = Math.pow(motorG / 30, 2 / 3);
+    const boardG = parts ? parts.esc.g : Math.max(2, f.mass * 0.018);
+    const vtxG = parts ? parts.vtx.g : 7;
+    const available = this.limited
+      ? clip((s.amps * s.volts - electronics) / Math.max(1e-9, drive), 0, 1)
+      : 1;
+    this.escHeat = escIdle;
+    let wash = 0;
+    for (let i = 0; i < 4; i++) {
+      const tip = idle ? 0 : Math.PI * s.d * s.rps[i];
+      wash += tip * 0.25;
+      const current = idle ? 0 : (available * this.rotorPower[i]) / s.volts;
+      // Split existing conversion losses. Never add them again to pack load.
+      const lost = idle ? 0 : available * this.losses[i];
+      const r =
+        0.005 *
+        (12 / boardG) *
+        (1 + 0.004 * (this.esc - 25)) *
+        (1 + (s.ledger?.esc[0] ?? 0));
+      const bridge = Math.min(
+        lost,
+        current * current * r + 0.008 * current * s.volts,
+      );
+      this.escHeat += bridge;
+      const cooling =
+        area * (0.065 + 0.092 * Math.sqrt(air) + 0.038 * Math.sqrt(tip));
+      this.temp[i] = temperature(
+        this.temp[i],
+        ambient,
+        lost - bridge,
+        cooling,
+        motorG * 0.56,
+        h,
+      );
+      if (this.temp[i] > 70) this.thermalLimit = true;
     }
+    const flow = Math.sqrt(air + 0.016 * wash);
+    this.pack = temperature(
+      this.pack,
+      ambient,
+      s.amps ** 2 * resistance,
+      0.22 + 0.105 * flow,
+      f.capacity * 0.12,
+      h,
+    );
+    this.esc = temperature(
+      this.esc,
+      ambient,
+      this.escHeat,
+      (0.062 + 0.077 * flow) * Math.pow(boardG / 10, 0.58),
+      boardG * 0.77,
+      h,
+    );
+    this.vtxHeat = this.videoScale * (video - rf);
+    this.vtx = temperature(
+      this.vtx,
+      ambient,
+      this.vtxHeat,
+      (0.044 + 0.082 * flow) * Math.pow(vtxG / 8, 0.45),
+      vtxG * 0.73,
+      h,
+    );
+    this.thermalLimit ||= this.videoScale < 1 || this.escScale < 1;
   }
 }
 export class InputQueue {

@@ -8,14 +8,28 @@
 
 Apex FPV aims to make the relationship between pilot input, airframe dynamics and controller response visible. The project welcomes pilots, Android testers, researchers, artists and first-time contributors. [Join development](CONTRIBUTING.md) or [report a reproducible problem](https://github.com/stavanashejao/apex-fpv/issues).
 
-- **Fly** six virtual quads in three mapped landscapes, three flight parks, an indoor gym and an open field. Explore, race, practice landings and photograph discoveries.
+- **Fly** seven virtual quads in three mapped landscapes, three flight parks, an indoor gym and an open field. Explore, race, practice landings and photograph discoveries.
 - **Experiment** with mass, motor response, power, wind, air density, rotor wakes and contact physics. Compare two setups with synchronized 3D playback and synthetic traces.
 - **Set the weather** with an offline adaptive director, a repeatable sequence or a fixed front. Fly through a crosswind, fog, thermals or rain as daylight changes.
 - **Practice failures** on individual motors and props. See how wear changes the simulated flight, then check rotor speed, lift and vibration side by side.
 - **Tune** rate curves, PID, feedforward and filters. Save local profiles and inspect a short flight replay.
-- **Play your way** with touch, keyboard or a calibrated gamepad with optional collision rumble, Level or Acro controls, FPV and chase views, adaptive sound and a local music library.
+- **Play your way** with touch, keyboard or a calibrated gamepad with optional phone and controller vibration, Level or Acro controls, FPV and chase views, adaptive sound and a local music library.
 
 This project is for virtual flight only. It cannot connect to, program, arm or command aircraft. Flight models are educational approximations. Never copy simulated values to a real quad.
+
+## In the source version since Android 1.3
+
+- **Pause → Graphics & FPS → Night visibility** offers Dim, Moonlight and Bright. Moonlight lifts dark terrain and preserves a cool night sky. Compare [before](docs/views/night-before.png), [Moonlight](docs/views/night.png) and [Bright](docs/views/night-bright.png) from the same midnight position.
+- **Pause → Vibration** controls phone and gamepad feedback for impacts, damage and propwash. The game prefers a vibration-capable controller. You can also run both together.
+- **Pause → Live physics** shows the pack, motors, ESC and video transmitter. **Thermal test** in Pause or Hangar runs a separate three-minute comparison without advancing your flight. Explore [1,260 flight, response and thermal trials](VALIDATION.md).
+- **Pause → Camera & view** gives a live preview against the paused scene. Switch between FPV and Chase, adjust tilt or drag the vertical field of view from 25° to 120°. Tap **Apply** to save it or close to cancel.
+- **Pause → Graphics & FPS** changes detail, frame pacing, color, the controller overlay and the frame counter without restarting. The camera now interpolates delayed poses and keeps its heading through vertical flips. Grass and nearby branches use less work on close passes. See [test results and device limits](TESTS.md).
+- **Shop** has unlimited development credits and 186 choices. Compare frame sizes at a common scale from the 75 mm Midge to the 418 mm Atlas. Rotate the [3D preview](docs/views/workshop.png), inspect LEDs, and check [visible damage](docs/views/impact.png) after a crash. Buy parts first. Only the first build and newly purchased or replaced flight controllers require setup.
+- **Response test** compares the equipped controller with its reference settings on identical stick inputs. See [315 virtual trials, example logs and limitations](RESPONSE.md) and the [workshop guide](WORKSHOP.md).
+
+![Paused flight with a live field of view and FPV tilt panel](docs/views/camera-panel.png)
+
+The Android download below still contains the 1.3 release. Run the current source to try these changes.
 
 ## New in Android 1.3
 
@@ -32,7 +46,7 @@ Fresh installs open the workshop. Returning players can select **Shop** from the
 
 Open **Apex-FPV-1.3.apk** in Downloads and choose **Install** or **Update**. If Android asks, allow this installer to open the APK. You can disable that permission after installation. This build uses the same signing certificate as the earlier 1.2 package. Keep your existing installation to retain local progress and settings.
 
-For your first flight try **Shop → Halo 3.5″ → Level → Open field**. The game runs offline. The only Android permission requested by the app is vibration for supported controllers. Installation and Bluetooth rumble still need testing on physical devices.
+For your first flight try **Shop → Halo 3.5″ → Level → Open field**. The game runs offline. The app uses Android vibration permission for supported controllers and, in the updated source, the phone. Installation and Bluetooth rumble still need testing on physical devices.
 
 ## Run the web version from source
 
@@ -45,22 +59,25 @@ npm ci
 npm run dev
 ```
 
-Open the local address Vite prints, usually [http://localhost:5173](http://localhost:5173). On first launch choose **Halo 3.5″** in the workshop. Review the starter kit, select **Betaflight → Flash virtually**, choose **Level** and equip. Then try **Real places → Oeschinen Lake → Start Flight**. If performance is limited, select **Eco** in Settings. Progress and settings stay on the device. To run the automated source checks, use `npm run check-source`.
+Open the local address Vite prints, usually [http://localhost:5173](http://localhost:5173). On first launch choose **Halo 3.5″** in the workshop. Tap **Review build → Buy & equip**. Select **Betaflight → Flash virtually**, choose **Level**, then open **Tune quad** and save. Then try **Real places → Oeschinen Lake → Start Flight**. If performance is limited, select **Eco** in Settings. Progress and settings stay on the device. To run the automated source checks, use `npm run check-source`.
 
 ## Inspect the quad
 
 Equip your build in **Shop** or pick a free practice quad in **Hangar**, then return to **Fly**. Drag the hovering 3D quad to rotate it, or focus it and use the left and right arrow keys. Tap the quad to speed up the propellers. The pause button next to Sound freezes the menu animation and saves your preference locally. With reduced motion enabled, the preview stays still until you rotate it.
 
-The four props use the selected blade count and spin in opposing pairs at a deliberately slow display speed. The preview uses the same base geometry as the chase camera. The silhouette distinguishes open and ducted frames, with illustrative proportions. Flight uses the simulated shaft speeds. The menu stops rendering the quad during flight and while a dialog is open.
+The four props use the selected blade count and spin in opposing pairs at a deliberately slow display speed. The preview uses the same base geometry as the chase camera. The shop shows wheelbase and propeller size at a common scale. The expanded inspector fits each quad to the screen and updates the ruler. The menu is framed for detail. Flight uses the simulated shaft speeds. The menu stops rendering the quad during flight and while a dialog is open.
 
 [See the Halo 3.5″ menu](docs/views/menu.jpg)
 
 ## Change settings during flight
 
-Open **Pause** with the on-screen button, **P** or the controller Menu button. The same three tuning editors are available in **Hangar**.
+Open **Pause** with the on-screen button, **P** or the controller Menu button. The [pause menu](docs/views/pause.png) keeps the current flight in place while you edit. Tuning is also available in **Hangar**.
 
 | Editor | What to try |
 | --- | --- |
+| Camera & view | Choose Zoomed, Very narrow, Narrow, Standard, Wide or Ultra. FPV also has tilt from −30° to 65°, video latency, vibration and blur. Reset restores the fitted camera and video link defaults. |
+| Graphics & FPS | Choose Eco, Balanced or High. Try Auto, 60 Hz or 120 Hz and use the frame counter to check the result. Actual refresh depends on your device. |
+| Response test | Compare the reference and fitted firmware profiles. Change axis and stick amplitude to explore tracking and overshoot. |
 | Controller settings | Choose Acro stick release, center throttle behavior and gamepad vibration, calibration or button mapping. |
 | Quad tuning | Change a hardware or environment variable, save and resume the current flight. |
 | PID Tuning | Choose **Betaflight 2026.12.2** or **Betaflight 4.5.5** under **Controller**. Use the profile tabs to edit PID, rate and filter settings. |
@@ -78,7 +95,7 @@ New builds start with the controller chosen in the workshop. The **Apex** teachi
 
 Open **Hangar → Weather director** to choose the starting weather, time of day and speed of the clock. Try **Adaptive AI** to let local rules select conditions using the environment and the quad’s workload. **Seeded sequence** lets you practice the same series of changes. Map settings remain the default.
 
-In Free Flight open **Pause → Damage & repairs** to inspect the four corners, schedule a simulated propeller or motor fault, or temporarily repair rotors and frame. For lasting repairs on owned components, open **Shop → Repairs** after a flight and replace worn parts with credits. For a first comparison, try **Physics Lab → Guided experiments → A bent propeller**. The two traces start together. Only B loses blade effectiveness at 0.6 seconds.
+In Free Flight open **Pause → Damage & repairs** to inspect the four corners, schedule a simulated propeller or motor fault, or temporarily repair rotors and frame. For lasting repairs on owned components, open **Shop → Repairs** after a flight and replace worn parts. Development credits are unlimited. For a first comparison, try **Physics Lab → Guided experiments → A bent propeller**. The two traces start together. Only B loses blade effectiveness at 0.6 seconds.
 
 [See the weather controls](docs/views/director.png) · [Read the scenario and damage guide](SCENARIOS.md) · [View a simulated evening shower](docs/views/shower.png)
 
@@ -150,17 +167,20 @@ Pair in Android Bluetooth settings first. The Android source has a shortcut to t
 
 If the selected controller disconnects during flight, the game pauses. A reconnected pad must return to neutral. Touch and keyboard still work. Keyboard controls are W/S pitch, A/D roll, E/Q throttle, Z/X yaw, C camera, P pause, R restart and F shutter. Touch may still be needed in settings and menus.
 
-### Collision and damage vibration
+### Flight vibration
 
-Open **Settings → Controller** or **Pause → Controller settings → Gamepad**. Select your controller and tap **Test vibration**. Strength defaults to 75% and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
+Open **Pause → Vibration**, **Settings → Controller** or **Pause → Controller settings → Gamepad**. Select your controller and tap **Test vibration**. Strength defaults to 75% and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
 
+The phone strength defaults to 65%. The selected controller takes priority when its driver reports a usable actuator. Check **Vibrate phone and gamepad together** to enable both outputs. A muted controller still takes priority. If its driver reports an actuator but drops the request, use the dual setting to keep phone feedback.
+
+- Wake exposure and current thrust determine propwash pulse spacing and strength. Collisions interrupt these softer pulses.
 - Light contact gives a short tap. Faster hits last longer and use more of the strong motor. Damage adds a sharper pulse to the same hit. Water contact has a separate cue.
 - A simulated propeller or motor fault gives a brief shudder when it takes effect in flight. A fault applied while paused is felt when the simulation runs again. Repairs, canceled drills and replay are silent on the pad.
 - Nearby contact samples are combined to avoid sustained buzzing. Pausing, disconnecting, leaving flight or switching controllers cancels active feedback. A final crash pulse can finish on the results screen.
 
 **Compatibility** depends on the controller, operating system, connection and browser. Xbox and PlayStation controllers can report sticks and buttons even when their rumble is inaccessible. If vibration is unavailable, check whether the controller supports another connection mode. Test sent means the request was accepted or queued. Only a physical test can confirm delivery.
 
-The Android wrapper uses the normal `VIBRATE` permission with the selected joystick's [InputDevice](https://developer.android.com/reference/android/view/InputDevice) vibrator. Android 12+ can expose two channels. Their order varies by driver. Single motors combine channels and drivers with fixed strength use pulse length. The web version uses [GamepadHapticActuator](https://developer.mozilla.org/en-US/docs/Web/API/GamepadHapticActuator) with dual rumble or a legacy pulse. There is no phone vibration fallback, direct Bluetooth access or flight hardware interface.
+The Android wrapper uses the normal `VIBRATE` permission with the selected joystick's [InputDevice](https://developer.android.com/reference/android/view/InputDevice) vibrator. Android 12+ can expose two channels. Their order varies by driver. Single motors combine channels and drivers with fixed strength use pulse length. The web version uses [GamepadHapticActuator](https://developer.mozilla.org/en-US/docs/Web/API/GamepadHapticActuator) with dual rumble or a legacy pulse. Phone feedback uses the Android system vibrator or the [Vibration API](https://developer.mozilla.org/en-US/docs/Web/API/Vibration_API) in supporting browsers. There is no direct Bluetooth or flight hardware interface.
 
 ## Engineering
 

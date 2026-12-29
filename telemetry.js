@@ -12,7 +12,16 @@ export const channels = {
   output: ["Motor command", "%", ["m1", "m2", "m3", "m4"]],
   volts: ["Battery voltage", "V", ["volts"]],
   amps: ["Current", "A", ["amps"]],
-  thermal: ["Pack / motor 1", "°C", ["batteryTemp", "motorTemp"]],
+  thermal: [
+    "Pack / hottest motor / ESC / VTX",
+    "°C",
+    ["batteryTemp", "hotMotor", "escTemp", "vtxTemp"],
+  ],
+  motorsHeat: [
+    "Motor temperatures",
+    "°C",
+    ["motorTemp", "motor2Temp", "motor3Temp", "motor4Temp"],
+  ],
   wind: ["Wind X / Y / Z", "m/s", ["windX", "windY", "windZ"]],
   inflow: [
     "Other rotors · signed inflow",
@@ -79,6 +88,7 @@ function emptySample() {
     gyro: 0,
     error: 0,
     trueRate: 0,
+    firmware: 0,
     P: 0,
     I: 0,
     D: 0,
@@ -87,6 +97,13 @@ function emptySample() {
     amps: 0,
     batteryTemp: 0,
     motorTemp: 0,
+    motor2Temp: 0,
+    motor3Temp: 0,
+    motor4Temp: 0,
+    hotMotor: 0,
+    escTemp: 0,
+    vtxTemp: 0,
+    powerLimit: false,
     windX: 0,
     windY: 0,
     windZ: 0,
@@ -162,14 +179,22 @@ export function sample(s, axis = 2, data = emptySample()) {
   data.gyro = gyro;
   data.error = target - gyro;
   data.trueRate = -s.w.getComponent(axis) / rad;
-  data.P = -s.terms[0][axis] * 1000;
-  data.I = -s.terms[1][axis] * 1000;
-  data.D = -s.terms[2][axis] * 1000;
-  data.FF = -s.terms[3][axis] * 1000;
+  data.firmware = Number(!!(s.tune || s.alt));
+  const factor = data.firmware ? 100 : 1000;
+  data.P = -s.terms[0][axis] * factor;
+  data.I = -s.terms[1][axis] * factor;
+  data.D = -s.terms[2][axis] * factor;
+  data.FF = -s.terms[3][axis] * factor;
   data.volts = s.volts;
   data.amps = s.amps;
   data.batteryTemp = b.pack;
   data.motorTemp = b.temp[0];
+  data.motor2Temp = b.temp[1];
+  data.motor3Temp = b.temp[2];
+  data.motor4Temp = b.temp[3];
+  data.hotMotor = Math.max(b.temp[0], b.temp[1], b.temp[2], b.temp[3]);
+  data.escTemp = b.esc;
+  data.vtxTemp = b.vtx;
   data.windX = s.wind.x;
   data.windY = s.wind.y;
   data.windZ = s.wind.z;
@@ -203,7 +228,8 @@ export function sample(s, axis = 2, data = emptySample()) {
   data.centerZ = s.centerThrust.z * 1000;
   data.center = s.centerThrust.toArray(data.center);
   data.kv = s.kv;
-  data.thermalLimit = b.limited;
+  data.thermalLimit = b.thermalLimit;
+  data.powerLimit = b.limited;
 
   data.prop1 = 100 * s.damage[0];
   data.wear1 = 100 * s.motorDamage[0];
@@ -235,9 +261,11 @@ export function sample(s, axis = 2, data = emptySample()) {
   data.r4 = s.rps[3] * 60;
   return data;
 }
-export function record(options, id, experiment = true) {
+export function record(options, id, experiment = true, amplitude = 0.48) {
   const indoor = id === 8;
-  const height = { 8: 3, 11: 1.8, 13: 4.84, 14: 0.12 }[id] ?? 25;
+  // Leave room for inverted step responses. Ground strikes must not enter rate metrics.
+  const height =
+    { 0: 120, 1: 120, 2: 120, 8: 3, 11: 1.8, 13: 4.84, 14: 0.12 }[id] ?? 25;
   const weather = {
     alt: 100,
     indoor,
@@ -264,7 +292,10 @@ export function record(options, id, experiment = true) {
     if (experiment && i === 288 && (id === 15 || id === 16))
       requestFault(s, id === 15 ? "bent" : "stop", 0);
     const rc = {};
-    if (id < 3 && i >= 96 && i < 384) rc[["roll", "pitch", "yaw"][id]] = 0.48;
+    if (id < 3 && i >= 96 && i < 384)
+      rc[["roll", "pitch", "yaw"][id]] = Number.isFinite(amplitude)
+        ? Math.min(1, Math.max(0, amplitude))
+        : 0.48;
     if (id === 3 || id === 11) rc.throttle = 0;
     if (id === 4 && i > 96 && i < 384) rc.lift = 0.65;
     if (id === 8 || id === 9) rc.pitch = i >= 96 && i < 180 ? 0.25 : 0;
@@ -288,14 +319,28 @@ export function summary(rows, step = false) {
   const rms = (k) =>
     Math.sqrt(rows.reduce((a, r) => a + r[k] ** 2, 0) / rows.length);
   const max = (k) => Math.max(...rows.map((r) => r[k]));
-  const peak = max("target");
-  const first = rows.findIndex((r) => r.target > 0.99 * peak);
-  const response =
-    step && peak > 1
-      ? rows.slice(first).filter((r) => r.target > 0.99 * peak)
-      : [];
-  let last = response.findLastIndex((r) => Math.abs(r.error) > 0.05 * peak);
+  // For the 0.2–0.8 s stick step, use a fixed trailing plateau as the
+  // reference, even if setpoint filtering causes a transient peak.
+  const pulse = step ? rows.slice(96, 384) : [];
+  const plateau = pulse.slice(-24);
+  const peak =
+    plateau.reduce((n, r) => n + r.target, 0) / Math.max(1, plateau.length);
+  const start = pulse.findIndex((r) => r.target > 0.01 * peak);
+  const response = peak > 1 && start >= 0 ? pulse.slice(start) : [];
+  const last = response.findLastIndex(
+    (r) => Math.abs(r.gyro - peak) > 0.05 * peak,
+  );
+  const low = response.findIndex((r) => r.gyro >= 0.1 * peak);
+  const high = response.findIndex((r) => r.gyro >= 0.9 * peak);
+  const tail = rows.slice(-192);
   return {
+    rise:
+      low >= 0 && high > low
+        ? (response[high].t - response[low].t) * 1000
+        : null,
+    residual: Math.sqrt(
+      tail.reduce((n, r) => n + r.trueRate ** 2, 0) / tail.length,
+    ),
     rms: rms("error"),
     vibration: rms("vibration"),
     wake: max("wash"),

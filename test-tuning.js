@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
-import { Flight, factory } from "./physics.js";
+import { Flight, factory, frames } from "./physics.js";
 import {
   versions,
   current,
@@ -29,7 +29,8 @@ const create = (bf, extra = {}) =>
 const fly = (s, n = 180) => {
   for (let i = 0; i < n; i++) {
     s.step({
-      roll: i < 80 ? 0.52 : -0.13,
+      // Include small receiver movements below the legacy jitter threshold.
+      roll: i < 80 ? 0.52 + 0.003 * (i % 3) : -0.13,
       yaw: 0.21,
       pitch: i > 55 ? 0.28 : 0,
       throttle: i < 50 ? 0.5 : i < 100 ? 0.7 : 0.28,
@@ -187,10 +188,10 @@ test("Retune preserves dynamic state, resizes delay queues and rejects collision
   assert.equal(s.tune, null);
   fly(s, 90);
 });
-test("Both controller profiles change dynamics deterministically on all six quads", () => {
+test("Both controller profiles change dynamics deterministically on all seven quads", () => {
   for (const v of Object.keys(versions)) {
     const basis = profile({ v });
-    for (let frame = 0; frame < 6; frame++) {
+    for (let frame = 0; frame < frames.length; frame++) {
       const a = fly(create(basis, { frame }));
       assert.deepEqual(fly(create(basis, { frame })), a);
       assert.notDeepEqual(fly(create({ ...basis, p_roll: 20 }, { frame })), a);

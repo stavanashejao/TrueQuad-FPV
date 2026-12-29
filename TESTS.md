@@ -1,5 +1,15 @@
 # Verification and validation status
 
+## Source changes after Android 1.3
+
+**108 automated tests passed, zero failed or skipped.** Ran `npm run check-source` on Node 24.22.3. Integration checks passed for the shop and controller flow, six game modes, pause, resume, settings, haptic requests, lab recordings, quizzes, mapped areas and survey saves. These are source tests. The integration renderer is a spy.
+
+- The [simulation report](VALIDATION.md) includes four CSVs with 1,260 virtual trials. Regression tests cover free fall at two mass scales, motor power and charge balance, the analytical thermal solution, idle heat and cooling, drive limiting, wake feedback and impact priority. [Controller results](RESPONSE.md) include failed settling criteria and four public flight-log comparisons.
+- Touch-enabled Chromium with software WebGL exercised a landscape phone layout at 844 × 390, including an INAV flight, the phone feedback test with a mock bridge, dual output selection, a thermal bench load and airflow change, plot inspection, Live physics, field of view, resume and exit. The [workshop](docs/views/workshop.png) and camera flow were also checked at phone sizes including 393 × 852. [Night before](docs/views/night-before.png), [Moonlight](docs/views/night.png) and [Bright](docs/views/night-bright.png) show Oeschinen Lake at midnight at 720 × 360. Dim was also selectable in Pause.
+- The Android player and input bridge compiled with ECJ using the Android 36 SDK and Java 8 source compatibility. A mocked phone and gamepad verified routing, muting and cancellation. Physical vibration strength, timing, Bluetooth driver behavior, on-device frame pacing, OLED black levels and battery costs remain unmeasured. The APK linked below predates this work.
+- `node approach-benchmark.js` times only the grass update at 2.5 m above terrain. The high-detail path has 120 warm-up and 1,200 measured calls at 0.42 m forward intervals. Over three alternating runs against the 1.3 grass code, terrain lookups fell from 4,391,455 to 189,664. Median run p95 fell from 3.450 to 0.175 ms and p99 from 6.280 to 1.064 ms on the development CPU. This excludes rendering and device scheduling. Timing tests also cover synthetic 120 Hz display jitter and 60 Hz pacing. Neither benchmark guarantees Android frame rate or zero stutter.
+
+
 ## Android 1.3
 
 **87 tests passed, zero failed** on Node 24.22.3 with `npm run check-source`. The integration checks cover the mandatory first build, a change to an INAV roll gain, switching to a loaner and returning to the saved build, menus, settings, all six game modes, both practice spaces, controller input, haptic requests, the lab and mapped landscapes.

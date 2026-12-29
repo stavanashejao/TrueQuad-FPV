@@ -1,5 +1,15 @@
 import { Quaternion, Vector3 as V } from "three";
 import { channels, spectrum } from "./telemetry.js";
+const thermalNames = {
+  hotMotor: "Hottest motor",
+  motorTemp: "Motor 1",
+  motor2Temp: "Motor 2",
+  motor3Temp: "Motor 3",
+  motor4Temp: "Motor 4",
+  batteryTemp: "Pack",
+  escTemp: "ESC",
+  vtxTemp: "VTX",
+};
 const palette = [
   ["#62d7ff", "#c895ff", "#48dbab", "#ffffcc"],
   ["#ff853d", "#fec64d", "#ef89aa", "#ebe8ff"],
@@ -10,7 +20,8 @@ export function graph(canvas, runs, key, index, width = 1) {
     w = canvas.width,
     h = canvas.height;
   const isFFT = key === "spectrum";
-  const [label, units, keys] = channels[key];
+  const [label, base, keys] = channels[key];
+  const units = key === "pid" && runs[0][index]?.firmware ? "% cmd" : base;
   const n = runs[0].length,
     span = Math.max(2, Math.round(n * width)),
     a = Math.max(0, Math.min(n - span, index - Math.round(0.5 * span)));
@@ -73,7 +84,7 @@ export function graph(canvas, runs, key, index, width = 1) {
           col +
           '">' +
           (j ? "B ┄ " : "A ━ ") +
-          (peak ? peak.t.toFixed(1) + " Hz peak" : k) +
+          (peak ? peak.t.toFixed(1) + " Hz peak" : (thermalNames[k] ?? k)) +
           " " +
           round(peak ? peak[k] : arr[index - a][k]) +
           " " +

@@ -1,3 +1,5 @@
+import { profile } from "./tuning/profile.js";
+import { alternate, firmware } from "./garage/firmware.js";
 import { recommended } from "./guidance.js";
 import { factory, frames, clamp, dt } from "./physics.js";
 import { controls, switches, validated } from "./settings.js";
@@ -53,7 +55,13 @@ const medium = basic.concat([
   "heading",
   "draft",
 ]);
-export function laboratory(root, config, apply, flightLog = null) {
+export function laboratory(
+  root,
+  config,
+  apply,
+  flightLog = null,
+  compare = false,
+) {
   const archived = !!flightLog;
   let baseline = { ...config },
     test = { ...config, lag: config.lag === 155 ? 100 : 155 },
@@ -71,6 +79,15 @@ export function laboratory(root, config, apply, flightLog = null) {
     memoryTime = 0,
     scale = 1,
     request = 0;
+  let amplitude = 0.48;
+  if (compare) {
+    test = { ...config, assist: false, aid: 0, banks: undefined };
+    baseline = {
+      ...test,
+      bf: profile({ v: config.bf?.v }),
+      altTune: alternate(config.altTune?.family),
+    };
+  }
   const $ = (id) => root.querySelector("#" + id);
   const saved = memory("apex.experiments"),
     completed = memory("apex.lessons");
@@ -80,17 +97,34 @@ export function laboratory(root, config, apply, flightLog = null) {
       ? "Latest flight · Roll"
       : "Acro · Same inputs and seed in both runs") +
     "</p>" +
-    (!archived
-      ? '<div class="labTools"><label>View<select id="level">' +
-        options(["Beginner", "Intermediate", "Advanced"]) +
-        '</select></label><label>Scenario<select id="scenario">' +
-        options(scenarios) +
-        '</select></label></div><details id="setup"><summary>Experiment B · Adjust physics</summary><div id="controls"></div><div class="choices">' +
-        button("restore", "Restore A") +
-        button("capture", "Set B as A") +
-        button("run", "Run A / B") +
-        "</div></details>"
-      : "") +
+    (compare
+      ? '<div class="labTools"><label>Axis<select id="scenario">' +
+        options(scenarios.slice(0, 3)) +
+        '</select></label><label>Stick input<select id="amplitude">' +
+        [15, 30, 48, 75]
+          .map(
+            (n) =>
+              '<option value="' +
+              n +
+              '" ' +
+              (n === 48 ? "selected" : "") +
+              ">" +
+              n +
+              "%</option>",
+          )
+          .join("") +
+        "</select></label></div>"
+      : !archived
+        ? '<div class="labTools"><label>View<select id="level">' +
+          options(["Beginner", "Intermediate", "Advanced"]) +
+          '</select></label><label>Scenario<select id="scenario">' +
+          options(scenarios) +
+          '</select></label></div><details id="setup"><summary>Experiment B · Adjust physics</summary><div id="controls"></div><div class="choices">' +
+          button("restore", "Restore A") +
+          button("capture", "Set B as A") +
+          button("run", "Run A / B") +
+          "</div></details>"
+        : "") +
     '<div id="labMsg" role="status"></div><div id="viewRun" hidden><div class="twin"><canvas width="440" height="302" aria-label="Baseline 3D pose"></canvas>' +
     (archived
       ? ""
@@ -109,7 +143,7 @@ export function laboratory(root, config, apply, flightLog = null) {
     options(["1×", "½×", "¼×", "⅛×"], 1) +
     "</select></div>" +
     '<div id="metrics"></div><details open><summary>Instructor · Evidence</summary><p id="diagnosis"></p></details></div>' +
-    (!archived
+    (!archived && !compare
       ? '<details id="school"><summary>Guided experiments <span id="badges"></span></summary><select aria-label="Lesson" id="lesson"><option value="-1">Choose a lesson</option>' +
         options(
           lessons.map((l) => l[1]),
@@ -261,6 +295,12 @@ export function laboratory(root, config, apply, flightLog = null) {
       "</tr></thead><tbody>" +
       [
         ["rms", "RMS error °/s"],
+        ...(compare
+          ? [
+              ["rise", "Rise 10–90% ms"],
+              ["residual", "Last 400 ms RMS °/s"],
+            ]
+          : []),
         ["overshoot", "Step overshoot %"],
         ["settling", "Settle ±5% ms"],
         ["clip", "Limited %"],
@@ -294,6 +334,28 @@ export function laboratory(root, config, apply, flightLog = null) {
       "</tbody></table><small>— No qualifying step, sustained settling or nonzero reference.</small>";
     $("diagnosis").textContent =
       (archived ? "Flight · " : "Run B · ") + explain(m.at(-1));
+    if (compare) {
+      const name = test.bf
+        ? "Betaflight " + test.bf.v
+        : firmware[test.altTune.family];
+      const a = baseline.bf || baseline.altTune.values,
+        b = test.bf || test.altTune.values;
+      const changed = Object.keys(a).filter(
+        (k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]),
+      );
+      msg(
+        name +
+          " · " +
+          frames[test.frame].name +
+          " · A reference defaults / B your tune · " +
+          (changed.length
+            ? changed.slice(0, 4).join(", ") +
+              (changed.length > 4 ? " +" + (changed.length - 4) : "")
+            : "Identical settings. Edit your tune and rerun to compare."),
+      );
+      draw();
+      return;
+    }
     const changes = controls
       .flatMap((x) => x[1])
       .filter(([k]) => baseline[k] !== test[k])
@@ -323,14 +385,14 @@ export function laboratory(root, config, apply, flightLog = null) {
     const r = ++request;
     $("viewRun").hidden = true;
     msg("Simulating both aircraft…");
-    const payload = { scenario, options: [baseline, test] };
+    const payload = { scenario, amplitude, options: [baseline, test] };
     const fallback = () =>
       setTimeout(() => {
         if (r !== request || disposed) return;
         try {
           show({
             runs: payload.options.map((o, i) =>
-              record(o, payload.scenario, i === 1),
+              record(o, payload.scenario, i === 1, payload.amplitude),
             ),
           });
         } catch (e) {
@@ -399,6 +461,16 @@ export function laboratory(root, config, apply, flightLog = null) {
   };
   if (archived) {
     show({ runs: [flightLog] });
+  } else if (compare) {
+    $("scenario").onchange = (e) => {
+      scenario = +e.target.value;
+      execute();
+    };
+    $("amplitude").onchange = (e) => {
+      amplitude = +e.target.value / 100;
+      execute();
+    };
+    execute();
   } else {
     $("level").onchange = (e) => {
       level = +e.target.value;

@@ -4,13 +4,15 @@ export const lightingGLSL = `
 uniform vec3 sun, fogC, directC, ambientC;
 uniform float mist, clock, rain, dynamicSky;
 uniform vec3 skyTint;
-uniform float vibrance, fastShadow;
+uniform float vibrance, fastShadow,lowLight;
 // Display-space vibrance with restrained highlights. Good separation at
 // speed without a full-screen offscreen filter or recoloring the HUD.
 vec3 finishColor(vec3 c){
+ // Raise shadow detail in the camera response without lifting black or the HUD.
+ if(lowLight>0.)c=mix(c,sqrt(max(c,vec3(0.))),.59*lowLight);
  float y=dot(c,vec3(.2126,.7152,.0722));
  float range=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
- float amount=vibrance*(1.-.6*smoothstep(.25,.85,range));
+ float amount=vibrance*(1.-.6*smoothstep(.25,.85,range))*(1.-.44*lowLight);
  vec3 vivid=c+(c-vec3(y))*(.54*amount);
  vivid+=(vivid-.37)*(.105*amount)+.021*amount;
  return clamp(vivid,0.,1.);

@@ -327,7 +327,16 @@ const clean = (s) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
-export function editor({ config, start, locked, show, gamepad, save, cancel }) {
+export function editor({
+  config,
+  start,
+  locked,
+  show,
+  gamepad,
+  save,
+  cancel,
+  onboarding = false,
+}) {
   let root,
     o,
     banks,
@@ -581,7 +590,7 @@ export function editor({ config, start, locked, show, gamepad, save, cancel }) {
       '</aside><div id="bfBody"><div class="bfTitle">' +
       sectionTitle() +
       '</div><div class="bfLine">' +
-      model +
+      (onboarding ? "" : model) +
       (page === "pid"
         ? '<label class="bfExpert"><input type="checkbox" id="bfExpert" ' +
           (expert ? "checked" : "") +
@@ -594,7 +603,7 @@ export function editor({ config, start, locked, show, gamepad, save, cancel }) {
       '</div></div><div class="bfFoot"><output id="bfStatus" role="status"></output><button id="bfRefresh">' +
       t("refresh") +
       '</button><button id="bfSave">' +
-      t("save") +
+      (onboarding ? "Save & equip" : t("save")) +
       "</button></div>";
     if (page === "catalog") search();
     for (const d of root.querySelectorAll("details"))

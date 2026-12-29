@@ -37,6 +37,7 @@ const fleet = [
   [8, 1.6, 1.2, 20, 450, 2, 2.5, 10500, "1002", 12],
   [26, 3, 2.1, 46, 550, 3, 7, 5500, "1404", 20],
   [79, 5, 4, 185, 1150, 6, 28, 1950, "2306", 55],
+  [490, 10, 5, 840, 6000, 6, 96, 900, "3110", 70],
 ];
 const names = [
     "Vortex 5″",
@@ -45,6 +46,7 @@ const names = [
     "Midge 1.6″",
     "Quill 3″",
     "Apex 5″",
+    "Atlas 10″",
   ],
   styles = [
     "Freestyle",
@@ -53,6 +55,7 @@ const names = [
     "Tiny whoop",
     "Toothpick",
     "Racing",
+    "Large cruiser",
   ];
 export const stacks = ["F405 · BLHeli_S", "F722 · AM32", "H743 · AM32 Pro"];
 fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
@@ -64,7 +67,7 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
     "frame",
     base,
     names[base],
-    [140, 130, 190, 55, 85, 150][base],
+    [140, 130, 190, 55, 85, 150, 240][base],
     weight,
     styles[base] + " · " + mount,
     forBase,
@@ -94,8 +97,8 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
     const rpm = Math.round((kv * [1, 0.88, 1.13][j]) / 10) * 10;
     const stator = [
       size,
-      ["2306", "2004", "2807", "1003", "1303", "2207"][base],
-      ["2207.5", "2203.5", "2810", "1102", "1505", "2306.5"][base],
+      ["2306", "2004", "2807", "1003", "1303", "2207", "3112"][base],
+      ["2207.5", "2203.5", "2810", "1102", "1505", "2306.5", "3210"][base],
     ][j];
     add(
       "motor",
@@ -120,7 +123,7 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
   for (let j = 0; j < 4; j++) {
     const blades = [3, 2, 3, 4][j],
       pitch = Math.round(p * [1, 0.84, 1.17, 0.92][j] * 10) / 10,
-      grams = [4.1, 2.2, 8.6, 0.3, 1.1, 3.6][base] * 4;
+      grams = [4.1, 2.2, 8.6, 0.3, 1.1, 3.6, 18][base] * 4;
     add(
       "prop",
       base + "-" + j,
@@ -293,6 +296,18 @@ export function hardware(raw) {
       accent: p.paint.color,
       led: p.led.color,
       gps: p.gps.g,
+      base,
+      visual: {
+        video: p.vtx.type,
+        motor: [1, 0.91, 1.09][+p.motor.id.at(-1)],
+        lens: 0.81 + p.camera.fov * 0.001 + p.camera.g * 0.025,
+        dual: p.rx.id === "rx-1" || p.vtx.id === "vtx-3",
+        pack: [1, 0.9, 1.16][+p.pack.id.at(-1)],
+        pitch: p.prop.pitch * 0.01,
+        buzzer: p.buzzer.g,
+        fc: +p.fc.id.at(-1),
+        esc: +p.esc.id.at(-1),
+      },
     },
     settings: {
       frame: base,

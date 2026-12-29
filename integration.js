@@ -72,10 +72,13 @@ click('[data-step="group-Video"]');
 click('[data-step="pick-vtx-4"]');
 click('[data-step="next"]');
 click('[data-step="next"]');
+const purchased = JSON.parse(localStorage.getItem("apex.garage"));
+assert(purchased.pending && purchased.owned.includes("frame-1"));
 click('[data-step="fw-inav"]');
 click('[data-step="next"]');
 click('[data-step="next"]');
-click('[data-step="next"]');
+assert(document.querySelector("#altSettings.inav"));
+click('[data-step="save"]');
 assert.equal(
   JSON.parse(localStorage.getItem("apex.build")).altTune.family,
   "inav",
@@ -90,6 +93,52 @@ assert.equal(
   JSON.parse(localStorage.getItem("apex.build")).altTune.values.mc_p_roll,
   67,
 );
+// Existing FC stays programmed through cosmetic buys. Tune is optional.
+click('[data-act="close"]');
+click('[data-act="nav:4"]');
+click('[data-step="category-led"]');
+click('[data-step="pick-led-3"]');
+click('[data-step="next"]');
+click('[data-step="next"]');
+assert(!document.querySelector('[data-step="fw-inav"]'));
+assert(!JSON.parse(localStorage.getItem("apex.garage")).pending);
+click('[data-step="tune"]');
+assert.equal(document.querySelector('[data-gain="mc_p_roll"]').value, "67");
+click('[data-act="close"]');
+click('[data-step="next"]');
+assert(!document.querySelector("dialog").open);
+click('[data-act="nav:4"]');
+click('[data-step="group-Stack"]');
+click('[data-step="stack-1"]');
+click('[data-step="next"]');
+click('[data-step="next"]');
+assert(JSON.parse(localStorage.getItem("apex.garage")).pending);
+click('[data-step="fw-ap"]');
+click('[data-step="next"]');
+click('[data-step="next"]');
+assert(document.querySelector("#altSettings.ap"));
+click('[data-step="save"]');
+click('[data-act="nav:4"]');
+click('[data-step="group-Stack"]');
+click('[data-step="stack-2"]');
+click('[data-step="next"]');
+click('[data-step="next"]');
+click('[data-step="fw-bf"]');
+click('[data-step="next"]');
+click('[data-step="next"]');
+assert(document.querySelector("#bfSave"));
+click("#bfSave");
+click('[data-act="nav:4"]');
+click('[data-step="group-Stack"]');
+click('[data-step="stack-0"]');
+click('[data-step="next"]');
+click('[data-step="next"]');
+click('[data-step="next"]');
+assert.equal(
+  JSON.parse(localStorage.getItem("apex.build")).altTune.values.mc_p_roll,
+  67,
+);
+click('[data-act="nav:1"]');
 click('[data-act="frame:2"]');
 assert(!JSON.parse(localStorage.getItem("apex.build")).parts);
 click('[data-act="restoreBuild"]');
@@ -350,6 +399,7 @@ const spy = {
   setRenderTarget() {},
   render(scene, camera) {
     draws++;
+    this.camera = camera;
     assert(Number.isFinite(camera.position.y));
   },
   renderLists: { dispose() {} },
@@ -411,6 +461,10 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   advance(45);
   stick.onpointerup({ pointerId: 3 });
   assert(g.info().sim.p.y > (venue ? 4 : 19));
+  if (mode === 1)
+    assert(
+      document.getElementById("marker").style.transform.includes("translate3d"),
+    );
   const startVz = g.info().sim.v.z;
   window.dispatchEvent(new window.KeyboardEvent("keydown", { code: "KeyW" }));
   if (mode === 4) {
@@ -454,6 +508,33 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   assert(paused && callback === null);
   const pausedState = g.info();
   const original = pausedState.sim.p.clone();
+  const tune = pausedState.sim.tune,
+    attitude = pausedState.sim.q.clone();
+  const before = g.info().view;
+  const was = pausedState.sim.o.quality;
+  g.setDisplay({
+    refresh: 2,
+    quality: (was + 1) % 3,
+    meter: 1,
+    color: 2,
+    weight: 200,
+  });
+  assert.equal(pausedState.sim.o.refresh, 2);
+  assert.equal(pausedState.sim.o.quality, (was + 1) % 3);
+  assert.equal(pausedState.sim.o.weight, 100);
+  assert.equal(document.getElementById("frameRate").hidden, false);
+  g.setDisplay({ refresh: 0, quality: was, meter: 0, color: 1 });
+  assert.equal(document.getElementById("frameRate").hidden, true);
+  g.setCamera({ view: 0, fov: 35, tilt: 25, video: 3 });
+  assert.equal(spy.camera.fov, 35);
+  assert.equal(g.info().view, 0);
+  g.setCamera({ view: before, fov: 110, tilt: 8, video: 23 });
+  assert.equal(spy.camera.fov, 110);
+  assert.equal(g.info().sim.tune, tune);
+  assert(g.info().sim.q.equals(attitude));
+  assert.equal(g.info().time, pausedState.time);
+  assert.equal(g.info().score, pausedState.score);
+  assert(original.equals(g.info().sim.p));
   g.configure({ weight: 106, blades: 2, bf: { v: "2026.12.2", p_roll: 66 } });
   assert.equal(g.info().recorder, pausedState.recorder);
   assert.equal(g.info().time, pausedState.time);
@@ -474,6 +555,8 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   assert.throws(() => g.practiceFault("stop", 1), /Pause/);
   assert.throws(() => g.changeWeather({ mode: "off" }), /Pause/);
   assert.throws(() => g.configure({ weight: 102 }), /Pause/);
+  assert.throws(() => g.setCamera({ view: 1 }), /Pause/);
+  assert.throws(() => g.setDisplay({ quality: 1 }), /Pause/);
   advance(3);
   if (venue === 1) {
     const pulses = [];

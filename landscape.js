@@ -102,6 +102,7 @@ export async function landscape(
   seaFloor.needsUpdate = true;
   const shared = {
     sky: { value: sky },
+    lowLight: { value: 0 },
     vibrance: { value: [0, 0.65, 1][grade] ?? 0.65 },
     fastShadow: { value: quality < 2 ? 1 : 0 },
     sun: { value: sun },
@@ -271,13 +272,33 @@ export async function landscape(
     shared.shadeMap.value = null;
     shared.texel.value = 0;
     renderer.setRenderTarget(atlas);
-    renderer.render(scene, eye);
+    // The shadow map spans the world. Camera-local detail has no place
+    // in that cache and could imprint stale shadows after the camera moves.
+    forest.fine.visible = false;
+    try {
+      renderer.render(scene, eye);
+    } finally {
+      forest.fine.visible = true;
+    }
     renderer.setRenderTarget(null);
     shared.shadeMap.value = atlas.depthTexture;
     shared.texel.value = 1 / size;
     dome.visible = water.visible = true;
   }
   return {
+    display(next, color) {
+      shared.vibrance.value = [0, 0.65, 1][color];
+      if (next === quality) return;
+      quality = next;
+      shared.fastShadow.value = quality < 2 ? 1 : 0;
+      shared.shadeMap.value = null;
+      shared.texel.value = 0;
+      atlas?.dispose();
+      atlas = null;
+      water.material.uniforms.reflecting.value = quality > 0 ? 1 : 0;
+      waterTarget.setSize(quality === 2 ? 768 : 384, quality === 2 ? 432 : 216);
+      forest.setQuality(quality);
+    },
     photo: photo?.image,
     items: forest.items,
     stones: forest.stones,
@@ -299,7 +320,7 @@ export async function landscape(
       atlas?.dispose();
     },
     reflect(renderer, cam, t, active, sim) {
-      illuminate(sim?.director);
+      illuminate(sim?.director, sim?.o?.night);
       shared.clock.value = t;
       if (sim) {
         shared.breeze.value.set(sim.wind.x, sim.wind.z);
@@ -314,7 +335,7 @@ export async function landscape(
       }
       // Refresh the depth atlas at intervals as the sun moves.
       if (quality && (!atlas || bakedSun.dot(sun) < 0.995)) bake(renderer);
-      forest.update(cam.position);
+      forest.update(cam);
       if (!quality || !active) return;
       // The mirrored layer is a cache, including its own view/projection.
       // Avoid the pass when the entire viewing cone is above the water.
@@ -340,7 +361,14 @@ export async function landscape(
       const amount = shared.vibrance.value;
       shared.vibrance.value = 0;
       renderer.setRenderTarget(waterTarget);
-      renderer.render(scene, mirrorCam);
+      // Reflections only need the base forest. The additional near-camera
+      // branches and streamed grass would otherwise be submitted twice.
+      forest.fine.visible = false;
+      try {
+        renderer.render(scene, mirrorCam);
+      } finally {
+        forest.fine.visible = true;
+      }
       renderer.setRenderTarget(null);
       shared.vibrance.value = amount;
       water.visible = true;

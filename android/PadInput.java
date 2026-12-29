@@ -19,8 +19,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 // Android pairs devices. Consume only game-controller events dispatched to this
-// foreground activity. Rumble uses only that InputDevice's actuators.
-// No Bluetooth scanning, direct pairing or phone vibrator fallback.
+// foreground activity. The handset and controller are independent outputs.
+// No Bluetooth scanning or direct pairing.
 final class PadInput implements InputManager.InputDeviceListener {
     private final WebView view;
     private final Player owner;
@@ -30,6 +30,8 @@ final class PadInput implements InputManager.InputDeviceListener {
     // The bridge thread reads this snapshot. The UI thread owns all device state.
     private volatile int[] available = new int[0];
     private State vibrating;
+    private final Motors phone;
+    private boolean buzzing;
 
 
     private static final int[] buttons = {
@@ -113,12 +115,27 @@ final class PadInput implements InputManager.InputDeviceListener {
     }
     PadInput(Player activity, WebView web){
         owner=activity;
+        Vibrator handset=(Vibrator)activity.getSystemService(Context.VIBRATOR_SERVICE);
+        phone=handset!=null && handset.hasVibrator()?new Motors(handset):null;
         view=web;
         input=(InputManager)activity.getSystemService(Context.INPUT_SERVICE);
         input.registerInputDeviceListener(this,null);
         view.addJavascriptInterface(new PairMenu(), "ApexInput");
     }
     public final class PairMenu {
+        @JavascriptInterface public boolean phoneAvailable(){return phone!=null;}
+        @JavascriptInterface public boolean phonePulse(int amplitude,int ms){
+            if(phone==null || amplitude<1 || amplitude>255 || ms<1 || ms>300)return false;
+            owner.runOnUiThread(()->{
+                if(closed||!focused)return;
+                try {phone.play(amplitude,amplitude,ms);buzzing=true;}
+                catch(RuntimeException ignored){stopPhone();}
+            });
+            return true;
+        }
+        @JavascriptInterface public void cancelPhone(){
+            owner.runOnUiThread(()->stopPhone());
+        }
         @JavascriptInterface public boolean rumble(int id,int strong,int weak,int ms){
             if(strong<1||strong>255||weak<1||weak>255||ms<1||ms>300)return false;
             for(int pad:available)if(pad==id){
@@ -162,16 +179,21 @@ final class PadInput implements InputManager.InputDeviceListener {
         try {vibrating.motors.stop();} catch(RuntimeException ignored){}
         vibrating=null;
     }
+    private void stopPhone(){
+        if(!buzzing)return;
+        try {phone.stop();} catch(RuntimeException ignored){}
+        buzzing=false;
+    }
     void focus(boolean value){
         focused=value;
-        if(!value)stop();
+        if(!value){stop();stopPhone();}
     }
     private void detach(int id){
         if(vibrating!=null&&vibrating.index==id)stop();
         states.remove(id);
     }
     void refresh(){
-        stop();
+        stop();stopPhone();
         states.clear();
         for(int id:InputDevice.getDeviceIds()) attach(id);
         sync();

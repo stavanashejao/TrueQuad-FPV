@@ -1,6 +1,12 @@
 import { transmitter } from "./garage/radio.js";
 // Gamepad API and optional Android event adapter. Never talks to a radio.
-import { Rumble, defaultStrength, testCue, rumbleType } from "./rumble.js";
+import {
+  Rumble,
+  defaultStrength,
+  testCue,
+  rumbleType,
+  handset,
+} from "./rumble.js";
 const signals = ["yaw", "lift", "roll", "pitch"];
 const actions = {
   center: "Center held axes",
@@ -169,6 +175,10 @@ const save = (k, v) => {
 export class Controller {
   constructor() {
     this.rumble = new Rumble();
+    this.phone = new Rumble();
+    const level = read("apex.phoneStrength", 65);
+    this.phoneStrength = Number.isFinite(level) ? clamp(level, 0, 100) : 65;
+    this.both = read("apex.dualFeedback", false) === true;
     this.profile = null;
     this.p = null;
     this.previous = [];
@@ -177,10 +187,19 @@ export class Controller {
     this.which = null;
   }
   vibrate(cue) {
-    return this.rumble.play(this.p, this.profile?.rumble, cue);
+    const connected = !!rumbleType(this.p);
+    const pad = this.rumble.play(this.p, this.profile?.rumble, cue);
+    if (cue === testCue || (connected && !this.both) || !this.phoneStrength)
+      return pad;
+    const phone = this.phone.play(handset(), this.phoneStrength, cue);
+    return connected ? pad : phone;
+  }
+  stopFeedback() {
+    this.rumble.stop();
+    this.phone.stop();
   }
   choose(p) {
-    this.rumble.stop();
+    this.stopFeedback();
     this.which = p.index;
     this.preferred = identity(p);
     save("apex.preferredPad", this.preferred);
@@ -200,7 +219,7 @@ export class Controller {
       !p !== !old ||
       (p && old && (p.index !== old.index || identity(p) !== identity(old)));
     const lost = !!(change && old);
-    if (lost) this.rumble.stop();
+    if (change) this.stopFeedback();
     this.p = p || null;
     this.edges = [];
     if (!p) {
@@ -263,7 +282,9 @@ export function controllerPanel(root, source = controller, style = 1) {
     (globalThis.ApexInput
       ? '<button class="btn" id="pair">Bluetooth settings</button>'
       : "") +
+    feedbackMarkup() +
     '<label class="padLabel">Controller<select id="padSelect"></select></label><p id="padStatus" role="status"></p><div id="txMonitor"></div><p>Mode 2 · Calibrated axes after mapping, deadband and inversion. Top switches show buttons 0–7. In flight the ring tracks your pad and the dot shows the command after stick holds.</p><div id="config"></div>';
+  bindFeedback(root, source);
   const radio = transmitter(find("txMonitor"), style);
   if (find("pair"))
     find("pair").onclick = () => globalThis.ApexInput.bluetooth();
@@ -299,7 +320,7 @@ export function controllerPanel(root, source = controller, style = 1) {
           ? standardButtons[i]
           : "Button " + i;
     cfg.innerHTML =
-      '<div class="padRumble"><label class="range">Collision & damage vibration <output id="rumbleValue" for="padRumble"></output><input id="padRumble" type="range" min="0" max="100" step="5" aria-label="Vibration strength" aria-describedby="rumbleStatus"></label>' +
+      '<div class="padRumble"><label class="range">Gamepad vibration <output id="rumbleValue" for="padRumble"></output><input id="padRumble" type="range" min="0" max="100" step="5" aria-label="Vibration strength" aria-describedby="rumbleStatus"></label>' +
       '<div><button type="button" class="btn" id="testRumble">Test vibration</button><span role="status" id="rumbleStatus"></span></div></div>' +
       '<div class="padReadings">' +
       signals
@@ -405,7 +426,7 @@ export function controllerPanel(root, source = controller, style = 1) {
     }
     showStrength();
     slider.oninput = () => {
-      source.rumble.stop();
+      source.stopFeedback();
       profile.rumble = Number(slider.value);
       showStrength();
       if (!source.commit()) status("Saved for this session only.");
@@ -443,7 +464,7 @@ export function controllerPanel(root, source = controller, style = 1) {
         }
       } else {
         capture = null;
-        source.rumble.stop();
+        source.stopFeedback();
         cal = new Calibration();
         showStrength();
         until = performance.now() + 850;
@@ -551,8 +572,55 @@ export function controllerPanel(root, source = controller, style = 1) {
   }
   tick(performance.now());
   return () => {
-    source.rumble.stop();
+    source.stopFeedback();
     source.neutral = false;
     cancelAnimationFrame(loopId);
   };
+}
+
+export function feedbackMarkup() {
+  return `<section class="padRumble">
+ <label class="range">Phone vibration <output id="phoneLevel"></output><input aria-label="Phone vibration strength" id="phoneIntensity" type="range" min="0" max="100" step="5"></label>
+ <label><input id="phoneBoth" type="checkbox"> Vibrate phone and gamepad together</label>
+ <div><button class="btn" id="phoneTest">Test phone</button><span role="status" id="phoneHint"></span></div></section>`;
+}
+export function bindFeedback(root, source = controller) {
+  const seek = (id) => root.querySelector("#" + id);
+  const slider = seek("phoneIntensity"),
+    both = seek("phoneBoth"),
+    test = seek("phoneTest"),
+    hint = seek("phoneHint");
+  const device = handset();
+  const sync = () => {
+    slider.value = source.phoneStrength;
+    seek("phoneLevel").textContent = source.phoneStrength
+      ? source.phoneStrength + "%"
+      : "Off";
+    both.checked = source.both;
+    test.disabled = !device || !source.phoneStrength;
+    slider.disabled = both.disabled = !device;
+    hint.textContent = !device
+      ? "Phone vibration unavailable on this device."
+      : source.both
+        ? "Play effects on both outputs."
+        : "Use the phone when gamepad vibration is unavailable.";
+  };
+  slider.oninput = () => {
+    source.stopFeedback();
+    source.phoneStrength = +slider.value;
+    save("apex.phoneStrength", source.phoneStrength);
+    sync();
+  };
+  both.onchange = () => {
+    source.stopFeedback();
+    source.both = both.checked;
+    save("apex.dualFeedback", source.both);
+    sync();
+  };
+  test.onclick = async () => {
+    source.stopFeedback();
+    const sent = await source.phone.play(device, source.phoneStrength, testCue);
+    hint.textContent = sent ? "Test sent." : "Vibration request declined.";
+  };
+  sync();
 }

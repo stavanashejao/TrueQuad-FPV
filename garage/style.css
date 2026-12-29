@@ -724,3 +724,175 @@ dialog.workshop {
     padding: 8px;
   }
 }
+.previewRig {
+  width: 100%;
+  min-width: 0;
+  position: relative;
+  flex-shrink: 0;
+}
+.previewRig .modelSlot {
+  height: clamp(128px, 32dvh, 330px);
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+#shop .modelSlot .drawing {
+  width: 95%;
+  height: 100%;
+  max-height: 100%;
+}
+.previewRig canvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  min-height: 0;
+  min-width: 0;
+  display: block;
+}
+.previewRig canvas:active {
+  cursor: grabbing;
+}
+.previewRig .modelBar {
+  display: none;
+}
+.previewRig.interactive .modelBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+#shop .modelBar button {
+  font-size: 12px;
+  padding: 6px 9px;
+  background: #244258;
+  color: #bcf9ff;
+  min-height: 35px;
+  border-radius: 8px;
+}
+#shop .modelBar .resetModel {
+  font-size: 20px;
+  line-height: 20px;
+  min-width: 36px;
+}
+#shop .modelBar small {
+  font-size: 10px;
+  text-align: center;
+}
+#shop .previewRig.inspect {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    #38566b,
+    #101c28 62%,
+    #080f18
+  );
+  padding: 14px;
+  width: auto;
+}
+#shop .previewRig.inspect .modelSlot {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+}
+#shop .previewRig.inspect .modelBar button {
+  min-height: 44px;
+  min-width: 65px;
+  font-size: 16px;
+}
+#shop .previewRig.inspect .modelBar small {
+  font-size: 13px;
+}
+#shop:has(.inspect) aside {
+  overflow: visible;
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  #shop aside .previewRig {
+    width: 48%;
+  }
+  #shop .modelSlot {
+    height: clamp(102px, 18dvh, 202px);
+  }
+  #shop aside {
+    gap: 6px;
+  }
+  #shop .modelBar small {
+    display: none;
+  }
+  #shop .inspect .modelBar small {
+    display: block;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  #shop .modelSlot {
+    height: clamp(102px, 36dvh, 181px);
+  }
+  #shop .modelBar small {
+    display: none;
+  }
+}
+.modelRuler,
+.inspectInfo {
+  display: none;
+}
+#shop .interactive .modelRuler {
+  display: block;
+  position: absolute;
+  bottom: 43px;
+  left: 7px;
+  font: 10px/15px monospace;
+  white-space: nowrap;
+  color: #e4f7ff;
+  pointer-events: none;
+}
+.modelRuler:after {
+  content: "";
+  display: block;
+  height: 5px;
+  border: 1px solid #bfe3f6;
+  border-top: 0;
+}
+#shop .inspect .modelRuler {
+  bottom: 78px;
+  left: 24px;
+  font-size: 12px;
+}
+#shop .inspectInfo {
+  position: absolute;
+  top: 5%;
+  width: 90%;
+  font:
+    700 22px "Barlow Condensed",
+    sans-serif;
+  pointer-events: none;
+}
+#shop .inspect .inspectInfo {
+  display: block;
+}
+#altSettings .inavGains {
+  grid-column: 1/-1;
+}
+.inavGains table {
+  width: 100%;
+  table-layout: fixed;
+  text-align: center;
+}
+.inavGains th:first-child {
+  width: 40px;
+  text-align: left;
+  font-size: 12px;
+}
+.inavGains input {
+  color: #122832;
+  background: white;
+  border: 1px solid #8b9ba5;
+  padding: 7px 2px;
+  text-align: center;
+}
+.inavGains small {
+  margin-top: 6px;
+}

@@ -1,3 +1,5 @@
+import { heatPanel } from "./heat-lab.js";
+import { cameraPanel } from "./camera-panel.js";
 import { grade } from "./pacing.js";
 import { directorOptions, fronts, clock, Director } from "./director.js";
 import {
@@ -11,7 +13,12 @@ import { areas, lighting } from "./survey.js";
 import { openings } from "./routes.js";
 import { laboratory } from "./lab.js";
 import { validated } from "./settings.js";
-import { controller, controllerPanel } from "./controller.js";
+import {
+  controller,
+  controllerPanel,
+  feedbackMarkup,
+  bindFeedback,
+} from "./controller.js";
 import { menuQuad } from "./menu-quad.js";
 import { plot } from "./bench.js";
 import { atlas } from "./atlas.js";
@@ -28,6 +35,7 @@ import {
   settle,
   installedWear,
   earnings,
+  unlimited,
   quote,
 } from "./garage/store.js";
 import {
@@ -169,9 +177,10 @@ const dialog = $("popup"),
   ];
 let user = account(read("apex.garage", null));
 let first =
-  !user.parts &&
-  !read("apex.garageStarted", false) &&
-  !read("apex.build", null);
+  user.pending ||
+  (!user.parts &&
+    !read("apex.garageStarted", false) &&
+    !read("apex.build", null));
 if (first) put("apex.garageStarted", "pending");
 else if (!user.parts && read("apex.garageStarted", null) === "pending")
   first = true;
@@ -208,7 +217,17 @@ function parkedBuild() {
       .filter((k) => typeof parked[k] === typeof defaults[k])
       .map((k) => [k, parked[k]]),
   );
-  const { quality, refresh, radioHud, meter, sound, color, view, banks } = o;
+  const {
+    quality,
+    refresh,
+    night,
+    radioHud,
+    meter,
+    sound,
+    color,
+    view,
+    banks,
+  } = o;
   return validated(
     {
       ...defaults,
@@ -221,6 +240,7 @@ function parkedBuild() {
       aid: parked.aid,
       quality,
       refresh,
+      night,
       radioHud,
       meter,
       sound,
@@ -240,7 +260,8 @@ function shop(repair = false) {
     first,
     panel,
     repair,
-    save(next, config) {
+    gamepad: gamepadSettings,
+    save(next, config, stay = false) {
       const options = validated(config, frames.length);
       // Write both records before dismissing onboarding. A failed local save
       // should not charge credits or discard the draft.
@@ -257,8 +278,12 @@ function shop(repair = false) {
       }
       user = next;
       o = options;
-      first = false;
-      put("apex.garageStarted", true);
+      first = next.pending;
+      put("apex.garageStarted", first ? "pending" : true);
+      if (stay) {
+        render();
+        return;
+      }
       onClose = () => {};
       close();
       render();
@@ -337,14 +362,15 @@ function trip() {
   );
 }
 
-function openLab(log = null) {
+function openLab(log = null, compare = false) {
   let release;
   panel(
-    log ? "Flight replay" : "Physics Lab",
+    log ? "Flight replay" : compare ? "Response test" : "Physics Lab",
     '<section id="lab"></section>',
     () => {
       release?.();
-      if (log) openPause(game.info());
+      if (game) openPause(game.info());
+      else if (compare) hangar();
       else render();
     },
     true,
@@ -352,8 +378,8 @@ function openLab(log = null) {
   dialog.classList.add("labPanel");
   release = laboratory(
     $("lab"),
-    log
-      ? o
+    log || compare
+      ? { ...o, wear: game?.info().sim.ledger ?? o.wear }
       : {
           ...o,
           bf: null,
@@ -369,6 +395,7 @@ function openLab(log = null) {
       hangar();
     },
     log,
+    compare,
   );
 }
 let onClose = () => {};
@@ -438,7 +465,11 @@ function render() {
     icon(Drone, 21) +
     frames[o.frame].name +
     " <small> / </small> " +
-    (o.assist ? "Level" : "Acro") +
+    (o.parts && quote(user, o.parts).damage.length
+      ? '<strong class="wearAlert">Damaged</strong>'
+      : o.assist
+        ? "Level"
+        : "Acro") +
     icon(ChevronRight, 16) +
     "</button>";
   $("cards").innerHTML = (real ? areas : worlds)
@@ -795,7 +826,8 @@ function tuneEditor(start) {
 }
 function tuningLinks() {
   return (
-    '<div class="choices">' +
+    '<div class="choices tuneActions">' +
+    (game ? btn("Camera & view", "flightLens") : "") +
     btn("Controller settings", "flightPad") +
     btn("Quad tuning", "quadTune") +
     btn(
@@ -806,6 +838,8 @@ function tuningLinks() {
         : "PID Tuning",
       "pidTune",
     ) +
+    (o.bf || o.altTune ? btn("Response test", "response") : "") +
+    (game ? btn("Graphics & FPS", "flightDisplay") : "") +
     "</div>"
   );
 }
@@ -813,7 +847,13 @@ function hangar() {
   const f = fittedFrame();
   panel(
     "Hangar",
-    btn("Parts shop · " + user.credits + " cr", "shop", "primary") +
+    btn(
+      unlimited
+        ? "Parts shop · ∞ credits"
+        : "Parts shop · " + user.credits + " cr",
+      "shop",
+      "primary",
+    ) +
       (parkedBuild() ? btn("Return to my quad & tune", "restoreBuild") : "") +
       (custom
         ? "<p>Equipped · " +
@@ -851,6 +891,7 @@ function hangar() {
       btn("Quick comparison", "bench") +
       "</div>" +
       tuningLinks() +
+      btn("Thermal test", "heatLab") +
       weatherButton(1) +
       '<h4>Practice spaces</h4><div class="choices">' +
       btn("Indoor gym", "practice:1") +
@@ -1052,31 +1093,54 @@ function soundPanel(back = settings) {
     $("toggleMix").textContent = o.sound ? "Mute" : "Enable sound";
   };
 }
+function displayChoices() {
+  return (
+    choices("Graphics", "quality", [
+      ["Eco", "No reflections"],
+      ["Balanced", "Mobile"],
+      ["High", "Fine detail"],
+    ]) +
+    choices("Frame rate · display dependent", "refresh", [
+      ["Auto", "Up to 120"],
+      ["60 Hz", "Battery saver"],
+      ["120 Hz", "High refresh"],
+    ]) +
+    choices("Night visibility", "night", [["Dim"], ["Moonlight"], ["Bright"]]) +
+    choices("Color grade", "color", [["Natural"], ["Vivid"], ["Punch"]]) +
+    choices("Gamepad gimbals", "radioHud", [["Hidden"], ["Show in flight"]]) +
+    choices("Frame counter", "meter", [["Hidden"], ["FPS + resolution"]])
+  );
+}
+function flightDisplay() {
+  panel(
+    "Graphics & FPS",
+    displayChoices() +
+      "<p>Changes apply to this flight and future flights. Auto follows the display up to 120 Hz. Use Eco to reduce detail and turn off water reflections. The counter shows rendered frames and resolution scale.</p>" +
+      btn("Done", "close", "primary"),
+    () => openPause(game.info()),
+  );
+}
 function settings() {
   panel(
     "Settings",
     btn(icon(Volume2, 18) + " Sound & music", "audioMix") +
-      choices("Graphics", "quality", [
-        ["Eco", "No reflections"],
-        ["Balanced", "Mobile"],
-        ["High", "Fine detail"],
-      ]) +
-      choices("Frame rate · display dependent", "refresh", [
-        ["Auto", "Up to 120"],
-        ["60 Hz", "Battery saver"],
-        ["120 Hz", "High refresh"],
-      ]) +
-      choices("Color grade", "color", [["Natural"], ["Vivid"], ["Punch"]]) +
-      choices("Gamepad gimbals", "radioHud", [["Hidden"], ["Show in flight"]]) +
-      choices("Frame counter", "meter", [["Hidden"], ["FPS + resolution"]]) +
+      displayChoices() +
       choices("Starting camera", "view", [["FPV"], ["Chase"]]) +
+      slider([
+        "fov",
+        "Vertical field of view",
+        "°",
+        25,
+        120,
+        "Lower for a tighter view, higher for a wider one.",
+      ]) +
       stickOptions(true) +
       slider([
         "tilt",
-        "Acro camera tilt",
+        "FPV camera tilt",
         "°",
-        0,
-        40,
+        -30,
+        65,
         "Upward camera angle for fast forward flight.",
       ]) +
       '<div class="choices">' +
@@ -1211,7 +1275,7 @@ function summary(s) {
       ["Time", s.time.toFixed(1) + " s"],
       ["Distance", Math.round(s.travel) + " m"],
       ["Reward", "+" + s.score + " XP"],
-      ["Flight credits", "+" + earnings(s) + " cr"],
+      ["Flight credits", unlimited ? "Unlimited" : "+" + earnings(s) + " cr"],
       ["Speed", Math.round(s.maxSpeed * 3.6) + " km/h"],
       ["Peak AGL", s.maxHeight.toFixed(1) + " m"],
       ["Pack", s.volts.toFixed(1) + " V"],
@@ -1274,6 +1338,7 @@ function openPause(s, retry = false, disconnected = false) {
     (disconnected
       ? "<p role=alert>Controller disconnected. Reconnect and center both sticks, or resume with touch.</p>"
       : "") +
+      tuningLinks() +
       summary(s) +
       overview(f) +
       '<div class="choices">' +
@@ -1283,12 +1348,15 @@ function openPause(s, retry = false, disconnected = false) {
       btn("Damage & repairs", "damage") +
       btn("End flight & shop", "shop:1") +
       "</div>" +
-      tuningLinks() +
       "<p>" +
       objective() +
       "</p><details><summary>Live physics " +
       icon(ChevronDown) +
-      "</summary><p>Mass " +
+      "</summary>" +
+      (f.o.heatOn
+        ? `<p>Virtual temperatures · °C<br>Motors ${Array.from(f.powertrain.temp, (x) => x.toFixed(1)).join(" / ")}<br>ESC ${f.powertrain.esc.toFixed(1)} · VTX ${f.powertrain.vtx.toFixed(1)} · Pack ${f.powertrain.pack.toFixed(1)}<br>Powered idle ${f.powertrain.idleTime.toFixed(1)} s · ${f.powertrain.thermalLimit ? "Heat limiting active" : "No thermal limits"}</p>`
+        : "<p>Thermal model off</p>") +
+      "<p>Mass " +
       Math.round(f.mass * 1000) +
       " g · Weight " +
       (f.mass * 9.80665).toFixed(2) +
@@ -1329,6 +1397,8 @@ function openPause(s, retry = false, disconnected = false) {
         : "") +
       '<div class="choices">' +
       btn("Sound & music", "flightMix") +
+      btn("Vibration", "flightFeedback") +
+      btn("Thermal test", "heatLab") +
       "</div>" +
       btn("Resume", "close", "primary"),
     () => game?.resume(),
@@ -1548,6 +1618,44 @@ document.addEventListener("click", async (e) => {
       render();
       launch();
       break;
+    case "response":
+      openLab(null, true);
+      break;
+    case "heatLab":
+      heatPanel({
+        config: game ? { ...o, wear: game.info().sim.ledger ?? o.wear } : o,
+        panel,
+        back: () => (game ? openPause(game.info()) : hangar()),
+      });
+      break;
+    case "flightFeedback":
+      panel(
+        "Vibration",
+        feedbackMarkup() +
+          "<p>Impacts, damage and propwash change the strength and rhythm. A gamepad with rumble takes priority. Use Controller settings → Gamepad for its strength and test.</p>" +
+          btn("Done", "close", "primary"),
+        () => {
+          controller.stopFeedback();
+          openPause(game.info());
+        },
+      );
+      bindFeedback(dialog);
+      break;
+    case "flightDisplay":
+      flightDisplay();
+      break;
+    case "flightLens":
+      cameraPanel({
+        game,
+        config: o,
+        panel,
+        back: () => openPause(game.info()),
+        save(next) {
+          o = next;
+          put("apex.build", o);
+        },
+      });
+      break;
     case "lab":
       openLab();
       break;
@@ -1600,6 +1708,7 @@ document.addEventListener("click", async (e) => {
         parkBuild();
         const {
           refresh,
+          night,
           meter,
           quality,
           view,
@@ -1614,6 +1723,7 @@ document.addEventListener("click", async (e) => {
         o = {
           ...factory(),
           refresh,
+          night,
           meter,
           quality,
           view,
@@ -1664,11 +1774,24 @@ document.addEventListener("click", async (e) => {
       dialog.scrollTop = oldScroll;
       render();
       break;
+    case "night":
     case "radioHud":
     case "refresh":
     case "meter":
     case "color":
     case "quality":
+      if (game) {
+        game.setDisplay({ [action]: n });
+        o[action] = n;
+        put("apex.build", o);
+        flightDisplay();
+        dialog.scrollTop = oldScroll;
+        dialog
+          .querySelector(`[data-act="${data}"]`)
+          ?.focus({ preventScroll: true });
+        break;
+      }
+    // Fall through to the main settings page outside flight.
     case "view":
       o[action] = n;
       settings();
@@ -1726,7 +1849,7 @@ if (first) shop();
 // Also cover test pulses in settings and the last impact on the results screen.
 window.addEventListener("blur", () => controller.rumble.stop());
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) controller.rumble.stop();
+  if (document.hidden) controller.stopFeedback();
 });
 let preview,
   initPreview = true;

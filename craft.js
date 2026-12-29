@@ -28,7 +28,59 @@ export function craft(c) {
     carbon = 0x283342,
     metal = 0x697485,
     accent = c.accent ?? 0xff5015,
-    led = c.led ?? 0xff3400;
+    led = c.led || 0;
+  const base =
+    c.base ??
+    [
+      "Freestyle",
+      "Cinewhoop",
+      "Long range",
+      "Tiny whoop",
+      "Toothpick",
+      "Recreational race",
+      "Large cruiser",
+    ].indexOf(c.class);
+  const tiny = base === 3,
+    light = base === 4,
+    racer = base === 5,
+    large = base === 6,
+    long = base === 2 || large,
+    cine = base === 1;
+  const compact = tiny || light,
+    bottom = compact || racer;
+  const spec = c.visual || {},
+    wear = c.wear || {};
+  const lamps = [],
+    lit = 0x1000000 + led;
+  const carbonWidth =
+    [0.22, 0.18, 0.157, 0.089, 0.095, 0.148, 0.142][base] ?? 0.2;
+  const motorR =
+    ([0.196, 0.188, 0.163, 0.161, 0.144, 0.19, 0.135][base] ?? 0.2) *
+    (spec.motor ?? 1);
+  drone.userData.base = base;
+  const scar = 0xed934a,
+    soot = 0x392525;
+  const fracture = wear.frame?.[0] || 0;
+  const motorLoss = wear.motor || [];
+  const packSize = spec.pack ?? 1;
+  const packColor = wear.pack?.[0] ? soot : 0x263548;
+  const copper = 0xc4682a;
+  function lamp(x, y, z) {
+    if (!led) return;
+    lamps.push(x, y, z);
+    box(x, y, z, 0.06, 0.026, 0.053, lit);
+  }
+  function wire(x, y, z, ex, ey, ez, r, col) {
+    const v = new T.Vector3(ex - x, ey - y, ez - z);
+    const g = new T.CylinderGeometry(r, r, v.length(), 8);
+    g.applyQuaternion(
+      new T.Quaternion().setFromUnitVectors(
+        new T.Vector3(0, 1, 0),
+        v.normalize(),
+      ),
+    );
+    add(g, col, (x + ex) / 2, (y + ey) / 2, (z + ez) / 2);
+  }
   drone.userData.accent = accent;
   function add(g, color, x, y, z, rx = 0, ry = 0, rz = 0) {
     g.rotateX(rx);
@@ -52,47 +104,141 @@ export function craft(c) {
     for (let j of [-1, 1]) {
       let x = a * i * ((c.aspect ?? 1) + j * (c.sweep || 0)),
         z = a * j * Math.sqrt(2 - (c.aspect ?? 1) ** 2);
-      if (c.led) ring(x, 0.067, z, 0.228, 0.022, led);
-      box(
-        x / 2,
-        -0.075,
-        z / 2,
-        0.23,
-        0.12,
-        Math.hypot(x, z),
-        carbon,
-        Math.atan2(x, z),
-      );
-      if (c.duct) {
-        add(
-          new T.CylinderGeometry(0.961, 0.944, 0.31, 60, 1, true),
-          dark,
-          x,
-          -0.06,
-          z,
-        );
-        ring(x, 0.087, z, 0.947, 0.042, carbon);
-        ring(x, 0.097, z, 0.955, 0.018, accent);
-        ring(x, -0.205, z, 0.935, 0.028, carbon);
-        ring(x, -0.099, z, 0.952, 0.019, accent);
-        ring(x, -0.09, z, 0.957, 0.008, led);
-        for (let k = 0; k < 4; k++) {
-          let t = (k * pi) / 2;
+      const idx = j > 0 ? (i > 0 ? 0 : 1) : i > 0 ? 3 : 2;
+      const bent = motorLoss[idx] || 0;
+      const broken = wear.guards?.[idx] || 0;
+      const angle = Math.atan2(x, z),
+        length = Math.hypot(x, z);
+      const depth = tiny ? 0.069 : compact ? 0.08 : 0.113;
+      const damaged = fracture && idx === 0;
+      box(x / 2, -0.075, z / 2, carbonWidth, depth, length, carbon, angle);
+      if (damaged) {
+        for (let j = 0; j < 3; j++)
           box(
-            x + 0.49 * Math.sin(t),
-            -0.16,
-            z + 0.49 * Math.cos(t),
-            0.066,
-            0.049,
-            0.92,
-            carbon,
-            t,
+            x * (0.51 + j * 0.05),
+            -0.012,
+            z * (0.51 + j * 0.05),
+            carbonWidth * 1.07,
+            0.018,
+            0.036,
+            j === 1 ? scar : soot,
+            angle + 0.29,
+          );
+        wire(
+          0.47 * x,
+          -0.12,
+          0.47 * z,
+          0.7 * x,
+          -0.37,
+          0.66 * z,
+          0.014,
+          0xf94c28,
+        );
+      }
+      tube(x, -0.079, z, motorR * 1.09, depth, dark);
+      for (let k = 0; k < 3; k++) {
+        const offset = (k - 1) * 0.032;
+        wire(
+          0.18 * x + offset,
+          0.003,
+          0.18 * z,
+          0.91 * x + offset,
+          0.003,
+          0.91 * z,
+          0.014,
+          k === 1 ? 0x48576c : dark,
+        );
+      }
+      if (led) {
+        const sign = i * j;
+        for (let k = 0; k < 5; k++) {
+          const f = 0.39 + k * 0.091;
+          lamp(x * f + sign * z * 0.052, 0.058, z * f - sign * x * 0.052);
+        }
+        ring(x, 0.055, z, motorR * 1.04, 0.015, lit);
+        for (let k = 0; k < 6; k++) {
+          const t = (k * pi) / 3;
+          lamp(
+            x + motorR * 1.07 * Math.cos(t),
+            0.088,
+            z + motorR * 1.07 * Math.sin(t),
           );
         }
       }
-      tube(x, 0, z, 0.225, 0.27, dark);
-      tube(x, 0.099, z, 0.21, 0.065, metal);
-      tube(x, 0.135, z, 0.184, 0.035, accent);
+      if (c.duct) {
+        const h = tiny ? 0.16 : 0.363,
+          y0 = tiny ? 0.069 : -0.026;
+        const arc = broken ? pi * (1.85 - 0.7 * broken) : pi * 2;
+        const wall = new T.CylinderGeometry(
+          0.962,
+          0.944,
+          h,
+          56,
+          1,
+          true,
+          -0.55,
+          arc,
+        );
+        add(wall, tiny ? 0xc7daea : dark, x, y0, z);
+        for (const off of [-1, 1]) {
+          // Match the missing piece of the guard to the open arc of the rim.
+          const rim = new T.TorusGeometry(
+            0.954,
+            tiny ? 0.024 : 0.036,
+            7,
+            56,
+            arc,
+          );
+          rim.rotateZ(-0.55);
+          add(
+            rim,
+            tiny ? 0xe3eff5 : off > 0 ? accent : carbon,
+            x,
+            y0 + off * h * 0.5,
+            z,
+            -pi / 2,
+            -pi / 2,
+          );
+        }
+        if (broken) box(x - 0.49, y0, z + 0.82, 0.09, h, 0.06, scar, 0.91);
+        for (let k = 0; k < 4; k++) {
+          const t = (k * pi) / 2;
+          box(
+            x + 0.52 * Math.sin(t),
+            -0.146,
+            z + 0.52 * Math.cos(t),
+            tiny ? 0.034 : 0.065,
+            0.044,
+            0.87,
+            carbon,
+            t,
+          );
+          if (led)
+            lamp(
+              x + 0.952 * Math.sin(t),
+              y0 + h * 0.5 + 0.026,
+              z + 0.952 * Math.cos(t),
+            );
+        }
+      }
+      tube(x, 0.048, z, motorR, 0.137, bent ? soot : dark);
+      for (let k = 0; k < 3; k++)
+        ring(x, 0.016 + k * 0.026, z, motorR, 0.014, bent ? scar : copper);
+      tube(x, 0.116, z, motorR * 1.04, 0.055, bent ? soot : metal);
+      tube(x, 0.147, z, motorR * 0.89, 0.024, accent);
+      for (let k = 0; k < 6; k++) {
+        let t = (pi * k) / 3;
+        box(
+          x + motorR * 0.53 * Math.sin(t),
+          0.162,
+          z + motorR * 0.53 * Math.cos(t),
+          0.034,
+          0.014,
+          motorR * 0.45,
+          dark,
+          t,
+        );
+      }
       const disc = new T.Mesh(
         new T.CylinderGeometry(0.9, 0.9, 0.017, 40),
         new T.MeshBasicMaterial({
@@ -103,6 +249,19 @@ export function craft(c) {
         }),
       );
       disc.position.set(x, 0.19, z);
+      disc.userData.loss = wear.prop?.[idx] || 0;
+      disc.userData.bent = bent;
+      if (bent) {
+        disc.rotation.x = 0.16 + 0.48 * bent;
+        disc.position.y += 0.06;
+      }
+      disc.visible = disc.userData.loss < 1;
+      // Motor geometry uses normalized arms. Match the swept diameter in
+      // real units, including the curved tip after blade twist.
+      const radius =
+        c.diam && c.span ? (c.diam * 25.4 * a * Math.SQRT2) / c.span : 0.9;
+      disc.geometry.scale(radius / 0.9, 1, radius / 0.9);
+      disc.userData.radius = radius;
       drone.add(disc);
       for (let k = 0; k < (c.blades || 3); k++) {
         let t = (k * pi * 2) / (c.blades || 3) + i * j * 0.77;
@@ -116,7 +275,12 @@ export function craft(c) {
           bevelEnabled: false,
         });
         foil.rotateX(pi / 2);
-        foil.rotateZ(0.21 * i * j);
+        foil.rotateZ(0.21 * i * j * (spec.pitch ?? 1));
+        const pos = foil.getAttribute("position");
+        let tip = 0;
+        for (let n = 0; n < pos.count; n++)
+          tip = Math.max(tip, Math.hypot(pos.getX(n), pos.getZ(n)));
+        foil.scale(radius / tip, 1, radius / tip);
         foil.rotateY(t);
         disc.add(
           new T.Mesh(
@@ -130,74 +294,316 @@ export function craft(c) {
           ),
         );
       }
-      tube(x, 0.192, z, 0.137, 0.094, dark);
-      tube(x, 0.248, z, 0.068, 0.03, metal, false, 6);
-      tube(x, 0.267, z, 0.038, 0.018, dark, false, 6);
-      box(i * 0.346, 0.162, j * 0.61, 0.065, 0.47, 0.074, accent);
-      tube(i * 0.346, 0.419, j * 0.61, 0.045, 0.04, metal, false, 6);
+      tube(x, 0.205, z, motorR * 0.57, 0.079, dark);
+      tube(x, 0.252, z, motorR * 0.34, 0.044, bent ? scar : metal, false, 6);
+      tube(x, 0.278, z, motorR * 0.18, 0.018, dark, false, 6);
+      if (!bottom) {
+        box(i * 0.302, 0.156, j * 0.61, 0.071, 0.49, 0.073, accent);
+        tube(i * 0.302, 0.419, j * 0.61, 0.045, 0.045, metal, false, 6);
+      }
     }
-  box(0, -0.13, 0, 0.74, 0.126, 1.94, dark);
-  box(0, 0.142, 0, 0.64, 0.38, 1.55, carbon);
-  for (let y of [0.04, 0.18, 0.34]) box(0, y, 0, 0.82, 0.044, 1.53, dark);
-  for (let i of [-1, 1]) {
-    for (let k = 0; k < 6; k++)
-      box(
-        0.419 * i,
-        0.24,
-        k * 0.115 - 0.38,
-        0.027,
-        0.056,
-        0.061,
-        k === 0 ? led : metal,
-      );
-    box(i * 0.33, 0.28, 0.95, 0.087, 0.65, 0.59, accent, 0, -0.22);
-    box(i * 0.34, 0.28, 1.2, 0.09, 0.54, 0.065, carbon, 0, -0.22);
-    box(i * 0.4, 0.2, -0.63, 0.04, 0.07, 0.28, led);
-    box(i * 0.31, 0.55, -1.08, 0.047, 1.16, 0.047, dark, 0, -0.53, -i * 0.35);
+  const width = compact ? 0.52 : racer ? 0.57 : long ? 0.64 : 0.73;
+  const length = tiny
+    ? 0.83
+    : light
+      ? 1.04
+      : racer
+        ? 1.2
+        : long
+          ? 2.19
+          : cine
+            ? 1.66
+            : 1.95;
+  box(0, -0.1, 0, width, 0.092, length, dark);
+  // Stack, spacers, controller package and pad rows.
+  const board = width * 0.93;
+  for (let j = 0; j < (compact ? 1 : 2); j++) {
+    const y = 0.028 + 0.122 * j;
     box(
-      i * 0.49,
-      1.015,
-      -1.36,
-      0.097,
-      0.26,
-      0.095,
-      accent,
       0,
+      y,
+      0,
+      board,
+      0.042,
+      board,
+      (j ? wear.fc : wear.esc)?.[0]
+        ? soot
+        : [0x12424b, 0x172935, 0x1d395d][j ? spec.fc || 0 : spec.esc || 0],
+    );
+    box(0, y + 0.045, 0, 0.244, 0.064, 0.21, dark, 0.74);
+    for (const sign of [-1, 1]) {
+      for (let n = 0; n < 6; n++)
+        box(
+          (board * 0.5 - 0.015) * sign,
+          y + 0.022,
+          (n - 2.5) * board * 0.135,
+          0.065,
+          0.029,
+          0.043,
+          0xeeb56b,
+        );
+      for (const k of [-1, 1])
+        tube(sign * board * 0.39, y, k * board * 0.39, 0.029, 0.116, metal);
+    }
+  }
+  const camR =
+    (tiny ? 0.139 : light ? 0.157 : racer ? 0.182 : 0.214) * (spec.lens || 1);
+  const front = length * 0.47,
+    cy = compact ? 0.24 : 0.289;
+  if (bottom) {
+    const shell = new T.SphereGeometry(1, 28, 16, 0, pi * 2, 0, pi * 0.54);
+    shell.scale(width * 0.66, tiny ? 0.46 : racer ? 0.55 : 0.38, length * 0.59);
+    add(shell, light ? carbon : accent, 0, 0.061, 0);
+    if (light)
+      for (const i of [-1, 1]) {
+        wire(i * 0.28, 0.062, -0.33, i * 0.14, 0.46, 0, 0.028, accent);
+        wire(i * 0.14, 0.46, 0, i * 0.28, 0.16, 0.44, 0.028, accent);
+      }
+    for (let j = -1; j <= 1; j++) {
+      box(
+        j * 0.091,
+        tiny ? 0.496 : racer ? 0.583 : 0.413,
+        -0.039,
+        0.051,
+        0.039,
+        0.264,
+        dark,
+        0,
+        -0.11,
+      );
+    }
+    for (let i of [-1, 1]) {
+      box(
+        i * width * 0.506,
+        0.184,
+        front * 0.7,
+        0.058,
+        0.32,
+        0.26,
+        carbon,
+        0,
+        -0.29,
+      );
+      if (racer)
+        box(i * 0.235, 0.45, -0.48, 0.046, 0.38, 0.227, accent, 0, -0.6);
+    }
+  } else {
+    box(0, 0.384, -0.065, width, 0.059, length - 0.21, carbon);
+    for (let i of [-1, 1]) {
+      box(i * 0.298, 0.236, front, 0.069, 0.6, 0.429, accent, 0, -0.26);
+      box(i * 0.326, 0.236, front + 0.065, 0.036, 0.36, 0.233, dark, 0, -0.26);
+      tube(i * 0.313, 0.25, front, 0.062, 0.12, metal, false, 6);
+      box(
+        i * width * 0.5,
+        0.21,
+        -0.385,
+        0.05,
+        0.07,
+        0.24,
+        wear.vtx?.[0] ? scar : metal,
+      );
+    }
+    const digital = spec.video && spec.video !== "Analog";
+    box(
+      0,
+      0.151,
       -0.53,
-      -i * 0.35,
+      digital ? 0.64 : 0.465,
+      0.13,
+      digital ? 0.48 : 0.36,
+      wear.vtx?.[0] ? soot : dark,
+    );
+    for (let k = -3; k <= 3; k++)
+      box(
+        k * (digital ? 0.093 : 0.067),
+        0.242,
+        -0.53,
+        0.04,
+        0.07,
+        digital ? 0.475 : 0.34,
+        metal,
+      );
+    if (long) {
+      for (const i of [-1, 1]) {
+        box(i * 0.306, 0.363, -0.56, 0.058, 0.188, 0.956, accent);
+        wire(i * 0.209, -0.11, 0.643, i * 0.209, -0.261, 0.471, 0.037, carbon);
+        wire(i * 0.209, -0.261, 0.471, i * 0.209, -0.261, -0.56, 0.037, carbon);
+        if (large) {
+          wire(i * 1.08, -0.081, -1.08, i * 0.967, -0.08, 0.953, 0.042, carbon);
+          for (let k = 0; k < 4; k++)
+            box(
+              i * 0.347,
+              0.167,
+              0.09 + k * 0.127,
+              0.051,
+              0.298,
+              0.067,
+              metal,
+              0,
+              -0.33,
+            );
+        }
+      }
+    }
+    if (cine) {
+      box(0, 0.48, front + 0.018, 0.56, 0.114, 0.39, carbon);
+      for (const i of [-1, 0, 1])
+        box(i * 0.123, 0.584, front + 0.03, 0.062, 0.19, 0.154, accent);
+    }
+  }
+  box(0, cy, front, camR * 2.28, camR * 2.28, camR * 1.73, dark, 0, -0.21);
+  for (const [r, z, col] of [
+    [1.09, 0.79, carbon],
+    [1, 0.98, dark],
+    [0.91, 1.17, metal],
+    [0.87, 1.28, dark],
+    [0.721, 1.365, 0x183e67],
+    [0.52, 1.424, 0x06172e],
+  ])
+    tube(0, cy + camR * 0.1, front + z * camR, r * camR, 0.041, col, true);
+  tube(
+    -camR * 0.211,
+    cy + camR * 0.38,
+    front + 1.56 * camR,
+    0.165 * camR,
+    0.015,
+    0xacdcfc,
+    true,
+  );
+  if (wear.camera?.[0]) {
+    for (let i = -1; i <= 1; i++)
+      wire(
+        0,
+        cy,
+        front + camR * 1.58,
+        i * 0.12,
+        cy + (i === 0 ? -0.13 : 0.14),
+        front + camR * 1.58,
+        0.012,
+        0xd4d9eb,
+      );
+  }
+  const bw = width * (tiny ? 0.59 : 0.84),
+    bh = (compact ? 0.24 : racer ? 0.303 : long ? 0.379 : 0.4) * packSize;
+  const bl =
+    (long ? 1.76 : compact ? 1.03 : racer ? 1.34 : cine ? 1.08 : 1.29) *
+    packSize;
+  const by = bottom ? -0.18 - bh * 0.5 : 0.436 + bh * 0.5,
+    bz = cine ? -0.23 : -0.06;
+  box(0, by, bz, bw, bh, bl, packColor);
+  for (const sign of [-1, 1]) {
+    box(sign * bw * 0.485, by, bz, 0.042, bh * 0.91, bl * 0.95, metal);
+    box(
+      sign * bw * 0.445,
+      by + (bottom ? -1 : 1) * bh * 0.49,
+      bz,
+      0.038,
+      0.026,
+      bl,
+      accent,
+    );
+    const z = bz + sign * bl * 0.273;
+    box(0, by, z, bw + 0.079, bh + 0.06, 0.143, dark);
+    box(
+      0,
+      by + (bottom ? -1 : 1) * (bh * 0.5 + 0.036),
+      z,
+      bw * 0.78,
+      0.02,
+      0.08,
+      accent,
     );
   }
-  box(0, 0.33, 0.94, 0.58, 0.54, 0.47, dark);
-  for (let [r, z, col] of [
-    [0.27, 1.17, carbon],
-    [0.24, 1.23, dark],
-    [0.216, 1.26, metal],
-    [0.205, 1.29, dark],
-    [0.159, 1.31, 0x193356],
-    [0.106, 1.33, 0x060819],
-  ])
-    tube(0, 0.33, z, r, 0.047, col, true);
-  tube(-0.063, 0.399, 1.36, 0.038, 0.008, 0xb0dfff, true);
-  box(0, 0.582, -0.13, 0.59, 0.418, 1.29, carbon);
+  for (let i = -2; i <= 2; i++)
+    box(
+      i * 0.052,
+      by + (bottom ? -1 : 1) * (bh * 0.5 + 0.012),
+      bz,
+      0.024,
+      0.02,
+      0.22,
+      0xcddbe3,
+    );
+  const rear = -length * 0.47;
   for (let i of [-1, 1]) {
-    box(0.288 * i, 0.59, -0.13, 0.036, 0.32, 1.22, dark);
-    box(i * 0.255, 0.79, -0.13, 0.045, 0.02, 1.23, accent);
+    wire(
+      i * 0.115,
+      by,
+      bz - bl * 0.47,
+      i * 0.138,
+      by,
+      rear - 0.23,
+      0.028,
+      i === -1 ? 0xef382d : dark,
+    );
+    wire(
+      i * 0.138,
+      by,
+      rear - 0.23,
+      i * 0.138,
+      0.018,
+      rear,
+      0.028,
+      i === -1 ? 0xef382d : dark,
+    );
   }
-  for (let z of [-0.48, 0.2]) {
-    box(0, 0.612, z, 0.656, 0.447, 0.186, dark);
-    box(0, 0.84, z, 0.49, 0.012, 0.098, accent);
+  box(0, by, rear - 0.217, 0.24, 0.13, 0.113, 0xe9991a);
+  const mast = long ? 1.16 : compact ? 0.325 : racer ? 0.434 : 0.712;
+  for (let i of spec.dual || long ? [-1, 1] : [0]) {
+    const off = spec.dual || long ? 0.36 : 0;
+    wire(i * 0.182, 0.106, rear, i * off, mast, rear - 0.421, 0.027, dark);
+    wire(
+      i * off,
+      mast,
+      rear - 0.421,
+      i * (off + 0.046),
+      mast + 0.146,
+      rear - 0.504,
+      0.064,
+      wear.vtx?.[0] ? scar : accent,
+    );
   }
-  for (let k = 0; k < 5; k++)
-    box(0, 0.8, -0.29 + k * 0.057, 0.32, 0.02, 0.025, metal);
-  if (c.gps) box(0, 0.35, -1.04, 0.39, 0.11, 0.4, 0xf6d495);
+  if (spec.buzzer)
+    tube(
+      -0.28,
+      0.21,
+      rear + 0.02,
+      spec.buzzer === 1 ? 0.081 : 0.126,
+      0.128,
+      metal,
+    );
+  if (c.gps) {
+    const size = c.gps > 5 ? 0.459 : 0.335;
+    box(0, 0.295, rear - 0.067, size + 0.08, 0.09, size + 0.08, dark);
+    box(0, 0.367, rear - 0.067, size, 0.071, size, 0xe8c994);
+    tube(0, 0.414, rear - 0.067, 0.054, 0.029, metal);
+  }
+  if (led && lamps.length) {
+    const glow = new T.Points(
+      new T.BufferGeometry().setAttribute(
+        "position",
+        new T.Float32BufferAttribute(lamps, 3),
+      ),
+      new T.ShaderMaterial({
+        uniforms: { tint: { value: new T.Color(led) } },
+        vertexShader: `void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=projectionMatrix[2][3]==0.?clamp(100.*projectionMatrix[1][1]*length(modelViewMatrix[0].xyz),6.,54.):clamp(390.*length(modelViewMatrix[0].xyz)/max(.01,-p.z),2.,64.); }`,
+        fragmentShader: `uniform vec3 tint;void main(){float d=distance(gl_PointCoord,vec2(.5));float a=pow(max(0.,1.-2.*d),2.6);gl_FragColor=vec4(tint+vec3(.07),a*.92);}`,
+        blending: T.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    glow.name = "LED glow";
+    drone.add(glow);
+  }
   for (let [col, geo] of parts) {
     let mat = new T.MeshStandardMaterial({
-      color: col,
+      color: col === lit ? led : col,
       metalness: 0.32,
       roughness: 0.48,
       side: T.DoubleSide,
-      emissive: col === led ? col : col === accent ? col : 0,
-      emissiveIntensity: col === led ? 1.4 : 0.56,
+      emissive: col === lit ? led : col === accent ? col : 0,
+      emissiveIntensity: col === lit ? 2.2 : 0.14,
     });
     drone.add(new T.Mesh(mergeGeometries(geo), mat));
   }

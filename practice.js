@@ -15,7 +15,8 @@ export function practice(scene, room) {
   scene.add(sun);
   if (!room) {
     const illuminate = skyLighting(scene, sun, fill);
-    world.reflect = (_r, _c, _t, _active, sim) => illuminate(sim?.director);
+    world.reflect = (_r, _c, _t, _active, sim) =>
+      illuminate(sim?.director, sim?.o?.night);
   }
   const batches = new Map();
   function box(x, y, z, w, h, d, c, solid = true, glow = false) {

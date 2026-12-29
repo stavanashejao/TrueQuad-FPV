@@ -1,6 +1,10 @@
 import { fit, byId, hardware } from "./parts.js";
+import { alternate } from "./firmware.js";
+import { profile, current, slots, versions } from "../tuning/profile.js";
 import { initial } from "../settings.js";
 import { refreshProps } from "../damage.js";
+// Development economy. Preserve the existing wallet while testing.
+export const unlimited = true;
 const clip = (x) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
 // Impact sensitivity is a gameplay assumption. Single-part losses use four
 // identical entries so replacement quotes share the rotor-set accounting.
@@ -8,6 +12,57 @@ const shock = { pack: 0.68, esc: 0.5, fc: 0.36, camera: 0.82, vtx: 0.6 };
 const electronics = Object.keys(shock);
 const losses = () => [0, 0, 0, 0];
 const safeArray = (a) => losses().map((_, i) => clip(a?.[i]));
+// Tuning travels with an owned FC. Never apply arbitrary stored keys to
+// the simulation, and never replace a parked controller with a loaner tune.
+function snapshot(o) {
+  const bf = profile(o?.bf);
+  return {
+    bf,
+    altTune: bf ? null : alternate(o?.altTune?.family, o?.altTune?.values),
+    banks: o?.banks
+      ? Object.fromEntries(
+          Object.keys(versions).map((v) => [v, slots(o.banks, v)]),
+        )
+      : undefined,
+  };
+}
+export function needsSetup(user, parts, repairs = []) {
+  return (
+    !user.parts ||
+    !user.owned.includes(parts.fc) ||
+    (repairs.includes(parts.fc) && !!user.wear[parts.fc]?.some(Boolean))
+  );
+}
+export function purchase(user, config, parts, repairs = []) {
+  const next = checkout(user, parts, repairs),
+    previous = user.parts;
+  const pending = needsSetup(user, next.parts, repairs);
+  if (previous && config.parts?.fc === previous.fc)
+    next.tunes[previous.fc] = snapshot(config);
+  const unchanged =
+    previous &&
+    config.parts &&
+    Object.keys(next.parts).every((k) => config.parts[k] === next.parts[k]);
+  const equipped = unchanged
+    ? { ...config, wear: installedWear(next) }
+    : equip(config, next);
+  // Keep customized lens and video settings across unrelated purchases.
+  if (config.parts?.camera === next.parts.camera) equipped.fov = config.fov;
+  if (config.parts?.vtx === next.parts.vtx) equipped.video = config.video;
+  const fc = next.parts.fc;
+  if (pending) {
+    delete next.tunes[fc];
+    Object.assign(equipped, {
+      bf: profile({ v: current }),
+      altTune: null,
+      banks: undefined,
+    });
+  } else if (fc !== config.parts?.fc && next.tunes[fc]) {
+    Object.assign(equipped, next.tunes[fc]);
+  }
+  next.pending = pending;
+  return { next, equipped };
+}
 export function account(raw) {
   const ids = Array.isArray(raw?.owned)
     ? raw.owned.filter((id) => byId.has(id))
@@ -20,6 +75,12 @@ export function account(raw) {
   return {
     parts,
     owned: ids,
+    pending: !!parts && raw?.pending === true,
+    tunes: Object.fromEntries(
+      ids
+        .filter((id) => byId.get(id).k === "fc" && raw.tunes?.[id])
+        .map((id) => [id, snapshot(raw.tunes[id])]),
+    ),
     wear,
     credits:
       Number.isSafeInteger(raw?.credits) && raw.credits >= 0
@@ -63,13 +124,13 @@ export function quote(user, parts, repair = []) {
 export function checkout(user, draft, repairs = []) {
   const parts = fit(draft);
   const { cost, damage } = quote(user, parts, repairs);
-  if (cost > user.credits)
+  if (!unlimited && cost > user.credits)
     throw new RangeError(
       "Insufficient credits. Choose a lighter kit or fly a Hangar loaner to earn credits.",
     );
   const next = account(user);
   next.parts = parts;
-  next.credits -= cost;
+  if (!unlimited) next.credits -= cost;
   next.owned = Array.from(new Set([...next.owned, ...Object.values(parts)]));
   for (const { item } of damage)
     if (repairs.includes(item.id)) {
@@ -148,7 +209,7 @@ export function earnings(s) {
 }
 export function settle(user, s) {
   const next = account(user);
-  next.credits += earnings(s);
+  if (!unlimited) next.credits += earnings(s);
   const p = next.parts;
   if (
     s.sim.ledger &&

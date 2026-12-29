@@ -19,9 +19,9 @@ const create = (o = {}, weather = {}) =>
     new V(0, 25, 0),
     { alt: 100, speed: 0, az: 0, ...weather },
   );
-test("All six aircraft and every lab scenario stay finite with all channels sampled", () => {
+test("All seven aircraft and every lab scenario stay finite with all channels sampled", () => {
   for (let id = 0; id < scenarios.length; id++) {
-    const rows = record({ ...factory(), frame: id % 6 }, id);
+    const rows = record({ ...factory(), frame: id % frames.length }, id);
     for (const r of rows)
       for (const v of Object.values(r))
         if (typeof v === "number") assert(Number.isFinite(v), scenarios[id]);
@@ -59,7 +59,7 @@ test("Equivalent circuit, coulomb counting, sag, polarization, heat, ESC delay a
   assert(low.volts < s.volts);
   assert(create({ kv: 90 }).maxSpin < s.maxSpin);
   const demand = s.powertrain.rotorPower.reduce((a, b) => a + b);
-  assert(Math.abs(s.volts * (s.amps - 1.3) - demand) < 1e-7);
+  assert(Math.abs(s.volts * s.amps - s.powertrain.electronics - demand) < 1e-7);
   s.step({ throttle: 1 });
   slow.step({ throttle: 1 });
   assert(s.rps[0] > slow.rps[0]);
@@ -260,7 +260,7 @@ test("96 seeded hardware and weather combinations stay finite for 600 mixed tick
   const random = () =>
     (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   for (let n = 0; n < 96; n++) {
-    const o = { ...factory(), frame: n % 6, assist: n % 5 === 0 };
+    const o = { ...factory(), frame: n % frames.length, assist: n % 5 === 0 };
     for (let [key, , , d, a, b] of fields)
       o[key] = Math.round(a + (b - a) * random());
     const s = new Flight(o, new V(0, 24, 0), { alt: 500, speed: 3, az: 0 });

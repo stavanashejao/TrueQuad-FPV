@@ -26,7 +26,7 @@ export function skyLighting(scene, sunlight, fill, shared = null) {
     mist: shared?.mist.value,
   };
   let changed = false;
-  return (sky) => {
+  return (sky, visibility = 1) => {
     if (!sky) {
       if (!changed) return;
       scene.fog.color.copy(original.color);
@@ -47,11 +47,15 @@ export function skyLighting(scene, sunlight, fill, shared = null) {
         shared.skyTint.value.set(1, 1, 1);
         shared.rain.value = shared.dynamicSky.value = 0;
       }
+      if (shared?.lowLight) shared.lowLight.value = 0;
       changed = false;
       return;
     }
     changed = true;
     const day = clamp((sky.sun + 0.13) * 3.9),
+      // Visual adaptation for the FPV camera only. Keep the sun below
+      // the horizon and the original daylight solution unchanged.
+      exposure = (1 - day) * ([0.24, 0.76, 1.12][visibility] ?? 0.76),
       high = clamp(sky.sun * 1.75),
       overcast = clamp(0.86 * sky.rain + 0.72 * sky.mist),
       a = ((sky.hour - 6) * Math.PI) / 12;
@@ -62,6 +66,9 @@ export function skyLighting(scene, sunlight, fill, shared = null) {
       .lerp(noon, high)
       .lerp(cloud, overcast)
       .lerp(night, 1 - day);
+    tint.x += 0.19 * exposure;
+    tint.y += 0.24 * exposure;
+    tint.z += 0.28 * exposure;
     scene.fog.color.setRGB(tint.x, tint.y, tint.z, T.SRGBColorSpace);
     if (scene.fog.isFogExp2) scene.fog.density = 0.00082 + 0.003 * sky.mist;
     else scene.fog.far = 230 - 143 * sky.mist;
@@ -70,10 +77,11 @@ export function skyLighting(scene, sunlight, fill, shared = null) {
     const direct = day * (1 - 0.9 * overcast) * (0.58 + 0.42 * high);
     sunlight.color.setRGB(1, 0.48 + 0.48 * high, 0.26 + 0.58 * high);
     sunlight.intensity = 2.3 * direct;
-    fill.intensity = 0.2 + 1.55 * day;
+    fill.intensity = 0.2 + 1.55 * day + exposure * 1.32;
     fill.color.setRGB(0.48 + 0.37 * day, 0.66 + 0.24 * day, 1);
     if (shared) {
       shared.dynamicSky.value = 1;
+      if (shared.lowLight) shared.lowLight.value = exposure;
       shared.rain.value = sky.rain;
       shared.mist.value = sky.mist;
       shared.fogC.value.copy(tint);
@@ -81,15 +89,15 @@ export function skyLighting(scene, sunlight, fill, shared = null) {
         .set(1, 0.58 + 0.35 * high, 0.29 + 0.55 * high)
         .multiplyScalar(direct);
       shared.ambientC.value.set(
-        0.11 + 0.36 * day,
-        0.17 + 0.39 * day,
-        0.28 + 0.38 * day,
+        0.11 + 0.36 * day + 0.51 * exposure,
+        0.17 + 0.39 * day + 0.54 * exposure,
+        0.28 + 0.38 * day + 0.58 * exposure,
       );
       shared.skyTint.value
         .set(
-          0.08 + 0.98 * day,
-          0.13 + day * (0.59 + 0.29 * high),
-          0.23 + day * (0.25 + 0.53 * high),
+          0.08 + 0.98 * day + exposure * 0.35,
+          0.13 + day * (0.59 + 0.29 * high) + exposure * 0.4,
+          0.23 + day * (0.25 + 0.53 * high) + exposure * 0.42,
         )
         .multiplyScalar(1 - 0.26 * overcast);
     }
@@ -100,13 +108,14 @@ export function skyLighting(scene, sunlight, fill, shared = null) {
 // wind. Keep coordinates world-relative when the camera changes direction.
 export function precipitation(scene, quality, reduced) {
   let mesh;
-  return (sky, wind) => {
+  const counts = [440, 980, 1800];
+  return (sky, wind, detail = quality) => {
     if (!sky?.rain || reduced) {
       if (mesh) mesh.visible = false;
       return;
     }
     if (!mesh) {
-      const count = [440, 980, 1800][quality] || 440;
+      const count = counts[2];
       const vertices = new Float32Array(count * 6);
       let seed = 9257;
       const random = () =>
@@ -147,6 +156,7 @@ export function precipitation(scene, quality, reduced) {
       mesh.renderOrder = 5;
       scene.add(mesh);
     }
+    mesh.geometry.setDrawRange(0, 2 * counts[detail]);
     mesh.visible = true;
     const u = mesh.material.uniforms;
     u.drift.value.set(sky.windX, -8.5 * sky.now, sky.windZ);

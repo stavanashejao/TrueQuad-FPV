@@ -16,12 +16,17 @@ export function displayPose(quad, time, orbit, spin, motion, boost = 0) {
   quad.userData.rotors.forEach((rotor, i) => {
     // Opposite corners turn together. Preserve a different starting phase
     // for each hub, including in the reduced-motion still.
-    rotor.rotation.y = i * 0.8 + (i === 0 || i === 3 ? -1 : 1) * spin;
-    rotor.material.opacity = motion ? 0.09 + 0.1 * boost : 0;
+    rotor.rotation.y =
+      i * 0.8 +
+      (i === 0 || i === 3 ? -1 : 1) *
+        spin *
+        (rotor.userData.bent || rotor.userData.loss ? 0 : 1);
+    const worn = rotor.userData.bent || rotor.userData.loss;
+    rotor.material.opacity = motion && !worn ? 0.09 + 0.1 * boost : 0;
     for (const blade of rotor.children) {
       blade.material.opacity = motion ? 0.89 - boost * 0.23 : 1;
       blade.children.forEach((trail, j) => {
-        trail.visible = motion;
+        trail.visible = motion && !worn;
         trail.material.opacity = (0.25 + 0.14 * boost) / (j + 1);
       });
     }
@@ -29,22 +34,23 @@ export function displayPose(quad, time, orbit, spin, motion, boost = 0) {
 }
 
 export function displayCraft(frame, o) {
-  const quad = craft({ ...frame, blades: o.blades });
-  // Warm copper windings and short motion trails on each blade.
-  const copper = new T.MeshStandardMaterial({
-    color: 0xb96836,
-    metalness: 0.48,
-    roughness: 0.36,
-  });
-  const windings = new T.TorusGeometry(0.225, 0.012, 6, 36);
-  windings.rotateX(Math.PI / 2);
+  const quad = craft({ ...frame, blades: o.blades, wear: o.wear });
   quad.userData.rotors.forEach((rotor, i) => {
     const scale = Math.min(frame.duct ? 1.01 : 1.18, o.diameter / o.span);
     rotor.scale.set(scale, 1, scale);
-    for (const blade of rotor.children) {
+    for (const [index, blade] of rotor.children.entries()) {
+      const missing = Math.min(
+        1,
+        Math.max(0, rotor.userData.loss * rotor.children.length - index),
+      );
+      blade.visible = missing < 1;
+      if (missing) {
+        blade.scale.setScalar(0.74 * (1 - missing));
+        blade.rotation.x = 0.29;
+      }
       blade.material.dispose();
       blade.material = new T.MeshStandardMaterial({
-        color: frame.accent ?? 0xff5b14,
+        color: missing ? 0xb75b1d : (frame.accent ?? 0xff5b14),
         metalness: 0.28,
         roughness: 0.26,
         side: T.DoubleSide,
@@ -58,21 +64,15 @@ export function displayCraft(frame, o) {
         blade.add(trail);
       }
     }
-    for (let j = 0; j < 3; j++) {
-      const coil = new T.Mesh(windings, copper);
-      coil.position.copy(rotor.position);
-      coil.position.y = -0.037 + j * 0.033;
-      quad.add(coil);
-    }
   });
   return quad;
 }
 
-function release(quad) {
+export function release(quad) {
   quad.removeFromParent();
   const resources = new Set();
   quad.traverse((part) => {
-    if (part.isMesh) {
+    if (part.isMesh || part.isPoints) {
       resources.add(part.geometry);
       resources.add(part.material);
     }
@@ -136,6 +136,9 @@ export function menuQuad(button) {
     pointer = null,
     from,
     base,
+    fromY,
+    baseY,
+    tilt = 0,
     moved,
     dirty = true;
   const refresh = () => {
@@ -159,12 +162,15 @@ export function menuQuad(button) {
     button.setPointerCapture(pointer);
     from = e.clientX;
     base = target;
+    fromY = e.clientY;
+    baseY = tilt;
     moved = false;
   };
   button.onpointermove = (e) => {
     if (pointer !== e.pointerId) return;
-    moved ||= Math.abs(e.clientX - from) > 4;
+    moved ||= Math.hypot(e.clientX - from, e.clientY - fromY) > 4;
     if (moved) {
+      tilt = baseY + ((e.clientY - fromY) * Math.PI) / button.clientHeight;
       target = base + ((e.clientX - from) * Math.PI * 2) / button.clientWidth;
       refresh();
     }
@@ -203,13 +209,15 @@ export function menuQuad(button) {
       frame.aspect,
       frame.sweep,
       frame.gps,
+      JSON.stringify(frame.visual),
+      JSON.stringify(o.wear),
     ].join("/");
     if (model !== next) {
       if (quad) release(quad);
       quad = displayCraft(frame, o);
       scene.add(quad);
       model = next;
-      orbit = target = 0;
+      orbit = target = tilt = 0;
       dirty = true;
     }
     const motion = !reduced.matches && !paused;
@@ -254,6 +262,7 @@ export function menuQuad(button) {
     }
     orbit += (target - orbit) * (motion ? 1 - Math.exp(-dt * 18) : 1);
     displayPose(quad, time, orbit, spin, motion, boost);
+    quad.rotation.x += tilt;
     renderer.render(scene, camera);
   };
 }

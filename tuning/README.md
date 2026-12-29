@@ -18,7 +18,7 @@ An independent index contains 240 search rows from the [2026.12.2 App](https://g
 1. Choose Acro. Save a PID profile and use **Copy profile** to make a second one.
 2. Select the second profile and reduce **Tracking** slightly. Observe the P and I columns in **Basic/Acro**. For individual gain entry, switch slider mode to **OFF**. Changes to simplified sliders recalculate the affected axes using the profile defaults.
 3. Fly the same small roll input on each setup. Open **Plot**, then pause and inspect the replay. Compare the initial tracking error and any motion after releasing the stick. A slower motor or extra filter delay can also change the result. Hand-flown runs include pilot variation.
-4. For repeated identical input and disturbance sequences, use **Physics Lab** with the Apex model. Its controls and paired experiments are separate from the versioned editor.
+4. For repeated identical stick inputs use **Pause → Response test** with a firmware profile. For paired disturbance sequences use **Physics Lab** with the Apex model. Its controls and paired experiments are separate from the versioned editor.
 
 ## Model boundaries
 
@@ -26,8 +26,8 @@ An independent index contains 240 search rows from the [2026.12.2 App](https://g
 | --- | --- | --- |
 | Profiles | Four PID slots and four rate slots per tag, independent selections and shared global fields per tag | Local game saves. Switching controller models preserves the stored slots. |
 | Stick response | Actual, Betaflight, Raceflight, KISS and Quick rates, expo, axis limits and throttle curves | The game samples normalized inputs and uses a simulated receiver. Level adds assistance and changes the command mapping. |
-| Rate control | P, I, D and feedforward, simplified multipliers, per-axis limits, dynamic damping and throttle-dependent terms | Game-specific gain and torque conversion, saturation and timing. The physical-units display is an explanatory reference. |
-| Filtering | Gyro and D low-passes, static notches, moving filters, RPM harmonics and RC smoothing | Physics runs at 480 Hz. The virtual PID sample rate is 480 Hz divided by `pid_process_denom`. Its Nyquist limit is half that rate. Out-of-band notches are bypassed, biquad low-passes are capped at 45% of the sample rate and moving filters update in 5 Hz steps. The dynamic search uses synthetic vibration sources. |
+| Rate control | P, I, D and feedforward, simplified multipliers, per-axis limits, dynamic damping and throttle-dependent terms | Normalized axis commands feed the [virtual Quad X mixer](../RESPONSE.md). Saturation and timing are simplified. The physical-units display is an explanatory reference. |
+| Filtering | Gyro and D low-passes, static notches, moving filters, RPM harmonics and RC smoothing | Physics runs at 480 Hz. The virtual PID sample rate is 480 Hz divided by `pid_process_denom`. Its Nyquist limit is half that rate. Out-of-band notches are bypassed, biquad low-passes are capped at 45% of the sample rate and moving filters retain their input and output history when coefficients change. The dynamic search uses synthetic vibration sources. |
 | Attitude and recovery | Angle feedforward, earth reference, Horizon blending, Acro Trainer, yaw spin detection and suppression | These interventions require the corresponding mode or threshold. They use simulated rates and orientation. |
 | Motor response | Idle floor, output bounds, mixer variants, EZ Landing, prop direction and voltage-dependent powertrain | Simplified ESC and shaft dynamics. Starting and hardware protocol settings are references. |
 | Other screens | English setting names, CLI identifiers, source locations and compile guards where available | Read-only information. There is no device setup, live Blackbox reader or physical motor test. |

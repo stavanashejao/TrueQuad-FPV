@@ -541,20 +541,20 @@ export const controls = [
       ],
       [
         "tilt",
-        "Acro camera tilt",
+        "FPV camera tilt",
         "°",
         12,
-        0,
-        40,
+        -30,
+        65,
         "Raises the FPV view without changing thrust.",
       ],
       [
         "fov",
-        "Landscape field of view",
+        "Vertical field of view",
         "°",
         71,
-        50,
-        115,
+        25,
+        120,
         "Wider perspective changes apparent speed.",
       ],
       ["video", "Video delay", "ms", 0, 0, 150, "Displays an older FPV pose."],
@@ -614,11 +614,13 @@ export function validated(o, n) {
   for (const key in switches) result[key] = result[key] !== false;
   if (!Number.isInteger(result.frame) || result.frame < 0 || result.frame >= n)
     result.frame = 0;
+  if ("view" in result) result.view = +(result.view === 1);
   if (![0, 1, 2].includes(result.throttleCenter)) result.throttleCenter = 0;
   if (![0, 1, 2, 3].includes(result.stickMode)) result.stickMode = 0;
   for (const [k, def] of Object.entries({
     quality: 1,
     refresh: 0,
+    night: 1,
     color: 1,
     aid: 0,
   })) {

@@ -35,7 +35,10 @@ export class Pacer {
         this.hz = 90;
     }
     const period = 1000 / (this.mode === 1 || this.cooldown ? 60 : 120);
-    if (now + 0.6 < this.next) return false;
+    // RAF timestamps drift slightly even on a locked panel. Don't skip a
+    // real refresh for arriving 1 ms early, then draw twice in quick succession.
+    // Keep the phase accumulator for panel rates higher than the chosen cap.
+    if (now + Math.max(0.6, period * 0.18) < this.next) return false;
     // Preserve phase at fractional display periods. Skip missed slots.
     this.next = now - this.next > period ? now + period : this.next + period;
     this.frames++;

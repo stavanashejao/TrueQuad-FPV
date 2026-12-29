@@ -150,7 +150,9 @@ export function vegetation(
   }
   const group = new T.Group();
   scene.add(group);
-  const groundPlants = grass(group, id, ground, quality, uniforms, (x, z) => {
+  const fine = new T.Group();
+  group.add(fine);
+  function cover(x, z) {
     if (id === 1) return 0.075;
     if (!pixels) return 0.75;
     const j =
@@ -161,9 +163,12 @@ export function vegetation(
       pixels[j + 1] > pixels[j + 2] * 1.02
       ? 0.92
       : 0.075;
-  });
+  }
+  let groundPlants = grass(fine, id, ground, quality, uniforms, cover);
   const distant = skeleton(-1);
-  const reach = [91, 156, 207][quality];
+  const ranges = [91, 156, 207],
+    visibility = [465, 811, 1240];
+  let reach = ranges[quality];
   const local = {
     ...uniforms,
     sprays: { value: sprays() },
@@ -217,26 +222,66 @@ export function vegetation(
   const detail = levels.slice(1).map((geometry, j) => {
     const batch = new T.InstancedMesh(geometry, leaf, j ? 320 : 2800);
     batch.frustumCulled = false;
+    batch.boundingSphere = new T.Sphere(new T.Vector3(), reach);
     batch.count = 0;
     batch.setColorAt(0, col);
     batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
     batch.instanceColor.setUsage(T.DynamicDrawUsage);
-    group.add(batch);
+    fine.add(batch);
     return batch;
   });
+  // Narrow the two expensive, high-detail instance lists to what the
+  // camera can see. Include wind, crown spread and four metres of travel.
+  const clip = new T.Matrix4(),
+    frustum = new T.Frustum();
+  const boundsSphere = new T.Sphere(),
+    lastView = new T.Quaternion();
   const last = new T.Vector3(1e4, 1e4, 1e4);
+  let lastFov, lastAspect;
+  let cutoff = visibility[quality];
   return {
     items,
     stones,
     group,
-    update(p) {
+    fine,
+    setQuality(next) {
+      // Keep trunk placement and collision data identical. Only resize
+      // camera-local grass and change the reach of the existing meshes.
+      groundPlants.dispose();
+      groundPlants = grass(fine, id, ground, next, uniforms, cover);
+      cutoff = visibility[next];
+      reach = local.reach.value = ranges[next];
+      for (const batch of detail) batch.boundingSphere.radius = reach;
+      lastFov = undefined;
+    },
+    update(camera) {
+      const p = camera.position;
       groundPlants(p);
-      if (last.distanceToSquared(p) < 16) return;
+      const moved = last.distanceToSquared(p) >= 16;
+      // The extra angular margin covers 5 degrees of rotation between
+      // selections. Keep the selection current even for a stationary orbit.
+      if (
+        !moved &&
+        lastFov === camera.fov &&
+        lastAspect === camera.aspect &&
+        Math.abs(lastView.dot(camera.quaternion)) >
+          Math.cos((5 * Math.PI) / 360)
+      )
+        return;
+      lastView.copy(camera.quaternion);
+      lastFov = camera.fov;
+      lastAspect = camera.aspect;
+      frustum.setFromProjectionMatrix(
+        clip.multiplyMatrices(
+          camera.projectionMatrix,
+          camera.matrixWorldInverse,
+        ),
+      );
       last.copy(p);
       for (const batch of detail) batch.count = 0;
       for (const { mesh, bounds, list } of bins) {
         const d = bounds.distanceToPoint(p);
-        mesh.visible = d < [465, 811, 1240][quality];
+        mesh.visible = d < cutoff;
         mesh.geometry = d < reach ? levels[0] : distant;
         if (d > reach + 6) continue;
         for (let i = 0; i < list.length; i++) {
@@ -244,6 +289,9 @@ export function vegetation(
           const dist =
             (x - p.x) ** 2 + (y + 0.47 * h - p.y) ** 2 + (z - p.z) ** 2;
           if (dist > (reach + 6) ** 2) continue;
+          boundsSphere.center.set(x, y + 0.47 * h, z);
+          boundsSphere.radius = 1.1 * h + 4.1 + 0.09 * Math.sqrt(dist);
+          if (!frustum.intersectsSphere(boundsSphere)) continue;
           mesh.getMatrixAt(i, m);
           mesh.getColorAt(i, col);
           for (let j = 0; j < 2; j++) {

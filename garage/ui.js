@@ -7,9 +7,18 @@ import {
   stacks,
   byId,
 } from "./parts.js";
-import { quote, checkout, equip, installedWear } from "./store.js";
-import { firmware, alternate, specs } from "./firmware.js";
-import { profile, current, update, limits } from "../tuning/profile.js";
+import {
+  quote,
+  purchase,
+  needsSetup,
+  installedWear,
+  unlimited,
+} from "./store.js";
+import { firmware, alternate, specs, starter } from "./firmware.js";
+import { frames } from "../physics.js";
+import { turntable } from "./preview.js";
+import { editor } from "../tuning/editor.js";
+import { profile, current } from "../tuning/profile.js";
 import names from "./names.json" with { type: "json" };
 
 const button = (key, text, selected = false, cls = "") =>
@@ -34,10 +43,10 @@ function drawing({ p, frame }) {
           `<path transform="rotate(${(j * 360) / p.prop.blades})" d="M0 0Q-17 -38 4 -52L11 -49Q13 -26 0 0" fill="${color}" stroke="#ffffff88" />`,
       ).join("");
       arms.push(
-        `<path d="M0 0L${X} ${Y}" stroke="#667589" stroke-width="17"/><path d="M0 0L${X} ${Y}" stroke="#202936" stroke-width="13"/><g transform="translate(${X} ${Y})"><circle r="55" fill="#253c4c30" stroke="#7998ab" stroke-width="${[1, 3].includes(p.frame.base) ? 6 : 1}" opacity=".75"/><circle r="15" fill="#111821" stroke="${led}" stroke-width="3"/>${blades}<circle r="6" fill="#9eacb8" stroke="#10171e" stroke-width="3"/></g>`,
+        `<path d="M0 0L${X} ${Y}" stroke="#667589" stroke-width="17"/><path d="M0 0L${X} ${Y}" stroke="#202936" stroke-width="13"/><g transform="translate(${X} ${Y})"><circle r="55" fill="none" stroke="#7998ab" stroke-width="${[1, 3].includes(p.frame.base) ? 6 : 0}" opacity=".75"/><circle r="15" fill="#111821" stroke="${led}" stroke-width="3"/>${blades}<circle r="6" fill="#9eacb8" stroke="#10171e" stroke-width="3"/></g>`,
       );
     }
-  return `<svg class="drawing" viewBox="-132 -132 264 264" role="img" aria-label="Assembled quad from above"><g transform="rotate(12)">${arms.join("")}<rect x="-24" y="-53" width="48" height="109" rx="11" fill="#3e4854" stroke="#87949f"/><rect x="-19" y="-35" width="38" height="72" rx="6" fill="#11171f" stroke="#7a8b99"/><path d="M-22 -24H22M-22 24H22" stroke="${color}" stroke-width="9"/><path d="M-8 6L0 -8L8 6" fill="none" stroke="#f5faff" stroke-width="4"/><rect x="-11" y="-63" width="22" height="12" rx="3" fill="#68c8ef" stroke="#111" stroke-width="4"/>${p.gps.g ? '<rect x="-10" y="44" width="20" height="20" rx="3" fill="#f9d281"/>' : ""}</g></svg>`;
+  return `<svg class="drawing" viewBox="-132 -132 264 264" role="img" aria-label="Assembled quad from above"><g transform="rotate(12) scale(${frames[p.frame.base].span / 418})">${arms.join("")}<rect x="-24" y="-53" width="48" height="109" rx="11" fill="#3e4854" stroke="#87949f"/><rect x="-19" y="-35" width="38" height="72" rx="6" fill="#11171f" stroke="#7a8b99"/><path d="M-22 -24H22M-22 24H22" stroke="${color}" stroke-width="9"/><path d="M-8 6L0 -8L8 6" fill="none" stroke="#f5faff" stroke-width="4"/><rect x="-11" y="-63" width="22" height="12" rx="3" fill="#68c8ef" stroke="#111" stroke-width="4"/>${p.gps.g ? '<rect x="-10" y="44" width="20" height="20" rx="3" fill="#f9d281"/>' : ""}</g></svg>`;
 }
 const notes = {
   Airframe: "Choose a frame to fit compatible sizes. Ducts require True X.",
@@ -52,21 +61,97 @@ const notes = {
     "Wear follows each owned part, even in storage. A replacement restores the selected set.",
 };
 const families = Object.keys(firmware);
-export function garage({ user, config, first, panel, save, repair = false }) {
+export function garage({
+  user,
+  config,
+  first,
+  panel,
+  save,
+  gamepad,
+  repair = false,
+}) {
+  let preview;
+  function dispose() {
+    preview?.dispose();
+    preview = undefined;
+  }
+  function buy() {
+    const { next, equipped } = purchase(user, config, parts, repairs);
+    // Persist both records before showing the firmware chooser. An
+    // interrupted first setup resumes at that chooser on the next launch.
+    save(next, equipped, true);
+    user = next;
+    config = equipped;
+    repairs = [];
+    first = user.pending;
+    resetFirmware();
+    phase = first ? 2 : 3;
+  }
+  function resetFirmware() {
+    family = config.altTune?.family || "bf";
+    v = config.bf?.v || current;
+    tune =
+      family === "bf"
+        ? profile(config.bf || { v })
+        : alternate(family, config.altTune?.values).values;
+    flashed = false;
+    assist = config.assist;
+  }
+  function openEditor() {
+    const altTune = alternate(family, tune);
+    const draft = {
+      ...config,
+      assist,
+      altTune,
+      bf: altTune ? null : profile(tune),
+    };
+    const complete = (next) => {
+      save({ ...user, pending: false }, next);
+      dispose();
+    };
+    const back = () => draw();
+    dispose();
+    if (altTune) {
+      tuneAlternate({
+        config: draft,
+        panel,
+        back,
+        save: complete,
+        onboarding: true,
+      });
+    } else {
+      editor({
+        config: draft,
+        start: "pid",
+        locked: false,
+        gamepad,
+        cancel: back,
+        save: complete,
+        onboarding: true,
+        show(cancel) {
+          panel(
+            "04  /  Tune & equip · Betaflight",
+            '<section id="tuneEditor"></section>',
+            cancel,
+            true,
+          );
+          document
+            .getElementById("tuneEditor")
+            .closest("dialog")
+            .classList.add("tunePanel");
+          return document.getElementById("tuneEditor");
+        },
+      });
+    }
+  }
   let group = repair ? "Repairs" : "Airframe",
     category = repair ? "repair" : "frame",
-    phase = 0;
+    phase = user.pending ? 2 : 0;
   let parts = fit(user.parts || { frame: "frame-" + config.frame }),
-    picked = !first,
+    picked = !!user.parts || !first,
     repairs = [];
-  let family = config.altTune?.family || "bf",
-    flashed = false;
-  let assist = config.assist,
-    v = config.bf?.v || current;
-  let tune =
-    family === "bf"
-      ? profile(config.bf || { v })
-      : alternate(family, config.altTune?.values).values;
+  let family, v, flashed, tune, assist;
+  resetFirmware();
   let message = "";
   const original = JSON.stringify(parts);
   const label = (k) =>
@@ -76,6 +161,7 @@ export function garage({ user, config, first, panel, save, repair = false }) {
       { p } = hw,
       { cost, damage, cart } = quote(user, parts, repairs);
     const unchanged = config.parts && JSON.stringify(parts) === original;
+    const pending = needsSetup(user, parts, repairs);
     const quickRepair =
       phase === 0 &&
       group === "Repairs" &&
@@ -89,7 +175,7 @@ export function garage({ user, config, first, panel, save, repair = false }) {
     const compatible = (k) => options(k, parts);
     const stat = (name, value) =>
       `<div><small>${name}</small><b>${value}</b></div>`;
-    const side = `<aside>${drawing(hw)}<div><h3>${p.frame.name}</h3><span>${p.frame.details}</span><div class="shopStats">${stat("All-up", Math.round(hw.mass) + " g")}${stat("Pack", p.pack.capacity + " mAh")}${stat("Motor", p.motor.kv + " KV")}${stat("Video", p.vtx.type)}</div></div></aside>`;
+    const side = `<aside><div class="previewRig"><div class="modelSlot">${drawing(hw)}</div><i class="modelRuler" aria-hidden="true"></i><div class="inspectInfo">${p.frame.name} · ${frames[hw.base].span} mm wheelbase<small>Drag to rotate · Pinch to zoom</small></div><div class="modelBar"><button class="resetModel" title="Reset view" aria-label="Reset view">↺</button><small>Drag to rotate</small><button class="expandModel">Inspect</button></div></div><div><h3>${p.frame.name}</h3><span>${p.frame.details}</span><div class="shopStats">${stat("All-up", Math.round(hw.mass) + " g")}${stat("Wheelbase", frames[hw.base].span + " mm")}${stat("Motor", p.motor.kv + " KV")}${stat("Video", p.vtx.type)}</div></div></aside>`;
     let stage = "",
       next = "",
       back = "";
@@ -151,7 +237,11 @@ export function garage({ user, config, first, panel, save, repair = false }) {
           .join("");
       }
       stage = `<div class="shopTabs">${tabs}</div><div class="shopSub">${sub}</div><p>${notes[group]}</p><div class="skuGrid">${cards}</div>`;
-      next = quickRepair ? "Buy & repair" : "Review build →";
+      next = quickRepair
+        ? unlimited
+          ? "Repair now"
+          : "Buy & repair"
+        : "Review build →";
     } else if (phase === 1) {
       stage = `<h3>Fitted parts</h3><p>${cart.length} new items · ${damage.filter((d) => repairs.includes(d.item.id)).length} replacements. Tap a part to change it.</p><div class="receipt">${Object.entries(
         p,
@@ -165,56 +255,57 @@ export function garage({ user, config, first, panel, save, repair = false }) {
         .join("")}</div>`;
       if (damage.length)
         stage += button("group-Repairs", "Review repairs · " + damage.length);
-      next = "Select firmware →";
+      stage += `<p>${pending ? "Next up · Set up your new flight controller." : "Your firmware and tune stay with the fitted controller. Further tuning is optional."}</p>`;
+      next = cart.length || repairs.length ? "Buy & equip" : "Equip";
       back = "Edit parts";
     } else if (phase === 2) {
       stage = `<h3>Virtual firmware</h3><p>Select the flight controller model for your ${p.fc.name}. This only changes the simulation. No hardware connection.</p><div class="fwList">${families.map((k, i) => button("fw-" + k, `<strong>${label(k)}</strong><span>${["Rate profiles, PID Tuning, gyro filters and mixer", "Multicopter PID gains, control derivative and rates", "Rate loops, Acro response and Stabilize"][i]}</span>`, k === family, "sku")).join("")}</div><p>${flashed ? "✓ Virtual flash complete · " + label(family) : "Game approximations · You can change firmware later."}</p>`;
+      stage += `<div class="shopSub">${button("level", "Level", assist)}${button("acro", "Acro", !assist)}</div><p>${assist ? "Self-leveling with climb assistance" : "Rate commands with manual throttle"} · ${damage.some((x) => !repairs.includes(x.item.id)) ? "Damaged parts on board" : "No outstanding repairs"}</p>`;
+      if (family === "ap")
+        stage +=
+          "<p>New Copter builds use a game preset for compact frames. Response test compares it with stock gains.</p>";
       next = flashed ? "Tune quad →" : "Flash virtually";
-      back = "Review";
-    } else {
-      const bf = family === "bf",
-        ap = family === "ap";
-      const keys = bf
-        ? [
-            "p_roll",
-            "i_roll",
-            "d_roll",
-            "p_pitch",
-            "i_pitch",
-            "d_pitch",
-            "p_yaw",
-            "i_yaw",
-            "d_yaw",
-          ]
-        : Object.keys(specs[family]).filter((k) =>
-            ap
-              ? /^ATC_RAT_\w+_[PID]$/.test(k)
-              : /^mc_[pid]_(roll|yaw|pitch)$/.test(k),
-          );
-      stage = `<h3>${bf ? "Betaflight " + v : firmware[family]} · initial tune</h3><p>Choose flight mode and review gains. ${bf ? "Editing a gain switches the covered axes to direct values." : ""} Open ${ap ? "Extended Tuning" : "PID Tuning"} in Hangar for more.</p><div class="shopSub">${button("level", "Level", assist)}${button("acro", "Acro", !assist)}</div><div class="gainGrid">${keys.map((k) => numeric(k, tune[k], bf ? { min: limits(tune, k)[1], max: limits(tune, k)[2], step: 1 } : specs[family][k])).join("")}</div><p>${assist ? "Self-leveling with climb assistance" : "Rate commands with manual throttle"} · ${damage.some((x) => !repairs.includes(x.item.id)) ? "Damaged parts on board" : "No outstanding repairs"}</p>`;
-      back = "Firmware";
-      next = cost ? "Buy & equip" : "Equip quad";
+      back = first ? "" : "Cancel";
+    } else if (phase === 3) {
+      stage = `<h3>Parts equipped</h3><p>${p.fc.name} · ${config.altTune || config.bf ? label(family) : "Apex"}</p><p>Your controller settings are saved. Fly now or tune whenever you like from Pause or Hangar.</p><div class="shopSub">${config.bf || config.altTune ? button("tune", "Tune quad") : ""}${button("switch", "Change firmware")}</div>`;
+      next = "Done";
     }
     const title = [
       "01  /  " + firstText,
       "02  /  Parts review",
       "03  /  Firmware",
-      "04  /  Tune & fly",
+      "Workshop  /  Ready",
     ][phase];
     panel(
       title,
-      `<section id="shop"><div class="shopHeader"><span>APEX  /  WORKSHOP</span><b>${money(user.credits)}</b></div><div class="shopGrid">${side}<div class="shopBody">${stage}</div></div><footer><div><b>${money(cost)}</b><small>${cost > user.credits ? "Over budget" : money(user.credits - cost) + " left"}</small></div>${back ? button("back", back) : ""}${button("next", next, false, "buy")}</footer><output role="status">${message || "Virtual parts and prices · Compatible options only"}</output></section>`,
+      `<section id="shop"><div class="shopHeader"><span>APEX  /  WORKSHOP</span><b>${unlimited ? "∞ Unlimited credits" : money(user.credits)}</b></div><div class="shopGrid">${side}<div class="shopBody">${stage}</div></div><footer><div><b>${phase >= 2 ? "✓ Equipped" : money(cost)}</b><small>${unlimited ? "Free during development" : cost > user.credits ? "Over budget" : money(user.credits - cost) + " left"}</small></div>${back ? button("back", back) : ""}${button("next", next, false, "buy")}</footer><output role="status">${message || "Virtual parts and prices · Compatible options only"}</output></section>`,
       () => {
         if (first) draw();
+        else dispose();
       },
       true,
     );
     const root = document.getElementById("shop"),
       dialog = root.closest("dialog");
     dialog.classList.add("workshop");
+    try {
+      if (preview === undefined) preview = turntable();
+      const wear = installedWear({ parts, wear: user.wear });
+      for (const k in parts)
+        if (repairs.includes(parts[k])) {
+          wear[k] = [0, 0, 0, 0];
+          if (k === "frame") wear.guards = [0, 0, 0, 0];
+        }
+      preview?.mount(root.querySelector(".previewRig"), hw, wear);
+    } catch (err) {
+      console.warn("3D shop preview unavailable", err);
+      dispose();
+      preview = null;
+    }
+
     if (first) dialog.querySelector('[data-act="close"]').hidden = true;
     root.querySelector('[data-step="next"]').disabled =
-      !picked || cost > user.credits;
+      !picked || (!unlimited && cost > user.credits);
     root.onclick = (e) => {
       const btn = e.target.closest("[data-step]");
       if (!btn) return;
@@ -259,41 +350,42 @@ export function garage({ user, config, first, panel, save, repair = false }) {
         family = key;
         flashed = false;
         v = current;
-        tune = family === "bf" ? profile({ v }) : alternate(family).values;
+        tune = family === "bf" ? profile({ v }) : starter(family).values;
       }
       if (act === "level" || act === "acro") assist = act === "level";
-      if (act === "back") phase--;
+      if (act === "switch") {
+        resetFirmware();
+        phase = 2;
+      }
+      if (act === "tune") {
+        resetFirmware();
+        openEditor();
+        return;
+      }
+      if (act === "back") {
+        if (phase === 2) {
+          resetFirmware();
+          phase = 3;
+        } else phase--;
+      }
       if (act === "next") {
-        if (quickRepair) {
-          try {
-            const restored = checkout(user, parts, repairs);
-            save(restored, { ...config, wear: installedWear(restored) });
-          } catch (err) {
-            root.querySelector("output").textContent = err.message;
+        try {
+          if (quickRepair || phase === 1) buy();
+          else if (phase === 0) phase = 1;
+          else if (phase === 3) {
+            dispose();
+            root.closest("dialog").querySelector('[data-act="close"]').click();
+            return;
+          } else if (!flashed) {
+            flashed = true;
+            message = "✓ Virtual flash complete · " + label(family);
+          } else {
+            openEditor();
+            return;
           }
+        } catch (err) {
+          root.querySelector("output").textContent = err.message;
           return;
-        }
-        if (phase === 2 && !flashed) {
-          flashed = true;
-          message = "✓ Virtual flash complete · " + label(family);
-        } else if (phase < 3) phase++;
-        else {
-          const nextUser = checkout(user, parts, repairs);
-          const altTune = alternate(family, tune);
-          const equipped = equip(config, nextUser);
-          const nextOptions = {
-            ...(unchanged ? { ...config, wear: equipped.wear } : equipped),
-            assist,
-            altTune,
-            bf: altTune ? null : profile(tune),
-          };
-          try {
-            save(nextUser, nextOptions);
-            return;
-          } catch (err) {
-            root.querySelector("output").textContent = err.message;
-            return;
-          }
         }
       }
       draw();
@@ -303,30 +395,19 @@ export function garage({ user, config, first, panel, save, repair = false }) {
       )
         document.querySelector("#shop .shopBody").scrollTop = scroll;
     };
-    root.oninput = (e) => {
-      const k = e.target.dataset.gain;
-      if (!k) return;
-      const good = [...root.querySelectorAll("input")].every(
-        (n) => n.value !== "" && n.validity.valid,
-      );
-      root.querySelector("output").textContent = good
-        ? "Virtual gains · changes apply when equipped"
-        : "Enter valid gains to continue.";
-      root.querySelector('[data-step="next"]').disabled =
-        !good || cost > user.credits;
-      if (e.target.value !== "" && e.target.validity.valid)
-        tune =
-          family === "bf"
-            ? update(tune, k, +e.target.value)
-            : { ...tune, [k]: +e.target.value };
-    };
   }
   draw();
 }
 function numeric(k, v, { min, max, step, unit = "" }) {
   return `<label>${k}<input type="number" required value="${v}" min="${min}" max="${max}" step="${step}" data-gain="${k}"><small>${unit}</small></label>`;
 }
-export function tuneAlternate({ config, panel, back, save }) {
+export function tuneAlternate({
+  config,
+  panel,
+  back,
+  save,
+  onboarding = false,
+}) {
   const { family, values } = alternate(
     config.altTune.family,
     config.altTune.values,
@@ -338,6 +419,24 @@ export function tuneAlternate({ config, panel, back, save }) {
   const pages = ap
     ? ["Extended Tuning", "Acro", "Filters", "Full Parameter List"]
     : ["PID gains", "Rates & Expo", "Filters", "Settings"];
+  function matrix() {
+    const axes = ["Roll", "Pitch", "Yaw"];
+    const headers = ["P", "I", "D", "CD"];
+    return `<fieldset class="inavGains"><legend>Multirotor PID gains</legend><table><thead><tr><th>Axis</th>${headers.map((k) => `<th>${k}</th>`).join("")}</tr></thead><tbody>${axes
+      .map(
+        (axis) =>
+          `<tr><th>${axis}</th>${headers
+            .map((h) => {
+              const k = "mc_" + h.toLowerCase() + "_" + axis.toLowerCase(),
+                x = registry[k];
+              return `<td><input type="number" required title="${k}" aria-label="${k}" data-gain="${k}" value="${values[k]}" min="${x.min}" max="${x.max}" step="${x.step}"></td>`;
+            })
+            .join("")}</tr>`,
+      )
+      .join(
+        "",
+      )}</tbody></table><small>P corrects error, I accumulates it, D damps motion and CD responds to changes in the command.</small></fieldset>`;
+  }
   function draw() {
     const search = group === pages[3];
     const items = Object.values(registry).filter((x) =>
@@ -345,11 +444,13 @@ export function tuneAlternate({ config, panel, back, save }) {
     );
     const groups = [...new Set(items.map((x) => x.group))];
     panel(
-      firmware[family],
+      (onboarding ? "04  /  Tune & equip · " : "") + firmware[family],
       `<section id="altSettings" class="${family}"><header>${ap ? "CONFIG / TUNING" : "INAV · PID tuning"}</header><div class="shopTabs">${pages.map((k) => button(k, k, group === k)).join("")}</div><main>${
         search
           ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><div id="indexResults"></div>'
-          : groups
+          : (!ap && group === pages[0] ? matrix() : "") +
+            groups
+              .filter((g) => ap || !["Roll", "Pitch", "Yaw"].includes(g))
               .map(
                 (g) =>
                   `<fieldset><legend>${g}</legend>${items
@@ -358,7 +459,7 @@ export function tuneAlternate({ config, panel, back, save }) {
                     .join("")}</fieldset>`,
               )
               .join("")
-      }</main><footer>Virtual · ${Object.keys(registry).length} approximated controls${button("save", ap ? "Write Params" : "Save and Reboot", false, "buy")}</footer><output role="status">Rates apply in Acro. Level gains need Level. D filters need D. Game presets and ranges. Signal band ends at 240 Hz.</output></section>`,
+      }</main><footer>Virtual · ${Object.keys(registry).length} approximated controls${button("save", onboarding ? "Save & equip" : ap ? "Write Params" : "Save and Reboot", false, "buy")}</footer><output role="status">Rates apply in Acro. Level gains need Level. D filters need D. Game presets and ranges. Signal band ends at 240 Hz.</output></section>`,
       back,
       true,
     );
@@ -404,7 +505,11 @@ export function tuneAlternate({ config, panel, back, save }) {
       for (const n of root.querySelectorAll("input"))
         if (!n.reportValidity()) return;
       if (key === "save") {
-        save({ ...config, bf: null, altTune: alternate(family, values) });
+        try {
+          save({ ...config, bf: null, altTune: alternate(family, values) });
+        } catch (e) {
+          root.querySelector("output").textContent = e.message;
+        }
         return;
       }
       group = key;

@@ -692,6 +692,8 @@ summary::-webkit-details-marker {
   text-align: center;
 }
 #marker {
+  top: 0;
+  will-change: transform;
   border-radius: 6px;
   background: #0b1829a6;
   font-size: 13px;
@@ -2102,4 +2104,129 @@ dialog.labPanel {
   #menu nav {
     left: 46%;
   }
+}
+.tuneActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  gap: 7px;
+}
+.tuneActions .btn {
+  margin-top: 0;
+  padding: 9px;
+  font-size: 14px;
+}
+.tuneActions [data-act="flightLens"] {
+  color: #a8f6ff;
+  border-color: #417685;
+}
+dialog.cameraPanel {
+  width: min(93vw, 352px);
+  margin: auto 2vw 2vh auto;
+  max-height: 92dvh;
+  background: #0d1721eb;
+}
+dialog.cameraPanel::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.cameraPanel .panelHead {
+  padding: 6px 16px;
+}
+.cameraPanel .body {
+  padding: 10px 16px 15px;
+}
+#cameraAdjust .range {
+  margin: 9px 0;
+  font-size: 14px;
+}
+#cameraAdjust .range:has(:disabled) {
+  opacity: 0.58;
+}
+#cameraAdjust .lensModes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+#cameraAdjust .presets {
+  grid-template-columns: repeat(3, 1fr);
+}
+#cameraAdjust .lensModes button {
+  background: #294055;
+  min-height: 34px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#cameraAdjust .lensModes [aria-pressed="true"] {
+  background: var(--hot);
+  color: #151515;
+}
+#cameraAdjust .choices button {
+  height: auto;
+  min-height: 39px;
+  padding: 8px;
+  margin-top: 5px;
+  font-size: 16px;
+}
+#cameraAdjust summary {
+  font-size: 14px;
+}
+#cameraAdjust details {
+  padding: 6px;
+  margin: 5px 0;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  dialog.cameraPanel {
+    width: min(46vw, 340px);
+    max-height: 97dvh;
+    margin: auto 1vw auto auto;
+  }
+  .cameraPanel .body {
+    padding: 6px 12px;
+  }
+  .cameraPanel .panelHead h2 {
+    font-size: 21px;
+  }
+  #cameraAdjust .range {
+    margin: 2px 0;
+  }
+  #cameraAdjust .range input {
+    margin: 0;
+  }
+  #cameraAdjust .presets button {
+    font-size: 12px;
+    padding: 1px 2px;
+  }
+}
+#play .target,
+#play .readings,
+#play #hint,
+#play #toast {
+  backdrop-filter: none;
+  background: #081421b8;
+}
+
+.quad .wearAlert {
+  color: #ffac6b;
+  font-size: 0.95em;
+}
+
+.heatLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.heatTools {
+  flex-wrap: wrap;
+}
+.heatTools label {
+  min-width: 112px;
+}
+.heatTools label:first-child {
+  flex: 2 1 248px;
+}
+.heatTools select {
+  width: 100%;
 }
