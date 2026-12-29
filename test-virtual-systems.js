@@ -11,8 +11,14 @@ import {
   video,
 } from "./firmware/registry.js";
 import { panelFor } from "./firmware/panel.js";
-import { display, screen } from "./firmware/display.js";
-import { FlightLog, archiveLog, download, totals } from "./firmware/records.js";
+import { display, screen, paint } from "./firmware/display.js";
+import {
+  FlightLog,
+  archiveLog,
+  copyLog,
+  download,
+  totals,
+} from "./firmware/records.js";
 import { current, slots } from "./tuning/profile.js";
 import { specs } from "./garage/firmware.js";
 import { versions } from "./tuning/profile.js";
@@ -235,4 +241,40 @@ test("INAV logs the requested powered idle interval separately from flight and r
       assert(Math.abs(post.at(-1).time - s.t - seconds) < 1e-6);
     }
   }
+});
+test("Android 1.5 can copy synthetic logs without a native JSON file picker", async () => {
+  const dom = new JSDOM("<main></main>");
+  const root = dom.window.document.querySelector("main");
+  const json = JSON.stringify({ synthetic: true, samples: [{ time: 0.1 }] });
+  let written;
+  copyLog(root, json, {
+    writeText: async (text) => {
+      written = text;
+    },
+  });
+  assert.equal(written, undefined);
+  await root.querySelector("button").onclick();
+  assert.equal(written, json);
+  copyLog(root, json, undefined);
+  assert.equal(root.querySelectorAll("textarea").length, 1);
+  await root.querySelector("button").onclick();
+  const text = root.querySelector("textarea");
+  assert(text.readOnly);
+  assert.equal(text.value.slice(text.selectionStart, text.selectionEnd), json);
+  dom.window.close();
+});
+
+test("The firmware reticle replaces the default sight only while visible", () => {
+  const dom = new JSDOM("<div></div>");
+  const root = dom.window.document.querySelector("div");
+  for (const f of ["bf", "inav", "ap"]) {
+    const s = flight(f, { overlay: 1 });
+    s.step({ throttle: 0.5 });
+    paint(root, s);
+    assert(root.classList.contains("hasReticle"), f);
+    s.ext.c.overlay = 0;
+    paint(root, s);
+    assert(!root.classList.contains("hasReticle"));
+  }
+  dom.window.close();
 });

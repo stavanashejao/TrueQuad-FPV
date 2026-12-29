@@ -1,5 +1,23 @@
 # Signed game updates
 
+## Android 1.5 · Pack 1
+
+Install the [Android 1.5 APK](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5.apk) once. If already installed, go directly to **Settings → Game updates → Check for updates → Install changes → Restart game**. Check this page again in the game for **Pack 1**. The Android version remains 1.5.
+
+Pack 1 adds [Virtual systems](../VIRTUAL-SYSTEMS.md), revised controller behavior and analog and digital video effects. In Android 1.5, synthetic logs can be copied as JSON. Browser downloads and the newer native file picker are separate export paths.
+
+| Release detail | Value |
+| --- | --- |
+| Supported package | `games.apexfpv.valleys` versionCode 6, content sequence 1 |
+| Distribution | [Signed index](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) and 65 compressed blocks |
+| Transfer from the bundled build | 547,208 bytes of compressed data plus a 9,212-byte index before HTTPS overhead |
+| Size displayed in the game | 1,492 KiB before compression |
+| Signed index SHA-256 | `74a24caee3271f4a55e42d9d2ef4b3891b1bbe18d2fc2c43d604c524d5400242` |
+
+The [release checks](../TESTS.md) include reconstruction of every file, a simulated interruption and rollback. Physical phone testing remains outstanding.
+
+## Using the updater
+
 The existing Android 1.4 installation needs a new APK once. It has no updater. On an updater-enabled installation use **Settings → Game updates → Check for updates**. The check contacts GitHub only when requested. It sends no account data, diagnostics, controller state or flight data. GitHub sees normal connection information including your IP address. A 404 means no compatible pack was found. Offline play requires no check.
 
 Choose **Install changes** to download missing data. The displayed size counts missing bytes before compression, excluding the signed index and HTTPS overhead. **Restart game** tries the new content. If the game fails before its menu acknowledges startup, close it fully and relaunch to return to the last confirmed version. A working menu also offers **Restore bundled version**. Restoring changes files only. Keep saves backward compatible. A crash after confirmation will not trigger a rollback.
@@ -23,7 +41,7 @@ Back in the checkout, follow the [Android build instructions](../README.md#build
 
 ## Preparing a content update
 
-With the exact archived baseline and its adjacent public key, the same signing key and a clean production web build, choose a strictly increasing sequence per Android build. Example for versionCode 6, pack 1, from the project root:
+With the exact archived baseline and its adjacent public key, the same signing key and a clean production web build, choose a strictly increasing sequence per Android build. The following example uses versionCode 6 and a subsequent sequence. Check the published sequence before choosing a number.
 
 ```sh
 npm ci
@@ -31,7 +49,7 @@ npm run verify
 npm run test:ota
 export APEX_OTA_KEY="$HOME/apex-update-keys/update-private.pem"
 export APEX_OTA_BASE="$HOME/released-bases/6/baseline.idx"
-node ota/package.js dist build/feed 6 1
+node ota/package.js dist build/feed 6 2
 ```
 
 The packager makes local files only. Publish only after testing and release approval. The configured feed reads `6.idx` and `objects/<sha256>` from the public `ota` branch. Keep earlier objects available for clients in progress. Publish objects before the index or together in an atomic commit. Include the corresponding source and license notices with distributions. Do not put credentials or private keys on that branch.
@@ -39,4 +57,4 @@ The packager makes local files only. Publish only after testing and release appr
 - The signed index includes the SHA-256 fingerprint of the exact APK baseline, build number, sequence, final file set and digests. Unchanged files reference the embedded index. The client accepts only the embedded RSA key and verifies SHA256withRSA before applying file entries.
 - Content-defined blocks of up to 64 KiB allow reuse across renames and insertions. Each feed snapshot can service skipped versions. It omits all blocks present in the original APK. The client also skips any blocks present in the current version or verified partial downloads. Compression is per block. A tiny edit can require an entire block.
 - Files are assembled in private storage, bounded, verified and moved into place before the pending index is committed. The running WebView keeps its snapshot. The last confirmed files remain available during a trial. Local storage must accommodate old and new content plus temporary blocks. A fresh installation resets the local rollback floor.
-- `npm run test:ota` requires Java and javac or the `ECJ` compiler jar path. It uses ephemeral keys, local fixtures and the real web output if present. Validate actual Android WebView startup, device storage pressure, network interruption and rollback on a test device before publishing. No running update service or live release is implied by this source.
+- `npm run test:ota` requires Java and javac or the `ECJ` compiler jar path. It uses ephemeral keys, local fixtures and the real web output if present. Validate actual Android WebView startup, device storage pressure, network interruption and rollback on a test device before publishing. For build 6 the first published sequence is 1. Use a higher sequence for subsequent content updates.

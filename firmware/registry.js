@@ -36,7 +36,7 @@ for (const family in registry) {
         ["RSSI", 48, 1],
         ["ALTITUDE", 1, 10],
         ["GSPEED", 48, 10],
-        ["CRSSHAIR", 29, 10],
+        ["CRSSHAIR", 30, 11],
         ["MESSAGE", 19, 4],
       ]) {
         Object.assign(def, {
@@ -53,7 +53,7 @@ for (const family in registry) {
       ["tim_1", 28, 1],
       ["rssi", 50, 1],
       ["warnings", 20, 6],
-      ["crosshairs", 31, 15],
+      ["crosshairs", 32, 16],
       ["altitude", 1, 14],
       ["gps_speed", 51, 14],
     ]) {

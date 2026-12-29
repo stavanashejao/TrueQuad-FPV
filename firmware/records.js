@@ -172,6 +172,41 @@ export function archiveLog(log, c, store = archive) {
   }
   return store.length;
 }
+// Android 1.5 predates the native JSON file picker. WebView also blocks
+// blob downloads. Offer an explicit local copy in the current dialog.
+export function copyLog(container, json, clipboard) {
+  container.querySelector("[data-log-copy]")?.remove();
+  const doc = container.ownerDocument;
+  const box = doc.createElement("div");
+  box.dataset.logCopy = "";
+  const field = doc.createElement("textarea");
+  field.setAttribute("aria-label", "Synthetic telemetry JSON");
+  field.spellcheck = false;
+  field.wrap = "off";
+  field.readOnly = true;
+  field.value = json;
+  const copy = doc.createElement("button");
+  copy.className = "btn";
+  copy.textContent = "Copy JSON";
+  const status = doc.createElement("p");
+  status.setAttribute("role", "status");
+  status.textContent =
+    "Android 1.5 supports copying this log. Paste it into a local text file and save as .json.";
+  copy.onclick = async () => {
+    try {
+      await clipboard.writeText(json);
+      status.textContent = "Synthetic log copied.";
+    } catch {
+      field.focus();
+      field.select();
+      status.textContent =
+        "Text selected. Touch and hold the selection, then choose Copy.";
+    }
+  };
+  box.append(status, field, copy);
+  container.append(box);
+  box.scrollIntoView?.({ block: "nearest" });
+}
 export function download(log) {
   const json = JSON.stringify({
     synthetic: true,
@@ -182,6 +217,12 @@ export function download(log) {
   });
   if (globalThis.ApexPhotos?.saveTelemetry)
     return globalThis.ApexPhotos.saveTelemetry(json);
+  if (globalThis.ApexPhotos)
+    return copyLog(
+      document.querySelector("#popup .body"),
+      json,
+      navigator.clipboard,
+    );
   const a = document.createElement("a"),
     url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
   a.href = url;
@@ -439,7 +480,11 @@ export function instrumentsPanel(s, btn) {
     (rate ? "<p>Stats cycle every " + rate + " s during flight</p>" : "") +
     (s.firmwareLog?.total
       ? btn(
-          "Export synthetic log · " + s.firmwareLog.rows.length + " samples",
+          (globalThis.ApexPhotos && !globalThis.ApexPhotos.saveTelemetry
+            ? "View synthetic JSON · "
+            : "Export synthetic log · ") +
+            s.firmwareLog.rows.length +
+            " samples",
           "virtualLog:-1",
         )
       : "") +

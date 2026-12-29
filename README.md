@@ -1,27 +1,61 @@
 # Apex FPV
 
-**An open-source recreational FPV simulator for Android and the web.** Fly a 3.5-inch cinewhoop through a mountain valley, tune the virtual quad in mid-session, then use telemetry to see why it flew differently.
+**Build a virtual quad, fly it from the pilot’s camera and learn why it handles the way it does.** Apex FPV is an open-source first-person view (FPV) drone simulator for Android and the web. Practice a smooth turn, race through gates or test how a heavier battery changes the way you recover from a dive.
 
-![Oeschinen Lake seen from the simulator, with the HUD hidden](docs/views/oeschinen.jpg)
+**[Download the Android 1.5 APK · 31.1 MiB](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5.apk)** · [Install and update](#android-download) · [Play from source](#run-the-web-version-from-source) · [Contribute](CONTRIBUTING.md)
 
-*Oeschinen Lake, Switzerland. In-engine view using ©swisstopo and Copernicus terrain data. [Map sources and credits](public/THIRD-PARTY.txt)*
+Already on Android 1.5? Open **Settings → Game updates → Check for updates → Install changes → Restart game** to get **Pack 1**.
 
-Apex FPV aims to make the relationship between pilot input, airframe dynamics and controller response visible. The project welcomes pilots, Android testers, researchers, artists and first-time contributors. [Join development](CONTRIBUTING.md) or [report a reproducible problem](https://github.com/stavanashejao/apex-fpv/issues).
+## Flight parks
 
-- **Fly** seven virtual quads in three mapped landscapes, three flight parks, an indoor gym and an open field. Explore, race, practice landings and photograph discoveries.
-- **Experiment** with mass, motor response, power, wind, air density, rotor wakes and contact physics. Compare two setups with synchronized 3D playback and synthetic traces.
-- **Set the weather** with an offline adaptive director, a repeatable sequence or a fixed front. Fly through a crosswind, fog, thermals or rain as daylight changes.
-- **Practice failures** on individual motors and props. See how wear changes the simulated flight, then check rotor speed, lift and vibration side by side.
-- **Tune** rate curves, PID, feedforward and filters. Save local profiles and inspect a short flight replay.
-- **Play your way** with touch, keyboard or a calibrated gamepad with optional phone and controller vibration, Level or Acro controls, FPV and chase views, adaptive sound and a local music library.
+![Apex FPV Flight parks menu with Alpine Valley selected, the Halo 3.5-inch quad in Level mode and Free Flight ready to start](docs/views/alpine-valley.jpg)
 
-This project is for virtual flight only. It cannot connect to, program, arm or command aircraft. Flight models are educational approximations. Never copy simulated values to a real quad.
+**Alpine Valley · Free Flight** — Find Summit Bridge and Mirror Lake at your own pace. Try the same turn in Level and Acro to feel how releasing the sticks changes your flight.
 
-## In development for the next build
+| Red Canyon · Time Trial | Pacific Coast · Water Rush |
+| --- | --- |
+| [![Red Canyon menu at sunset with Time Trial selected](docs/views/red-canyon.jpg)](docs/views/red-canyon.jpg) | [![Pacific Coast menu at midday with Water Rush selected](docs/views/pacific-coast.jpg)](docs/views/pacific-coast.jpg) |
+| Fly through ten gates in order. The timer starts on your first stick input. | Skim 350 m over the water below 5 m while keeping your speed above 18 km/h. |
 
-**Tune → Virtual systems** adds 922 editable controls and a live Copter frequency readout. Configure the FPV overlay, explore sensor errors, try a reversible drive in Acro or compare the current measured by the virtual instrument with the pack's actual drain. Use **Pause → Virtual instruments & logs** to inspect results and save synthetic JSON.
+These screenshots show the **Flight parks** selection menu from the Android 1.5 game files. Each fictional park offers six modes, including Photo Run, Freestyle and Precision Landing. For terrain based on geographic data, choose [Real places](#flying-the-landscapes).
 
-The source now has [1,297 editable settings across three profiles](VIRTUAL-SYSTEMS.md). See the [core controls](docs/firmware-audit.csv) and [additional settings](docs/virtual-systems-audit.csv) for individual test results. Full firmware equivalence remains unverified. These changes are pending an Android release.
+## What you can learn
+
+- **Build and repair a quad.** Choose a frame, motors, props, battery and video system. Swap a damaged prop after a rough landing and see what happens to vibration.
+- **Practice with your own controls.** Fly with touch, a keyboard or a [Bluetooth gamepad](#bluetooth-gamepad). Calibrate the sticks, try Level for assistance and switch to Acro for manual rate control.
+- **See what the sticks asked for.** Open **Plot** during flight. Compare the commanded roll rate with the measured response. Pause to replay the turn and check how long the quad took to stop rotating.
+- **Change one thing at a time.** In **Hangar → Physics Lab**, compare two virtual setups under identical inputs. Try more motor lag, different mass or a wind gust. The tuning coach suggests experiments and leaves the adjustments to you.
+
+Apex FPV is for simulated recreational flight only. It cannot connect to, flash or command an aircraft. The controller models are educational approximations. Never copy experimental settings to a real drone.
+
+## Android download
+
+**[Download Apex-FPV-1.5.apk](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5.apk)** · [Release notes](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.5) · [SHA-256 checksums](https://github.com/stavanashejao/apex-fpv/blob/android-1.5/Apex-FPV-1.5-SHA256.txt) · [Matching source ZIP](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5-source.zip)
+
+Use Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView with WebGL 2 support. The APK is signed with the project's test certificate. Device performance and controller vibration vary.
+
+1. **Install or update.** Open the APK in Downloads. Choose **Install** or **Update**. If Android asks, allow this installer to open the APK and disable that permission afterward. Keep your existing installation to retain local progress. Version 1.4 and earlier need this APK once to get the updater.
+2. **Build your first quad.** The workshop opens on a fresh install. Choose **Halo 3.5″ → Review build → Buy & equip**. Select **Betaflight → Flash virtually**, choose **Level** and tap **Equip & finish**. Returning pilots can open **Shop**.
+3. **Get Pack 1.** From the menu, choose **Settings → Game updates → Check for updates → Install changes → Restart game**. Reopen **Game updates** to confirm **Pack 1**. Only changed content downloads. The Android app version stays at 1.5.
+4. **Fly.** Choose **Fly → Flight parks → Alpine Valley → Free Flight → Start Flight**. Move a stick to begin. For a simpler practice area, try **Hangar → Open field**.
+
+Play offline after installation. The optional [update check](ota/README.md) contacts GitHub. Microphone access is optional for voice commands. If an update fails before the menu loads, close the app fully and reopen it. You can also choose **Restore bundled version** in **Game updates**.
+
+## Android 1.5 · OTA Pack 1
+
+![In-game first-person view over the Red Canyon river with the virtual voltage, timer and speed overlay](docs/views/pack1-red-canyon.jpg)
+
+*Red Canyon at launch in the simulator with the analog video effect and Betaflight overlay enabled. [Pack 1 source](https://github.com/stavanashejao/apex-fpv/tree/android-1.5-pack-1) · [Update details](ota/README.md)*
+
+- **Tune → Virtual systems** brings the total to [1,297 editable controls](VIRTUAL-SYSTEMS.md) across Betaflight 2026.12.2, INAV 9.0.1 and ArduPilot Copter 4.6.3. Experiment with filters, simulated sensors, power limits and an on-screen display. Settings for instruments and displays can change what you see without changing motion.
+- **Pause → Virtual instruments & logs** shows synthetic readings when virtual systems are configured. Use **View synthetic JSON → Copy JSON** on Android 1.5. The browser version supports file downloads. The native Android file picker requires a later APK.
+- **Analog and digital video** respond differently to simulated reception problems. Watch for monochrome noise on analog and block breakup on digital.
+- **Betaflight 2026** is the only selectable Betaflight profile in the pack. Compatible fields migrate from older saves. See the [controller guide](FIRMWARE.md), [core tests](docs/firmware-audit.csv) and [additional tests](docs/virtual-systems-audit.csv) for coverage and limitations.
+
+Want to help? [Report a reproducible issue](https://github.com/stavanashejao/apex-fpv/issues) with your device, pack number, virtual frame and steps. [Contributors](CONTRIBUTING.md) can improve the flight model, build courses, test controllers or add lessons.
+
+<details>
+<summary>Earlier Android features and screenshots</summary>
 
 ## New in Android 1.5
 
@@ -59,15 +93,7 @@ The source now has [1,297 editable settings across three profiles](VIRTUAL-SYSTE
 - **Adjust the picture.** In **Settings** try **Vivid** or **Punch**. Start with **Auto** and **Balanced** graphics. Choose **60 Hz** for a lower frame budget or **120 Hz** on high-refresh screens. Enable **Frame counter** to check the result. Sustained performance depends on the GPU, operating system and WebView.
 - **Compare controllers.** Explore Betaflight, INAV and ArduPilot Copter through touch-friendly settings panels. These are educational models with a subset of editable settings. [Workshop guide, parameter counts, sources and limitations](WORKSHOP.md).
 
-## Android download
-
-Fresh installs open the workshop. Returning players can select **Shop** from the main menu.
-
-[Download Apex FPV 1.5 for Android](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5.apk) · [Build checksums](https://github.com/stavanashejao/apex-fpv/blob/android-1.5/Apex-FPV-1.5-SHA256.txt)
-
-Open **Apex-FPV-1.5.apk** in Downloads and choose **Install** or **Update**. If Android asks, allow this installer to open the APK. You can disable that permission after installation. This build uses the same signing certificate as the earlier 1.4 package. Keep your existing installation to retain local progress and settings.
-
-For your first flight try **Shop → Halo 3.5″ → Level → Open field**. The game runs offline. The app uses Android vibration permission for supported controllers and the phone. Microphone access is optional for speech commands. Installation and Bluetooth rumble still need testing on physical devices.
+</details>
 
 ## Run the web version from source
 
@@ -142,15 +168,15 @@ Open **Settings → Sound & music** or use **Pause → Sound & music**. Master, 
 
 The instrumental score includes Summit Light, Slipstream and Tideline. Four synthetic ambience loops cover woods, dry wind, a freshwater shore and ocean surf. Flight sounds use the four actual simulated shaft speeds and blade count. Rotor harmonics and noise respond to load, damage, airflow, propwash, camera perspective and proximity to the ground. The gym has early reflections and no outdoor ambience. Web Audio synthesizes cues for the camera, gates, gaps, achievements, warnings, contacts and water. The sound design is illustrative. No microphone or network service is required in flight.
 
-## Android
-
-Use the [Android 1.5 package](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5.apk) to play the last packaged version. The ZIP files contain source code for developers. Apex FPV requires Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView supporting WebGL 2.
-
 ## Building an APK from source
 
 Use Node 24, Java 21, zip, the Android 36 platform, Android Build Tools 36.0.0 and Eclipse ECJ 3.40.0. In a clean checkout run `npm ci` and `npm run verify`. Set `ANDROID_JAR` to the platform android.jar, `TOOLS` to the build tools directory, `ECJ` to the compiler jar and `APEX_KEY` to the path for your own keystore outside the project. Set `APEX_OTA_PUBLIC` to the [separate RSA public key](ota/README.md#preparing-a-base) for content updates. Provide the keystore password via the `APEX_PASS` environment variable. Run `bash android/build.sh` from the project root. The script creates a key if the file is absent, signs `build/Apex-FPV.apk` and verifies the signature. Keep the same key for your future updates. The distributed source excludes private keys and signing credentials.
 
 ## Flying the landscapes
+
+![Oeschinen Lake seen from the simulator, with the HUD hidden](docs/views/oeschinen.jpg)
+
+*Oeschinen Lake, Switzerland. In-engine view using ©swisstopo and Copernicus terrain data. [Map sources and credits](public/THIRD-PARTY.txt)*
 
 Choose **Real places** for Oeschinen Lake in Switzerland, Colorado Bend in Utah or Ecola Coast in Oregon. The other collection, **Flight parks**, has the three original courses. Each outdoor map has a 2.2 km square flight area.
 

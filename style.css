@@ -2341,7 +2341,8 @@ dialog.cameraPanel::backdrop {
 }
 #firmwareOSD {
   position: absolute;
-  inset: 10% 4% 14%;
+  /* Keep telemetry below the action bar and inside the plot/camera buttons. */
+  inset: max(13%, 68px) max(13%, 90px);
   z-index: 3;
   pointer-events: none;
   overflow: hidden;
@@ -2353,10 +2354,30 @@ dialog.cameraPanel::backdrop {
     -1px 0 2px black;
   white-space: pre;
 }
+@media (orientation: portrait) {
+  #firmwareOSD {
+    inset: max(15%, 128px) 5%;
+  }
+}
+#firmwareOSD.hasReticle + .hud #crosshair {
+  display: none;
+}
 #firmwareOSD span {
   position: absolute;
   transform-origin: center;
 }
 #firmwareOSD .alarm {
   color: #ffbc56;
+}
+
+[data-log-copy] textarea {
+  width: 100%;
+  height: 5rem;
+  padding: 0.6rem;
+  color: white;
+  background: #0d131a;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  user-select: text;
+  -webkit-user-select: text;
 }

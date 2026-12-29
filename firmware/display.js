@@ -641,10 +641,16 @@ export function display(s) {
 }
 export function paint(root, s) {
   const rows = display(s);
+  const reticle = rows.some(
+    (r) =>
+      r.key === "aim" || r.key === "crosshairs" || r.key.endsWith("_CRSSHAIR"),
+  );
+  root.classList.toggle("hasReticle", reticle);
   while (root.children.length > rows.length) root.lastElementChild.remove();
   rows.forEach(({ x, y, text, angle, alarm, w, h }, i) => {
     const node =
-      root.children[i] ?? root.appendChild(document.createElement("span"));
+      root.children[i] ??
+      root.appendChild(root.ownerDocument.createElement("span"));
     if (node.textContent !== text) node.textContent = text;
     node.className = alarm ? "alarm" : "";
     node.style.cssText =
