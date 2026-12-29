@@ -17,6 +17,14 @@ Apex FPV aims to make the relationship between pilot input, airframe dynamics an
 
 This project is for virtual flight only. It cannot connect to, program, arm or command aircraft. Flight models are educational approximations. Never copy simulated values to a real quad.
 
+## Android download
+
+[Download Apex FPV 1.2 for Android](https://github.com/stavanashejao/apex-fpv/releases/download/v1.2/Apex-FPV-1.2.apk) · [Test build notes and checksums](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.2)
+
+Open **Apex-FPV-1.2.apk** in Downloads and choose **Install** or **Update**. If Android asks, allow this installer to open the APK. You can disable that permission after installation. This build uses the same signing certificate as the earlier 1.1 package. Keep your existing installation to retain local progress and settings.
+
+For your first flight try **Hangar → Halo 3.5″ → Level → Open field**. The game runs offline. The only Android permission requested by the app is vibration for supported controllers. Installation and Bluetooth rumble still need testing on physical devices.
+
 ## Run the web version from source
 
 Install [Node.js 24](https://nodejs.org/) with npm and Git. Use a browser with WebGL 2.
@@ -89,7 +97,7 @@ The instrumental score includes Summit Light, Slipstream and Tideline. Four synt
 
 ## Android
 
-This repository distributes source code. A source ZIP cannot be installed as an APK. The Android wrapper targets Android 8.0 or newer with OpenGL ES 3.0 and a recent Android System WebView supporting WebGL 2. The latest settings editor still needs testing on physical devices.
+Use the APK in [Releases](https://github.com/stavanashejao/apex-fpv/releases) to play. The ZIP files contain source code for developers. Apex FPV requires Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView supporting WebGL 2.
 
 ## Building an APK from source
 

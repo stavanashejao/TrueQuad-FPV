@@ -1,8 +1,14 @@
 # Verification and validation status
 
-## Current source
+## Android 1.2
 
-**74 tests passed, zero failed** with `npm run check-source`. The source integration harness passed all six game modes, both practice spaces, the three mapped regions, control selection and saved preferences. No new APK was built or signed.
+**74 tests passed, zero failed** with `npm run verify` on Node 24.22.3. The production integration harness passed all six game modes, both practice spaces, the three mapped regions, control selection, saved preferences and the haptic flight sequence. Vite reported a large JavaScript chunk. Performance on older Android devices is unverified.
+
+Android Build Tools 36.0.0 verified v2 and v3 APK signatures and four-byte alignment. Version 1.2 uses version code 3, minimum SDK 26, target SDK 36 and the same package name and signing certificate as 1.1. The only requested permission is `android.permission.VIBRATE`. All 66 packaged web assets matched the production output byte for byte. The DEX contained the activity, controller adapter and multi-channel vibration support.
+
+APK SHA-256 `4535228b967e8447835c8c087f68351715bd16bd10f28cf1c8a83bb1272532a2`
+
+A separate touch browser test read the signed APK directly at the Android asset origin, blocking external requests. At 844 × 390 it loaded the animated Halo preview, sent a test command to a simulated Android controller bridge, started Free Flight on Oeschinen Lake, changed camera, paused, applied a bent propeller fault and observed a second rumble command on resume. This exercises packaged JavaScript in Chromium with software WebGL. No Android runtime or physical gamepad was connected.
 
 Six feedback tests cover contact speeds, component faults, both web actuator paths, rejected effects, Android bridge messages, calibration profile migration, strength zero, selection and disconnection. They also inspect the propeller meshes on all six frames with two, three and four blades, opposing rotation, and a still pose. The integration harness runs a gym flight with a simulated controller. It checks a bent propeller, repair, cancellation, a light landing with wear off, an impact with wear on, and a terminal crash with one combined pulse.
 
