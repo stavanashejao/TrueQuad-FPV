@@ -170,6 +170,8 @@ profile,setting,probe,from,to,peak_motor_delta,peak_rate_delta_rad_s,peak_instru
 2026.12.2,vbat_multiplier,standard-battery,1,255,0,0,16.663158763048667
 2026.12.2,vbat_display_lpf_period,standard-battery,30,1,0,0,3.0736627196715887
 2026.12.2,vbat_sag_lpf_period,standard-acro,2,1,0.03076427735006687,0.08756825554433822,0.2716549356547837
+2026.12.2,use_cbat_alerts,standard-battery,OFF,ON,0,0,2
+2026.12.2,cbat_alert_percent,standard-battery,10,100,0,0,1
 2026.12.2,bat_capacity,standard-battery,0,20000,0,0,0.9998375089779749
 2026.12.2,force_battery_cell_count,standard-battery,0,24,0,0,2
 2026.12.2,vbat_max_cell_voltage,standard-battery,430,100,0,0,2

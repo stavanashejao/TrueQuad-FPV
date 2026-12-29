@@ -2,7 +2,7 @@
 
 Open **Tune** on the menu or use the controller settings in Pause. Start a **Response test** to compare an identical stick pulse with the reference profile. The controller runs inside the simulator. There is no flight controller connection, command interpreter or flashable output.
 
-The [coverage table](REALISM.md#controller-coverage) counts 373 editable entries across three versions. Each has a positive [solver probe](docs/firmware-audit.csv). The [probe program](firmware-audit.js) compares two trajectories under identical input and uses additional preconditions for conditional features. Of these entries, 343 affected angular velocity and 30 changed an instrument or internal state without a measured change in rotation. Battery monitoring can change a warning without changing remaining physical energy. Firmware-equivalent settings verified against an actual firmware execution trace number zero.
+The [coverage table](REALISM.md#controller-coverage) counts 375 editable entries across three versions. Each has a positive [solver probe](docs/firmware-audit.csv). The [probe program](firmware-audit.js) compares two trajectories under identical input and uses additional preconditions for conditional features. Of these entries, 343 affected angular velocity and 32 changed an instrument or internal state without a measured change in rotation. Battery monitoring can change a warning without changing remaining physical energy. The consumption-warning checks below execute isolated upstream C routines. Full firmware execution traces remain outstanding.
 
 ## Betaflight 2026.12.2
 
@@ -44,3 +44,9 @@ Betaflight 2026.12.2 is the selectable Betaflight version. Existing 4.5.5 saves 
 - Betaflight `bat_capacity` changes the percentage reported by the meter. Zero uses the voltage estimate. `force_battery_cell_count` changes the meter’s cell count and per-cell warning calculations. The installed pack still determines physical voltage and energy. [Upstream battery code](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/sensors/battery.c)
 - INAV’s dynamic notch enable, Q and minimum frequency affect the virtual gyro filter. The game uses modeled frame resonance as the tracked frequency. Upstream spectral tracking and 3D notch modes remain reference-only. [INAV settings](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/fc/settings.yaml)
 - Copter’s roll, pitch and yaw `SMAX` settings reduce P and D gain when their combined output changes quickly. The game uses a reduced slew estimator with a 10% gain floor. Zero bypasses slew protection. [Upstream slew limiter](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/Filter/SlewLimiter.cpp)
+
+## Betaflight consumption warnings
+
+`use_cbat_alerts` enables capacity-based warnings when `bat_capacity` is positive. `cbat_alert_percent` sets the remaining-charge threshold. The game displays the more severe voltage or consumption state. Low-voltage throttle cutoff still depends on the voltage state.
+
+Run `node checks/betaflight-consumption.mjs` with curl and a C compiler to compare the simulator against the tagged Betaflight C routines. The check compiles the upstream percentage and consumption-state functions with stubbed meter inputs and checks 336 combinations. This validates the consumption decision, including integer percentage thresholds. It does not execute the full firmware or validate current sensor calibration.

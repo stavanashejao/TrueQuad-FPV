@@ -690,7 +690,7 @@ export function receiver(c) {
       "Voltage meter and protection",
       rows(
         c,
-        "bat_capacity force_battery_cell_count vbat_scale vbat_divider vbat_multiplier vbat_display_lpf_period vbat_sag_lpf_period vbat_max_cell_voltage vbat_warning_cell_voltage vbat_min_cell_voltage vbat_hysteresis vbat_duration_for_warning vbat_duration_for_critical use_vbat_alerts vbat_cutoff_percent",
+        "use_cbat_alerts cbat_alert_percent bat_capacity force_battery_cell_count vbat_scale vbat_divider vbat_multiplier vbat_display_lpf_period vbat_sag_lpf_period vbat_max_cell_voltage vbat_warning_cell_voltage vbat_min_cell_voltage vbat_hysteresis vbat_duration_for_warning vbat_duration_for_critical use_vbat_alerts vbat_cutoff_percent",
       ) +
         '<div class="bfNote">One active pack per build. Meter calibration affects reported voltage. Critical cutoff reduces manual throttle over ten seconds. Restart the run to reset the latch.</div>',
       false,

@@ -1292,6 +1292,8 @@
   1077,
   "Global"
  ],
+ "use_cbat_alerts": ["OFF", ["OFF", "ON"], null, 1073, "Global"],
+ "cbat_alert_percent": [10, 0, 100, 1064, "Global"],
  "bat_capacity": [0, 0, 20000, 1059, "Global"],
  "force_battery_cell_count": [0, 0, 24, 1065, "Global"],
  "vbat_max_cell_voltage": [

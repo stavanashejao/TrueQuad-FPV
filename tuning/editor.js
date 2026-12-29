@@ -105,6 +105,8 @@ const simulatedPanels = {
   configuration: ["pid_process_denom", "airmode_start_throttle_percent"],
   motors: ["dshot_bidir", "motor_poles", "motor_kv", "dyn_idle_min_rpm"],
   power: [
+    "use_cbat_alerts",
+    "cbat_alert_percent",
     "bat_capacity",
     "force_battery_cell_count",
     "vbat_scale",

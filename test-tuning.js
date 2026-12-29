@@ -42,7 +42,7 @@ const fly = (s, n = 180) => {
   return [s.p.toArray(), s.w.toArray(), s.q.toArray(), s.sensor, s.volts];
 };
 test("Offline catalog has unique keys, tag-specific line links and matching UI controls", () => {
-  for (const [v, catalog, count, active] of [[current, modern, 937, 192]]) {
+  for (const [v, catalog, count, active] of [[current, modern, 937, 194]]) {
     const c = profile({ v });
     assert.equal(catalog.filter((row) => row[1] !== "CLI").length, count);
     assert.equal(

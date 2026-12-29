@@ -125,7 +125,9 @@ for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
           ? "overrun"
           : k === "MOT_YAW_HEADROOM"
             ? "saturation"
-            : /^(bat_capacity|force_battery_cell_count|use_vbat|vbat_(?!sag)|BATT_|battery_capacity)/.test(k)
+            : /^(use_cbat|cbat_alert|bat_capacity|force_battery_cell_count|use_vbat|vbat_(?!sag)|BATT_|battery_capacity)/.test(
+                  k,
+                )
               ? "battery"
               : /^gyro_adaptive/.test(k)
                 ? "adaptive"
@@ -156,6 +158,11 @@ for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
         /^(rpm_|motor_(poles|kv)|dyn_idle|airmode_start|max_check)/.test(k)
       )
         extra.dshot_bidir = "ON";
+      if (bf && /cbat/.test(k))
+        Object.assign(extra, {
+          bat_capacity: 2,
+          use_cbat_alerts: k === "use_cbat_alerts" ? "OFF" : "ON",
+        });
       if (bf && /^(rpm_limit|motor_kv|max_check)/.test(k))
         Object.assign(extra, { rpm_limit: "ON", rpm_limit_value: 8000 });
       if (bf && /^(airmode_start|dyn_idle_start)/.test(k))

@@ -43,7 +43,7 @@ Crash damage is stored locally per prop and motor position plus frame and duct w
 
 | Virtual profile | Indexed names | Editable approximations | Reference only |
 | --- | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 937 | 192 | 745 |
+| Betaflight 2026.12.2 | 937 | 194 | 743 |
 | INAV 9.0.1 | 663 | 91 | 572 |
 | ArduPilot Copter 4.6.3 | 4,517 | 90 | 4,427 |
 

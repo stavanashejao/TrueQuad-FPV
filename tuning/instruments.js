@@ -9,6 +9,7 @@ export class Instruments {
     this.ap = !!s.alt?.ap;
     const c = this.c;
     this.stage = 0;
+    this.voltageStage = 0;
     this.elapsed = 0;
     this.critical = 0;
     this.cut = 1;
@@ -89,29 +90,49 @@ export class Instruments {
           ? clamp((value - critical) / (maximum - critical))
           : 0;
       this.elapsed += h;
-      if (this.stage === 2) {
+      if (this.voltageStage === 2) {
         if (value > critical) {
-          this.stage = 1;
+          this.voltageStage = 1;
           this.elapsed = 0;
         }
       } else if (
         value <=
-        (this.stage ? critical : warning) - c.vbat_hysteresis
+        (this.voltageStage ? critical : warning) - c.vbat_hysteresis
       ) {
-        const delay = this.stage
+        const delay = this.voltageStage
           ? c.vbat_duration_for_critical
           : c.vbat_duration_for_warning;
-        if (this.elapsed >= delay * 0.1) this.stage++;
+        if (this.elapsed >= delay * 0.1) this.voltageStage++;
       } else {
         this.elapsed = 0;
-        if (value > warning) this.stage = 0;
+        if (value > warning) this.voltageStage = 0;
       }
-      if (c.vbat_cutoff_percent < 100 && (this.critical || this.stage === 2)) {
+      if (
+        c.vbat_cutoff_percent < 100 &&
+        (this.critical || this.voltageStage === 2)
+      ) {
         this.critical += h;
         this.cut =
           1 - clamp(this.critical / 10) * (1 - c.vbat_cutoff_percent / 100);
       }
-      this.alert = this.stage > 0 && c.use_vbat_alerts === "ON";
+      const remaining = Math.trunc(
+        Math.fround(
+          Math.fround((c.bat_capacity - Math.trunc(this.used)) * 100) /
+            c.bat_capacity,
+        ),
+      );
+      const consumptionStage =
+        c.use_cbat_alerts === "ON" && c.bat_capacity > 0
+          ? remaining <= 0
+            ? 2
+            : remaining <= c.cbat_alert_percent
+              ? 1
+              : 0
+          : 0;
+      this.stage = Math.max(this.voltageStage, consumptionStage);
+      this.alert =
+        consumptionStage > 0 ||
+        (this.voltageStage > 0 && c.use_vbat_alerts === "ON");
       return;
     }
     this.display = s.volts;
