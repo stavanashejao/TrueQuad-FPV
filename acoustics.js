@@ -2,7 +2,10 @@
 // Harmonic balance, camera placement, reflections and levels are sound design.
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const pi = Math.PI;
-export function flightSound(s, { active, chase, floor, id, venue }) {
+export function flightSound(
+  s,
+  { active, chase, floor, id, venue, distance = 0, occluded = false },
+) {
   const height = Math.max(0, s.p.y - Math.max(0, floor));
   const speed = active ? s.air.length() : s.wind.length();
   const air = clamp(speed / 32);
@@ -40,8 +43,13 @@ export function flightSound(s, { active, chase, floor, id, venue }) {
           (i === 0 ? s.o.bearing * 0.003 : 0),
       };
     }),
-    pass: (chase ? 3000 : 4150) + 2400 * tip - 650 * Number(duct),
-    tone: (chase ? 0.74 : 1) * (1 + 0.16 * low),
+    pass: occluded
+      ? 850
+      : (chase ? 3000 : 4150) + 2400 * tip - 650 * Number(duct),
+    tone:
+      (chase ? 0.74 / (1 + distance / 5) : 1) *
+      (occluded ? 0.42 : 1) *
+      (1 + 0.16 * low),
     turbulence: motor * (0.055 + tip * 0.16 + wash * 0.25 + damage * 0.21),
     ground: low * motor,
     pan: clamp((active ? s.air.x : 0) / 21, -0.7, 0.7),

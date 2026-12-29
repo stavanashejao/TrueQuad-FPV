@@ -376,7 +376,8 @@ export function tuneAlternate({
   const ap = family === "ap",
     registry = specs[family];
   let group = ap ? "Extended Tuning" : "PID gains",
-    query = "";
+    query = "",
+    editableOnly = true;
   let aid = config.aid === 1 ? 1 : 0;
   const pages = ap
     ? ["Extended Tuning", "Acro", "Filters", "Full Parameter List"]
@@ -407,9 +408,9 @@ export function tuneAlternate({
     const groups = [...new Set(items.map((x) => x.group))];
     panel(
       (onboarding ? "04  /  Tune & equip · " : "") + firmware[family],
-      `<section id="altSettings" class="${family}"><header>${ap ? "CONFIG / TUNING" : "INAV · PID tuning"}</header><div class="shopTabs">${pages.map((k) => button(k, k, group === k)).join("")}</div><main>${
+      `<section id="altSettings" class="${family}"><header>${ap ? "CONFIG / TUNING" : "INAV · PID tuning"}</header><nav class="shopTabs" aria-label="Firmware settings">${pages.map((k) => button(k, k, group === k)).join("")}</nav><main>${
         search
-          ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><div id="indexResults"></div>'
+          ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><label>Simulated settings only<input id="editableOnly" type="checkbox"></label><div id="indexResults"></div>'
           : (!ap && group === pages[0]
               ? matrix() +
                 `<label>Manual throttle mode<select id="inavAid"><option value="0">Acro</option><option value="1" ${aid ? "selected" : ""}>Horizon</option></select></label>`
@@ -431,42 +432,45 @@ export function tuneAlternate({
     const root = document.getElementById("altSettings");
     root.closest("dialog").classList.add("workshop");
     function filter() {
-      const rows = names[family].filter((k) =>
-        k.toLowerCase().includes(query.toLowerCase()),
-      );
+      const entries = editableOnly
+        ? Object.keys(registry)
+        : [...new Set([...Object.keys(registry), ...names[family]])];
+      const term = query.trim().toLowerCase();
+      const rows = entries.filter((k) => k.toLowerCase().includes(term));
       root.querySelector("#indexResults").innerHTML =
-        `<p>${rows.length} names · showing up to 60 matches</p>` +
+        `<p>${rows.length} matches · showing up to 60</p>` +
         rows
           .slice(0, 60)
           .map((k) =>
             registry[k]
-              ? button(
-                  registry[k].group === pages[1] ||
-                    registry[k].group === pages[2]
-                    ? registry[k].group
-                    : pages[0],
-                  k + " · " + values[k] + " ↗",
-                )
+              ? numeric(k, values[k], registry[k])
               : `<div>${k}<small>Reference only</small></div>`,
           )
           .join("");
     }
     if (search) {
-      root.querySelector("input").value = query;
+      root.querySelector("#firmwareSearch").value = query;
+      root.querySelector("#editableOnly").checked = editableOnly;
       filter();
     }
     root.oninput = (e) => {
-      if (search) {
-        query = e.target.value;
+      const el = e.target;
+      if (el.id === "firmwareSearch") {
+        query = el.value;
         filter();
         return;
       }
-      const el = e.target;
+      if (el.id === "editableOnly") {
+        editableOnly = el.checked;
+        filter();
+        return;
+      }
       if (el.id === "inavAid") {
         aid = +el.value;
         return;
       }
-      if (el.validity.valid) values[el.dataset.gain] = +el.value;
+      if (Object.hasOwn(registry, el.dataset.gain) && el.validity.valid)
+        values[el.dataset.gain] = +el.value;
     };
     root.onclick = (e) => {
       const key = e.target.closest("[data-step]")?.dataset.step;

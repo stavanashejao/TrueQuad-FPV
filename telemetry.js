@@ -1,7 +1,7 @@
 import { Vector3 as V } from "three";
 import { Flight, dt, rad } from "./physics.js";
 import { contact } from "./contact.js";
-import { requestFault } from "./damage.js";
+import { brushTree, requestFault } from "./damage.js";
 import { scenario } from "./director.js";
 export const channels = {
   tracking: ["Setpoint / gyro", "°/s", ["target", "gyro"]],
@@ -76,6 +76,9 @@ export const scenarios = [
   "Bent prop · B at 0.6 s",
   "Motor failure · B at 0.6 s",
   "Passing rain · B only",
+  "Leaf brush · B only",
+  "Dense branch brush · B only",
+  "Gravel landing · B only",
 ];
 // Predeclare the entire channel layout once so repeated ticks can update
 // existing slots without creating property names or changing row shape.
@@ -265,7 +268,9 @@ export function record(options, id, experiment = true, amplitude = 0.48) {
   const indoor = id === 8;
   // Leave room for inverted step responses. Ground strikes must not enter rate metrics.
   const height =
-    { 0: 120, 1: 120, 2: 120, 8: 3, 11: 1.8, 13: 4.84, 14: 0.12 }[id] ?? 25;
+    { 0: 120, 1: 120, 2: 120, 8: 3, 11: 1.8, 13: 4.84, 14: 0.12, 20: 1.8 }[
+      id
+    ] ?? 25;
   const weather = {
     alt: 100,
     indoor,
@@ -273,7 +278,11 @@ export function record(options, id, experiment = true, amplitude = 0.48) {
     az: 0,
   };
   const s = new Flight(
-    { ...options, assist: false },
+    {
+      ...options,
+      assist: false,
+      ...(id === 20 ? { friction: experiment ? 105 : 40 } : {}),
+    },
     new V(0, height, 0),
     weather,
   );
@@ -286,6 +295,8 @@ export function record(options, id, experiment = true, amplitude = 0.48) {
   if (id === 5 || id === 6) s.v.set(id === 6 ? 8 : 0, -6, 0);
   if (id === 10) s.q.setFromAxisAngle(new V(0, 0, 1), Math.PI / 3);
   if (id === 11) s.v.y = -3;
+  if (id === 20) s.v.set(3, -3, 0);
+  if (id === 18 || id === 19) s.v.x = 3;
   const out = [];
   for (let i = 0; i < Math.round(2.5 / dt); i++) {
     // Same pilot command in A and B. Only B receives the selected fault.
@@ -296,7 +307,7 @@ export function record(options, id, experiment = true, amplitude = 0.48) {
       rc[["roll", "pitch", "yaw"][id]] = Number.isFinite(amplitude)
         ? Math.min(1, Math.max(0, amplitude))
         : 0.48;
-    if (id === 3 || id === 11) rc.throttle = 0;
+    if (id === 3 || id === 11 || id === 20) rc.throttle = 0;
     if (id === 4 && i > 96 && i < 384) rc.lift = 0.65;
     if (id === 8 || id === 9) rc.pitch = i >= 96 && i < 180 ? 0.25 : 0;
     s.step(
@@ -307,6 +318,12 @@ export function record(options, id, experiment = true, amplitude = 0.48) {
       -1,
       0,
     );
+    if (experiment && (id === 18 || id === 19) && i >= 96 && i < 144)
+      brushTree(
+        s,
+        { foliage: [0, height, -1], density: id === 18 ? 0.13 : 0.85 },
+        dt,
+      );
     const floor = s.d * 0.5;
     if (s.p.y < floor) contact(s, new V(0, 1, 0), floor - s.p.y);
     if ((id === 13 || indoor) && s.p.y > 5 - floor)

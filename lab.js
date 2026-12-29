@@ -174,7 +174,7 @@ export function laboratory(
       ) +
       "</select></label>" +
       (test.frame === 1 && !test.parts
-        ? '<label><input type="checkbox" id="vxDrive" ' +
+        ? '<button type="button" class="btn" id="vxReference">Try VX3.5 log-fit motor response</button><label><input type="checkbox" id="vxDrive" ' +
           (test.vxDrive ? "checked" : "") +
           "> VX3.5 motor response</label><label><input type=checkbox id=neuralLag " +
           (test.neuralLag ? "checked " : "") +
@@ -240,6 +240,15 @@ export function laboratory(
       edit();
       changed();
     };
+    if ($("vxReference"))
+      $("vxReference").onclick = () => {
+        test.vxDrive = $("vxDrive").checked = true;
+        test.neuralLag = $("neuralLag").checked = true;
+        $("neuralLag").disabled = false;
+        key = "rpm";
+        $("channel").value = Object.keys(channels).indexOf(key);
+        changed();
+      };
     if ($("vxDrive"))
       $("vxDrive").onchange = (e) => {
         test.vxDrive = e.target.checked;
@@ -604,7 +613,14 @@ export function laboratory(
     $("scenario").onchange = (e) => {
       scenario = +e.target.value;
       if (scenario >= 15) {
-        key = { 15: "rotorLift", 16: "rpm", 17: "wind" }[scenario];
+        key = {
+          15: "rotorLift",
+          16: "rpm",
+          17: "wind",
+          18: "rotorLift",
+          19: "rotorLift",
+          20: "motion",
+        }[scenario];
         $("channel").value = Object.keys(channels).indexOf(key);
       }
       execute();

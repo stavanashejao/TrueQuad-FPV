@@ -66,3 +66,11 @@ Run `node firmware-audit.js > docs/firmware-audit.csv`. Each pair uses 180 fixed
 | Frame pacing and input | Physics runs at 480 Hz. Tests compare identical ticks under different render schedules. Lower resolution and turning off reflections reduce GPU work. Blur is a screen-space filter driven by angular velocity and speed near terrain. Desktop Chromium and simulated gamepad checks leave Android frame times, Bluetooth delay and physical vibration strength unverified. |
 
 Use `npm run verify` for unit, web build and integration checks. The tests include actual generated Alpine Valley foliage, thermal signal loss and cooling, wear persistence and shop repair. For a manual check, fly slowly along the edge of a pine crown, inspect the prop wear message, then open repairs after flight. Repeat with a guarded build at the same speed. A solid trunk impact is a different experiment.
+
+## In-game realism checks
+
+In the Physics Lab, select the Halo 3.5″ loaner and choose **Try VX3.5 log-fit motor response**. Use **Climb and settle** and the rotor-speed graph to compare the fit with your baseline. The existing fit covers motor response only. Matched recordings of thrust, yaw stops and descent recovery are still needed to validate those behaviors.
+
+Enable the frame counter and move a controller stick. **Poll to render** reports elapsed time from input polling through Three.js render submission for the most recent rendered frame. To measure total latency on Android, film the stick and screen together at a known high frame rate. Repeat at both refresh-rate settings and count frames from visible stick motion to the first visible screen response. Record the phone, controller and WebView version with the results.
+
+Digital link recovery and blackout thresholds are illustrative. The Physics Lab offers deterministic leaf brush, dense branch brush and gravel landing comparisons. Gravel varies surface friction. The branch exercise uses the existing canopy contact model.

@@ -115,6 +115,10 @@ export async function enterGame({
     pace = new Pacer(o.refresh);
   requestRate(o.refresh);
   let lastScale = 1;
+  let inputSampleAt = NaN;
+  let sampleToSubmit = NaN;
+  let videoQuality = 1;
+  let videoSampleAt = NaN;
   const screen = $("viewport"),
     fpsLabel = $("frameRate");
   fpsLabel.hidden = !o.meter;
@@ -736,12 +740,26 @@ export async function enterGame({
     const video = sim.hw?.p;
     const strength = video?.power.mw ? Math.sqrt(video.power.mw / 100) : 1;
     const distance = p.distanceTo(start);
-    signalPct = Math.round(
+    const received =
       signal(distance / strength, o.band, blocked) *
-        sim.powertrain.videoScale *
-        (1 - 0.75 * (sim.ledger?.vtx[0] ?? 0)) *
-        100,
-    );
+      sim.powertrain.videoScale *
+      (1 - 0.75 * (sim.ledger?.vtx[0] ?? 0));
+    const videoTime = t + sim.powertrain.idleTime;
+    const linkType = video?.vtx.type ?? "Analog";
+    // Damage and heat affect the raw link. Digital recovery takes successive good samples.
+    const gap = Math.max(0, videoTime - videoSampleAt);
+    const recovery =
+      linkType === "DJI" ? 0.42 : linkType === "Walksnail" ? 0.28 : 0.12;
+    if (
+      !Number.isFinite(gap) ||
+      received < videoQuality ||
+      linkType === "Analog"
+    )
+      videoQuality = received;
+    else
+      videoQuality += (received - videoQuality) * -Math.expm1(-gap / recovery);
+    videoSampleAt = videoTime;
+    signalPct = Math.round(100 * videoQuality);
     const gps = video?.gps.g
       ? " · " +
         Math.round(distance) +
@@ -775,13 +793,17 @@ export async function enterGame({
       play.dataset.videoView = videoView;
     // Receiver breakup is a video effect only. Never skip physics or HUD updates.
     const severity = digital
-      ? Math.max(0, 70 - signalPct) * 0.009
+      ? Math.max(0, (linkType === "HDZero" ? 80 : 70) - signalPct) * 0.009
       : (100 - signalPct) * 0.0045;
     const opacity = Math.min(
       0.85,
       (digital ? 0 : 0.09) + severity + heatLoss * (digital ? 0.6 : 0.32),
     );
     interference.style.opacity = camMode ? 0 : opacity;
+    interference.classList.toggle(
+      "videoLost",
+      !camMode && !!digital && signalPct < 12,
+    );
     if (opacity > 0 && !camMode) {
       const staticFrame = Math.floor((t + sim.powertrain.idleTime) * 24);
       interference.style.backgroundPosition = digital
@@ -906,12 +928,15 @@ export async function enterGame({
     drone.visible = camMode === 1;
     rain(sim.director, sim.wind, o.quality);
     renderer.render(scene, cam);
+    if (o.meter && Number.isFinite(inputSampleAt))
+      sampleToSubmit = performance.now() - inputSampleAt;
   }
   let idleSeconds = 0;
   function loop(now) {
     if (!running) return;
     let elapsed = clamp((now - then) * 0.001, 0, 0.075);
     then = now;
+    if (o.meter) inputSampleAt = performance.now();
     let input = read(elapsed);
     if (!running || !input) return;
     if (
@@ -989,7 +1014,13 @@ export async function enterGame({
         hud();
         if (o.meter)
           fpsLabel.textContent = pace.fps
-            ? pace.fps + " FPS  ·  " + Math.round(100 * pace.scale) + "%"
+            ? pace.fps +
+              " FPS  ·  " +
+              Math.round(100 * pace.scale) +
+              "%" +
+              (Number.isFinite(sampleToSubmit)
+                ? " · Poll to render " + sampleToSubmit.toFixed(1) + " ms"
+                : "")
             : "Measuring FPS";
         uiTime = now + 75;
       }
@@ -1027,6 +1058,14 @@ export async function enterGame({
         id,
         venue,
         floor: land.ground(sim.p.x, sim.p.z),
+        distance: camMode ? cam.position.distanceTo(sim.p) : 0,
+        occluded:
+          camMode &&
+          land.ground(
+            (cam.position.x + sim.p.x) * 0.5,
+            (cam.position.z + sim.p.z) * 0.5,
+          ) >
+            (cam.position.y + sim.p.y) * 0.5,
       });
       firstFrame = false;
       frame = requestAnimationFrame(loop);
