@@ -1,0 +1,49 @@
+// Ideal mixture. NASA troposphere curve and CIPM-2007 Appendix A.1 vapor pressure.
+export function atmosphere(h, offset = 0, humidity = 0, pressure = 0) {
+  const base = 15.04 - 0.00649 * h,
+    T = base + 273.15 + offset;
+  const p = 101290 * ((base + 273.1) / 288.08) ** 5.256 + 100 * pressure;
+  const sv = Math.exp(
+    1.2378847e-5 * T * T - 0.019121316 * T + 33.93711047 - 6343.1645 / T,
+  );
+  const vapor = Math.min(p * 0.9, (sv * humidity) / 100);
+  return { T, p, rho: (p - vapor) / (287.05 * T) + vapor / (461.5 * T) };
+}
+export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
+  const { t, o, weather } = s;
+  if (!o.windOn || weather.indoor) return out.set(0, 0, 0);
+  const height = Math.max(0, p.y - Math.max(floor, 0));
+  const speed = Math.max(
+    0,
+    (weather.speed * o.wind) / 100 + o.shear * Math.min(5, height / 10),
+  );
+  const angle = weather.az + (o.heading * Math.PI) / 180,
+    cs = Math.cos(angle),
+    sn = Math.sin(angle);
+  const pulse = o.squall * Math.exp(-(((t - 1.1) / 0.115) ** 2));
+  const u = t + 0.011 * p.x,
+    z = t + 0.018 * p.z,
+    gust = (speed * o.gust) / 100;
+  const thermal =
+    o.thermal *
+    Math.exp(-((p.x - s.origin.x) ** 2 + (p.z - s.origin.z) ** 2) / 800);
+  const ed = o.eddy * 0.01;
+  const lee = o.shelterOn
+    ? Math.max(0, 1 - Math.max(0, wall) / 8) * Math.max(0, -wx * cs - wz * sn)
+    : 0;
+  const flow = speed * (1 - 0.7 * lee);
+  const rough = ed + 0.15 * speed * lee;
+  return out.set(
+    flow * cs +
+      pulse +
+      gust * (Math.sin(1.72 * u) + 0.38 * Math.sin(7 * z)) +
+      rough * Math.cos(11 * z + u),
+    o.draft +
+      thermal +
+      gust * 0.32 * Math.cos(2.3 * u + z) +
+      rough * Math.sin(16 * u - z),
+    flow * sn +
+      gust * (Math.cos(1.25 * z) + 0.19 * Math.cos(14 * u)) +
+      rough * Math.sin(10 * z + u),
+  );
+}

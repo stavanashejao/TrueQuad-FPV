@@ -1,0 +1,120 @@
+import { Vector3 as V } from "three";
+
+// A bounded convected wake history. A sample describes one volume of moving
+// air, not a discrete vortex or a computed circulation field. All distances m.
+const period = 1 / 120,
+  history = 0.25;
+const limit = (x) => Math.max(0, Math.min(1, x));
+export function inducedSpeed(thrust, d, rho) {
+  return Math.sqrt(Math.max(0, thrust) / (2 * rho * Math.PI * (d / 2) ** 2));
+}
+export class Wake {
+  constructor(d, seed = 419) {
+    this.d = d;
+    this.seed = seed >>> 0;
+    this.next = 0;
+    this.write = 0;
+    this.samples = Array.from(
+      { length: 4 * Math.ceil(history / period) },
+      () => ({
+        p: new V(),
+        dir: new V(),
+        wind: new V(),
+        t: -Infinity,
+        vi: 0,
+        source: 0,
+      }),
+    );
+    this.externalFlow = new Float64Array(4);
+    this.exposure = new Float64Array(4);
+    this.amplitude = new Float64Array(4);
+    this.hubs = Array.from({ length: 4 }, () => new V());
+    this.shed = false;
+  }
+  start(t) {
+    this.shed = t + 1e-9 >= this.next;
+    if (this.shed) this.next += period;
+  }
+  emit(i, p, up, wind, t, vi) {
+    if (!this.shed) return;
+    const seg = this.samples[this.write++ % this.samples.length];
+    seg.p.copy(p);
+    seg.dir.copy(up);
+    seg.wind.copy(wind);
+    seg.t = t;
+    seg.vi = vi;
+    seg.source = i;
+  }
+  // Moving down a rotor wake near its convection speed increases the overlap
+  // with old samples. Crossflow and rapid changes in attitude move it away.
+  encounter(i, p, t, up, vi, h, localEnvelope, cross = true) {
+    const d = this.d;
+    let own = 0,
+      other = 0,
+      air = 0;
+    for (const seg of this.samples) {
+      const age = t - seg.t;
+      if (age > history || age < period * 1.5 || seg.vi < 0.08) continue;
+      const travel = age * seg.vi;
+      // Self-induced speed at emission, smooth spread, decay and entrainment
+      // downstream. Width and entrainment are empirical parameters.
+      const distance = travel * (1 + 0.22 * (1 - Math.exp(-travel / (4 * d))));
+      const radius = 0.53 * d + 0.13 * distance;
+      const x = p.x - seg.p.x - seg.wind.x * age + distance * seg.dir.x;
+      const y = p.y - seg.p.y - seg.wind.y * age + distance * seg.dir.y;
+      const z = p.z - seg.p.z - seg.wind.z * age + distance * seg.dir.z;
+      const r2 = (x * x + y * y + z * z) / (radius * radius);
+      if (cross && seg.source !== i && r2 < 12) {
+        // The assigned circulation is a proxy using the induced speed and
+        // distance shed per packet. Axial projection omits radial velocity.
+        const zeta = x * seg.dir.x + y * seg.dir.y + z * seg.dir.z;
+        const radial = Math.sqrt(
+          Math.max(0, x * x + y * y + z * z - zeta * zeta),
+        );
+        const gamma = (seg.vi * seg.vi * period) / (1 + travel / (4 * d)) ** 2;
+        air +=
+          ringAxial(radial, zeta, 0.5 * d, gamma, 0.15 * d) * seg.dir.dot(up);
+      }
+      if (r2 > 8) continue;
+      const alignment = Math.max(0, seg.dir.dot(up));
+      const overlap =
+        (Math.exp(-r2) * alignment * period * seg.vi) /
+        d /
+        (1 + travel / (4 * d)) ** 2;
+      if (seg.source === i) own += overlap;
+      else if (cross) other += overlap;
+    }
+    this.externalFlow[i] +=
+      (1 - Math.exp(-h / Math.max(0.025, d / vi))) *
+      (Math.max(-vi * 0.3, Math.min(vi * 0.3, air)) - this.externalFlow[i]);
+    const target = limit(
+      localEnvelope * (1 - Math.exp(-own * 2.6)) +
+        0.45 * (1 - Math.exp(-other * 1.4)),
+    );
+    const time = Math.max(0.008, d / Math.max(vi, 0.6));
+    this.exposure[i] += (1 - Math.exp(-h / time)) * (target - this.exposure[i]);
+    // A separate noise stream prevents changes in the wake from resampling the gyro.
+    this.seed = (Math.imul(1664525, this.seed) + 1013904223) >>> 0;
+    const decay = Math.exp(-h / (2 * time));
+    this.amplitude[i] =
+      decay * this.amplitude[i] +
+      Math.sqrt(3 * (1 - decay ** 2)) * (this.seed / 2147483648 - 1);
+    return this.exposure[i];
+  }
+}
+
+// Axial velocity component of a circular filament, integrated by midpoint
+// quadrature. Positive is along its wake. The core avoids a singular centerline.
+// Circulation is an input in m²/s. Ring radius, core and offsets are in m.
+const azimuth = Array.from({ length: 12 }, (_, i) =>
+  Math.cos(((i + 0.5) * Math.PI) / 6),
+);
+export function ringAxial(r, z, radius, circulation, core) {
+  let sum = 0;
+  for (const c of azimuth) {
+    const dist2 =
+      r * r + radius * radius - 2 * r * radius * c + z * z + core * core;
+    sum += (radius * (radius - r * c)) / (dist2 * Math.sqrt(dist2));
+  }
+  return (circulation * sum) / (2 * azimuth.length);
+}

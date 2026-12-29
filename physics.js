@@ -1,0 +1,774 @@
+import { Tune } from "./tuning/controller.js";
+import { profile } from "./tuning/profile.js";
+import { atmosphere, windField } from "./air.js";
+import { Power, InputQueue } from "./systems.js";
+import { initial, validated } from "./settings.js";
+import { Wake, inducedSpeed } from "./wake.js";
+import {
+  integrateAttitude,
+  principalInertia,
+  frameResponse,
+} from "./dynamics.js";
+const damping = [1.45, 1.15, 1.45];
+import { Vector3 as V, Quaternion as Q, Euler } from "three";
+import { curves, evaluate } from "./propellers.js";
+export const g = 9.80665,
+  dt = 1 / 480,
+  rad = Math.PI / 180,
+  clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const sq = (x) => x * x;
+export const frames = [
+  {
+    name: "Vortex 5″",
+    class: "Freestyle",
+    mass: 590,
+    span: 222,
+    diam: 5,
+    pitch: 4,
+    prop: 4.1,
+    rpm: 23600,
+    lag: 19,
+    duct: false,
+    cells: 6,
+    capacity: 1300,
+    drag: 0.015,
+    res: 195,
+  },
+  {
+    name: "Halo 3.5″",
+    class: "Cinewhoop",
+    mass: 315,
+    span: 155,
+    diam: 3.5,
+    pitch: 2.5,
+    prop: 2.2,
+    rpm: 37400,
+    lag: 25,
+    duct: true,
+    cells: 4,
+    capacity: 950,
+    drag: 0.022,
+    res: 172,
+  },
+  {
+    name: "Kestrel 7″",
+    class: "Long range",
+    mass: 880,
+    span: 315,
+    diam: 7,
+    pitch: 4,
+    prop: 8.6,
+    rpm: 18500,
+    lag: 36,
+    duct: false,
+    cells: 6,
+    capacity: 2500,
+    drag: 0.022,
+    res: 126,
+  },
+  {
+    name: "Midge 1.6″",
+    class: "Tiny whoop",
+    mass: 42,
+    span: 75,
+    diam: 1.6,
+    pitch: 1.2,
+    prop: 0.3,
+    rpm: 51500,
+    lag: 15,
+    duct: true,
+    cells: 2,
+    capacity: 450,
+    drag: 0.0045,
+    res: 214,
+  },
+  {
+    name: "Quill 3″",
+    class: "Toothpick",
+    mass: 116,
+    span: 135,
+    diam: 3,
+    pitch: 2.1,
+    prop: 1.1,
+    rpm: 36000,
+    lag: 17,
+    duct: false,
+    cells: 3,
+    capacity: 550,
+    drag: 0.006,
+    res: 178,
+  },
+  {
+    name: "Apex 5″",
+    class: "Recreational race",
+    mass: 465,
+    span: 210,
+    diam: 5,
+    pitch: 4,
+    prop: 3.6,
+    rpm: 24700,
+    lag: 15,
+    duct: false,
+    cells: 6,
+    capacity: 1150,
+    drag: 0.011,
+    res: 205,
+  },
+];
+export const factory = () => ({
+  ...initial,
+  frame: 0,
+  stickMode: 0,
+  throttleCenter: 0,
+  band: 5.8,
+  assist: true,
+
+  quality: 1,
+  view: 0,
+  sound: true,
+});
+export function density(h, offset = 0) {
+  return atmosphere(h, offset).rho;
+}
+export function thrust(rho, n, d, ct) {
+  return rho * ct * n * n * d ** 4;
+}
+export function signal(metres, ghz, obstructed) {
+  const loss =
+    20 *
+    Math.log10((4 * Math.PI * Math.max(1, metres) * ghz * 1e9) / 299792458);
+  return clamp((118 - loss - (obstructed ? 23 : 0)) / 22);
+}
+export function aero(distance, top, side, diam, descent, vi, across, up = 1) {
+  // Normalized surface distances and a smooth envelope for descent through the wake.
+  const floor =
+    (clamp(up) * 0.18) / (1 + sq(Math.max(0, distance) / (0.5 * diam)));
+  const ceiling =
+    (clamp(up) * 0.23) / (1 + sq(Math.max(0, top) / (0.75 * diam)));
+  const wall = clamp(1 - side / (1.6 * diam));
+  const wash =
+    clamp((descent / vi) * 2) *
+    Math.exp(-sq((descent / vi - 0.86) / 0.55) - sq((across / vi) * 1.65));
+  return { floor, ceiling, wall, wash };
+}
+const xdir = [-1, 1, 1, -1],
+  zdir = [-1, -1, 1, 1],
+  spin = [1, -1, 1, -1];
+export class Flight {
+  constructor(opt, pos, weather) {
+    this.powered = true;
+    opt = validated({ ...factory(), ...opt }, frames.length);
+    this.origin = pos.clone();
+    if (opt.bf) opt.bf = profile(opt.bf);
+    this.tune = opt.bf ? new Tune(opt.bf, dt) : null;
+    this.o = opt;
+    this.receiver = new InputQueue();
+    this.damage = [opt.fault / 100, 0, 0, 0];
+    this.terms = Array.from({ length: 4 }, () => [0, 0, 0]);
+    this.setpoint = [0, 0, 0];
+    this.ffSpeed = [0, 0, 0];
+    this.targetHistory = [0, 0, 0];
+    this.centerThrust = new V();
+    this.specific = new V();
+    this.acceleration = new V();
+    this.dragForce = new V();
+    this.thrustVector = new V();
+    this.angularAcceleration = new V();
+    this.outputs = new Float64Array(4);
+    this.f = frames[opt.frame];
+    const f = this.f;
+    this.weather = weather;
+    this.p = pos.clone();
+    this.v = new V();
+    this.w = new V();
+    this.q = new Q();
+    this.up = new V();
+    this.heading = new Euler(0, 0, 0, "YXZ");
+    this.wind = new V();
+    this.hubWind = new V();
+    this.hubAir = new V();
+    this.air = new V();
+    this.dragVelocity = new V();
+    this.force = new V();
+    this._q = new Q();
+    this.t = 0;
+    this.seed = (opt.seed ?? 6215) >>> 0;
+    this.energy = opt.charge / 100;
+    this.volts = 4.2 * f.cells;
+    this.mass = (f.mass * opt.weight) / 1e5;
+    this.d = (f.diam * 0.0254 * opt.diameter) / 100;
+    this.arm = (f.span * 0.001 * opt.span) / 100 / Math.sqrt(8);
+    if (this.d >= 2 * this.arm)
+      throw new RangeError(
+        "These prop disks intersect. Reduce diameter or increase the wheelbase.",
+      );
+    this.cgZ = -0.001 * (0.29 * opt.batteryShift + 0.09 * opt.cameraShift);
+    this.J = principalInertia(this.mass, this.arm, opt.spread / 100);
+    this.controlJ = principalInertia(
+      f.mass * 0.001,
+      (f.span * 0.001) / Math.sqrt(8),
+    );
+    const shifted =
+      this.mass *
+      (0.29 * sq(opt.batteryShift * 0.001) +
+        0.09 * sq(opt.cameraShift * 0.001) -
+        sq(this.cgZ));
+    this.J[0] += shifted;
+    this.J[1] += shifted;
+    this.wake = new Wake(this.d, (opt.seed ?? 6215) ^ 0x6b246e);
+    this.analog = 0;
+    this.airState = atmosphere(
+      weather.alt + pos.y + opt.elevation,
+      opt.temp,
+      opt.humidity,
+      opt.pressure,
+    );
+    this.rho = this.airState.rho;
+    this.curve = curves[[0, 1, 2, 1, 1, 0][opt.frame]];
+    this.ct =
+      this.curve.ct[0] *
+      (1 + 0.003 * (opt.pitch - 100)) *
+      (f.duct && opt.guardOn ? 1.035 : 1) *
+      (1 + 0.12 * (opt.blades - 3)) *
+      opt.profile *
+      0.01;
+    this.cp =
+      this.curve.cp[0] *
+      (1 + 0.006 * (opt.pitch - 100)) *
+      (1 + 0.17 * (opt.blades - 3)) *
+      sq(opt.profile * 0.01);
+    this.dragArea = (f.drag * opt.area) / 100;
+    this.kv = ((f.rpm / (4.2 * f.cells * 0.76)) * opt.kv) / 100;
+    this.maxSpin =
+      ((this.kv * f.cells * 4.2 * 0.76) / 60) * (1 - 0.002 * (opt.pitch - 100));
+    this.propInertia =
+      (((f.prop * 0.001 * opt.propMass) / 100) * this.d ** 2) / 12;
+    this.propInertia += f.mass * 0.000015 * sq(this.d * 0.055);
+    this.tau =
+      ((f.lag * 0.001 * opt.lag) / 100) *
+      (0.55 + (0.45 * opt.propMass) / 100) *
+      (0.7 + (0.3 * opt.pitch) / 100);
+    this.rps = new Float64Array(4).fill(
+      Math.sqrt((this.mass * g) / 4 / thrust(this.rho, 1, this.d, this.ct)),
+    );
+    this.hoverSpin = this.rps[0];
+    // The rotor-drag constant stays fixed when payload mass changes.
+    const referenceSpin = Math.sqrt(
+      (f.mass * 0.001 * g) / 4 / thrust(1.225, 1, this.d, this.curve.ct[0]),
+    );
+    this.rotorDrag =
+      (f.mass * 0.001 * 0.25 * (f.duct && opt.guardOn ? 0.275 : 0.21)) /
+      referenceSpin;
+    this.mix = new Float64Array(4);
+    this.trim = this.hoverSpin / this.maxSpin;
+    this.rotorPhase = new Float64Array(4);
+    this.thrust = new Float64Array(4);
+    this.I = [0, 0, 0];
+    this.sensor = [0, 0, 0];
+    this.der = [0, 0, 0];
+    this.acc = [0, 0, 0];
+    this.sensorFraction = ((opt.latency * 0.001) / dt) % 1;
+    this.commandFraction = ((opt.processing * 0.001) / dt) % 1;
+    this.gyroDelay = Array.from(
+      { length: 2 + Math.floor((opt.latency * 0.001) / dt) },
+      () => [0, 0, 0],
+    );
+    this.accQueue = this.gyroDelay.map(() => [0, g, 0]);
+    this.acc = [0, g, 0];
+    this.cmdDelay = Array.from(
+      { length: 2 + Math.floor((opt.processing * 0.001) / dt) },
+      () => [0, 0, 0],
+    );
+    this.phase = 0;
+    this.vib = 0;
+    this.flexRate = 0;
+    this.tick = 0;
+    this.demand = this.mass * g;
+    this.motor = this.trim;
+    this.amps = 0;
+    this.thrust.fill((this.mass * g) / 4);
+    this.throttle = this.trim;
+    this.power = 4 * this.cp * this.rho * this.hoverSpin ** 3 * this.d ** 5;
+    this.vibration = 0;
+    this.powertrain = new Power(this, this.airState.T - 273.15);
+    this.powertrain.rotorPower.fill(this.power / (4 * opt.efficiency * 0.01));
+    this.powertrain.update(this, 0);
+    this.trim = clamp((this.trim * 4.2 * f.cells) / this.volts);
+    this.throttle = this.trim;
+    this.outputs.fill(this.trim);
+    this.specific.y = g;
+  }
+  // Construct first so invalid geometry never partially mutates an active run.
+  retune(changes) {
+    const next = new Flight({ ...this.o, ...changes }, this.p, this.weather);
+    const previous = this.o,
+      o = next.o;
+    if (o.frame !== previous.frame)
+      throw new RangeError(
+        "Choose another airframe in Hangar after this flight.",
+      );
+    if (o.charge !== previous.charge) this.energy = o.charge / 100;
+    if (o.fault !== previous.fault) this.damage[0] = o.fault / 100;
+    if (this.d !== next.d || this.arm !== next.arm) this.wake = next.wake;
+    if (o.latency !== previous.latency) {
+      this.gyroDelay = next.gyroDelay.map(() => this.sensor.slice());
+      this.accQueue = next.accQueue.map(() => this.acc.slice());
+    }
+    if (o.processing !== previous.processing) {
+      const cmd = this.cmdDelay[(this.tick + 1) % this.cmdDelay.length];
+      this.cmdDelay = next.cmdDelay.map(() => cmd.slice());
+    }
+    if (
+      JSON.stringify(o.bf) !== JSON.stringify(previous.bf) ||
+      o.assist !== previous.assist
+    ) {
+      this.tune = o.bf ? new Tune(o.bf, dt, this.sensor) : null;
+      this.I.fill(0);
+      this.der.fill(0);
+      this.ffSpeed.fill(0);
+      this.targetHistory.fill(0);
+    }
+    this.powertrain.ambient = next.powertrain.ambient;
+    for (const key of [
+      "o",
+      "mass",
+      "arm",
+      "J",
+      "cgZ",
+      "d",
+      "ct",
+      "cp",
+      "dragArea",
+      "kv",
+      "maxSpin",
+      "propInertia",
+      "tau",
+      "hoverSpin",
+      "trim",
+      "rotorDrag",
+      "sensorFraction",
+      "commandFraction",
+      "airState",
+      "rho",
+    ])
+      this[key] = next[key];
+  }
+  rand() {
+    this.seed = (1664525 * this.seed + 1013904223) >>> 0;
+    return this.seed / 2147483648 - 1;
+  }
+  step(
+    input = {},
+    floor = -100,
+    top = Infinity,
+    wall = Infinity,
+    wallX = 0,
+    wallZ = 0,
+  ) {
+    const { p, v, w, q, o, f, J, t } = this,
+      { alt } = this.weather;
+    const up = this.up.set(0, 1, 0).applyQuaternion(q);
+    const e = this.heading.setFromQuaternion(q, "YXZ");
+    windField(this, floor, wall, wallX, wallZ);
+    const rc = this.receiver.read(input, t, o);
+    const tune = this.tune,
+      bf = o.bf;
+    const axis = (k) => {
+      const x = Number.isFinite(rc[k]) ? clamp(rc[k], -1, 1) : 0;
+      const zone = bf
+        ? k === "lift"
+          ? 0
+          : (k === "yaw" ? bf.yaw_deadband : bf.deadband) / 500
+        : o.deadband * 0.01;
+      return (Math.sign(x) * Math.max(0, Math.abs(x) - zone)) / (1 - zone);
+    };
+    const yaw = axis("yaw") * (bf?.yaw_control_reversed === "ON" ? -1 : 1),
+      pitch = axis("pitch"),
+      roll = axis("roll"),
+      lift = axis("lift"),
+      throttle = Number.isFinite(rc.throttle) ? rc.throttle : undefined;
+    this.air.copy(v).sub(this.wind);
+    const airSpeed = this.air.length();
+    this.air.applyQuaternion(this._q.copy(q).conjugate());
+    const across = Math.hypot(this.air.x, this.air.z);
+    this.airState = atmosphere(
+      alt + p.y + o.elevation,
+      o.temp,
+      o.humidity,
+      o.pressure,
+    );
+    const rho = (this.rho = this.airState.rho);
+    const vi = Math.sqrt((this.mass * g) / (2 * rho * Math.PI * this.d ** 2));
+    const fx = (this.fx = aero(
+      p.y - floor,
+      top - p.y,
+      wall,
+      this.d,
+      -this.air.y,
+      vi,
+      across,
+      up.y,
+    ));
+    // Rate requests in body coordinates +X nose-up, +Y left yaw, +Z left bank.
+    const limit = o.rate * rad,
+      curve = (a) => a * (1 - o.expo * 0.01 + o.expo * 0.01 * a * a) * limit;
+    let target = tune
+      ? tune.rates(pitch, yaw, roll)
+      : [-curve(pitch), -curve(yaw) * 0.69, -curve(roll)];
+    const outputScale = tune
+      ? tune.ceiling *
+        (1 -
+          bf.vbat_sag_compensation *
+            0.01 *
+            clamp(1 - (3.5 * f.cells) / this.volts))
+      : 1;
+    let collective;
+    if (o.assist) {
+      const lateral = v.x * Math.cos(e.y) - v.z * Math.sin(e.y),
+        fwd = -v.x * Math.sin(e.y) - v.z * Math.cos(e.y);
+      const brake = f.duct && o.guardOn ? 0.075 : 0.045;
+      const tilt = bf ? bf.angle_limit * rad : 0.81,
+        bound = bf ? tilt : 0.82,
+        strength = bf ? bf.angle_p_gain * 0.12 : 6;
+      const a = clamp(
+        tilt * pitch - fwd * brake * (1 - Math.abs(pitch)),
+        -bound,
+        bound,
+      );
+      const b = clamp(
+        tilt * roll - lateral * brake * (1 - Math.abs(roll)),
+        -bound,
+        bound,
+      );
+      target = [
+        clamp((-a - e.x) * strength, -5, 5),
+        tune ? target[1] : -yaw * 2.7,
+        clamp((-b - e.z) * strength, -5, 5),
+      ];
+      collective =
+        (this.mass * clamp(g + 3.6 * (lift * 7 - v.y), 0, 4 * g)) /
+        Math.max(0.45, up.y);
+    } else {
+      // In Acro the throttle requests motor speed, not altitude or vertical velocity.
+      this.throttle = clamp(
+        throttle ?? this.trim + lift * (lift > 0 ? 1 - this.trim : this.trim),
+      );
+      if (tune) this.throttle = tune.throttle(this.throttle);
+      collective =
+        4 *
+        thrust(
+          rho,
+          (this.maxSpin * this.throttle * this.volts * outputScale) /
+            (4.2 * f.cells),
+          this.d,
+          this.ct,
+        );
+    }
+    const mean = this.rps.reduce((a, b) => a + b, 0) / 4;
+    // A damped frame mode driven by rotor imbalance, sampled by the gyro.
+    const sampledFrame = o.vibrationOn ? frameResponse(this, dt, mean) : 0;
+    this.vibration = sampledFrame;
+    if (tune) tune.prepare(this, target, mean);
+    this.setpoint = target;
+    const omega = [w.x, w.y, w.z],
+      buffer = this.gyroDelay,
+      commands = this.cmdDelay;
+    let measurement = buffer[this.tick % buffer.length],
+      future = commands[this.tick % commands.length];
+    let cutoff = 1 - Math.exp(-2 * Math.PI * o.filter * dt);
+    for (let a = 0; a < 3; a++) {
+      measurement[a] =
+        omega[a] +
+        sampledFrame * [1, 0.3, -0.8][a] +
+        this.rand() * (o.noise * 0.0005 + o.electrical * 0.000015 * this.amps) +
+        (a === 2 ? (o.bias + (t * o.drift) / 60) * rad : 0);
+    }
+    // Interpolate adjacent samples for delays shorter than a tick.
+    const sensed = buffer[(this.tick + 2) % buffer.length],
+      older = buffer[(this.tick + 1) % buffer.length];
+    for (let a = 0; a < 3; a++) {
+      if (tune) {
+        future[a] = tune.axis(
+          this,
+          a,
+          sensed[a] + this.sensorFraction * (older[a] - sensed[a]),
+        );
+        continue;
+      }
+      let old = this.sensor[a];
+      this.sensor[a] +=
+        cutoff *
+        (sensed[a] + this.sensorFraction * (older[a] - sensed[a]) - old);
+      const err = target[a] - this.sensor[a];
+      this.der[a] += 0.32 * ((this.sensor[a] - old) / dt - this.der[a]);
+      const lastI = this.I[a];
+      if (!o.antiWindup || !this.clipped || lastI * err < 0) {
+        const limitI = o.antiWindup ? 0.38 : 3;
+        this.I[a] = clamp(lastI + err * dt, -limitI, limitI);
+      }
+      const gain = this.controlJ[a] * (a === 1 ? 0.18 : 1);
+      this.ffSpeed[a] +=
+        0.2 * ((target[a] - this.targetHistory[a]) / dt - this.ffSpeed[a]);
+      this.targetHistory[a] = target[a];
+      this.terms[0][a] = gain * o.P * 0.51 * err;
+      this.terms[1][a] = gain * o.I * 1.33 * this.I[a];
+      this.terms[2][a] =
+        -gain * o.D * (a === 1 ? 0.00012 : 0.00155) * this.der[a];
+      this.terms[3][a] = gain * o.feed * 0.01 * this.ffSpeed[a];
+      future[a] = this.terms.reduce((a0, v) => a0 + v[a], 0);
+    }
+    const latest = commands[(this.tick + 2) % commands.length],
+      earlier = commands[(this.tick + 1) % commands.length];
+    const cmd = latest.map(
+      (x, a) => x + this.commandFraction * (earlier[a] - x),
+    );
+    this.tick++;
+    const lever = (this.d * this.cp) / (2 * Math.PI * this.ct),
+      maxRps = this.powered
+        ? (this.maxSpin * this.volts * outputScale) / (4.2 * f.cells)
+        : 0;
+    let sum = 0,
+      mx = 0,
+      my = 0,
+      mz = 0,
+      power = 0,
+      rotorL = 0,
+      sideForce = 0,
+      forwardForce = 0;
+    this.clipped = false;
+    const inverse = 1 / thrust(rho, 1, this.d, this.ct);
+    if (o.assist)
+      this.throttle = maxRps
+        ? clamp(Math.sqrt((collective * inverse) / 4) / maxRps)
+        : 0;
+    // Shift collective at the limits to preserve available attitude authority.
+    const ceilingThrust = (maxRps * maxRps) / inverse,
+      idleThrust = ceilingThrust * (tune?.idle ?? 0.045) ** 2;
+    let high = -Infinity,
+      low = Infinity;
+    for (let i = 0; i < 4; i++) {
+      let demand =
+        0.25 *
+        ((-zdir[i] * cmd[0]) / this.arm +
+          (spin[i] * cmd[1]) / lever +
+          (xdir[i] * cmd[2]) / this.arm);
+      this.mix[i] = demand;
+      low = Math.min(low, demand);
+      high = Math.max(high, demand);
+    }
+    this.mixRange = (high - low) / Math.max(ceilingThrust - idleThrust, 1e-9);
+    const authority = Math.min(
+      1,
+      (ceilingThrust - idleThrust) / Math.max(high - low, 1e-9),
+    );
+    const common = clamp(
+      0.25 * collective,
+      idleThrust - authority * low,
+      ceilingThrust - authority * high,
+    );
+    this.clipped =
+      authority < 1 || Math.abs(common - 0.25 * collective) > 0.000001;
+    this.centerThrust.set(0, 0, 0);
+    this.wake.start(t);
+    fx.envelope = fx.wash;
+    fx.wash = 0;
+    const wallBias = fx.wall * (wallX * Math.cos(e.y) - wallZ * Math.sin(e.y));
+    const wallFore = fx.wall * (wallX * Math.sin(e.y) + wallZ * Math.cos(e.y));
+    // Vertical offsets of the four hubs for near-surface inflow.
+    const vx = 2 * (q.x * q.y + q.z * q.w),
+      vzHub = 2 * (q.y * q.z - q.x * q.w);
+    for (let i = 0; i < 4; i++) {
+      const x = xdir[i],
+        z = zdir[i],
+        s = spin[i];
+      let motorForce = common + authority * this.mix[i];
+      let desired = Math.sqrt(Math.max(0, motorForce) * inverse);
+
+      if (tune && !o.assist && maxRps)
+        desired = tune.motor(desired / maxRps) * maxRps;
+      let previous = this.rps[i];
+      this.outputs[i] = maxRps ? clamp(desired / maxRps) : 0;
+      this.rps[i] = this.powertrain.motor(this, i, desired, maxRps, dt);
+      const rotation = this.rps[i];
+      this.rotorPhase[i] =
+        (this.rotorPhase[i] - s * rotation * dt * 2 * Math.PI) % (2 * Math.PI);
+      // Each rotor moves with both the center of mass and the angular motion.
+      const rx = x * this.arm - o.cg * 0.001,
+        rz = z * this.arm - this.cgZ;
+      const hub = this.wake.hubs[i].set(rx, 0, rz).applyQuaternion(q).add(p);
+      windField(this, floor, wall, wallX, wallZ, hub, this.hubWind);
+      this.hubAir.copy(v).sub(this.hubWind).applyQuaternion(this._q);
+      const hubX = this.hubAir.x + w.y * rz,
+        hubZ = this.hubAir.z - w.y * rx;
+      // Delay cross-rotor inflow by a tick so all four disks use the same history.
+      const axial =
+        this.hubAir.y + w.z * rx - w.x * rz + this.wake.externalFlow[i];
+      const advance = axial / (Math.max(rotation, 1) * this.d);
+      const ct =
+        (this.ct * evaluate(this.curve.ct, advance)) / this.curve.ct[0];
+      const cp =
+        (this.cp * evaluate(this.curve.cp, advance)) / this.curve.cp[0];
+      const torque = (cp * rho * rotation ** 2 * this.d ** 5) / (2 * Math.PI);
+      power += torque * rotation * 2 * Math.PI;
+      this.powertrain.load(this, i, torque, rotation, previous, dt);
+      const dragK = o.rotorOn ? (this.rotorDrag * rotation * rho) / 1.225 : 0;
+      const hubDragX = -dragK * hubX,
+        hubDragZ = -dragK * hubZ;
+      sideForce += hubDragX;
+      forwardForce += hubDragZ;
+      my += rz * hubDragX - rx * hubDragZ;
+      // Small flapping moment proportional to rotor speed and local crossflow.
+      const flap = dragK * (f.duct && o.guardOn ? 0.005 : 0.003);
+      mx += flap * hubZ;
+      mz -= flap * hubX;
+
+      const hoverEquivalent = thrust(rho, rotation, this.d, this.ct);
+      const induced = inducedSpeed(hoverEquivalent, this.d, rho);
+      const exposureReference = Math.max(0.35, 0.6 * vi + 0.4 * induced);
+      const localEnvelope = aero(
+        Infinity,
+        Infinity,
+        Infinity,
+        this.d,
+        -axial,
+        exposureReference,
+        Math.hypot(hubX, hubZ),
+      ).wash;
+      const exposure = o.wakeOn
+        ? this.wake.encounter(
+            i,
+            hub,
+            t,
+            up,
+            exposureReference,
+            dt,
+            localEnvelope,
+            o.crossOn,
+          )
+        : 0;
+      fx.wash += 0.25 * exposure;
+      const perturbation = clamp(0.085 * this.wake.amplitude[i], -0.25, 0.25);
+      const dh = rx * vx + rz * vzHub;
+      const near =
+        p.y - floor < 4 * this.d || top - p.y < 4 * this.d
+          ? aero(
+              p.y + dh - floor,
+              top - p.y - dh,
+              wall,
+              this.d,
+              -axial,
+              vi,
+              across,
+              up.y,
+            )
+          : fx;
+      // The UIUC curves cover axial inflow. A bounded proxy accounts for
+      // the remaining transverse induced-flow relief and frame shadow.
+      const localCross = Math.hypot(hubX, hubZ);
+      const clean = o.translationOn
+        ? (0.04 * sq(localCross)) / (sq(localCross) + sq(vi))
+        : 0;
+      const shadow = o.airframeOn
+        ? 0.034 * clamp(-(x * hubX + z * hubZ) / 13) * clamp(localCross / 6)
+        : 0;
+      const bend = o.elastic * 0.0012 * sq(rotation / this.maxSpin);
+      const aeroFactor =
+        (1 +
+          clean -
+          shadow -
+          bend +
+          (o.groundOn ? near.floor : 0) +
+          (o.ceilingOn ? near.ceiling : 0) -
+          (o.wallOn
+            ? 0.09 * fx.wall + 0.075 * (x * wallBias + z * wallFore)
+            : 0) -
+          exposure * (0.135 - perturbation)) *
+        (1 - this.damage[i]);
+      const force = (this.thrust[i] =
+        thrust(rho, rotation, this.d, ct) * aeroFactor);
+      if (o.wakeOn)
+        this.wake.emit(
+          i,
+          hub,
+          up,
+          this.hubWind,
+          t,
+          inducedSpeed(force, this.d, rho),
+        );
+      sum += force;
+      mx -= rz * force;
+      this.centerThrust.x += rx * force;
+      this.centerThrust.z += rz * force;
+      mz += rx * force;
+      my +=
+        s *
+        (torque +
+          (this.propInertia * (rotation - previous) * 2 * Math.PI) / dt);
+      rotorL -= s * (previous + rotation) * Math.PI * this.propInertia;
+    }
+    if (sum > 0) this.centerThrust.divideScalar(sum);
+    this.motor = this.rps.reduce((a, b) => a + b, 0) / (4 * this.maxSpin);
+    this.demand = collective;
+    this.power = power;
+    this.powertrain.update(this, dt);
+    // Euler rigid body dynamics and rotor angular momentum.
+
+    const drag = o.bodyOn ? 0.5 * rho * this.dragArea * airSpeed : 0;
+    this.dragVelocity.copy(this.air);
+    this.dragVelocity.y *= 1.65;
+    // Resolve forces in the same orientation used to compute local airflow.
+    this.force
+      .set(sideForce, sum, forwardForce)
+      .addScaledVector(this.dragVelocity, -drag);
+    this.dragForce.copy(this.force);
+    this.dragForce.y -= sum;
+    this.dragForce.applyQuaternion(q);
+    this.thrustVector.copy(up).multiplyScalar(sum);
+    this.specific.copy(this.force).divideScalar(this.mass);
+    const packets = this.accQueue,
+      n = packets.length;
+    const current = packets[(this.tick - 1) % n],
+      recent = packets[(this.tick + 1) % n],
+      olderAccel = packets[this.tick % n];
+    for (let a = 0; a < 3; a++) {
+      current[a] =
+        this.specific.getComponent(a) +
+        o.noise * 0.0015 * this.rand() +
+        (a === 0 ? (o.bias + (t * o.drift) / 60) * 0.005 : 0);
+      const delayed =
+        recent[a] + this.sensorFraction * (olderAccel[a] - recent[a]);
+      this.acc[a] += cutoff * (delayed - this.acc[a]);
+    }
+    this.force.applyQuaternion(q);
+    this.angularAcceleration.copy(w).negate();
+    integrateAttitude(
+      w,
+      q,
+      this._q,
+      J,
+      mx,
+      my,
+      mz,
+      o.gyroOn ? rotorL : 0,
+      dt,
+      o.dampOn ? damping : null,
+    );
+    this.angularAcceleration.add(w).divideScalar(dt);
+    this.force.y -= this.mass * g;
+    this.acceleration.copy(this.force).divideScalar(this.mass);
+    p.addScaledVector(v, dt).addScaledVector(
+      this.force,
+      (0.5 * dt * dt) / this.mass,
+    );
+    v.addScaledVector(this.force, dt / this.mass);
+    if (
+      !Number.isFinite(
+        p.lengthSq() + q.lengthSq() + v.lengthSq() + w.lengthSq() + this.volts,
+      )
+    )
+      throw new RangeError(
+        "Simulation stopped outside the finite model domain.",
+      );
+    this.t += dt;
+  }
+}

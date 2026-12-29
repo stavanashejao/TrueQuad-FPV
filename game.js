@@ -1,0 +1,832 @@
+import { attachSticks } from "./sticks.js";
+import { areas, loadSurvey, surveyPath } from "./survey.js";
+import { enterPass } from "./routes.js";
+import { wildlife } from "./wildlife.js";
+import { windField } from "./air.js";
+import { contact } from "./contact.js";
+import { practice } from "./practice.js";
+import { Recorder, channels } from "./telemetry.js";
+import { graph } from "./scope.js";
+import { controller } from "./controller.js";
+import * as T from "three";
+import { Flight, signal, clamp, rad, dt } from "./physics.js";
+import { landscape } from "./landscape.js";
+import { landmarks, collisionGrid } from "./landmarks.js";
+import { makeLand, course, worlds, tasks, HALF } from "./world.js";
+import { craft } from "./craft.js";
+import { updateAudio, effect, audioScene } from "./sound.js";
+const $ = (id) => document.getElementById(id);
+const V = (...a) => new T.Vector3(...a);
+const { abs, hypot, sqrt, min, max, PI } = Math;
+const axis = V(0, 1, 0),
+  TAU = PI * 2;
+let renderer;
+function buildGates(scene, route) {
+  let rings = [];
+  route.forEach((p, i) => {
+    let group = new T.Group();
+    group.position.copy(p);
+    let direction = (route[i + 1] || p)
+      .clone()
+      .sub(route[i - 1] || V(0, 19, 240))
+      .normalize();
+    group.quaternion.setFromUnitVectors(V(0, 0, 1), direction);
+    const ring = new T.Mesh(
+      new T.TorusGeometry(7, 0.36, 8, 48),
+      new T.MeshBasicMaterial({ color: 0xff690f }),
+    );
+    group.add(ring);
+    for (let j = 0; j < 8; j++) {
+      let band = new T.Mesh(
+        new T.TorusGeometry(7, 0.385, 6, 5, 0.17),
+        new T.MeshBasicMaterial({ color: 0xfff1de }),
+      );
+      band.rotation.z = (TAU * j) / 8;
+      group.add(band);
+    }
+    scene.add(group);
+    rings.push({ group, direction, ring });
+  });
+  return rings;
+}
+export async function enterGame({
+  o,
+  id,
+  mode,
+  save,
+  openPause,
+  openAtlas,
+  venue = 0,
+  real = false,
+  launchIndex = 0,
+  light = id,
+  finish,
+  log,
+  rendererForTest,
+}) {
+  if (rendererForTest) renderer = rendererForTest;
+  if (!renderer)
+    renderer = new T.WebGLRenderer({
+      canvas: $("viewport"),
+      antialias: true,
+      alpha: false,
+      powerPreference: "high-performance",
+      preserveDrawingBuffer: false,
+    });
+  const scene = new T.Scene(),
+    cam = new T.PerspectiveCamera(77, 1, 0.038, 5900);
+  const training = venue ? practice(scene, venue === 1) : null;
+  real = real && !training;
+  const weather =
+      training?.weather ||
+      (real ? { ...worlds[id], ...areas[id] } : worlds[id]),
+    land = training?.land || makeLand(id, real ? await loadSurvey(id) : null),
+    path =
+      training?.path ||
+      (real ? surveyPath(id, land.ground) : course(id, land.ground));
+  const startOption = mode === 0 ? path.launches?.[launchIndex] : null;
+  if (startOption) path.start = startOption.p;
+  const gaps = mode === 0 ? path.gaps || [] : [],
+    achieved = new Set(),
+    passStates = new Int8Array(gaps.length);
+  const sights = [...path.sites, ...gaps];
+  const flock = training ? null : wildlife(scene, id, land, path);
+  const credits = $("sourceCredit");
+  credits.textContent = real ? areas[id].credit : "";
+  const { start, sites, pad, markers } = path;
+  const world =
+    training?.world ||
+    (await landscape(scene, id, land, o.quality, path, light));
+  const stuff =
+    training?.stuff ||
+    (real
+      ? { boxes: [], blades: [] }
+      : landmarks(scene, id, land.ground, path));
+  world.prepare?.(stuff);
+  const recorder = new Recorder(),
+    history = [];
+  const live = $("liveGraph"),
+    scope = $("scope");
+  const channelSelector = $("liveSelect"),
+    liveLegend = $("legend");
+  channelSelector.innerHTML = Object.entries(channels)
+    .map(([k, v]) => '<option value="' + k + '">' + v[0] + "</option>")
+    .join("");
+  channelSelector.hidden = live.hidden = liveLegend.hidden = true;
+  scope.onclick = () => {
+    channelSelector.hidden = live.hidden = liveLegend.hidden = !live.hidden;
+  };
+  let graphTick = 0,
+    contactTime = 0;
+  const detect = collisionGrid(stuff.boxes, world, land, pad);
+  const rings = mode === 1 ? buildGates(scene, markers) : [];
+  const sim = new Flight(o, start, weather);
+  let radius = sim.arm * 1.58;
+  o = sim.o;
+  sim.q.setFromAxisAngle(axis, startOption?.heading || 0);
+  windField(sim, land.ground(start.x, start.z), Infinity, 0, 0);
+  let drone = craft({ ...sim.f, blades: o.blades });
+  drone.scale.setScalar(sim.arm / (sim.f.duct ? 0.99 : 1.08));
+  for (const rotor of drone.userData.rotors)
+    rotor.scale.setScalar(o.diameter / o.span);
+  scene.add(drone);
+  let sticks = attachSticks(sim),
+    keys = new Set();
+  const look = V(),
+    dir = V(),
+    point = V(),
+    angle = new T.Euler(0, 0, 0, "YXZ"),
+    turn = new T.Quaternion().setFromAxisAngle(axis, PI);
+  let running = false,
+    active = false,
+    closing = false,
+    frame = 0,
+    then = 0,
+    acc = 0,
+    camMode = o.view;
+  let travel = 0,
+    score = 0,
+    step = 0,
+    low = 0,
+    spins = [0, 0, 0],
+    tricks = new Set(),
+    found = new Set(),
+    toastTime = 0,
+    committed = false;
+  let maxSpeed = 0,
+    maxHeight = 0,
+    signalPct = 100,
+    blocked = false,
+    lastPosition = start.clone(),
+    uiTime = 0;
+  let pin =
+      !real && mode === 0 && startOption && launchIndex
+        ? sites.length + launchIndex - 1
+        : -1,
+    waypoint = null,
+    previous = 0,
+    firstFrame = true;
+  function resize() {
+    let x = innerWidth,
+      y = innerHeight;
+    const dpr = min(
+      window.devicePixelRatio || 1,
+      [0.8, 1.25, 1.8][o.quality],
+      sqrt([540000, 1200000, 2100000][o.quality] / (x * y)),
+    );
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(x, y, false);
+    cam.fov = x < y ? Math.min(125, o.fov + 23) : o.fov;
+    cam.aspect = x / y;
+    cam.updateProjectionMatrix();
+  }
+  const info = () => ({
+    time: sim.t,
+    recorder,
+    travel,
+    score,
+    maxSpeed,
+    maxHeight,
+    volts: sim.volts,
+    sim,
+    found: found.size,
+    step,
+    passes: [...achieved],
+    atlas: {
+      land,
+      path,
+      id,
+      sim,
+      mode,
+      found,
+      achieved,
+      sights,
+      waypoint,
+      photo: world.photo,
+    },
+  });
+  function credit(amount, msg, tone = amount ? "reward" : null) {
+    score += amount;
+    toastTime = sim.t + 2.5;
+    $("toast").textContent = msg + (amount ? "  +" + amount + " XP" : "");
+    if (tone) effect(tone);
+  }
+  function commit(win = false) {
+    if (committed || !active) return;
+    committed = true;
+    save({ ...info(), win, discoveries: [...found] });
+  }
+  function clear() {
+    sticks.clear();
+    sim.receiver.samples.length = 0;
+    sim.receiver.last = {};
+    keys.clear();
+  }
+  function pause() {
+    running = false;
+    cancelAnimationFrame(frame);
+    audioScene("pause", id, mode, venue);
+    clear();
+  }
+  function pauseOpen() {
+    if (!running || closing) return;
+    pause();
+    openPause(info());
+  }
+  function end(message, won = false) {
+    if (closing) return;
+    closing = true;
+    pause();
+    if (won) effect("win");
+    else if (message === "Water contact") effect("splash");
+    else if (message === "Soft landing") effect("land");
+    else if (message !== "Severe impact") effect("warning");
+    if (won) score += 150;
+    commit(won);
+    finish(message, won, info());
+  }
+  function resume() {
+    if (closing || running) return;
+    running = true;
+    audioScene("flight", id, mode, venue);
+    then = performance.now();
+    frame = requestAnimationFrame(loop);
+  }
+  function dispose() {
+    pause();
+    audioScene("menu", id, mode);
+    sticks.dispose();
+    commit();
+    window.removeEventListener("resize", resize);
+    window.removeEventListener("keyup", kbd);
+    window.removeEventListener("keydown", kbd);
+    window.removeEventListener("blur", pauseOpen);
+    document.removeEventListener("visibilitychange", hidden);
+    world.dispose();
+    $("viewport").style.filter = "";
+    live.hidden = true;
+    scene.traverse((obj) => {
+      obj.geometry?.dispose();
+      obj.material?.map?.dispose();
+      if (obj.material?.uniforms)
+        for (let val of Object.values(obj.material.uniforms))
+          if (val.value?.isTexture) val.value.dispose();
+      obj.material?.dispose();
+      if (obj.isInstancedMesh) obj.dispose();
+    });
+    scene.clear();
+    renderer.renderLists.dispose();
+  }
+  function hidden() {
+    if (document.hidden) pauseOpen();
+  }
+  function camera() {
+    sim.heading.setFromQuaternion(sim.q, "YXZ");
+    const p = sim.p,
+      e = sim.heading;
+    drone.visible = camMode === 1;
+    drone.position.copy(p);
+    drone.quaternion.copy(sim.q).multiply(turn);
+    drone.userData.rotors.forEach(
+      (obj, i) => (obj.rotation.y = sim.rotorPhase[[2, 1, 3, 0][i]]),
+    );
+    if (!camMode) {
+      const delayed = history[0] || sim;
+      cam.position.copy(delayed.p);
+      const pose = angle.setFromQuaternion(delayed.q, "YXZ");
+      const ex = pose.x,
+        ey = pose.y,
+        ez = pose.z;
+      if (o.assist)
+        cam.quaternion.setFromEuler(
+          angle.set(ex * 0.42 - 0.09, ey, ez * 0.56, "YXZ"),
+        );
+      else {
+        cam.quaternion.copy(delayed.q);
+        cam.rotateX(o.tilt * rad);
+      }
+      cam.rotateZ((delayed.vibration || 0) * o.cameraVib * 0.01);
+      $("viewport").style.filter = o.blur
+        ? "blur(" + Math.min(3, o.blur * 0.0025 * sim.w.length()) + "px)"
+        : "";
+    } else {
+      $("viewport").style.filter = "";
+      dir.set(0, 0, -1).applyAxisAngle(axis, e.y);
+      cam.position.copy(p).addScaledVector(dir, -0.92);
+      cam.position.y += 0.34;
+      cam.position.y = max(
+        cam.position.y,
+        0.15,
+        land.ground(cam.position.x, cam.position.z) + 0.13,
+      );
+      look.copy(p).addScaledVector(dir, 0.56);
+      look.y += 0.054;
+      cam.lookAt(look);
+    }
+    cam.updateMatrixWorld();
+  }
+  function toggleView() {
+    camMode = 1 - camMode;
+    credit(0, camMode ? "Chase camera" : "FPV camera", "camera");
+    draw();
+  }
+  function target() {
+    if (mode === 0) {
+      if (waypoint) return waypoint;
+      if (pin >= 0) return sights[pin].p;
+      let closest;
+      for (let s of sites)
+        if (
+          !found.has(s.name) &&
+          (!closest ||
+            s.p.distanceToSquared(sim.p) < closest.distanceToSquared(sim.p))
+        )
+          closest = s.p;
+      return closest;
+    }
+    if (mode === 1) return markers[step];
+    if (mode === 3) return sites[step]?.p;
+    if (mode === 5) return pad;
+  }
+  function photograph(name) {
+    effect("shutter");
+    let film = $("viewport");
+    if (real) {
+      const output = document.createElement("canvas");
+      output.width = film.width;
+      output.height = film.height;
+      const ctx = output.getContext("2d");
+      ctx.drawImage(film, 0, 0);
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "right";
+      const label = areas[id].name + "  ·  " + areas[id].credit;
+      ctx.fillStyle = "rgba(5,12,17,.68)";
+      const width = ctx.measureText(label).width + 18;
+      ctx.fillRect(output.width - width, output.height - 22, width, 22);
+      ctx.fillStyle = "#fff";
+      ctx.fillText(label, output.width - 9, output.height - 7);
+      film = output;
+    }
+    film.toBlob(
+      (blob) => {
+        if (blob) log(blob, name);
+      },
+      "image/jpeg",
+      0.94,
+    );
+  }
+  function shoot() {
+    if (!running || venue || (mode !== 0 && mode !== 3)) return;
+    if (mode === 0) {
+      draw();
+      photograph(weather.name + " · " + sim.t.toFixed(1) + " s");
+      credit(0, "Photo saved to session gallery");
+      return;
+    }
+    if (!active) return;
+    let p = target(),
+      dist = p.distanceTo(cam.position),
+      aim = point.copy(p).project(cam);
+    if (
+      dist > 145 ||
+      dist < 15 ||
+      aim.z > 1 ||
+      Math.abs(aim.x) > 0.3 ||
+      Math.abs(aim.y) > 0.32
+    ) {
+      credit(0, "Center the marker at 15–145 m");
+      return;
+    }
+    const photoName = sites[step].name;
+    draw();
+    photograph(photoName);
+    $("play").animate(
+      [{ filter: "brightness(3)" }, { filter: "brightness(1)" }],
+      260,
+    );
+    credit(90, sites[step].name + " captured");
+    step++;
+    if (step === sites.length) end("Photo run complete", true);
+  }
+  function kbd(e) {
+    if (!running) return;
+    let down = e.type === "keydown";
+    if (down && !e.repeat) {
+      if (["Escape", "KeyP", "Space"].includes(e.code)) {
+        e.preventDefault();
+        pauseOpen();
+        return;
+      }
+      if (e.code === "KeyM" && openAtlas && !venue) {
+        pause();
+        openAtlas();
+        return;
+      }
+      if (e.code === "KeyC") toggleView();
+      if (e.code === "KeyH") sticks.center();
+      if (e.code === "KeyR") $("restart").click();
+      if (e.code === "KeyF") shoot();
+    }
+    if (e.code.startsWith("Arrow")) e.preventDefault();
+    if (down) keys.add(e.code);
+    else keys.delete(e.code);
+  }
+  function read(elapsed) {
+    const key = (...names) => +names.some((n) => keys.has(n));
+    const { lost, actions, data } = controller.poll();
+    if (lost) {
+      if (active) {
+        credit(0, "Controller disconnected", "warning");
+        pause();
+        openPause(info(), false, true);
+        return;
+      }
+    }
+    if (actions.includes("pause")) {
+      pauseOpen();
+      return;
+    }
+    if (actions.includes("restart")) {
+      $("restart").click();
+      return;
+    }
+    if (actions.includes("map") && openAtlas && !venue) {
+      pause();
+      openAtlas();
+      return;
+    }
+    if (actions.includes("camera")) toggleView();
+    if (actions.includes("photo")) shoot();
+    if (actions.includes("center")) sticks.center();
+    return sticks.read(
+      data,
+      {
+        lift: key("KeyE", "ShiftLeft") - key("KeyQ", "ControlLeft"),
+        pitch: key("KeyW", "ArrowUp") - key("KeyS", "ArrowDown"),
+        roll: key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"),
+        yaw: key("KeyX") - key("KeyZ"),
+      },
+      elapsed,
+    );
+  }
+  function check(pointInfo, elapsed) {
+    const { p, v, w } = sim,
+      speed = v.length(),
+      height = p.y - max(pointInfo.floor, 0);
+    maxSpeed = max(maxSpeed, speed);
+    maxHeight = max(maxHeight, height);
+    if (p.y < 0.08 && pointInfo.floor < 0) return end("Water contact");
+    const contactRadius = sim.d * 0.52;
+    if (pointInfo.hit || (height < contactRadius && pointInfo.floor >= 0)) {
+      const impact = contact(
+        sim,
+        pointInfo.hit ? pointInfo.normal : axis,
+        pointInfo.hit ? pointInfo.depth : contactRadius - height,
+      );
+      if (impact > 0.4) effect("impact", Math.min(1, impact / 14));
+      if (impact > 2.5)
+        credit(
+          0,
+          "Impact · " +
+            impact.toFixed(1) +
+            " m/s · Blade damage " +
+            Math.round(100 * Math.max(...sim.damage)) +
+            "%",
+        );
+      if (impact > 16) return end("Severe impact");
+      if (!pointInfo.hit && speed < 2.5 && sim.up.y > 0.88) {
+        if (mode === 5 && pointInfo.padDist < 3)
+          return end("Precision landing", true);
+        contactTime += elapsed;
+        if (contactTime > 0.12) return end("Soft landing");
+      } else contactTime = 0;
+    } else if (height > contactRadius + 0.01) contactTime = 0;
+    if (max(abs(p.x), abs(p.z)) > HALF || p.y > 980)
+      return end("Map boundary reached");
+    if (sim.energy <= 0) return end("Pack depleted");
+    travel += p.distanceTo(lastPosition);
+    if (mode === 0) {
+      if (waypoint && p.distanceTo(waypoint) < 35) {
+        waypoint = null;
+        credit(0, "Reached your pin", "pin");
+      }
+      for (let i = 0; i < gaps.length; i++) {
+        let gap = gaps[i];
+        if (achieved.has(gap.name)) continue;
+        passStates[i] = enterPass(gap, lastPosition, p, passStates[i]);
+        if (passStates[i] === 2) {
+          achieved.add(gap.name);
+          if (sights[pin] === gap) pin = -1;
+          credit(120, gap.name + " cleared", "gap");
+        }
+      }
+      for (let place of sites) {
+        if (sites[pin] === place && place.p.distanceTo(p) < (venue ? 3 : 45))
+          pin = -1;
+        if (
+          !found.has(place.name) &&
+          place.p.distanceTo(p) < (venue ? 3 : 45)
+        ) {
+          found.add(place.name);
+          credit(75, "Discovered " + place.name);
+          if (found.size === sites.length) credit(100, "All landmarks found");
+        }
+      }
+    } else if (mode === 1) {
+      let pos = markers[step],
+        ring = rings[step];
+      let side = dir.copy(p).sub(pos).dot(ring.direction);
+      if (side >= 0 && previous < 0 && p.distanceTo(pos) < 7) {
+        ring.group.visible = false;
+        credit(30, "Gate " + (step + 1), "gate");
+        step++;
+        previous = -1;
+        if (step === markers.length) return end("Time trial complete", true);
+      } else previous = side;
+    } else if (
+      mode === 2 &&
+      p.y < 5 &&
+      pointInfo.floor < 0 &&
+      hypot(v.x, v.z) > 5
+    ) {
+      low += hypot(v.x, v.z) * elapsed;
+      if (low >= 350) return end("Water rush complete", true);
+    } else if (mode === 4) {
+      for (let [i, x] of [w.z, w.x, w.y].entries()) {
+        if (abs(x) < 0.6) spins[i] = 0;
+        spins[i] += x * elapsed;
+        if (abs(spins[i]) > TAU - 0.1) {
+          let label = ["Roll", "Flip", "Yaw spin"][i];
+          spins[i] = 0;
+          if (!tricks.has(label)) {
+            tricks.add(label);
+            credit(100, label);
+          }
+        }
+      }
+      if (tricks.size === 3) return end("Freestyle set complete", true);
+    }
+    lastPosition.copy(p);
+  }
+  function hud() {
+    const { p, t } = sim,
+      alt = p.y - max(land.ground(p.x, p.z), 0);
+    const sight = target(),
+      tag = $("marker");
+    tag.hidden = !sight;
+    if (sight) {
+      const dist = sight.distanceTo(p);
+      let m = point.copy(sight).project(cam);
+      if (!Number.isFinite(m.z) || m.z > 1) {
+        m.x = m.x >= 0 ? -2 : 2;
+        m.y = 0;
+      }
+      tag.style.left = clamp(50 + 50 * m.x, 9, 91) + "%";
+      tag.style.top = clamp(50 - 50 * m.y, 18, 78) + "%";
+      tag.textContent =
+        (abs(m.x) > 0.83 ? (m.x > 0 ? "▶ " : "◀ ") : "◇ ") +
+        Math.round(dist) +
+        " m";
+    }
+    blocked = false;
+    for (let j = 1; j < 36; j++) {
+      dir.copy(p).lerp(start, j / 36);
+      if (land.ground(dir.x, dir.z) > dir.y) {
+        blocked = true;
+        break;
+      }
+    }
+    signalPct = Math.round(signal(p.distanceTo(start), o.band, blocked) * 100);
+    $("link").textContent = "VTX " + signalPct + "%";
+    $("bat").textContent =
+      sim.volts.toFixed(1) + "V  " + Math.round(sim.energy * 100) + "%";
+    $("interference").style.opacity = (100 - signalPct) * 0.0045;
+    $("objective").textContent = tasks[mode][0] + "  /  " + t.toFixed(1) + " s";
+    $("progress").textContent = active
+      ? [
+          found.size === sites.length && pin < 0 && !waypoint
+            ? "All landmarks found"
+            : found.size +
+              " / " +
+              sites.length +
+              "  ·  " +
+              (waypoint
+                ? "Your pin"
+                : sights.find((s) => s.p === sight)?.name || ""),
+          "Gate " + min(10, step + 1) + " / 10",
+          Math.floor(low) + " / 350 m  ·  Below 5 m, above 18 km/h",
+          sites[step]?.name || "Complete",
+          ["Roll", "Flip", "Yaw spin"]
+            .filter((l) => !tricks.has(l))
+            .join(" · "),
+          "Land under 2.5 m/s",
+        ][mode]
+      : "Ready  ·  " + weather.name;
+    $("toast").hidden = t > toastTime || !toastTime;
+    $("stats").innerHTML =
+      "<div><strong>" +
+      Math.round(3.6 * sim.v.length()) +
+      "</strong> km/h</div><div><strong>" +
+      alt.toFixed(1) +
+      '</strong> m AGL</div><div class="minor">' +
+      (o.assist
+        ? "LEVEL"
+        : "ACRO " +
+          Math.round(100 * (active ? sim.throttle : sticks.idleThrottle)) +
+          "%") +
+      " · " +
+      sim.wind.length().toFixed(1) +
+      " m/s WIND</div>";
+    $("hint").hidden = active;
+    if (!active)
+      $("hint").textContent = matchMedia("(pointer:coarse)").matches
+        ? o.assist
+          ? "Move either stick to start"
+          : o.throttleCenter === 1
+            ? "Center = 0% · Push up for power"
+            : [
+                "Right stick holds · Tap Center to release",
+                "Throttle holds on release",
+                "Both sticks center",
+                "Left stick holds · Tap Center to release",
+              ][o.stickMode]
+        : "WASD fly   •   E / Q throttle   •   Z / X yaw   •   H center   •   P pause";
+    if (max(abs(p.x), abs(p.z)) > 1000 || p.y > 910) {
+      $("toast").textContent = "Map boundary ahead";
+      $("toast").hidden = false;
+    } else if (blocked && t > toastTime) {
+      $("toast").textContent = "Ridge blocking video";
+      $("toast").hidden = false;
+    }
+  }
+  let batteryAlert = false;
+  let skyTime = 0,
+    lastIdleFrame = 0;
+  const quietMenu = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function draw() {
+    camera();
+    flock?.(sim.t + skyTime, sim);
+    stuff.update?.(sim);
+    stuff.blades.forEach(
+      (b) =>
+        (b.rotation.z =
+          (sim.t + skyTime) * (o.windOn ? weather.speed * o.wind * 0.0016 : 0)),
+    );
+    rings.forEach(({ group, ring }, i) => {
+      group.visible = i >= step && i < step + 3;
+      ring.material.color.setHex(i === step ? 0xff6515 : 0x495d68);
+    });
+    drone.visible = false;
+    world.reflect(renderer, cam, sim.t + skyTime, true, sim);
+    drone.visible = camMode === 1;
+    renderer.render(scene, cam);
+  }
+  function loop(now) {
+    if (!running) return;
+    let elapsed = min(0.075, (now - then) * 0.001);
+    then = now;
+    let input = read(elapsed);
+    if (!running || !input) return;
+    if (
+      !active &&
+      (abs((input.throttle ?? sticks.idleThrottle) - sticks.idleThrottle) >
+        0.002 ||
+        [input.pitch, input.roll, input.yaw, input.lift].some(
+          (x) => abs(x) > 0.025,
+        ))
+    ) {
+      active = true;
+      effect("start");
+      previous = -1;
+      uiTime = 0;
+    }
+    if (active) {
+      acc += elapsed;
+      let info = detect(sim.p, radius);
+      while (acc >= dt && !closing) {
+        try {
+          sim.step(
+            input,
+            max(info.floor, 0),
+            info.ceiling,
+            info.wall,
+            info.wx,
+            info.wz,
+          );
+        } catch (e) {
+          return end(e.message);
+        }
+        acc -= dt;
+        info = detect(sim.p, radius);
+        check(info, dt);
+        recorder.push(sim);
+        if (o.video) {
+          history.push({
+            q: sim.q.clone(),
+            p: sim.p.clone(),
+            vibration: sim.vibration,
+          });
+          if (history.length > 1 + Math.round((o.video * 0.001) / dt))
+            history.shift();
+        }
+      }
+    }
+    if (!closing) {
+      if (!active && !quietMenu && !venue) skyTime += elapsed;
+      if (
+        active ||
+        firstFrame ||
+        (!venue && !quietMenu && now - lastIdleFrame > 65)
+      ) {
+        draw();
+        lastIdleFrame = now;
+      }
+      if (now > uiTime || firstFrame) {
+        hud();
+        uiTime = now + 75;
+      }
+      if (!live.hidden && recorder.cursor > 4 && now >= graphTick) {
+        const arr = recorder.snapshot();
+        liveLegend.innerHTML = graph(
+          live,
+          [arr],
+          channelSelector.value,
+          arr.length - 1,
+          0.5,
+        );
+        graphTick = now + 110;
+      }
+      if (active && sim.energy < 0.16 && !batteryAlert) {
+        batteryAlert = true;
+        credit(0, "Low battery", "warning");
+      }
+      updateAudio(sim, {
+        active,
+        chase: camMode === 1,
+        id,
+        venue,
+        floor: land.ground(sim.p.x, sim.p.z),
+      });
+      firstFrame = false;
+      frame = requestAnimationFrame(loop);
+    }
+  }
+  function fit() {
+    resize();
+    draw();
+  }
+  resize();
+  window.addEventListener("resize", fit);
+  window.addEventListener("keydown", kbd);
+  window.addEventListener("keyup", kbd);
+  window.addEventListener("blur", pauseOpen);
+  document.addEventListener("visibilitychange", hidden);
+  $("pause").onclick = pauseOpen;
+  $("cam").onclick = toggleView;
+  $("snap").hidden = !!venue || (mode !== 3 && mode !== 0);
+  $("snap").onclick = shoot;
+  $("restart").onclick = () => {
+    if (running) {
+      pause();
+      openPause(info(), true);
+    }
+  };
+  $("toast").hidden = true;
+  resume();
+  return {
+    pause,
+    resume,
+    dispose,
+    info,
+    configure(options) {
+      if (running || closing)
+        throw new Error("Pause before changing the quad.");
+      sim.retune(options);
+      if (o.blades !== sim.o.blades) {
+        scene.remove(drone);
+        drone.traverse((obj) => {
+          obj.geometry?.dispose();
+          obj.material?.dispose();
+        });
+        drone = craft({ ...sim.f, blades: sim.o.blades });
+        scene.add(drone);
+      }
+      if (o.video !== sim.o.video) history.length = 0;
+      o = sim.o;
+      radius = sim.arm * 1.58;
+      drone.scale.setScalar(sim.arm / (sim.f.duct ? 0.99 : 1.08));
+      for (const rotor of drone.userData.rotors)
+        rotor.scale.setScalar(o.diameter / o.span);
+      sticks.dispose();
+      sticks = attachSticks(sim);
+      resize();
+      hud();
+    },
+    mark(i) {
+      waypoint = typeof i === "number" ? null : i;
+      pin = waypoint ? -1 : i;
+      credit(0, waypoint ? "Map pin set" : sights[i].name + " marked", "pin");
+      hud();
+    },
+  };
+}

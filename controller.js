@@ -1,0 +1,498 @@
+// Gamepad API and optional Android event adapter. Never talks to a radio.
+const signals = ["yaw", "lift", "roll", "pitch"];
+const actions = {
+  center: "Center held axes",
+  pause: "Pause / resume",
+  camera: "FPV / chase",
+  photo: "Take photo",
+  restart: "Restart prompt",
+  map: "Open map",
+  start: "Start flight",
+};
+const sign = [1, -1, 1, -1];
+const standardButtons = [
+  "A",
+  "B",
+  "X",
+  "Y",
+  "LB",
+  "RB",
+  "LT",
+  "RT",
+  "View",
+  "Menu",
+  "L3",
+  "R3",
+  "D-pad up",
+  "D-pad down",
+  "D-pad left",
+  "D-pad right",
+  "Home",
+];
+const axisNames = ["Left X", "Left Y", "Right X", "Right Y"];
+const stickNames = ["Yaw", "Throttle", "Roll", "Pitch"];
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const identity = (p) =>
+  JSON.stringify([p.id, p.mapping, p.axes.length, p.buttons.length]);
+const profileKey = (p) => "apex.pad.v1." + identity(p);
+export function defaults(p) {
+  const map = {
+    center: 11,
+    pause: 9,
+    camera: 3,
+    photo: 0,
+    restart: 8,
+    map: 2,
+    start: 7,
+  };
+  for (const key in map) if (map[key] >= p.buttons.length) map[key] = -1;
+  return {
+    axes: [0, 1, 2, 3],
+    inverted: [false, false, false, false],
+    dead: 0.09,
+    ranges: Array.from(p.axes, () => [-1, 0, 1]),
+    buttons: map,
+  };
+}
+export function normalizeAxis(raw, range, dead) {
+  if (!Number.isFinite(raw) || !range) return 0;
+  const [lo, c, hi] = range;
+  const span = raw < c ? c - lo : hi - c;
+  if (!(span > 0.05)) return 0;
+  const x = clamp((raw - c) / span, -1, 1);
+  return Math.sign(x) * Math.max(0, (Math.abs(x) - dead) / (1 - dead)) || 0;
+}
+export function inputs(p, profile) {
+  const out = { yaw: 0, lift: 0, pitch: 0, roll: 0 };
+  if (p)
+    signals.forEach((name, j) => {
+      const a = profile.axes[j];
+      out[name] =
+        normalizeAxis(p.axes[a], profile.ranges[a], profile.dead) *
+          sign[j] *
+          (profile.inverted[j] ? -1 : 1) || 0;
+    });
+  return out;
+}
+export function assign(profile, key, index) {
+  if (!(key in actions)) return;
+  for (const name in profile.buttons)
+    if (profile.buttons[name] === index) profile.buttons[name] = -1;
+  profile.buttons[key] = index;
+}
+export function assignAxis(profile, key, index) {
+  const old = profile.axes.indexOf(index);
+  if (old >= 0) profile.axes[old] = profile.axes[key];
+  profile.axes[key] = index;
+}
+export class Calibration {
+  constructor() {
+    this.rest = [];
+    this.ranges = null;
+  }
+  sampleRest(axes) {
+    this.rest.push(Array.from(axes));
+  }
+  center(mapped) {
+    if (this.rest.length < 12)
+      throw Error("Keep both sticks still until the center reading finishes.");
+    this.ranges = this.rest[0].map((_, i) => {
+      const values = this.rest.map((s) => s[i]),
+        lo = Math.min(...values),
+        hi = Math.max(...values);
+      const mid = values.reduce((a, b) => a + b, 0) / values.length;
+      if (mapped.includes(i) && (hi - lo > 0.09 || Math.abs(mid) > 0.45))
+        throw Error("Center both sticks, release them, then try again.");
+      return [mid, mid, mid];
+    });
+  }
+  sampleSweep(axes) {
+    this.ranges.forEach((r, i) => {
+      r[0] = Math.min(r[0], axes[i]);
+      r[2] = Math.max(r[2], axes[i]);
+    });
+  }
+  finish(profile) {
+    const ranges = this.ranges;
+    if (
+      !ranges ||
+      profile.axes.some(
+        (i) =>
+          !ranges[i] ||
+          ranges[i][1] - ranges[i][0] < 0.35 ||
+          ranges[i][2] - ranges[i][1] < 0.35,
+      )
+    )
+      throw Error(
+        "Move both sticks to all four edges. Check your axis assignments.",
+      );
+    profile.ranges = ranges.map(([a, c, b]) =>
+      c - a > 0.35 && b - c > 0.35 ? [a, c, b] : [-1, 0, 1],
+    );
+  }
+}
+
+export function devices() {
+  const native = globalThis.apexControllers;
+  if (native && Object.keys(native).length) return Object.values(native);
+  try {
+    return Array.from(globalThis.navigator?.getGamepads?.() || []).filter(
+      (p) => p && p.connected !== false,
+    );
+  } catch {
+    return [];
+  }
+}
+function pressed(p) {
+  return Array.from(p?.buttons || [], (b) =>
+    typeof b === "number" ? b > 0.5 : b.pressed || b.value > 0.5,
+  );
+}
+const read = (k, d) => {
+  try {
+    return JSON.parse(localStorage.getItem(k)) ?? d;
+  } catch {
+    return d;
+  }
+};
+const save = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+    return true;
+  } catch {
+    return false;
+  }
+};
+export class Controller {
+  constructor() {
+    this.profile = null;
+    this.p = null;
+    this.previous = [];
+    this.preferred = read("apex.preferredPad", null);
+    this.neutral = false;
+    this.which = null;
+  }
+  choose(p) {
+    this.which = p.index;
+    this.preferred = identity(p);
+    save("apex.preferredPad", this.preferred);
+    this.p = null;
+  }
+  poll(pads = devices()) {
+    const old = this.p;
+    let p = pads.find(
+      (d) =>
+        d.index === this.which &&
+        (!this.preferred || identity(d) === this.preferred),
+    );
+    p ??= this.preferred
+      ? pads.find((d) => identity(d) === this.preferred)
+      : pads[0];
+    const change =
+      !p !== !old ||
+      (p && old && (p.index !== old.index || identity(p) !== identity(old)));
+    const lost = !!(change && old);
+    this.p = p || null;
+    this.edges = [];
+    if (!p) {
+      this.previous = [];
+      this.profile = null;
+      return { lost, data: inputs(null), actions: [] };
+    }
+    const down = pressed(p);
+    if (change) {
+      this.which = p.index;
+      const fallback = defaults(p);
+      const saved = read(profileKey(p), null);
+      this.profile =
+        saved?.axes?.length === 4 &&
+        saved.ranges?.length === p.axes.length &&
+        saved.buttons &&
+        saved.inverted?.length === 4
+          ? saved
+          : fallback;
+      if (this.profile.buttons.center === undefined)
+        this.profile.buttons.center =
+          p.buttons.length > 11 &&
+          !Object.values(this.profile.buttons).includes(11)
+            ? 11
+            : -1;
+      this.previous = down;
+      this.neutral = false;
+    }
+    const data = inputs(p, this.profile);
+    if (!this.neutral && Object.values(data).every((x) => Math.abs(x) < 0.06))
+      this.neutral = true;
+    this.edges = down.flatMap((b, i) => (b && !this.previous[i] ? [i] : []));
+    this.previous = down;
+    const active = Object.keys(actions).filter((key) =>
+      this.edges.includes(this.profile.buttons[key]),
+    );
+    return { lost, data: this.neutral ? data : inputs(null), actions: active };
+  }
+  commit() {
+    this.neutral = false;
+    return save(profileKey(this.p), this.profile);
+  }
+}
+export const controller = new Controller();
+
+export function controllerPanel(root, source = controller) {
+  let chosen = "",
+    cal = null,
+    capture = null,
+    until = 0,
+    loopId = 0,
+    options = "",
+    note = "";
+  const find = (id) => root.querySelector("#" + id);
+  root.innerHTML =
+    "<p>Pair your controller in Android Bluetooth settings, return here and press A. Release both sticks to activate flight input.</p>" +
+    (globalThis.ApexInput
+      ? '<button class="btn" id="pair">Bluetooth settings</button>'
+      : "") +
+    '<label class="padLabel">Controller<select id="padSelect"></select></label><p id="padStatus" role="status"></p><div id="config"></div>';
+  if (find("pair"))
+    find("pair").onclick = () => globalThis.ApexInput.bluetooth();
+  const status = (msg) => {
+    note = msg;
+    find("padStatus").textContent = msg;
+  };
+  function refresh() {
+    const p = source.p,
+      profile = source.profile;
+    const cfg = find("config");
+    cfg.innerHTML = "";
+    if (!p) {
+      status(
+        devices().length
+          ? "Choose an available controller."
+          : "Waiting for a gamepad. Check pairing and press a button.",
+      );
+      return;
+    }
+    if (p.axes.length < 4) {
+      status(
+        "This device exposes fewer than four axes. Try its Android or Xbox mode.",
+      );
+      return;
+    }
+    const standard = p.mapping === "standard";
+    const label = (i) =>
+      i < 0
+        ? "Unassigned"
+        : standard && standardButtons[i]
+          ? standardButtons[i]
+          : "Button " + i;
+    cfg.innerHTML =
+      '<div class="padReadings">' +
+      signals
+        .map(
+          (key, i) =>
+            "<div><label>" +
+            stickNames[i] +
+            '<output id="axisValue' +
+            i +
+            '"></output></label><div class="padTrack"><i id="cursor' +
+            i +
+            '"></i></div><select aria-label="' +
+            stickNames[i] +
+            ' axis" id="axis' +
+            i +
+            '">' +
+            Array.from(
+              p.axes,
+              (_, a) =>
+                '<option value="' +
+                a +
+                '" ' +
+                (profile.axes[i] === a ? "selected" : "") +
+                ">" +
+                ((standard && axisNames[a]) || "Axis " + a) +
+                "</option>",
+            ).join("") +
+            '</select><label><input type="checkbox" id="invert' +
+            i +
+            '" ' +
+            (profile.inverted[i] ? "checked" : "") +
+            "> Invert</label></div>",
+        )
+        .join("") +
+      "</div>" +
+      '<label class="range">Dead zone <output id="deadValue">' +
+      Math.round(profile.dead * 100) +
+      '%</output><input id="padDead" type="range" min="0" max="30" value="' +
+      Math.round(profile.dead * 100) +
+      '"></label>' +
+      '<div class="choices"><button class="btn" id="calibrate">' +
+      (cal ? "Finish sweep" : "Calibrate sticks") +
+      '</button><button class="btn" id="resetPad">Reset mapping</button></div>' +
+      '<p id="rawPad"></p><h4>Button assignments</h4><p>Tap an assignment, then press a button. Reusing a button clears its previous assignment.</p>' +
+      Object.entries(actions)
+        .map(
+          ([name, title]) =>
+            '<div class="binding"><span>' +
+            title +
+            '</span><button class="btn" id="bind' +
+            name +
+            '">' +
+            label(profile.buttons[name]) +
+            '</button><button class="btn" id="clear' +
+            name +
+            '" aria-label="Clear ' +
+            title +
+            '">×</button></div>',
+        )
+        .join("");
+    function commit() {
+      status(
+        source.commit()
+          ? "Saved for this controller."
+          : "Saved for this session only.",
+      );
+      refresh();
+    }
+    signals.forEach((_, i) => {
+      find("axis" + i).onchange = (e) => {
+        assignAxis(profile, i, +e.target.value);
+        cal = null;
+        capture = null;
+        commit();
+      };
+      find("invert" + i).onchange = (e) => {
+        profile.inverted[i] = e.target.checked;
+        commit();
+      };
+    });
+    find("padDead").oninput = (e) => {
+      profile.dead = +e.target.value / 100;
+      find("deadValue").textContent = e.target.value + "%";
+      source.commit();
+    };
+    find("resetPad").onclick = () => {
+      cal = null;
+      capture = null;
+      source.profile = defaults(p);
+      commit();
+    };
+    find("calibrate").onclick = () => {
+      if (cal?.ranges) {
+        try {
+          cal.finish(profile);
+          cal = null;
+          commit();
+          status("Calibrated. Check the four live indicators.");
+        } catch (e) {
+          status(e.message);
+        }
+      } else {
+        capture = null;
+        cal = new Calibration();
+        until = performance.now() + 850;
+        status("Release the sticks now. Reading centers…");
+        find("calibrate").disabled = true;
+      }
+    };
+    for (const key of Object.keys(actions)) {
+      find("bind" + key).onclick = () => {
+        cal = null;
+        capture = capture === key ? null : key;
+        refresh();
+        if (capture) {
+          find("bind" + key).textContent = "Press now…";
+          status(
+            "Press a controller button for " +
+              actions[key] +
+              ". Tap again to cancel.",
+          );
+        } else status("Assignment cancelled.");
+      };
+      find("clear" + key).onclick = () => {
+        capture = null;
+        assign(profile, key, -1);
+        commit();
+      };
+    }
+  }
+  const menu = find("padSelect");
+  menu.onchange = () => {
+    const p = devices().find((d) => d.index === +menu.value);
+    if (p) {
+      source.choose(p);
+      chosen = "";
+    }
+  };
+  function tick(now) {
+    if (!root.isConnected) return;
+    const list = devices();
+    const names = JSON.stringify(list.map((d) => [d.index, d.id]));
+    const state = source.poll(list),
+      p = source.p;
+    if (names !== options) {
+      menu.replaceChildren();
+      for (const d of list) {
+        const opt = document.createElement("option");
+        opt.textContent = d.index + 1 + " · " + d.id;
+        opt.value = d.index;
+        menu.append(opt);
+      }
+      options = names;
+    }
+    const key = p ? identity(p) + p.index : "none";
+    if (chosen !== key) {
+      chosen = key;
+      capture = null;
+      cal = null;
+      menu.value = p ? String(p.index) : "";
+      if (p)
+        status(
+          p.mapping === "standard"
+            ? "Connected · Xbox layout"
+            : "Connected · Verify stick assignments below.",
+        );
+      refresh();
+    }
+    if (p && p.axes.length >= 4) {
+      const data = inputs(p, source.profile);
+      signals.forEach((name, i) => {
+        find("axisValue" + i).textContent = Math.round(data[name] * 100) + "%";
+        find("cursor" + i).style.left = 50 + data[name] * 47 + "%";
+      });
+      const down = source.previous.flatMap((x, i) => (x ? [i] : []));
+      find("rawPad").textContent =
+        "Buttons down · " + (down.join(", ") || "None");
+      if (capture && source.edges.length) {
+        assign(source.profile, capture, source.edges[0]);
+        capture = null;
+        status(
+          source.commit()
+            ? "Assignment saved."
+            : "Assignment active for this session.",
+        );
+        refresh();
+      }
+      if (cal?.ranges) cal.sampleSweep(p.axes);
+      else if (cal) {
+        cal.sampleRest(p.axes);
+        if (now >= until) {
+          try {
+            cal.center(source.profile.axes);
+            status(
+              "Now move both sticks through their full circles, then tap Finish sweep.",
+            );
+          } catch (e) {
+            status(e.message);
+            cal = null;
+          }
+          refresh();
+        }
+      }
+    }
+    loopId = requestAnimationFrame(tick);
+  }
+  tick(performance.now());
+  return () => {
+    source.neutral = false;
+    cancelAnimationFrame(loopId);
+  };
+}

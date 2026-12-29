@@ -1,0 +1,130 @@
+# Apex FPV
+
+**An open-source recreational FPV simulator for Android and the web.** Fly a 3.5-inch cinewhoop through a mountain valley, tune the virtual quad in mid-session, then use telemetry to see why it flew differently.
+
+![Oeschinen Lake seen from the simulator, with the HUD hidden](docs/views/oeschinen.jpg)
+
+*Oeschinen Lake, Switzerland. In-engine view using ©swisstopo and Copernicus terrain data. [Map sources and credits](public/THIRD-PARTY.txt)*
+
+Apex FPV aims to make the relationship between pilot input, airframe dynamics and controller response visible. The project welcomes pilots, Android testers, researchers, artists and first-time contributors. [Join development](CONTRIBUTING.md) or [report a reproducible problem](https://github.com/stavanashejao/apex-fpv/issues).
+
+- **Fly** six virtual quads in three mapped landscapes, three flight parks, an indoor gym and an open field. Explore, race, practice landings and photograph discoveries.
+- **Experiment** with mass, motor response, power, wind, air density, rotor wakes and contact physics. Compare two setups with synchronized 3D playback and synthetic traces.
+- **Tune** rate curves, PID, feedforward and filters. Save local profiles and inspect a short flight replay.
+- **Play your way** with touch, keyboard or a calibrated gamepad, Level or Acro controls, FPV and chase views, adaptive sound and a local music library.
+
+This project is for virtual flight only. It cannot connect to, program, arm or command aircraft. Flight models are educational approximations. Never copy simulated values to a real quad.
+
+## Run the web version from source
+
+Install [Node.js 24](https://nodejs.org/) with npm and Git. Use a browser with WebGL 2.
+
+```sh
+git clone https://github.com/stavanashejao/apex-fpv.git
+cd apex-fpv
+npm ci
+npm run dev
+```
+
+Open the local address Vite prints, usually [http://localhost:5173](http://localhost:5173). Start with **Hangar → Halo 3.5″ → Level**, then try **Real places → Oeschinen Lake → Start Flight**. If performance is limited, select **Eco** in Settings. Progress and settings stay on the device. To run the automated source checks, use `npm run check-source`.
+
+## Change settings during flight
+
+Open **Pause** with the on-screen button, **P** or the controller Menu button. The same three editors are available in **Hangar**.
+
+| Editor | What to try |
+| --- | --- |
+| Controller settings | Choose Acro stick release, center throttle behavior and gamepad calibration or button mapping. |
+| Quad tuning | Change a hardware or environment variable, save and resume the current flight. |
+| PID Tuning | Choose **Betaflight 2026.12.2** or **Betaflight 4.5.5** under **Controller**. Use the profile tabs to edit PID, rate and filter settings. |
+
+![In-game PID Tuning panel showing profile controls, sliders and an axis table](docs/views/tuning.png)
+
+**Apex** is the default controller. For a first experiment, choose Acro, activate the 2026.12.2 model and open **Rate Profile Settings**. Watch the curve as you change roll expo. Save, resume and compare gentle stick movement with full deflection. Open **Plot** to compare requested and measured rates.
+
+**Save** applies the draft locally. **Refresh** restores the saved values. Closing the editor cancels the draft. Gamepad calibration and bindings are stored separately. The simulation keeps its position, battery, score and replay when you retune. Held stick inputs clear on pause.
+
+**Search settings** or **Ctrl/Cmd + K** looks up English labels and firmware identifiers. The [coverage report](tuning/README.md) distinguishes editable approximations from read-only entries. The layout draws on Betaflight App. Hardware pages and CLI entries are references. No device operations or executable commands are available.
+
+### Acro controls
+
+Select **Hangar → Flight control → Acro**. Acro commands angular rates. Returning pitch or roll to center requests zero rotation and leaves the quad at its current attitude, subject to momentum and disturbances. A held pitch or roll input keeps the quad rotating. Level has two spring-return sticks and ignores the stored Acro layout and throttle mapping.
+
+| Acro stick release | Left stick on release | Right stick on release |
+|---|---|---|
+| Right hold (default) | Throttle and yaw center | Pitch and roll stay put |
+| Left hold | Throttle and yaw stay put | Pitch and roll center |
+| Radio | Throttle stays put and yaw centers | Pitch and roll center |
+| Spring | Both axes center | Both axes center |
+
+**Acro throttle at center** is independent of stick release. **Zero** maps center and below to 0% and the upper half linearly to 100%. **Midpoint** maps the entire vertical travel to 0–100%, with center at 50%. **Hover trim** (default) maps center to the initial hover power estimate. Motor lag, the idle floor and attitude corrections can keep props turning at a zero command. Battery sag and bank angle still affect lift. The ready screen waits for input before advancing physics.
+
+Touch a held stick to place it. On a spring-return gamepad, deflect a held axis to move its virtual position and release to leave it there. The software cannot change the physical springs. An orange knob identifies a retained command. Tap **Center**, use **H**, or press the assigned button (R3 by default) to recenter. With Midpoint, resetting throttle to center commands 50%. Pause and controller loss clear held inputs. On a canceled touch the affected stick clears. Controller calibration displays physical input before applying the virtual hold.
+
+The axis assignment follows [Spektrum's Mode 2 layout](https://my.spektrumrc.com/Articles/Article.aspx?ArticleID=2105). The two whole-stick hold options are custom simulator controls. See [Betaflight flight modes](https://betaflight.com/docs/wiki/app/auxiliary-tab), [rate curves](https://betaflight.com/docs/wiki/guides/current/Rate-Calculator), and [Microsoft thumbstick input](https://learn.microsoft.com/en-us/windows/win32/api/xinput/ns-xinput-xinput_gamepad). Level adds simulated braking and climb assistance. No firmware equivalence is implied.
+
+### Sound & music
+
+Open **Settings → Sound & music** or use **Pause → Sound & music**. Master, music, motors, wind, environment and effects are saved locally. The speaker button mutes the whole mix. Select a track for repeat playback, or Auto to choose an opening track based on the location or activity and then cycle through the score. Music gets quieter during flight. Keep music at zero to focus on the motors.
+
+The instrumental score includes Summit Light, Slipstream and Tideline. Four synthetic ambience loops cover woods, dry wind, a freshwater shore and ocean surf. Flight sounds use the four actual simulated shaft speeds and blade count. Rotor harmonics and noise respond to load, damage, airflow, propwash, camera perspective and proximity to the ground. The gym has early reflections and no outdoor ambience. Web Audio synthesizes cues for the camera, gates, gaps, achievements, warnings, contacts and water. The sound design is illustrative. No microphone or network service is required in flight.
+
+## Android
+
+This repository distributes source code. A source ZIP cannot be installed as an APK. The Android wrapper targets Android 8.0 or newer with OpenGL ES 3.0 and a recent Android System WebView supporting WebGL 2. The latest settings editor still needs testing on physical devices.
+
+## Building an APK from source
+
+Use Node 24, Java 21, zip, the Android 36 platform, Android Build Tools 36.0.0 and Eclipse ECJ 3.40.0. In a clean checkout run `npm ci` and `npm run verify`. Set `ANDROID_JAR` to the platform android.jar, `TOOLS` to the build tools directory, `ECJ` to the compiler jar and `APEX_KEY` to the path for your own keystore outside the project. Provide the keystore password via the `APEX_PASS` environment variable. Run `bash android/build.sh` from the project root. The script creates a key if the file is absent, signs `build/Apex-FPV.apk` and verifies the signature. Keep the same key for your future updates. The distributed source excludes private keys and signing credentials.
+
+## Flying the landscapes
+
+Choose **Real places** for Oeschinen Lake in Switzerland, Colorado Bend in Utah or Ecola Coast in Oregon. The other collection, **Flight parks**, has the three original courses. Each outdoor map has a 2.2 km square flight area.
+
+Tap the light and wind display below the map title. Choose a light preset and, in Free Flight, one of four starting views. Use **Pause → Map**, **M** or the mapped controller button to set a sight or a custom pin. The pin is a visual guide. Use the shutter, **F** or the photo button to save a view to the session gallery. Visit **Pilot Log** to save individual pictures before reloading.
+
+In a park, fly all the way through a lettered gap in either direction to earn 120 XP. Passing close to a landmark and flying through a gap are separate achievements. Real places have eight discoveries apiece and support Photo Run. Timed challenges retain their fixed park starts.
+
+See [Landscape sources and limitations](LANDSCAPES.md) for mapping methods, vegetation, graphics profiles and caveats.
+
+## Explore
+
+- Open **Hangar → Physics Lab**. The paired exercises use the Apex controller. Sending B to the Hangar selects Apex and preserves the separate Betaflight slots. Start with Halo 3.5″, then choose a scenario. The orange B trace starts with altered motor lag. A is the saved baseline. Select **Adjust physics** to edit B. Run both traces, set B as A, restore A, or send B back to the virtual Hangar.
+- Beginner surfaces seven main controls. Intermediate adds hardware, gyro and power choices. Advanced exposes 64 numeric controls and 19 effect switches. Some require a suitable situation, such as a nearby surface, warm motor or descending airflow. The camera options affect the flight view only.
+- The time slider, play control and four playback speeds share one cursor across both 3D body views, movement insets and channel plots. The two aircraft share a command sequence and a seed. You can save named pairs and restore them locally. The instructor applies explicit rules to the synthetic measurements. Eight guided experiments include a prediction, an explanation and a saved mastery mark.
+- During flight tap **Plot** to display a live channel group. Choose **Pause → Inspect flight replay** to examine up to the last four seconds. In-flight rate and PID channels show roll. The controlled pitch and yaw steps select their respective axes automatically. The spectrum uses a Hann-windowed segment. The maximum plotted frequency is 240 Hz.
+- Free Flight, Time Trial, Water Rush, Photo Run, Freestyle and Precision Landing remain available on the original three maps. Training spaces in Hangar offer an indoor gym and an open field. These use simpler geometry for repeatable practice.
+- Level mode helps brake and maintain vertical speed. Acro commands rates. Acro stick release and center power are independent preferences. FPV and chase cameras use the same simulation. Performance options are Eco, Balanced and High.
+
+## Xbox-style Bluetooth controller
+
+Pair in Android Bluetooth settings first. The Android source has a shortcut to the system settings. The browser uses the standard Gamepad API. Press A so the device becomes visible, then release the sticks. Open **Settings → Controller**, select the pad, assign the axes, and invert any reversed directions. Tap **Calibrate sticks**, leave them centered during the reading, then rotate both through their entire travel. Finish the sweep and check the four indicators. Adjust the dead zone only as needed. Select a button assignment and press the intended button. A button can own one action at a time. Profiles are stored locally per reported device type. Identical devices may share one profile.
+
+| Input | Default action |
+|---|---|
+| Left stick | Throttle and yaw |
+| Right stick | Roll and pitch |
+| Right stick click (R3) | Center held axes in Acro |
+| Right trigger | Start flight from the main menu |
+| Menu | Pause or resume |
+| Y | Change camera |
+| X | Open the map during outdoor flight |
+| A | Take a picture in Free Flight or Photo Run |
+| View | Open the restart prompt |
+
+If the selected controller disconnects during flight, the game pauses. A reconnected pad must return to neutral. Touch and keyboard still work. Keyboard controls are W/S pitch, A/D roll, E/Q throttle, Z/X yaw, C camera, P pause, R restart and F shutter. Touch may still be needed in settings and menus.
+
+## Engineering
+
+- Simulation lives in `physics.js`, `dynamics.js`, `air.js`, `propellers.js`, `wake.js`, `systems.js` and `contact.js`. The clocks and state are independent of rendering.
+- `settings.js` contains units, bounds and descriptions for the teaching controls. These are virtual parameters independent of Betaflight CLI values. The optional versioned controller, profile handling, search data and editor live in [tuning/](tuning/README.md).
+- `telemetry.js` records state and computes metrics. `lab-worker.js` runs paired experiments off the main thread when available. The fallback runs locally and may pause briefly during recalculation. `lab.js`, `scope.js`, `guidance.js`, `bench.js` and `tutor.js` contain the scientific views and exercises.
+- `game.js` handles rendering and input scheduling. `practice.js`, `world.js`, `landmarks.js`, `landscape.js` and `craft.js` construct geometry. `controller.js` contains the independent gamepad adapter and calibration. Android source is in `android/`.
+- Source verification uses Node 24 and npm. With dependencies installed, run `npm run check-source`. This command executes tests directly against source. It neither packages an APK nor publishes anything. Run `node experiments.js` for measurements and `node benchmark.js` for local timing. The optional propeller fit script uses Python 3 and NumPy.
+- [Flight study](FLIGHT-STUDY.md) gives evidence and units. [Test report](TESTS.md) records actual checks and missing validation. [Coverage matrix](COVERAGE.md) describes assumptions and computational cost.
+
+## Licensing
+
+Original simulator code is licensed under GPL-3.0-or-later. The combined distribution uses [GPL version 3](LICENSE) with Betaflight App material. The game includes Betaflight-derived control calculations and English setting labels. Three.js, Lucide, Inter, Open Sans, Barlow Condensed, geographic data, textures and audio have their own [credits and terms](public/THIRD-PARTY.txt). UIUC propeller measurements are reduced to fitted coefficients.
+
+Apex FPV is independent of Betaflight, space agencies and hardware manufacturers. Its synthetic plots and scores cannot certify flight readiness, thermal safety, motor life or real tuning choices.

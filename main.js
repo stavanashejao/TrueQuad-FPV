@@ -1,0 +1,1447 @@
+import { curves, layouts, layoutDescription } from "./sticks.js";
+import { areas, lighting } from "./survey.js";
+import { openings } from "./routes.js";
+import { laboratory } from "./lab.js";
+import { validated } from "./settings.js";
+import { controller, controllerPanel } from "./controller.js";
+import { plot } from "./bench.js";
+import { atlas } from "./atlas.js";
+import "@fontsource/barlow-condensed/latin-800-italic.css";
+import "@fontsource/barlow-condensed/latin-700.css";
+import "@fontsource-variable/inter";
+import "./style.css";
+import {
+  createElement,
+  Compass,
+  Timer,
+  Waves,
+  Camera,
+  Rotate3d,
+  CircleDot,
+  Wind,
+  MapPin,
+  Sun,
+  Sunset,
+  Sunrise,
+  Settings,
+  Volume2,
+  VolumeX,
+  Trophy,
+  Drone,
+  ChevronDown,
+  ChevronsRight,
+  ChevronRight,
+  Check,
+  Play,
+  X,
+  Pause,
+  RotateCcw,
+  ChartNoAxesCombined,
+  Download,
+  Expand,
+} from "lucide";
+import { worlds, tasks } from "./world";
+import { editor } from "./tuning/editor.js";
+import { basicKeys } from "./tuning/profile.js";
+import { frames, factory } from "./physics";
+import {
+  startAudio,
+  effect,
+  audioScene,
+  configureAudio,
+  mixSettings,
+  tracks,
+  playing,
+} from "./sound";
+const native = location.hostname === "appassets.androidplatform.net";
+const icons = { Compass, Timer, Waves, Camera, Rotate3d, CircleDot };
+const $ = (id) => document.getElementById(id),
+  icon = (k, size = 20) =>
+    createElement(k, { width: size, height: size, "stroke-width": 1.85 })
+      .outerHTML;
+const pad = (x) => String(x).padStart(2, "0");
+const read = (k, d) => {
+  try {
+    return JSON.parse(localStorage.getItem(k)) ?? d;
+  } catch {
+    return d;
+  }
+};
+const put = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch {}
+};
+let mix = mixSettings(read("apex.mix", {}));
+let id = read("apex.world", 0),
+  mode = read("apex.mode", 0),
+  o = validated({ ...factory(), ...read("apex.build", {}) }, frames.length),
+  stats = read("apex.stats", {
+    xp: 0,
+    time: 0,
+    travel: 0,
+    speed: 0,
+    peak: 0,
+    visits: [],
+    wins: {},
+    best: {},
+  }),
+  game = null,
+  install,
+  ready = "Loading offline files…",
+  busy = false,
+  photos = [],
+  launched = false;
+const dialog = $("popup"),
+  nav = [
+    ["Fly", Compass],
+    ["Hangar", Drone],
+    ["Challenges", Trophy],
+    ["Pilot Log", ChartNoAxesCombined],
+  ];
+let venue = 0,
+  parkTasks = false;
+let real = !!read("apex.places", true) && [0, 3].includes(mode);
+let light = id,
+  launchIndex = 0;
+const current = () => (real ? areas[id] : worlds[id]);
+function objective(i = mode) {
+  if (real && !venue && i === 0)
+    return "Explore eight sights. Approach within 45 m to discover each one. Tap Map in Pause to place a pin anywhere.";
+  return tasks[i][2];
+}
+function trip() {
+  const starts = real
+    ? areas[id].spots.map((s) => s[0])
+    : ["Original start", ...openings[id]];
+  const label = (name, act, chosen) =>
+    btn(
+      icon(chosen ? Check : MapPin, 18) + name,
+      act,
+      "btn " + (chosen ? "live" : ""),
+    );
+  panel(
+    current().name,
+    '<div class="tripPhoto" style="background-image:url(/' +
+      (real ? "land/area" + id + ".jpg" : "art/worlds.png") +
+      ");" +
+      (real
+        ? ""
+        : "background-size:100% 300%;background-position:50% " +
+          id * 50 +
+          "%") +
+      '"><span>' +
+      (real ? areas[id].credit : "Fictional flight park") +
+      "</span></div>" +
+      '<h4>Light & visibility</h4><div class="travelGrid">' +
+      lighting.map((l, i) => label(l, "sky:" + i, light === i)).join("") +
+      "</div>" +
+      (mode === 0
+        ? '<h4>Free Flight start</h4><div class="travelGrid">' +
+          starts
+            .map((l, i) => label(l, "departure:" + i, launchIndex === i))
+            .join("") +
+          "</div>"
+        : "<p>Challenges use a fixed start. Choose Free Flight for more launch points.</p>") +
+      "<p>" +
+      (real
+        ? "Aerial photography and measured elevations form the landscape. Trees, weather and water are simulated. Explore eight sights or take a photo from any viewpoint."
+        : "Fly through the three marked gaps to earn 120 XP for each one. Enter from either direction and clear the entire opening.") +
+      "</p>" +
+      (real
+        ? "<details><summary>Map credits</summary><p>" +
+          (id === 0
+            ? "©swisstopo · SWISSIMAGE and swissALTI3D. Distant relief produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved."
+            : "USDA and USGS The National Map orthoimagery. USGS 3D Elevation Program.") +
+          "</p></details>"
+        : "") +
+      btn("Done", "close", "primary"),
+    render,
+  );
+}
+
+function openLab(log = null) {
+  let release;
+  panel(
+    log ? "Flight replay" : "Physics Lab",
+    '<section id="lab"></section>',
+    () => {
+      release?.();
+      if (log) openPause(game.info());
+      else render();
+    },
+    true,
+  );
+  dialog.classList.add("labPanel");
+  release = laboratory(
+    $("lab"),
+    log ? o : { ...o, bf: null, banks: undefined },
+    (next) => {
+      o = { ...next, bf: null, banks: o.banks };
+      close();
+      hangar();
+    },
+    log,
+  );
+}
+let onClose = () => {};
+$("tabs").innerHTML = nav
+  .map(
+    ([s, k], i) =>
+      '<button class="' +
+      (i === 0 ? "selected" : "") +
+      '" data-act="nav:' +
+      i +
+      '">' +
+      icon(k, 18) +
+      s +
+      "</button>",
+  )
+  .join("");
+
+$("fly").innerHTML = icon(Play, 23) + "Start Flight" + icon(ChevronsRight, 26);
+$("gear").innerHTML = icon(Settings, 22);
+$("pause").innerHTML = icon(Pause);
+$("cam").innerHTML = icon(Camera);
+$("restart").innerHTML = icon(RotateCcw);
+$("snap").innerHTML = icon(Camera, 26);
+function render() {
+  let w = current();
+  configureAudio(o.sound, mix);
+  if (!game) audioScene("menu", id, mode);
+  $("sound").setAttribute(
+    "aria-label",
+    o.sound ? "Mute sound" : "Enable sound",
+  );
+  $("sound").setAttribute("aria-pressed", String(!!o.sound));
+  put("apex.places", real);
+  $("mapLabel").innerHTML =
+    btn("Real places", "collection:1", real ? "chosen" : "other") +
+    btn("Flight parks", "collection:0", !real ? "chosen" : "other");
+  $("menu").classList.toggle("survey", real);
+  $("cover").style.backgroundImage = real
+    ? "url(/art/scenic" + id + ".jpg)"
+    : "";
+  $("credit").textContent = real ? areas[id].credit : "";
+  $("sound").innerHTML = icon(o.sound ? Volume2 : VolumeX, 22);
+  $("cover").className = ["alpine", "canyon", "coast"][id];
+  $("place").innerHTML =
+    '<div class="location">' +
+    icon(MapPin, 18) +
+    w.region +
+    "</div><h1>" +
+    w.name.replace(" ", "<br><span>") +
+    "</span>" +
+    '</h1><button class="conditions" data-act="trip" aria-label="Light and launch point"><span>' +
+    icon([Sunrise, Sunset, Sun, Wind][light]) +
+    lighting[light] +
+    "</span><em></em><span>" +
+    icon(Wind) +
+    (o.windOn ? (worlds[id].speed * o.wind) / 100 : 0).toFixed(1) +
+    " m/s</span>" +
+    icon(ChevronDown, 16) +
+    '</button><button class="quad" data-act="nav:1">' +
+    icon(Drone, 21) +
+    frames[o.frame].name +
+    " <small> / </small> " +
+    (o.assist ? "Level" : "Acro") +
+    icon(ChevronRight, 16) +
+    "</button>";
+  $("cards").innerHTML = (real ? areas : worlds)
+    .map(
+      (x, i) =>
+        '<button title="' +
+        x.name +
+        '" class="card ' +
+        (id === i ? "chosen" : "") +
+        '" data-act="loc:' +
+        i +
+        '" style="--row:' +
+        i +
+        (real ? ";background-image:url(/art/scenic" + i + ".jpg)" : "") +
+        '"><span class="num">' +
+        pad(i + 1) +
+        "</span>" +
+        (id === i ? "<b>" + icon(Check, 15) + "</b>" : "") +
+        "<strong>" +
+        x.name +
+        "</strong></button>",
+    )
+    .join("");
+  $("mode").innerHTML =
+    icon(icons[tasks[mode][1]], 23) +
+    "<span><small>Flight mode</small>" +
+    tasks[mode][0] +
+    "</span>" +
+    icon(ChevronDown);
+  put("apex.world", id);
+  put("apex.mode", mode);
+  put("apex.build", o);
+}
+function close() {
+  if (dialog.open) dialog.close();
+  let cb = onClose;
+  onClose = () => {};
+  cb();
+}
+function panel(title, body, cb = () => {}, large = false) {
+  onClose = cb;
+  dialog.className = large ? "large" : "";
+  dialog.innerHTML =
+    '<div class="panelHead"><h2>' +
+    title +
+    '</h2><button data-act="close" aria-label="Close">' +
+    icon(X, 23) +
+    '</button></div><div class="body">' +
+    body +
+    "</div>";
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+function btn(label, action, style = "btn") {
+  return (
+    '<button class="' +
+    style +
+    '" data-act="' +
+    action +
+    '">' +
+    label +
+    "</button>"
+  );
+}
+function choices(title, key, arr, action = key) {
+  return (
+    "<h4>" +
+    title +
+    '</h4><div class="choices">' +
+    arr
+      .map(([s, t], i) =>
+        btn(
+          s + (t ? "<small>" + t + "</small>" : ""),
+          action + ":" + i,
+          "choice " + (+o[key] === i ? "live" : ""),
+        ),
+      )
+      .join("") +
+    "</div>"
+  );
+}
+const groups = [
+  [
+    "Airframe & mass",
+    [
+      [
+        "weight",
+        "Mass",
+        "%",
+        75,
+        135,
+        "More mass needs more lift and carries more momentum.",
+      ],
+      [
+        "area",
+        "Drag area",
+        "%",
+        60,
+        160,
+        "Changes body resistance to airflow. A larger silhouette slows a fall.",
+      ],
+      [
+        "spread",
+        "Mass distribution",
+        "%",
+        75,
+        130,
+        "Spread mass away from the center to slow rotation.",
+      ],
+      [
+        "cg",
+        "CG offset",
+        " mm",
+        -7,
+        7,
+        "A lateral offset creates roll torque at equal thrust.",
+      ],
+      [
+        "pitch",
+        "Prop pitch",
+        "%",
+        75,
+        125,
+        "Pitch changes the modeled thrust coefficient and loaded RPM.",
+      ],
+      [
+        "propMass",
+        "Prop mass",
+        "%",
+        60,
+        150,
+        "Changes rotor inertia and response to throttle.",
+      ],
+      [
+        "lag",
+        "Motor lag",
+        "%",
+        60,
+        160,
+        "The motor takes time to reach the requested speed.",
+      ],
+      [
+        "flex",
+        "Frame vibration",
+        "%",
+        0,
+        100,
+        "Motor imbalance excites a damped frame mode.",
+      ],
+    ],
+  ],
+  [
+    "Rate controller & gyro",
+    [
+      ["P", "Proportional", "%", 50, 150, "Responds to current rate error."],
+      [
+        "I",
+        "Integral",
+        "%",
+        0,
+        160,
+        "Accumulates persistent error and counters a shifted CG.",
+      ],
+      [
+        "D",
+        "Damping",
+        "%",
+        0,
+        160,
+        "Brakes changes in measured rotation. Also responds to vibration.",
+      ],
+      [
+        "rate",
+        "Acro full stick",
+        "°/s",
+        180,
+        900,
+        "Maximum roll and pitch request in Acro.",
+      ],
+      [
+        "filter",
+        "Gyro low-pass",
+        " Hz",
+        20,
+        190,
+        "A lower cutoff trades noise for delay.",
+      ],
+      [
+        "noise",
+        "Sensor noise",
+        "%",
+        0,
+        100,
+        "Seeded noise is added to measured rotation.",
+      ],
+      [
+        "latency",
+        "Sensor latency",
+        " ms",
+        0,
+        10,
+        "Delays the sample reaching the controller.",
+      ],
+      [
+        "processing",
+        "Controller delay",
+        " ms",
+        0,
+        8,
+        "Delays the command reaching the motors.",
+      ],
+    ],
+  ],
+  [
+    "Wind, atmosphere & video",
+    [
+      [
+        "wind",
+        "Mean wind",
+        "%",
+        0,
+        230,
+        "Scales the prevailing wind for this location.",
+      ],
+      [
+        "gust",
+        "Gust strength",
+        "%",
+        0,
+        120,
+        "Adds time-varying crosswinds and vertical disturbances.",
+      ],
+      [
+        "temp",
+        "Air temperature offset",
+        " °C",
+        -20,
+        25,
+        "Warmer, thinner air produces less thrust at equal RPM.",
+      ],
+    ],
+  ],
+];
+function slider([key, name, unit, min, max, help]) {
+  return (
+    '<label class="range">' +
+    name +
+    "<output>" +
+    o[key] +
+    unit +
+    '</output><input data-key="' +
+    key +
+    '" type="range" min="' +
+    min +
+    '" max="' +
+    max +
+    '" value="' +
+    o[key] +
+    '"><small>' +
+    help +
+    "</small></label>"
+  );
+}
+function experiment(index) {
+  let view;
+  try {
+    view = plot(index, o, frames[o.frame].name);
+  } catch (e) {
+    panel(
+      "Comparison unavailable",
+      "<p>These settings exceed the virtual geometry or motion limits. Check the wheelbase and propeller diameter.</p>",
+      hangar,
+    );
+    return;
+  }
+  panel(
+    "Flight experiments",
+    view.html + btn("Back to Hangar", "close", "primary"),
+    hangar,
+    true,
+  );
+  view.bind(dialog);
+  $("experiment").onchange = (e) => experiment(+e.target.value);
+}
+function stickOptions(inSettings = false) {
+  const help =
+    "<p>" + layoutDescription(o.stickMode, o.assist, o.throttleCenter) + "</p>";
+  if (o.assist) return help;
+  return (
+    choices(
+      "Acro stick release",
+      "stickMode",
+      layouts,
+      inSettings ? "setSticks" : "stickMode",
+    ) +
+    choices(
+      "Acro throttle at center",
+      "throttleCenter",
+      curves,
+      inSettings ? "setThrottle" : "throttleCenter",
+    ) +
+    help
+  );
+}
+function tuneEditor(start) {
+  const back = () => (game ? openPause(game.info()) : hangar());
+  editor({
+    config: o,
+    start,
+    locked: !!game && mode === 4,
+    gamepad: gamepadSettings,
+    cancel: back,
+    show(cancel) {
+      panel(
+        "Apex FPV  /  Virtual settings",
+        '<section id="tuneEditor"></section>',
+        cancel,
+        true,
+      );
+      dialog.classList.add("tunePanel");
+      return $("tuneEditor");
+    },
+    save(draft) {
+      const next = validated(draft, frames.length);
+      const frame = frames[next.frame];
+      if (
+        frame.diam * 0.0254 * next.diameter >=
+        (frame.span * 0.001 * next.span) / Math.SQRT2
+      )
+        throw new RangeError(
+          "Prop disks overlap. Reduce diameter or increase wheelbase.",
+        );
+      game?.configure(next);
+      o = next;
+      render();
+      back();
+    },
+  });
+}
+function tuningLinks() {
+  return (
+    '<div class="choices">' +
+    btn("Controller settings", "flightPad") +
+    btn("Quad tuning", "quadTune") +
+    btn("PID Tuning", "pidTune") +
+    "</div>"
+  );
+}
+function hangar() {
+  const f = frames[o.frame];
+  panel(
+    "Hangar",
+    choices(
+      "Choose your quad",
+      "frame",
+      frames.map((f) => [f.name, f.class]),
+    ) +
+      '<div class="numbers"><div><small>Mass</small><b id="mass">' +
+      Math.round((f.mass * o.weight) / 100) +
+      " g</b></div><div><small>Prop</small><b>" +
+      f.diam +
+      "″ " +
+      (f.duct ? "ducted" : "open") +
+      "</b></div><div><small>Battery</small><b>" +
+      f.cells +
+      "S · " +
+      f.capacity +
+      " mAh</b></div></div>" +
+      '<div class="choices">' +
+      btn("Physics Lab", "lab", "primary") +
+      btn("Quick comparison", "bench") +
+      "</div>" +
+      tuningLinks() +
+      '<h4>Practice spaces</h4><div class="choices">' +
+      btn("Indoor gym", "practice:1") +
+      btn("Open field", "practice:2") +
+      "</div>" +
+      choices("Flight control", "assist", [
+        ["Acro", "Rate control"],
+        ["Level", "Self-leveling"],
+      ]) +
+      stickOptions() +
+      groups
+        .map(
+          ([heading, fields], i) =>
+            "<details><summary>" +
+            heading +
+            icon(ChevronDown, 16) +
+            "</summary>" +
+            fields
+              .filter(([key]) => !o.bf || !basicKeys.includes(key))
+              .map(slider)
+              .join("") +
+            (i === 2
+              ? '<h4>Video band</h4><div class="choices">' +
+                [2.4, 5.8]
+                  .map((x, i) =>
+                    btn(
+                      x + " GHz",
+                      "band:" + i,
+                      "choice " + (o.band === x ? "live" : ""),
+                    ),
+                  )
+                  .join("") +
+                "</div>"
+              : "") +
+            "</details>",
+        )
+        .join("") +
+      '<p>Illustrative models. Sliders use game values only. No aircraft connection or real tuning profiles.</p><div class="choices">' +
+      btn("Restore defaults", "defaults") +
+      btn("Done", "close", "primary") +
+      "</div>",
+    render,
+    true,
+  );
+}
+function selectMode(challenges = false) {
+  parkTasks = challenges;
+  panel(
+    challenges ? "Challenges" : "Flight mode",
+    "<h4>" +
+      (challenges ? worlds[id].name : current().name) +
+      "</h4>" +
+      tasks
+        .map(([name, k, desc], i) => {
+          if (challenges && !i) return "";
+          if (real && !challenges && ![0, 3].includes(i)) return "";
+          let won =
+              stats.wins[(real && !challenges ? "real-" : "") + id + "-" + i],
+            status = won
+              ? i === 1
+                ? " · Best " + stats.best[id].toFixed(1) + " s"
+                : " · Completed"
+              : "";
+          return btn(
+            icon(icons[k], 23) +
+              "<span>" +
+              name +
+              status +
+              "<small>" +
+              (real && !challenges ? objective(i) : desc) +
+              "</small></span>" +
+              icon(mode === i ? Check : ChevronRight, 18),
+            "task:" + i,
+            "rowbtn " + (mode === i ? "live" : ""),
+          );
+        })
+        .join("") +
+      (real
+        ? challenges
+          ? "<p>These five challenges use the " +
+            worlds[id].name +
+            " flight park.</p>"
+          : btn("More challenges in " + worlds[id].name, "challenges")
+        : "<p>Each completed challenge awards 150 XP. Repeat activities and beat your time on each map.</p>"),
+  );
+}
+function gamepadSettings(back = settings) {
+  let stop;
+  panel(
+    "Controller",
+    '<section id="padConfig"></section>' + btn("Done", "close", "primary"),
+    () => {
+      stop?.();
+      back();
+    },
+    true,
+  );
+  stop = controllerPanel($("padConfig"));
+}
+function soundPanel(back = settings) {
+  const faders = [
+    ["master", "Master"],
+    ["music", "Music"],
+    ["motors", "Motors"],
+    ["air", "Wind"],
+    ["world", "Environment"],
+    ["effects", "Effects"],
+  ];
+  panel(
+    "Sound & music",
+    '<div class="nowPlaying"><div>' +
+      icon(Volume2) +
+      '<strong id="playingNow" role="status">' +
+      playing() +
+      "</strong></div>" +
+      '<button class="btn" id="toggleMix">' +
+      (o.sound ? "Mute" : "Enable sound") +
+      "</button></div>" +
+      '<h4>Soundtrack</h4><div class="trackList">' +
+      [{ name: "Auto", genre: "Map & activity" }, ...tracks]
+        .map(
+          ({ name, genre }, i) =>
+            '<button data-track="' +
+            i +
+            '" aria-pressed="' +
+            (mix.track === i) +
+            '" class="choice ' +
+            (mix.track === i ? "live" : "") +
+            '"><span>' +
+            name +
+            "</span><small>" +
+            genre +
+            "</small></button>",
+        )
+        .join("") +
+      '</div><div class="soundMix">' +
+      faders
+        .map(
+          ([key, label]) =>
+            '<label class="range">' +
+            label +
+            "<output>" +
+            mix[key] +
+            '%</output><input data-mix="' +
+            key +
+            '" type="range" min="0" max="100" value="' +
+            mix[key] +
+            '"></label>',
+        )
+        .join("") +
+      "</div><p>Auto chooses an opening track for the map or challenge, then cycles through the score. Pick a track to repeat it. Music softens during flight.</p>" +
+      '<div class="choices"><button class="btn" id="mixRestore">Reset mix</button>' +
+      btn("Done", "close", "primary") +
+      "</div>",
+    back,
+    true,
+  );
+  function apply() {
+    put("apex.mix", mix);
+    put("apex.build", o);
+    configureAudio(o.sound, mix);
+    if (o.sound) startAudio();
+    $("playingNow").textContent = playing();
+  }
+  dialog.querySelectorAll("[data-track]").forEach((b) => {
+    b.onclick = () => {
+      mix.track = +b.dataset.track;
+      for (const el of dialog.querySelectorAll("[data-track]")) {
+        el.classList.toggle("live", el === b);
+        el.setAttribute("aria-pressed", String(el === b));
+      }
+      apply();
+    };
+  });
+  dialog.querySelectorAll("[data-mix]").forEach((b) => {
+    b.oninput = () => {
+      mix[b.dataset.mix] = +b.value;
+      b.previousElementSibling.textContent = b.value + "%";
+      apply();
+    };
+    b.onchange = () => {
+      if (b.dataset.mix === "effects") effect("reward");
+    };
+  });
+  $("mixRestore").onclick = () => {
+    mix = mixSettings();
+    apply();
+    soundPanel(back);
+  };
+  $("toggleMix").onclick = () => {
+    o.sound = !o.sound;
+    apply();
+    $("toggleMix").textContent = o.sound ? "Mute" : "Enable sound";
+  };
+}
+function settings() {
+  panel(
+    "Settings",
+    btn(icon(Volume2, 18) + " Sound & music", "audioMix") +
+      choices("Graphics", "quality", [
+        ["Eco", "No reflections"],
+        ["Balanced", "Mobile"],
+        ["High", "Fine detail"],
+      ]) +
+      choices("Starting camera", "view", [["FPV"], ["Chase"]]) +
+      stickOptions(true) +
+      slider([
+        "tilt",
+        "Acro camera tilt",
+        "°",
+        0,
+        40,
+        "Upward camera angle for fast forward flight.",
+      ]) +
+      '<div class="choices">' +
+      btn("Controls", "help") +
+      btn("Controller", "controller") +
+      (native ? "" : btn(icon(Expand) + " Fullscreen", "full")) +
+      '</div><h4>Offline play</h4><p id="ready">' +
+      ready +
+      "</p>" +
+      (native
+        ? ""
+        : install
+          ? btn(icon(Download) + " Install app", "install", "primary")
+          : "<p>On Android, open in Chrome and select Add to Home screen from the browser menu.</p>") +
+      "<p>Rotating to landscape gives both thumbs more room. Use Eco if frame rate drops.</p>",
+    render,
+  );
+}
+function controls(back) {
+  panel(
+    "Flight guide",
+    '<h4>Touch controls · Mode 2</h4><div class="guide"><div><b>Left stick</b><p>Up adds throttle. Down reduces it. Left and right turn the nose.</p></div><div><b>Right stick</b><p>Up pitches forward, down pitches back. Left and right bank the quad.</p></div></div><p>Use Hangar to choose Acro or Level. The camera button switches FPV and chase.</p><h4>Stick release · ' +
+      (o.assist ? "Level" : layouts[o.stickMode][0]) +
+      "</h4><p>" +
+      layoutDescription(o.stickMode, o.assist, o.throttleCenter) +
+      "</p><h4>Keyboard or gamepad</h4><p>W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · P pause · R restart · F shutter. Set up sticks and buttons under Settings → Controller.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Real places use measured terrain with simulated vegetation. Flight parks are fictional. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Maps have a 2.2 km square flight area. Wind, aircraft and video reception are simulated.</p>" +
+      btn("Got it", "close", "primary"),
+    back,
+  );
+}
+function pilot() {
+  let values = [
+    ["XP", stats.xp],
+    ["Flight time", (stats.time / 60).toFixed(1) + " min"],
+    ["Distance", (stats.travel / 1000).toFixed(2) + " km"],
+    ["Top speed", Math.round(stats.speed * 3.6) + " km/h"],
+    ["Peak AGL", Math.round(stats.peak) + " m"],
+    ["Discoveries", stats.visits.length + " / 36"],
+    ["Gaps cleared", (stats.passes || []).length + " / 9"],
+  ];
+  panel(
+    "Pilot log",
+    '<div class="numbers">' +
+      values
+        .map(([s, n]) => "<div><small>" + s + "</small><b>" + n + "</b></div>")
+        .join("") +
+      "</div><h4>Map records</h4>" +
+      worlds
+        .map(
+          (w, i) =>
+            '<div class="record"><b>' +
+            w.name +
+            "</b><small>" +
+            tasks.slice(1).filter((_, j) => stats.wins[i + "-" + (j + 1)])
+              .length +
+            "/5 challenges · " +
+            (stats.best[i]
+              ? "Best " + stats.best[i].toFixed(1) + "s"
+              : "No trial yet") +
+            "</small></div>",
+        )
+        .join("") +
+      "<h4>Real places</h4>" +
+      areas
+        .map(
+          (area, i) =>
+            '<div class="record"><b>' +
+            area.name +
+            "</b><small>" +
+            area.points.filter(([s]) => stats.visits.includes(s)).length +
+            "/8 discoveries" +
+            (stats.wins["real-" + i + "-3"] ? " · Photo run ✓" : "") +
+            "</small></div>",
+        )
+        .join("") +
+      gallery() +
+      "<p>Records are saved on this device. Photos last until you reload. Tap a photo to save it.</p>",
+  );
+}
+function gallery() {
+  return photos.length
+    ? '<h4>Session gallery</h4><div class="photos">' +
+        photos
+          .map(
+            ([src, name]) =>
+              '<a href="' +
+              src +
+              '" download="' +
+              name +
+              '.jpg"><img src="' +
+              src +
+              '" alt="' +
+              name +
+              '"></a>',
+          )
+          .join("") +
+        "</div>"
+    : "";
+}
+function save(s) {
+  let key = (real && !venue ? "real-" : "") + id + "-" + mode;
+  stats.passes = [...new Set([...(stats.passes || []), ...s.passes])];
+  stats.xp += s.score;
+  stats.time += s.time;
+  stats.travel += s.travel;
+  stats.speed = Math.max(s.maxSpeed, stats.speed);
+  stats.peak = Math.max(stats.peak, s.maxHeight);
+  stats.visits = [
+    ...new Set([...stats.visits, ...(venue ? [] : s.discoveries)]),
+  ];
+  if (s.win) {
+    stats.wins[key] = true;
+    if (mode === 1)
+      stats.best[id] = Math.min(stats.best[id] || Infinity, s.time);
+  }
+  put("apex.stats", stats);
+}
+function summary(s) {
+  return (
+    "<h4>" +
+    (venue ? ["", "Indoor gym", "Open field"][venue] : current().name) +
+    " / " +
+    tasks[mode][0] +
+    '</h4><div class="numbers">' +
+    [
+      ["Time", s.time.toFixed(1) + " s"],
+      ["Distance", Math.round(s.travel) + " m"],
+      ["Reward", "+" + s.score + " XP"],
+      ["Speed", Math.round(s.maxSpeed * 3.6) + " km/h"],
+      ["Peak AGL", s.maxHeight.toFixed(1) + " m"],
+      ["Pack", s.volts.toFixed(1) + " V"],
+    ]
+      .map(([k, v]) => "<div><small>" + k + "</small><b>" + v + "</b></div>")
+      .join("") +
+    "</div>"
+  );
+}
+function leave(keepPractice = false) {
+  if (!keepPractice) venue = 0;
+  onClose = () => {};
+  close();
+  game?.dispose();
+  game = null;
+  $("play").hidden = true;
+  $("menu").hidden = false;
+  render();
+}
+function openAtlas() {
+  const data = game.info().atlas;
+  panel(
+    current().name,
+    '<div id="atlas"></div><p>Orange shows your position and heading. ' +
+      (mode === 0
+        ? "Tap a sight or any open spot to place a guide pin. " +
+          (real ? areas[id].credit : "Letters mark fly-through gaps.")
+        : "") +
+      "</p>" +
+      data.sights
+        .map((s, i) =>
+          btn(
+            (s.w
+              ? String.fromCharCode(65 + i - data.path.sites.length)
+              : i + 1) +
+              ". " +
+              s.name +
+              " · " +
+              Math.round(data.sim.p.distanceTo(s.p)) +
+              " m " +
+              (s.w ? " · Gap " : "") +
+              (data.found.has(s.name) || data.achieved.has(s.name) ? "✓" : ""),
+            mode === 0 ? "pin:" + i : "close",
+          ),
+        )
+        .join("") +
+      btn("Back", "close", "primary"),
+    () => openPause(game.info()),
+  );
+  atlas($("atlas"), data, (i) => {
+    game.mark(i);
+    onClose = () => game.resume();
+    close();
+  });
+}
+function openPause(s, retry = false, disconnected = false) {
+  let f = s.sim;
+  panel(
+    retry ? "Restart flight?" : "Paused",
+    (disconnected
+      ? "<p role=alert>Controller disconnected. Reconnect and center both sticks, or resume with touch.</p>"
+      : "") +
+      summary(s) +
+      tuningLinks() +
+      "<p>" +
+      objective() +
+      "</p><details><summary>Live physics " +
+      icon(ChevronDown) +
+      "</summary><p>Mass " +
+      Math.round(f.mass * 1000) +
+      " g · Weight " +
+      (f.mass * 9.80665).toFixed(2) +
+      " N · Rotor thrust " +
+      f.thrust.reduce((a, b) => a + b, 0).toFixed(2) +
+      " N</p><p>Air density " +
+      f.rho.toFixed(3) +
+      " kg/m³ · Airspeed " +
+      f.air.length().toFixed(1) +
+      " m/s · Wind " +
+      f.wind.length().toFixed(1) +
+      " m/s</p><p>Rotor RPM " +
+      Array.from(f.rps, (x) => Math.round(x * 60)).join(" / ") +
+      " · Current " +
+      f.amps.toFixed(1) +
+      " A · Wake disturbance " +
+      Math.round((f.fx?.wash || 0) * 100) +
+      "%</p><p>Roll " +
+      ((-f.w.z * 180) / Math.PI).toFixed(1) +
+      " °/s · Pitch " +
+      ((-f.w.x * 180) / Math.PI).toFixed(1) +
+      " °/s · Yaw " +
+      ((-f.w.y * 180) / Math.PI).toFixed(1) +
+      " °/s</p><p>Vertical speed " +
+      f.v.y.toFixed(2) +
+      " m/s · Vertical acceleration " +
+      (f.force.y / f.mass).toFixed(2) +
+      " m/s² · Shaft power " +
+      f.power.toFixed(1) +
+      ' W</p></details><div class="choices">' +
+      btn("Menu", "leave") +
+      btn("Restart", "retry") +
+      (venue ? "" : btn("Map", "atlas")) +
+      btn("Guide", "flightGuide") +
+      "</div>" +
+      (s.recorder.cursor > 6
+        ? btn("Inspect flight replay", "flightReplay")
+        : "") +
+      '<div class="choices">' +
+      btn("Sound & music", "flightMix") +
+      "</div>" +
+      btn("Resume", "close", "primary"),
+    () => game?.resume(),
+  );
+}
+function finish(message, won, s) {
+  panel(
+    message,
+    summary(s) +
+      "<p>" +
+      (won ? "Activity completed. Your progress is saved." : objective()) +
+      "</p>" +
+      btn("Fly again", "retry", "primary") +
+      btn("Back to menu", "leave") +
+      gallery(),
+    () => {
+      game?.dispose();
+      venue = 0;
+      game = null;
+      $("play").hidden = true;
+      $("menu").hidden = false;
+      render();
+    },
+  );
+}
+async function launch() {
+  if (busy) return;
+  if (o.sound) startAudio();
+  if (!native && !launched && matchMedia("(pointer:coarse)").matches) {
+    try {
+      document.documentElement
+        .requestFullscreen?.()
+        .then(() => screen.orientation?.lock?.("landscape"))
+        .catch(() => {});
+    } catch {}
+  }
+  launched = true;
+  if (game) leave(true);
+  if (mode === 4 && o.assist) {
+    o.assist = false;
+    render();
+  }
+  busy = true;
+  panel(
+    "Preparing flight",
+    '<div class="loader"></div><p>' +
+      (venue ? ["", "Indoor gym", "Open field"][venue] : current().name) +
+      " · " +
+      frames[o.frame].name +
+      "</p><p>" +
+      objective() +
+      "</p>",
+  );
+  try {
+    const { enterGame } = await import("./game");
+    $("play").hidden = false;
+    $("menu").hidden = true;
+    game = await enterGame({
+      o: { ...o },
+      id,
+      mode,
+      openPause,
+      openAtlas,
+      venue,
+      real,
+      light,
+      launchIndex,
+      finish,
+      save,
+      log: (blob, name) => {
+        photos.push([URL.createObjectURL(blob), name]);
+        if (photos.length > 16) URL.revokeObjectURL(photos.shift()[0]);
+      },
+    });
+    busy = false;
+    close();
+  } catch (e) {
+    console.error(e);
+    busy = false;
+    leave();
+    panel(
+      "Could not load flight",
+      '<p>Check that WebGL 2 is available and your first download completed.</p><p id="errorText"></p>' +
+        btn("Back", "close"),
+    );
+    $("errorText").textContent = e.message;
+  }
+}
+$("fly").onclick = launch;
+$("mode").onclick = () => selectMode();
+$("gear").onclick = settings;
+$("sound").onclick = () => {
+  o.sound = !o.sound;
+  render();
+  if (o.sound) startAudio();
+};
+// Browsers require a user gesture before starting sound.
+function unlock(e) {
+  if (!o.sound || e.target?.closest?.("#sound,#toggleMix")) return;
+  startAudio();
+}
+document.addEventListener("pointerdown", unlock, true);
+document.addEventListener("keydown", unlock, true);
+document.addEventListener(
+  "click",
+  (e) => {
+    if (
+      !game &&
+      e.target.closest("button:not(#sound):not(#toggleMix):not([data-track])")
+    )
+      effect("ui");
+  },
+  true,
+);
+dialog.oncancel = (e) => {
+  e.preventDefault();
+  if (!busy) close();
+};
+dialog.onclick = (e) => {
+  if (
+    e.target === dialog &&
+    !busy &&
+    e.clientX < dialog.getBoundingClientRect().left
+  )
+    close();
+};
+document.addEventListener("input", (e) => {
+  const k = e.target.dataset.key;
+  if (!k) return;
+  o[k] = +e.target.value;
+  let out = e.target.previousElementSibling;
+  out.textContent = out.textContent.replace(/-?\d+/, o[k]);
+  if (k === "weight")
+    $("mass").textContent =
+      Math.round((o.weight * frames[o.frame].mass) / 100) + " g";
+  put("apex.build", o);
+});
+document.addEventListener("click", async (e) => {
+  let data = e.target.closest("[data-act]")?.dataset.act;
+  if (!data || busy) return;
+  let [action, n] = data.split(":");
+  const oldScroll = dialog.scrollTop;
+  n = +n;
+  switch (action) {
+    case "nav":
+      [() => {}, hangar, () => selectMode(true), pilot][n]();
+      break;
+    case "trip":
+      trip();
+      break;
+    case "sky":
+      light = n;
+      trip();
+      break;
+    case "departure":
+      launchIndex = n;
+      trip();
+      break;
+    case "collection":
+      real = !!n;
+      launchIndex = 0;
+      mode = 0;
+      render();
+      break;
+    case "challenges":
+      selectMode(true);
+      break;
+    case "loc":
+      id = n;
+      launchIndex = 0;
+      light = id;
+      render();
+      break;
+    case "task":
+      if (![0, 3].includes(n) || parkTasks) {
+        real = false;
+        launchIndex = 0;
+      }
+      mode = n;
+      if (mode === 4) o.assist = false;
+      close();
+      render();
+      break;
+    case "close":
+      close();
+      break;
+    case "practice":
+      venue = n;
+      mode = 0;
+      close();
+      render();
+      launch();
+      break;
+    case "lab":
+      openLab();
+      break;
+    case "flightReplay":
+      openLab(game.info().recorder.snapshot());
+      break;
+    case "bench":
+      experiment(0);
+      break;
+    case "audioMix":
+      soundPanel();
+      break;
+    case "flightMix":
+      soundPanel(() => openPause(game.info()));
+      break;
+    case "controller":
+      gamepadSettings();
+      break;
+    case "flightPad":
+    case "quadTune":
+    case "pidTune":
+      tuneEditor(
+        { flightPad: "controller", quadTune: "quad", pidTune: "pid" }[action],
+      );
+      break;
+    case "help":
+      controls(settings);
+      break;
+    case "full":
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen?.().catch(() => {});
+      break;
+    case "defaults":
+      o = factory();
+      hangar();
+      render();
+      break;
+    case "frame":
+    case "assist":
+    case "throttleCenter":
+    case "stickMode":
+      o[action] = ["frame", "stickMode", "throttleCenter"].includes(action)
+        ? n
+        : !!n;
+      if (
+        action === "frame" &&
+        frames[n].diam * 0.0254 * o.diameter >=
+          (frames[n].span * 0.001 * o.span) / Math.SQRT2
+      ) {
+        o.span = 100;
+        o.diameter = 100;
+      }
+      hangar();
+      if (action !== "frame") dialog.scrollTop = oldScroll;
+      render();
+      break;
+    case "band":
+      o.band = [2.4, 5.8][n];
+      render();
+      e.target.parentNode
+        .querySelectorAll("button")
+        .forEach((b) => b.classList.toggle("live", b === e.target));
+      break;
+    case "setThrottle":
+      o.throttleCenter = n;
+      settings();
+      dialog.scrollTop = oldScroll;
+      render();
+      break;
+    case "setSticks":
+      o.stickMode = n;
+      settings();
+      dialog.scrollTop = oldScroll;
+      render();
+      break;
+    case "quality":
+    case "view":
+      o[action] = n;
+      settings();
+      render();
+      break;
+    case "atlas":
+      openAtlas();
+      break;
+    case "pin":
+      game.mark(n);
+      onClose = () => game.resume();
+      close();
+      break;
+    case "flightGuide":
+      controls(() => openPause(game.info()));
+      break;
+    case "leave":
+      leave();
+      break;
+    case "retry":
+      launch();
+      break;
+    case "install":
+      if (install) {
+        await install.prompt();
+        install = null;
+        settings();
+      }
+      break;
+  }
+});
+window.addEventListener("keydown", (e) => {
+  if (dialog.open && (e.ctrlKey || e.metaKey) && e.code === "KeyK") {
+    // A settings redraw can move focus outside the editor.
+    const search = $("tuneEditor")?.querySelector('[data-page="catalog"]');
+    if (search) {
+      e.preventDefault();
+      search.click();
+      $("query")?.focus();
+    }
+  }
+  if (game || dialog.open || busy) return;
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    id = (id + (e.key === "ArrowLeft" ? 2 : 1)) % 3;
+    render();
+  }
+  if (e.code === "Space" && e.target.tagName !== "BUTTON") {
+    e.preventDefault();
+    launch();
+  }
+});
+render();
+// In flight the fixed-step loop owns the controller. During calibration the
+// settings pane owns it. One consumer at a time preserves button edges.
+function menuPad() {
+  if (!document.hidden && !busy && !$("padConfig") && (!game || dialog.open)) {
+    const { actions } = controller.poll();
+    if (
+      dialog.open &&
+      game &&
+      !$("lab") &&
+      !$("tuneEditor") &&
+      actions.some((a) => a === "pause" || a === "map")
+    ) {
+      close();
+    } else if (!dialog.open && !game && actions.includes("start")) launch();
+  }
+  requestAnimationFrame(menuPad);
+}
+if (typeof requestAnimationFrame !== "undefined")
+  requestAnimationFrame(menuPad);
+window.addEventListener("beforeinstallprompt", (e) => {
+  install = e;
+});
+window.apexBack = () => {
+  if (busy) return true;
+  if (dialog.open) {
+    close();
+    return true;
+  }
+  if (game) {
+    $("pause").click();
+    return true;
+  }
+  return false;
+};
+if (native) {
+  ready = "Installed locally · No connection required";
+  document.addEventListener("click", async (e) => {
+    const a = e.target.closest(".photos a");
+    if (!a) return;
+    e.preventDefault();
+    let file = new FileReader();
+    file.onload = () => window.ApexPhotos?.save(file.result);
+    file.readAsDataURL(await (await fetch(a.href)).blob());
+  });
+} else if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .register("/sw.js")
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => {
+      ready = "Ready offline";
+    })
+    .catch(() => {
+      ready = "Stay connected to play.";
+    })
+    .finally(() => {
+      if ($("ready")) $("ready").textContent = ready;
+    });
+}

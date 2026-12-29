@@ -1,0 +1,87 @@
+// Diagonal mass covariance in the principal frame, in m². The inertia triangle
+// inequalities follow from nonnegative second moments along all three axes.
+export function principalInertia(mass, radius, scale = 1) {
+  const v = (radius * scale) ** 2;
+  const xx = 0.68 * v,
+    yy = 0.04 * v,
+    zz = 0.82 * v;
+  return [mass * (yy + zz), mass * (zz + xx), mass * (xx + yy)];
+}
+
+// Implicit midpoint for Euler's equations with a signed body-Y rotor momentum.
+// The corresponding Cayley rotation gives the same discrete angular increment.
+// In torque-free motion the map preserves rotational kinetic energy and spatial
+// angular momentum to the accuracy of the fixed point solve.
+export function integrateAttitude(
+  w,
+  q,
+  increment,
+  J,
+  mx,
+  my,
+  mz,
+  rotorL,
+  h,
+  damping = null,
+) {
+  const [a, b, c] = J,
+    x = w.x,
+    y = w.y,
+    z = w.z;
+  let u = x,
+    v = y,
+    r = z;
+  const dx = damping?.[0] || 0,
+    dy = damping?.[1] || 0,
+    dz = damping?.[2] || 0;
+  for (let iteration = 0; iteration < 18; iteration++) {
+    const i = x + h * 0.5 * ((mx - (c - b) * v * r + r * rotorL) / a - dx * u);
+    const j = y + h * 0.5 * ((my - (a - c) * r * u) / b - dy * v);
+    const k = z + h * 0.5 * ((mz - (b - a) * u * v - u * rotorL) / c - dz * r);
+    const error = Math.max(Math.abs(i - u), Math.abs(j - v), Math.abs(k - r));
+    u = i;
+    v = j;
+    r = k;
+    if (error < 1e-12) break;
+    if (iteration === 17) throw new RangeError("Angular step did not converge");
+  }
+  w.set(2 * u - x, 2 * v - y, 2 * r - z);
+  q.multiply(
+    increment.set(0.5 * h * u, 0.5 * h * v, 0.5 * h * r, 1).normalize(),
+  ).normalize();
+}
+
+// Subcycle frame motion above the highest modeled shaft harmonic. Box integration
+// and the analogue single pole precede the slower sampled gyro. Still reduced order.
+export function frameResponse(s, h, mean) {
+  const natural = 2 * Math.PI * s.f.res * Math.sqrt(s.o.stiffness / 100);
+  const substeps = 12,
+    sub = h / substeps;
+  const dr = 2 * Math.PI * mean * sub,
+    k = natural ** 2;
+  const driveScale =
+    (mean / s.maxSpin) ** 2 *
+    (s.o.flex +
+      s.o.imbalance +
+      s.o.bearing * 0.35 +
+      Math.max(...s.damage) * 180) *
+    0.001;
+  let sum = 0;
+  for (let j = 0; j < substeps; j++) {
+    const phi = s.phase + dr * (j + 0.5);
+    const drive = driveScale * (Math.sin(phi) + 0.3 * Math.cos(2 * phi));
+    const midRate =
+      (s.flexRate + sub * 0.5 * k * (drive - s.vib)) /
+      (1 + sub * 0.15 * natural + k * (sub * 0.5) ** 2);
+    s.vib += sub * midRate;
+    s.flexRate = 2 * midRate - s.flexRate;
+    s.analog += (1 - Math.exp(-2 * Math.PI * 155 * sub)) * (s.vib - s.analog);
+    sum += s.analog;
+  }
+  s.phase = (s.phase + dr * substeps) % (2 * Math.PI);
+  return (
+    (sum / substeps + s.o.loose * 0.0006 * Math.sin(s.t * 2 * Math.PI * 18)) *
+    s.o.mount *
+    0.01
+  );
+}

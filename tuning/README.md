@@ -1,0 +1,54 @@
+# Virtual controller coverage
+
+The in-game editor follows the English Betaflight App 2026.12.2 naming and grouping where matches exist. Select the desired firmware profile in **Controller**, then use **PID Tuning** or **Receiver**. The older profile uses the same editor shell with its own field set, ranges and defaults. **Search settings** also works when Apex is active.
+
+## What the counts mean
+
+| Firmware tag | Indexed setting identifiers | Editable approximations | Reference only | Verified firmware-equivalent | Additional command names |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [2026.12.2](https://github.com/betaflight/betaflight/releases/tag/2026.12.2) | 937 | 129 | 808 | 0 | 65 |
+| [4.5.5](https://github.com/betaflight/betaflight/releases/tag/4.5.5) | 683 | 128 | 555 | 0 | 56 |
+
+These are unique names extracted from the tagged firmware's CLI value table, across conditional builds. A particular board exposes only a subset. Command descriptions are searchable text. The game has no command interpreter, hardware transport or firmware export.
+
+An independent index contains 240 search rows from the [2026.12.2 App](https://github.com/betaflight/betaflight-app/releases/tag/2026.12.2), including tab settings, Options and a Blackbox viewer entry. Rows can refer to multiple fields or repeat a label in different contexts. Runtime-generated controls, board-specific screens and localization variants are outside that count. Use **Show → Editable** to find interactive firmware fields. App rows are for label lookup.
+
+## Try an experiment
+
+1. Choose Acro. Save a PID profile and use **Copy profile** to make a second one.
+2. Select the second profile and reduce **Tracking** slightly. Observe the P and I columns in **Basic/Acro**. For individual gain entry, switch slider mode to **OFF**. Changes to simplified sliders recalculate the affected axes using the profile defaults.
+3. Fly the same small roll input on each setup. Open **Plot**, then pause and inspect the replay. Compare the initial tracking error and any motion after releasing the stick. A slower motor or extra filter delay can also change the result. Hand-flown runs include pilot variation.
+4. For repeated identical input and disturbance sequences, use **Physics Lab** with the Apex model. Its controls and paired experiments are separate from the versioned editor.
+
+## Model boundaries
+
+| Area | Implementation | Limits |
+| --- | --- | --- |
+| Profiles | Four PID slots and four rate slots per tag, independent selections and shared global fields per tag | Local game saves. Switching controller models preserves the stored slots. |
+| Stick response | Actual, Betaflight, Raceflight, KISS and Quick rates, expo, axis limits and throttle curves | The game samples normalized inputs and uses a simulated receiver. Level adds assistance and changes the command mapping. |
+| Rate control | P, I, D and feedforward, simplified multipliers, per-axis limits, dynamic damping and throttle-dependent terms | Game-specific gain and torque conversion, saturation and timing. The physical-units display is an explanatory reference. |
+| Filtering | Gyro and D low-passes, static notches, moving filters, RPM harmonics and RC smoothing | The loop runs at 480 Hz. The observable band ends at 240 Hz. Out-of-band notches are bypassed, biquad low-passes are capped at 216 Hz and moving filters update in 5 Hz steps. The dynamic search uses synthetic vibration sources. |
+| Motor response | Idle floor, output bounds and voltage-dependent powertrain | Simplified ESC and shaft dynamics. Starting and hardware protocol settings are references. |
+| Other screens | English setting names, CLI identifiers, source locations and compile guards where available | Read-only information. There is no device setup, live Blackbox reader or physical motor test. |
+
+Filters, low-throttle behavior and related fields depend on the current mode, cutoff, signal and enabled features. An editable setting can have no effect in a particular trial. Finite-output and regression tests do not establish that every effect matches firmware. The editor adapts the layout for touch and the pause menu. It is neither a pixel-identical copy nor a replacement for the official App.
+
+## Data sources and regeneration
+
+The release-specific JSON files are checked in. Gameplay needs no access to GitHub. The optional extraction scripts require separate upstream source trees.
+
+- [2026.12.2 firmware value table](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/cli/settings.c) and [4.5.5 value table](https://github.com/betaflight/betaflight/blob/4.5.5/src/main/cli/settings.c)
+- [Rate laws](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/fc/rc.c), [simplified tuning](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/config/simplified_tuning.c), [PID](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/pid.c) and [mixer](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/mixer.c)
+- [PID Tuning tab](https://github.com/betaflight/betaflight-app/blob/2026.12.2/src/components/tabs/PidTuningTab.vue), [English strings](https://github.com/betaflight/betaflight-app/blob/2026.12.2/locales/en/messages.json) and [App search plugin](https://github.com/betaflight/betaflight-app/blob/2026.12.2/scripts/vite-plugin-settings-search.mjs)
+
+Place the corresponding firmware sources in `2026.12.2/src/main` and `4.5.5/src/main` under one parent directory. The tagged App checkout needs its Vue SFC compiler and Vite dependencies. From the Apex FPV repository root run the following, replacing the two example paths.
+
+```sh
+(cd tuning && python3 registry.py /path/to/firmware-parent)
+node tuning/app-index.mjs /path/to/betaflight-app
+node --test test-tuning.js
+```
+
+Each tag's short JSON file holds 144 curated entries with a default, minimum or enum choices, maximum, source line and scope. The generator includes explicit mappings for tables, macros and array defaults. Review these mappings against the upstream tag when updating. The larger catalog stores identifier, group, raw bounds or lookup, scope, source line and condition. The search index uses the App's static extraction plugin with English labels and stripped display markup.
+
+`profile.js` handles validation, rates, slider conversions and local storage structure. `controller.js` runs inside the physics tick. `editor.js`, `fields.js` and `help.js` present the values and dependencies. The original Apex control model remains available. See the [test report](../TESTS.md) and [license notices](../public/THIRD-PARTY.txt).

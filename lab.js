@@ -1,0 +1,536 @@
+import { recommended } from "./guidance.js";
+import { factory, frames, clamp, dt } from "./physics.js";
+import { controls, switches, validated } from "./settings.js";
+import { record, channels, scenarios, summary } from "./telemetry.js";
+import { lessons, explain } from "./tutor.js";
+import { graph, drawPose } from "./scope.js";
+const options = (names, current = 0) =>
+  names
+    .map(
+      (s, i) =>
+        "<option " +
+        (i === current ? "selected" : "") +
+        ' value="' +
+        i +
+        '">' +
+        s +
+        "</option>",
+    )
+    .join("");
+const button = (k, title) =>
+  '<button id="' + k + '" class="btn">' + title + "</button>";
+const memory = (k) => {
+  try {
+    return JSON.parse(localStorage.getItem(k)) || [];
+  } catch {
+    return [];
+  }
+};
+const store = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+    return true;
+  } catch {
+    return false;
+  }
+};
+const basic = ["weight", "lag", "P", "wind", "gust", "temp", "area"];
+const medium = basic.concat([
+  "cg",
+  "spread",
+  "diameter",
+  "pitch",
+  "D",
+  "I",
+  "feed",
+  "filter",
+  "noise",
+  "rate",
+  "expo",
+  "flex",
+  "resistance",
+  "charge",
+  "heading",
+  "draft",
+]);
+export function laboratory(root, config, apply, flightLog = null) {
+  const archived = !!flightLog;
+  let baseline = { ...config },
+    test = { ...config, lag: config.lag === 155 ? 100 : 155 },
+    scenario = 0,
+    key = "tracking",
+    level = 0,
+    lesson = -1,
+    index = 0,
+    playing = false,
+    last = 0,
+    worker,
+    handle,
+    runs = null,
+    disposed = false,
+    memoryTime = 0,
+    scale = 1,
+    request = 0;
+  const $ = (id) => root.querySelector("#" + id);
+  const saved = memory("apex.experiments"),
+    completed = memory("apex.lessons");
+  root.innerHTML =
+    '<p class="fine">Synthetic · model estimates · 480 Hz · ' +
+    (archived
+      ? "Latest flight · Roll"
+      : "Acro · Same inputs and seed in both runs") +
+    "</p>" +
+    (!archived
+      ? '<div class="labTools"><label>View<select id="level">' +
+        options(["Beginner", "Intermediate", "Advanced"]) +
+        '</select></label><label>Scenario<select id="scenario">' +
+        options(scenarios) +
+        '</select></label></div><details id="setup"><summary>Experiment B · Adjust physics</summary><div id="controls"></div><div class="choices">' +
+        button("restore", "Restore A") +
+        button("capture", "Set B as A") +
+        button("run", "Run A / B") +
+        "</div></details>"
+      : "") +
+    '<div id="labMsg" role="status"></div><div id="viewRun" hidden><div class="twin"><canvas width="440" height="302" aria-label="Baseline 3D pose"></canvas>' +
+    (archived
+      ? ""
+      : '<canvas width="440" height="302" aria-label="Experiment 3D pose"></canvas>') +
+    "</div>" +
+    '<div class="labKey"><span style="color:#59e6b5">Thrust</span><span style="color:#ff707c">Weight</span><span style="color:#c895ff">Drag</span><span style="color:#ffcb5a">Wind</span> · body-centered · arrows capped</div>' +
+    '<div class="labTools"><label>Channel<select id="channel">' +
+    options(Object.values(channels).map((x) => x[0])) +
+    '</select></label><label>Window<select id="window">' +
+    options(["Full", "½", "¼", "⅛"]) +
+    "</select></label></div>" +
+    '<canvas id="trace" width="930" height="324" aria-label="Synthetic time series"></canvas><div id="readout" class="labKey"></div>' +
+    '<div class="player">' +
+    button("playback", "Play") +
+    '<input type="range" id="seek" aria-label="Replay time" min="0" step="1"><output id="elapsed"></output><select aria-label="Playback speed" id="slow">' +
+    options(["1×", "½×", "¼×", "⅛×"], 1) +
+    "</select></div>" +
+    '<div id="metrics"></div><details open><summary>Instructor · Evidence</summary><p id="diagnosis"></p></details></div>' +
+    (!archived
+      ? '<details id="school"><summary>Guided experiments <span id="badges"></span></summary><select aria-label="Lesson" id="lesson"><option value="-1">Choose a lesson</option>' +
+        options(
+          lessons.map((l) => l[1]),
+          -1,
+        ) +
+        '</select><div id="quiz"></div></details>' +
+        '<details><summary>Saved experiments</summary><p>Stores the virtual inputs for both runs on this device.</p><div class="choices"><input id="name" maxlength="36" placeholder="Name this experiment" aria-label="Experiment name">' +
+        button("saveExp", "Save pair") +
+        '</div><div id="library"></div></details>' +
+        '<div class="choices">' +
+        button("factory", "Reset both") +
+        button("apply", "Use B in Hangar") +
+        "</div>"
+      : "");
+  const msg = (t) => {
+    $("labMsg").textContent = t;
+  };
+  function edit() {
+    const allowed = (k) => level === 2 || [basic, medium][level].includes(k);
+    $("controls").innerHTML =
+      '<p>Apex controller exercises. Use B in Hangar selects Apex and keeps stored Betaflight profiles. Only the B run changes. Choose Advanced for every effect. Camera settings apply when you fly.</p><label>Airframe<select id="model">' +
+      options(
+        frames.map((f) => f.name + " · " + f.class),
+        test.frame,
+      ) +
+      "</select></label>" +
+      controls
+        .map(([label, fields]) => {
+          const shown = fields.filter(([k]) => allowed(k));
+          return shown.length
+            ? "<details><summary>" +
+                label +
+                "</summary>" +
+                shown
+                  .map(
+                    ([k, title, u, def, lo, hi, desc]) =>
+                      '<label class="range">' +
+                      title +
+                      " <output>" +
+                      test[k] +
+                      " " +
+                      u +
+                      '</output><input type="range" data-field="' +
+                      k +
+                      '" min="' +
+                      lo +
+                      '" max="' +
+                      hi +
+                      '" value="' +
+                      test[k] +
+                      '"><small>' +
+                      desc +
+                      " " +
+                      recommended(k)[1] +
+                      "</small></label>",
+                  )
+                  .join("") +
+                "</details>"
+            : "";
+        })
+        .join("") +
+      (level === 2
+        ? '<details><summary>Isolate effects</summary><div class="effectList">' +
+          Object.entries(switches)
+            .map(
+              ([k, label]) =>
+                '<label><input data-field="' +
+                k +
+                '" type="checkbox" ' +
+                (test[k] ? "checked" : "") +
+                ">" +
+                label +
+                "</label>",
+            )
+            .join("") +
+          "</div></details>"
+        : "");
+    $("model").onchange = (e) => {
+      test.frame = +e.target.value;
+      changed();
+    };
+    $("controls").oninput = (e) => {
+      const k = e.target.dataset.field;
+      if (!k) return;
+      test[k] =
+        e.target.type === "checkbox" ? e.target.checked : +e.target.value;
+      if (e.target.type !== "checkbox") {
+        const out = e.target.previousElementSibling;
+        out.textContent = out.textContent.replace(/^-?\d+/, test[k]);
+      }
+      const [metric, tip] = recommended(k);
+      if (metric) {
+        key = metric;
+        $("channel").value = Object.keys(channels).indexOf(key);
+      }
+      changed();
+      msg(tip + " Tap Run A / B to update the measurements.");
+    };
+  }
+  function changed() {
+    msg("Adjustments pending. Tap Run A / B to update the measurements.");
+    playing = false;
+    request++;
+    worker?.terminate();
+    $("viewRun").hidden = true;
+  }
+  function draw() {
+    if (!runs) return;
+    index = clamp(Math.floor(index), 0, runs[0].length - 1);
+    $("playback").textContent = playing
+      ? "Pause"
+      : index === runs[0].length - 1
+        ? "Replay"
+        : "Play";
+    $("seek").value = index;
+    $("elapsed").textContent = runs[0][index].t.toFixed(3) + " s";
+    root
+      .querySelectorAll(".twin canvas")
+      .forEach((el, i) => drawPose(el, runs[i][index], i, runs[i], index));
+    $("readout").innerHTML = graph($("trace"), runs, key, index, scale);
+  }
+  function animate(now) {
+    if (!playing || disposed) return;
+    memoryTime += ((now - last) * 0.001) / 2 ** +$("slow").value;
+    last = now;
+    index = Math.round(memoryTime / dt);
+    if (index >= runs[0].length - 1) playing = false;
+    draw();
+    if (playing) handle = requestAnimationFrame(animate);
+  }
+  function show(result) {
+    if (disposed) return;
+    if (result.error) {
+      msg(result.error);
+      return;
+    }
+    runs = result.runs;
+    $("viewRun").hidden = false;
+    index = archived ? runs[0].length - 1 : Math.round(0.275 / dt) - 1;
+    $("seek").max = runs[0].length - 1;
+    const m = runs.map((r) => summary(r, !archived && scenario < 3));
+    const fmt = (x) => (x === null ? "—" : x.toFixed(2));
+    $("metrics").innerHTML =
+      "<table><thead><tr><th>Measurement</th><th>A</th>" +
+      (archived ? "" : "<th>B</th><th>Δ</th>") +
+      "</tr></thead><tbody>" +
+      [
+        ["rms", "RMS error °/s"],
+        ["overshoot", "Step overshoot %"],
+        ["settling", "Settle ±5% ms"],
+        ["clip", "Limited %"],
+        ["wake", "Peak wake %"],
+      ]
+        .map(([k, n]) => {
+          const a = m[0][k],
+            b = m[1]?.[k];
+          return (
+            "<tr><td>" +
+            n +
+            "</td><td>" +
+            fmt(a) +
+            "</td>" +
+            (archived
+              ? ""
+              : "<td>" +
+                fmt(b) +
+                "</td><td>" +
+                (a && b != null
+                  ? (((b - a) / a) * 100).toFixed(1) + "%"
+                  : "—") +
+                "</td>") +
+            "</tr>"
+          );
+        })
+        .join("") +
+      "</tbody></table><small>— No qualifying step, sustained settling or nonzero reference.</small>";
+    $("diagnosis").textContent =
+      (archived ? "Flight · " : "Run B · ") + explain(m.at(-1));
+    const changes = controls
+      .flatMap((x) => x[1])
+      .filter(([k]) => baseline[k] !== test[k])
+      .map(
+        ([k, label, u]) =>
+          label + " " + baseline[k] + " → " + test[k] + " " + u,
+      );
+    for (const [k, title] of Object.entries(switches))
+      if (test[k] !== baseline[k])
+        changes.push(title + (test[k] ? " on" : " off"));
+    msg(
+      archived
+        ? "Flight history · latest four seconds"
+        : frames[baseline.frame].name +
+            " / " +
+            frames[test.frame].name +
+            " · " +
+            scenarios[scenario] +
+            " · " +
+            (changes.join(" · ") || "Matched controls"),
+    );
+    draw();
+  }
+  function execute() {
+    playing = false;
+    worker?.terminate();
+    const r = ++request;
+    $("viewRun").hidden = true;
+    msg("Simulating both aircraft…");
+    const payload = { scenario, options: [baseline, test] };
+    const fallback = () =>
+      setTimeout(() => {
+        if (r !== request || disposed) return;
+        try {
+          show({ runs: payload.options.map((o) => record(o, scenario)) });
+        } catch (e) {
+          msg(e.message);
+        }
+      }, 10);
+    try {
+      worker = new Worker(new URL("./lab-worker.js", import.meta.url), {
+        type: "module",
+      });
+      worker.onmessage = (e) => {
+        if (r === request) {
+          worker.terminate();
+          show(e.data);
+        }
+      };
+      worker.onerror = (e) => {
+        e.preventDefault();
+        if (r === request) {
+          worker.terminate();
+          fallback();
+        }
+      };
+      worker.postMessage(payload);
+    } catch {
+      fallback();
+    }
+  }
+  $("channel").onchange = (e) => {
+    key = Object.keys(channels)[+e.target.value];
+    draw();
+  };
+  $("window").onchange = (e) => {
+    scale = 1 / 2 ** +e.target.value;
+    draw();
+  };
+  $("seek").oninput = (e) => {
+    playing = false;
+    index = +e.target.value;
+    draw();
+  };
+  $("trace").onpointerdown = (e) => {
+    if (key === "spectrum") return;
+    const r = e.target.getBoundingClientRect(),
+      n = runs[0].length,
+      length = Math.round(n * scale);
+    index =
+      clamp(index - Math.round(length / 2), 0, n - length) +
+      Math.round(
+        clamp((((e.clientX - r.left) / r.width) * 930 - 85) / 820) *
+          (length - 1),
+      );
+    playing = false;
+    draw();
+  };
+  $("playback").onclick = () => {
+    cancelAnimationFrame(handle);
+    playing = !playing;
+    if (playing) {
+      if (index === runs[0].length - 1) index = 0;
+      memoryTime = index * dt;
+      last = performance.now();
+      handle = requestAnimationFrame(animate);
+    }
+    draw();
+  };
+  if (archived) {
+    show({ runs: [flightLog] });
+  } else {
+    $("level").onchange = (e) => {
+      level = +e.target.value;
+      edit();
+    };
+    $("scenario").onchange = (e) => {
+      scenario = +e.target.value;
+      execute();
+    };
+    $("run").onclick = () => {
+      $("setup").open = false;
+      execute();
+    };
+    $("capture").onclick = () => {
+      baseline = { ...test };
+      execute();
+    };
+    $("restore").onclick = () => {
+      test = { ...baseline };
+      edit();
+      execute();
+    };
+    $("factory").onclick = () => {
+      baseline = factory();
+      test = { ...baseline };
+      edit();
+      execute();
+    };
+    $("apply").onclick = () => {
+      try {
+        checkGeometry(test);
+        apply({ ...test });
+      } catch (e) {
+        msg(e.message);
+      }
+    };
+    function list() {
+      const el = $("library");
+      el.replaceChildren();
+      saved.forEach((s, i) => {
+        const b = document.createElement("button");
+        b.className = "btn";
+        b.textContent = "Load · " + s.name;
+        b.onclick = () => {
+          baseline = validated(s.a, frames.length);
+          test = validated(s.b, frames.length);
+          scenario = s.scenario;
+          $("scenario").value = scenario;
+          edit();
+          execute();
+        };
+        el.appendChild(b);
+      });
+    }
+    $("saveExp").onclick = () => {
+      const name =
+        $("name").value.trim() ||
+        scenarios[scenario] + " " + (saved.length + 1);
+      saved.unshift({ name, a: { ...baseline }, b: { ...test }, scenario });
+      msg(
+        store("apex.experiments", saved)
+          ? "Saved on this device."
+          : "Storage unavailable. Kept until you close the lab.",
+      );
+      list();
+    };
+    const badges = () => {
+      $("badges").textContent = completed.length + " / " + lessons.length;
+    };
+    $("lesson").onchange = (e) => {
+      lesson = +e.target.value;
+      const l = lessons[lesson],
+        body = $("quiz");
+      if (!l) {
+        body.innerHTML = "";
+        return;
+      }
+      const [
+        title,
+        ,
+        id,
+        field,
+        value,
+        channel,
+        instruction,
+        question,
+        answers,
+        correct,
+        reason,
+      ] = l;
+      body.innerHTML =
+        "<p>" +
+        instruction +
+        "</p><b>" +
+        question +
+        '</b><div class="choices">' +
+        answers.map((a, i) => button("answer" + i, a)).join("") +
+        '</div><p role="status"></p>' +
+        button("lessonRun", "Run controlled pair");
+      answers.forEach(
+        (_, i) =>
+          ($("answer" + i).onclick = () => {
+            body.querySelector("[role=status]").textContent =
+              (i === correct ? "Correct. " : "Try again. ") + reason;
+            if (i === correct && !completed.includes(lesson)) {
+              completed.push(lesson);
+              store("apex.lessons", completed);
+              badges();
+            }
+          }),
+      );
+      $("lessonRun").onclick = () => {
+        scenario = id;
+        baseline = { ...factory(), frame: test.frame };
+        test = { ...baseline, [field]: value };
+        key = channel;
+        $("channel").value = Object.keys(channels).indexOf(key);
+        $("scenario").value = id;
+        $("setup").open = false;
+        edit();
+        execute();
+        root.scrollIntoView?.();
+      };
+    };
+    edit();
+    badges();
+    list();
+    execute();
+  }
+  return () => {
+    disposed = true;
+    worker?.terminate();
+    cancelAnimationFrame(handle);
+  };
+}
+function checkGeometry(o) {
+  const frame = frames[o.frame];
+  if (
+    frame.diam * 0.0254 * o.diameter >=
+    (frame.span * 0.001 * o.span) / Math.SQRT2
+  )
+    throw Error(
+      "The disks would intersect. Reduce diameter or extend the arms.",
+    );
+}

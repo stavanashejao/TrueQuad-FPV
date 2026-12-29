@@ -1,0 +1,48 @@
+import { Vector3 as V } from "three";
+// Rigid point impulse against a static plane. Contact normal points into free space.
+export function contact(s, normal, penetration) {
+  const n = normal.clone().normalize(),
+    inv = s.q.clone().conjugate();
+  const nb = n.clone().applyQuaternion(inv),
+    r = nb.clone().multiplyScalar(-s.arm * 0.55);
+  const corner = Math.abs(nb.y) < 0.85 ? 1 : 0;
+  if (corner) r.y -= s.arm * 0.15;
+  else {
+    r.x -= Math.sign(nb.x) * s.arm * 0.55;
+    r.z -= Math.sign(nb.z) * s.arm * 0.55;
+  }
+  const jInv = new V(...s.J);
+  function impulse(direction, restitution, maxImpulse = Infinity) {
+    const vel = s.v.clone().applyQuaternion(inv).add(s.w.clone().cross(r));
+    const rel = vel.dot(direction);
+    if (rel >= 0) return 0;
+    const axis = r.clone().cross(direction);
+    const effective = 1 / s.mass + axis.clone().divide(jInv).dot(axis);
+    const magnitude = Math.min(
+      maxImpulse,
+      (-(1 + restitution) * rel) / effective,
+    );
+    s.v.addScaledVector(
+      direction.clone().applyQuaternion(s.q),
+      magnitude / s.mass,
+    );
+    s.w.addScaledVector(axis.divide(jInv), magnitude);
+    return magnitude;
+  }
+  const normalSpeed = Math.max(0, -s.v.dot(n));
+  const normalImpulse = impulse(nb, normalSpeed > 0.6 ? s.o.bounce / 100 : 0);
+  const tangent = s.v.clone().applyQuaternion(inv).add(s.w.clone().cross(r));
+  tangent.addScaledVector(nb, -tangent.dot(nb));
+  if (tangent.lengthSq() > 1e-12)
+    impulse(
+      tangent.normalize().negate(),
+      0,
+      normalImpulse * s.o.friction * 0.01,
+    );
+  s.p.addScaledVector(n, Math.max(0, penetration) + 1e-6);
+  if (s.o.damageOn && normalSpeed > 2.5) {
+    const i = r.z > 0 ? (r.x > 0 ? 2 : 3) : r.x > 0 ? 1 : 0;
+    s.damage[i] = Math.min(0.65, s.damage[i] + (normalSpeed - 2.5) * 0.027);
+  }
+  return normalSpeed;
+}

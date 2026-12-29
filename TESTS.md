@@ -1,0 +1,142 @@
+# Verification and validation status
+
+## Current source
+
+**56 tests passed, zero failed** with `npm run check-source`. The source integration harness passed all six game modes, both practice spaces, the three mapped regions, control selection and saved preferences. No new APK was built or signed.
+
+Six tuning tests check the two firmware catalogs and control coverage, saved profile isolation, five rate curves, paused retuning, deterministic flight across six frames and bounded output at parameter extremes. The source integration test also exercises settings search after a redraw, direct PID editing, RPM filter weights, save and refresh, controller switching and preservation of the paused flight and replay.
+
+A separate touch-enabled Chromium session using software WebGL tested 844 × 390, 390 × 844 and 1390 × 960 viewports. It exercised profile copy, Show all PIDs, keyboard search, a reference tab, Quick rates, filter weights, controller options, cancel, reload, paused weight adjustment, switching to 4.5.5 and resuming a gym flight. It completed without page errors. These checks cover browser behavior. They do not establish pixel parity, real-world fidelity or native Android performance.
+
+The seven stick tests cover both Acro hold layouts, Radio, Spring, three throttle mappings, zero-throttle descent with residual motor RPM, Level isolation, simultaneous touch, lost pointer capture, cancellation and held gamepad input at 30, 60 and 120 Hz. The three audio tests cover motor and blade-pass frequencies across six frames and three blade counts, wake response, panning, camera and duct effects, indoor masking, asset availability and mix settings.
+
+A touch-enabled Chromium check at 844 × 390 selected Left hold and Zero, cycled the score, muted audio, reloaded and opened the indoor gym. The HUD showed 0% at center and 63% on release after a tap above center. The recenter and pause controls worked. The mixer was also inspected at 390 × 844. A separate Web Audio test with music disabled measured zero peak output after pause and mute, nonzero output on resume, suspension on blur and recovery on focus. All seven local audio assets decoded. A 16-second stereo offline render with a simulated Halo 3.5″ and scheduled game cues measured peak magnitudes of 0.286 and 0.264. Those levels describe that test sequence only.
+
+Android WebView audio behavior, physical Bluetooth stick feel, interruptions, phone speakers and long-session performance require device testing. The earlier Android 1.1 tests and source log below apply to the previous version.
+
+## Android 1.1
+
+The earlier 40 tests and production integration harness passed on Node 24.22.3.
+
+The release run used `npm run verify` followed by a clean Android build. Android Build Tools 36.0.0 verified v2 and v3 APK signatures, the same signer as the earlier local package, and four-byte alignment. The packaged manifest reports version code 2, minimum SDK 26, target SDK 36 and no requested permissions. The DEX includes both Player and PadInput. All 48 files in the production web bundle matched the corresponding APK assets byte for byte.
+
+The packaged game ran in a touch-enabled 844 × 390 Chromium session using software WebGL 2. The test served requests from the signed APK at the Android asset origin. It loaded 23 assets with no script, console or missing resource errors during map selection, launch into Oeschinen Lake, camera change, pause and exit. The test covered the web assets. Native code did not run on a phone or emulator.
+
+APK SHA-256 `d472c00aa7d763e64ccd88e2e6f9b4a31ee19eb105dbab34e1e3921d8fd36618`
+
+## What was checked
+
+| Check | Evidence and scope |
+|---|---|
+| Fundamental dynamics | Weight versus hover, density, square-law rotor speed, diameter scaling at constant coefficient, positive inertias, physical inertia inequalities, thrust projection at 0°, 60°, 90° and 180° of bank. |
+| Conservative limit | 60 simulated seconds of torque-free tumbling. Relative errors in kinetic energy and spatial angular momentum stayed below 1 in 10⁹ at each one-second check. The pure constant-torque test requires angular error under 10⁻⁵ rad at 480 Hz and ratios above 3.95 on two successive step halvings. This convergence result applies to the attitude subproblem. |
+| Descent and interaction | Analytic quadratic drag fall from rest after one second, speed tolerance 0.012 m/s and distance tolerance 0.01 m. Ring centerline limit and sign reversal outside the disk. Downwind drift, history advection, cross-rotor overlap, decay and normalized axial versus transverse descent. |
+| Environment | Moisture, pressure, temperature, indoor override, wind direction, hub gradients, gusts, boundary distances and disabled effects. |
+| Hardware | Battery circuit power balance in the feasible branch, charge units, polarization recovery, motor heating, KV, lag, ESC response and voltage sag. |
+| Controller and sensors | Delay, PID and feedforward, specific force, torque exchange, directional roll/pitch/yaw, stabilization, noise, vibration and sensor filtering. |
+| Contact | Friction, angular impulse, restitution, non-increasing collision energy in a reference impact, simulated damage and opt-out. |
+| Numerical regression | All 15 scenarios sampled for finite telemetry with six profiles represented. Another sweep used 96 deterministic hardware, atmosphere and controller combinations with 600 ticks each. Identical command ticks at 30, 60 and 120 Hz presentation schedules yielded identical final samples. Fixed ticks do not synchronize arbitrary real input-device timestamps. |
+| Lab | Physical controls exercised during a moving maneuver, effect switches, invalid values, intersecting disks, known 47 Hz spectrum tone, rolling timestamp order and exact position/quaternion correspondence. |
+| Gamepad | Mock Gamepad API and native event snapshots. Asymmetric endpoints, incomplete calibration rejection, center, deadband, inversion, axis reassignment, button conflicts, held buttons, save/restore, loss of device, reactivation at neutral. |
+| Integration | DOM interaction, all channel groups, eight quizzes, saved pairs, map and frame selection, all six flight modes, two practice venues, camera changes, throttle, a full Acro flip, live chart and controller-loss pause. Three scene graphs and 30 gate centerlines were checked with no sampled course contacts. |
+
+## Landscape checks
+
+All 24 scenic sights and the 12 real starting views passed height and map-bound checks. Nine gap approach paths passed collision checks. The 30 timed-course segments retained zero contacts. The three aerial landscapes also ran under a virtual clock with a renderer spy. Map selection, local elevation loading, marking a pin, placing a custom pin, climbing, pausing and saving passed.
+
+Terrain patch tests verified that each triangle appears once and that shared edge positions and normals use the same buffer. A photo regression compared per-channel changes at the seven source joins in each direction against each mosaic's mean adjacent-pixel difference. Each direction was within the 25% regression limit. This statistic cannot exclude isolated visible seams.
+
+Local headless Chromium with WebGL 2 and SwiftShader rendered the outdoor maps and the same Swiss tree from several angles. With one tree isolated, the wind test counted changed pixels in the green channel at 432 × 300 with a threshold of three levels. Time passing in calm air changed 0 pixels. Introducing wind changed 5,472 pixels, advancing time in wind changed 5,200 pixels and moving the camera around the tree changed 6,555 pixels. No WebGL error was reported.
+
+Automated views covered 1260 × 740, 844 × 390, 667 × 326 and 390 × 844. The interaction pass selected lighting and a launch, switched collections, entered Free Flight, placed an atlas pin, took a picture and verified one gallery entry after leaving flight.
+
+## Published data check
+
+The fitting procedure in `prop_fit.py` was run on nine public UIUC data files. It separates static, fit and holdout sweeps for each test propeller. The 31 withheld points were used to compute the errors in the [study](FLIGHT-STUDY.md). The JS regression suite spot-checks one withheld point per curve. Accuracy on isolated axial propeller sweeps does not imply accurate dynamic flight, especially for the ducted 3.5-inch proxy.
+
+## Timing sample
+
+One local run of `node benchmark.js` performed five seconds of mixed motion per vehicle after one second of warmup. Includes the recorder. Excludes WebGL, browser layout, wireless input, sound and worker messaging. Elapsed times reflect one host run and can vary with scheduling.
+
+| Synthetic profile | Elapsed ms / simulated s |
+|---|---:|
+| Vortex 5″ | 59.1 |
+| Halo 3.5″ | 30.4 |
+| Kestrel 7″ | 36.9 |
+| Midge 1.6″ | 27.4 |
+| Quill 3″ | 55.7 |
+| Apex 5″ | 27.9 |
+
+One 2.5 s descent pair took 398.2 ms before serialization.
+
+## Still unverified
+
+- Software WebGL checks cannot establish phone GPU throughput, frame pacing, physical touch ergonomics or perfect photographic continuity. The quality presets need on-device profiling.
+- Actual Bluetooth pairing, button layout on the user's pad, Android lifecycle, native photo export, offline installation and sustained thermal behavior of a phone require physical-device checks.
+- Flight tests on a matched quad, withheld real flight traces, measured inertia, motor and duct coefficients, and independent review are missing. The solver does not resolve deformable propellers, individual tip filaments, chemical battery dynamics, ESC switching, or a complete three-dimensional atmospheric flow field.
+- Developer comparison values and thresholds describe synthetic scenarios. No space agency or Betaflight project has validated or endorsed this software.
+
+## Reproduction
+
+Run `npm run check-source` in this directory with the locked dependencies installed. The log below is the earlier 1.1 baseline with routine npm setup lines removed.
+
+```text
+✔ Center, asymmetric sweep, partial calibration rejection, linear dead zone and inversion (3.985366ms)
+✔ Held buttons, conflict resolution, neutral safety, unplug and reconnect (1.669393ms)
+✔ Native snapshots, calibration UI, mapping persistence and no stuck inputs after loss (383.891215ms)
+✔ Moments are realizable for all frames, spreads and weights (5.636555ms)
+✔ Torque-free tumbling conserves both energy and world angular momentum for 60 s (169.878651ms)
+✔ Constant torque follows the analytical rotation, with second order convergence (13.859058ms)
+✔ A turning rotor exchanges equal and opposite angular momentum with the body (0.326922ms)
+✔ Wake strength, delay, advection and memory depend on past motion (21.3437ms)
+✔ Normalized descent into a fresh rotor wake causes greater exposure than lateral flight (559.096727ms)
+✔ No negative dissipation from body drag, hover holds per axis and finite battery power at slider limits (989.054949ms)
+✔ Ring quadrature agrees with the centerline limit and reverses sign outside the disk (0.453839ms)
+✔ Per-hub wind gradients act through local rotor flow and the no-wind switch removes them (1.284603ms)
+✔ All six aircraft and every lab scenario stay finite with all channels sampled (3771.634686ms)
+✔ Wind, pressure, moisture and temperature at fixed conditions (1.574356ms)
+✔ Equivalent circuit, coulomb counting, sag, polarization, heat, ESC delay and KV (48.40101ms)
+✔ Normal restitution, sliding, angular impulse, damage and damage opt-out (0.832447ms)
+✔ RC queue delays, specific force, feedforward and center of thrust (1.341669ms)
+✔ Spectrum resolves a known tone, rolling telemetry preserves exact state (12.000351ms)
+✔ Same solver ticks give identical output across 30, 60 and 120 Hz render schedules (141.209492ms)
+✔ Parameter validation and non-overlapping disks (10.257611ms)
+✔ Each physical control influences the intended live calculations in an excited maneuver (2469.057895ms)
+✔ Effect isolation switches reach the appropriate physical state (322.049264ms)
+✔ 96 seeded hardware and weather combinations stay finite for 600 mixed ticks each (3584.151637ms)
+✔ All three survey grids decode, align with the vertices and support 24 unique sights (497.508004ms)
+✔ Both sides of a terrain join reference the same attributes and every triangle is rendered once (279.919183ms)
+✔ Tapered trunk, radial limbs and secondary shoots have valid indexed cross sections (29.877927ms)
+✔ Gap rewards require passing through two faces without exiting sideways or backing out (634.746931ms)
+✔ Photo joins stay within 25% of the map's own average pixel contrast (1845.901406ms)
+✔ Weight = mg, level hover and density at altitude (343.32754ms)
+✔ Mass, geometry, prop and motor lag influence independent terms (4.889317ms)
+✔ Wind moves an uncorrected quad downwind and closed loop brakes when sticks release (906.051869ms)
+✔ Gust, wake and surfaces with directional motion (343.148879ms)
+✔ Reaction yaw, rate PID, latency, gyro vibration and battery sag (89.177416ms)
+✔ Signal attenuation, terrain shadow and band (0.527125ms)
+✔ Deterministic mixed maneuvers and stable state under gusts (5732.515867ms)
+✔ Each paired experiment has a finite, measurable effect on all frames (3235.301407ms)
+✔ Held-out UIUC propeller points, separate RPM sweeps (0.746567ms)
+✔ Bank reduces vertical support, inverted thrust adds to gravity (4.757812ms)
+✔ Roll, pitch and yaw signs, torque cancellation and return to zero rate (127.294625ms)
+✔ Gravity and drag compare with analytic quadratic-drag fall from rest (48.412865ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16072.437846
+UI logic passed · maps, aircraft, menus, six modes and settings
+Physics lab navigation, twin recording, all channels, saved settings, quizzes, controller panel passed
+Alpine Valley 5630 pines 86 colliders 0 course contacts []
+Five seconds forward [ '4.0', '17.2', '178.8' ]
+Red Canyon 0 pines 177 colliders 0 course contacts []
+Five seconds forward [ '3.9', '17.5', '166.6' ]
+Pacific Coast 4944 pines 113 colliders 0 course contacts []
+Five seconds forward [ '-9.2', '17.1', '185.9' ]
+All game modes advanced under touch and keyboard input, camera toggle, pause, resume and exit. Render spy calls 1165
+Survey starts, map pins, elevation files, moving and saving passed on all three real areas.
+```

@@ -1,0 +1,273 @@
+import { grass } from "./grass.js";
+import * as T from "three";
+import { rng } from "./world.js";
+import { skeleton, botanicalVS, botanicalFS } from "./botany.js";
+
+// A sheet of branch fragments, never entire trees. Each sector of each crown
+// gets its own random texture, taper, angle, height, lean and shade.
+function sprays() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext("2d"),
+    r = rng(887);
+  function twig(x, y, len, a, level, green) {
+    const dx = Math.cos(a),
+      dy = Math.sin(a);
+    ctx.lineWidth = level === 0 ? 1.6 : level === 1 ? 2.3 : 4;
+    ctx.strokeStyle =
+      level > 1
+        ? "#776350"
+        : "hsl(" +
+          (green + 10 * r()) +
+          ", " +
+          (18 + 18 * r()) +
+          "%, " +
+          (25 + 30 * r()) +
+          "%)";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + len * dx, y + len * dy);
+    ctx.stroke();
+    if (!level) return;
+    for (let k = 0; k < (level === 1 ? 12 : 17); k++) {
+      let f = k / (level === 1 ? 12 : 17);
+      twig(
+        x + dx * len * f,
+        y + dy * len * f,
+        len * (0.18 + r() * 0.45) * (1 - f * 0.71),
+        a + (k % 2 === 0 ? 1 : -1) * (0.47 + 0.94 * r()),
+        level - 1,
+        green,
+      );
+    }
+  }
+  for (let j = 0; j < 16; j++) {
+    ctx.save();
+    ctx.translate(256 * (j % 4), 256 * (j >> 2));
+    ctx.beginPath();
+    ctx.rect(3, 3, 250, 250);
+    ctx.clip();
+    let green = 82 + r() * 27;
+    for (let k = 0; k < 5; k++)
+      twig(0, 65 + k * 29, 110 + r() * 138, (r() - 0.45) * 0.75, 2, green);
+    ctx.restore();
+  }
+  const tex = new T.CanvasTexture(canvas);
+  tex.flipY = false;
+  return tex;
+}
+export function vegetation(
+  scene,
+  id,
+  land,
+  course,
+  photo,
+  extent,
+  quality,
+  uniforms,
+) {
+  const { ground } = land,
+    random = rng(2673 + id),
+    items = [],
+    shrubs = [],
+    stones = [];
+  let pixels;
+  if (photo?.image) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(photo.image, 0, 0, 512, 512);
+    pixels = ctx.getImageData(0, 0, 512, 512).data;
+  }
+  // Enforce a small exclusion zone between trunks. Do this before
+  // creating the buffers so all graphics tiers get identical collisions.
+  const trunks = new Map();
+  function clearTrunk(x, z) {
+    const a = Math.floor(x / 3),
+      b = Math.floor(z / 3);
+    for (let i = a - 1; i <= a + 1; i++)
+      for (let j = b - 1; j <= b + 1; j++) {
+        const q = trunks.get(i * 1024 + j);
+        if (q && (q[0] - x) ** 2 + (q[1] - z) ** 2 < 9) return false;
+      }
+    if (trunks.has(a * 1024 + b)) return false;
+    trunks.set(a * 1024 + b, [x, z]);
+    return true;
+  }
+  const clear = [...course.sites, ...course.launches, ...course.gaps];
+  for (let i = 0; i < (land.real && id !== 1 ? 103000 : 66000); i++) {
+    const x = (random() - 0.5) * 2230,
+      z = (random() - 0.5) * 2230,
+      y = ground(x, z);
+    if (y < 0.32 || y > 720 || (!land.real && Math.abs(z - 109) < 8)) continue;
+    if (clear.some((s) => Math.abs(s.p.x - x) < 16 && Math.abs(s.p.z - z) < 16))
+      continue;
+    let slope = Math.hypot(ground(x - 2, z) - y, ground(x, z + 2) - y) / 2;
+    if (i < 5800 || (y < 4 && i < 23800)) {
+      if (slope < 2.4)
+        stones.push([x, y, z, 0.14 + random() ** 2 * (id === 2 ? 3.3 : 1.9)]);
+      continue;
+    }
+    if (slope > 1.55) continue;
+    let dense =
+      0.51 +
+      0.32 * Math.cos(x * 0.037 + z * 0.027) +
+      0.27 * Math.sin(z * 0.06) +
+      0.18 * Math.sin(x * 0.13 + z * 0.13);
+    if (pixels) {
+      let j =
+        4 *
+        (Math.floor((z / extent + 0.5) * 512) * 512 +
+          Math.floor((x / extent + 0.5) * 512));
+      let r = pixels[j],
+        g = pixels[j + 1],
+        b = pixels[j + 2];
+      dense =
+        g > r * 0.98 && g > b * 0.89 && g < 145 && g > 15
+          ? g < 97
+            ? 0.98
+            : 0.39
+          : 0.012;
+      if (id === 1)
+        dense = g > r * 0.87 && g > b * 1.16 && g < 139 ? 0.45 : 0.14;
+    }
+    if (random() > dense) continue;
+    if (id === 1 || y < 3 || random() < 0.29) {
+      shrubs.push([
+        x,
+        y - 0.11,
+        z,
+        0.33 + random() ** 1.45 * (id === 1 ? 1.17 : 2.48),
+      ]);
+    } else if (y < 380 && slope < 1.23) {
+      const h =
+        (4.5 + random() * random() * 18 + random() * 6) *
+        (id === 2 ? 1.32 : 1) *
+        (1 - Math.min(0.56, y * 0.0014));
+      if (clearTrunk(x, z)) items.push([x, y - 0.43, z, h]);
+    }
+  }
+  const group = new T.Group();
+  scene.add(group);
+  const groundPlants = grass(group, id, ground, quality, uniforms, (x, z) => {
+    if (id === 1) return 0.075;
+    if (!pixels) return 0.75;
+    const j =
+      4 *
+      (Math.floor((z / extent + 0.5) * 512) * 512 +
+        Math.floor((x / extent + 0.5) * 512));
+    return pixels[j + 1] > pixels[j] * 0.98 &&
+      pixels[j + 1] > pixels[j + 2] * 1.02
+      ? 0.92
+      : 0.075;
+  });
+  const distant = skeleton(-1);
+  const reach = [91, 156, 207][quality];
+  const local = {
+    ...uniforms,
+    sprays: { value: sprays() },
+    reach: { value: reach },
+  };
+  const leaf = new T.ShaderMaterial({
+    uniforms: local,
+    side: T.DoubleSide,
+    vertexShader: botanicalVS,
+    fragmentShader: botanicalFS,
+  });
+  const levels = [0, 1, 2].map(skeleton);
+  const chunks = new Map();
+  const col = new T.Color(),
+    m = new T.Matrix4();
+  for (let entry of items.concat(shrubs)) {
+    let [x, y, z, h] = entry;
+    let key = Math.floor(x / 144) * 100 + Math.floor(z / 144);
+    if (!chunks.has(key)) chunks.set(key, { bounds: new T.Box3(), list: [] });
+    let bin = chunks.get(key);
+    bin.bounds.expandByPoint(new T.Vector3(x, y, z));
+    bin.list.push(entry);
+  }
+  // Static base forests use spatial bins. Higher orders are compacted into
+  // two draw calls around the camera. No placement changes with quality.
+  const bins = [];
+  for (const { bounds, list } of chunks.values()) {
+    const mesh = new T.InstancedMesh(distant, leaf, list.length);
+    list.forEach(([x, y, z, h], i) => {
+      const small = h < 3.5;
+      const width = small ? 0.47 + random() * 0.52 : 0.165 + random() * 0.123;
+      m.makeScale(1 + random() * 235, h, width);
+      m.setPosition(x, y, z);
+      mesh.setMatrixAt(i, m);
+      const lum = 0.49 + random() * 0.38;
+      mesh.setColorAt(
+        i,
+        col.setRGB(
+          lum * (id === 1 ? 1.63 : 0.81 + random() * 0.31),
+          lum * (id === 1 ? 0.97 : 0.9 + random() * 0.13),
+          lum * (id === 1 ? 0.76 : 0.86 + random() * 0.23),
+        ),
+      );
+    });
+    mesh.boundingSphere = bounds
+      .expandByScalar(32)
+      .getBoundingSphere(new T.Sphere());
+    group.add(mesh);
+    bins.push({ mesh, bounds, list });
+  }
+  const detail = levels.slice(1).map((geometry, j) => {
+    const batch = new T.InstancedMesh(geometry, leaf, j ? 320 : 2800);
+    batch.frustumCulled = false;
+    batch.count = 0;
+    batch.setColorAt(0, col);
+    batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    batch.instanceColor.setUsage(T.DynamicDrawUsage);
+    group.add(batch);
+    return batch;
+  });
+  const last = new T.Vector3(1e4, 1e4, 1e4);
+  return {
+    items,
+    stones,
+    group,
+    update(p) {
+      groundPlants(p);
+      if (last.distanceToSquared(p) < 16) return;
+      last.copy(p);
+      for (const batch of detail) batch.count = 0;
+      for (const { mesh, bounds, list } of bins) {
+        const d = bounds.distanceToPoint(p);
+        mesh.visible = d < [465, 811, 1240][quality];
+        mesh.geometry = d < reach ? levels[0] : distant;
+        if (d > reach + 6) continue;
+        for (let i = 0; i < list.length; i++) {
+          const [x, y, z, h] = list[i];
+          const dist =
+            (x - p.x) ** 2 + (y + 0.47 * h - p.y) ** 2 + (z - p.z) ** 2;
+          if (dist > (reach + 6) ** 2) continue;
+          mesh.getMatrixAt(i, m);
+          mesh.getColorAt(i, col);
+          for (let j = 0; j < 2; j++) {
+            const dst = detail[j];
+            if (j && dist > (reach * 0.225 + 6) ** 2) break;
+            if (dst.count >= dst.instanceMatrix.count) continue;
+            dst.setMatrixAt(dst.count, m);
+            dst.setColorAt(dst.count++, col);
+          }
+        }
+      }
+      for (const dst of detail) {
+        for (let attr of [dst.instanceMatrix, dst.instanceColor]) {
+          attr.clearUpdateRanges();
+          attr.addUpdateRange(0, Math.max(1, dst.count) * attr.itemSize);
+          attr.needsUpdate = true;
+        }
+      }
+    },
+    dispose() {
+      distant.dispose();
+      for (const g of levels) g.dispose();
+      leaf.dispose();
+      local.sprays.value.dispose();
+    },
+  };
+}

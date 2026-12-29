@@ -1,0 +1,1092 @@
+{
+ "gyro_lpf1_type": [
+  "PT1",
+  [
+   "PT1",
+   "BIQUAD",
+   "PT2",
+   "PT3"
+  ],
+  null,
+  789,
+  "Global"
+ ],
+ "gyro_lpf1_static_hz": [
+  250,
+  0,
+  1000,
+  790,
+  "Global"
+ ],
+ "gyro_lpf2_type": [
+  "PT1",
+  [
+   "PT1",
+   "BIQUAD",
+   "PT2",
+   "PT3"
+  ],
+  null,
+  792,
+  "Global"
+ ],
+ "gyro_lpf2_static_hz": [
+  500,
+  0,
+  1000,
+  793,
+  "Global"
+ ],
+ "gyro_notch1_hz": [
+  0,
+  0,
+  1000,
+  795,
+  "Global"
+ ],
+ "gyro_notch1_cutoff": [
+  0,
+  0,
+  1000,
+  796,
+  "Global"
+ ],
+ "gyro_notch2_hz": [
+  0,
+  0,
+  1000,
+  797,
+  "Global"
+ ],
+ "gyro_notch2_cutoff": [
+  0,
+  0,
+  1000,
+  798,
+  "Global"
+ ],
+ "dyn_notch_count": [
+  3,
+  0,
+  7,
+  836,
+  "Global"
+ ],
+ "dyn_notch_q": [
+  300,
+  1,
+  1000,
+  837,
+  "Global"
+ ],
+ "dyn_notch_min_hz": [
+  100,
+  20,
+  250,
+  838,
+  "Global"
+ ],
+ "dyn_notch_max_hz": [
+  600,
+  200,
+  1000,
+  839,
+  "Global"
+ ],
+ "gyro_lpf1_dyn_min_hz": [
+  250,
+  0,
+  1000,
+  842,
+  "Global"
+ ],
+ "gyro_lpf1_dyn_max_hz": [
+  500,
+  0,
+  1000,
+  843,
+  "Global"
+ ],
+ "gyro_lpf1_dyn_expo": [
+  5,
+  0,
+  10,
+  844,
+  "Global"
+ ],
+ "rc_smoothing": [
+  "ON",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  907,
+  "Global"
+ ],
+ "rc_smoothing_auto_factor": [
+  30,
+  0,
+  250,
+  908,
+  "Global"
+ ],
+ "rc_smoothing_auto_factor_throttle": [
+  30,
+  0,
+  250,
+  909,
+  "Global"
+ ],
+ "rc_smoothing_setpoint_cutoff": [
+  0,
+  0,
+  255,
+  910,
+  "Global"
+ ],
+ "rc_smoothing_throttle_cutoff": [
+  0,
+  0,
+  255,
+  911,
+  "Global"
+ ],
+ "fpv_mix_degrees": [
+  0,
+  0,
+  90,
+  915,
+  "Global"
+ ],
+ "motor_idle": [
+  550,
+  0,
+  2000,
+  1010,
+  "Global"
+ ],
+ "thr_mid": [
+  50,
+  0,
+  100,
+  1148,
+  "Rates"
+ ],
+ "thr_expo": [
+  0,
+  0,
+  100,
+  1149,
+  "Rates"
+ ],
+ "thr_hover": [
+  50,
+  0,
+  100,
+  1150,
+  "Rates"
+ ],
+ "rates_type": [
+  "ACTUAL",
+  [
+   "BETAFLIGHT",
+   "RACEFLIGHT",
+   "KISS",
+   "ACTUAL",
+   "QUICK"
+  ],
+  null,
+  1151,
+  "Rates"
+ ],
+ "quickrates_rc_expo": [
+  "OFF",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  1152,
+  "Rates"
+ ],
+ "roll_rc_rate": [
+  7,
+  1,
+  255,
+  1153,
+  "Rates"
+ ],
+ "pitch_rc_rate": [
+  7,
+  1,
+  255,
+  1154,
+  "Rates"
+ ],
+ "yaw_rc_rate": [
+  7,
+  1,
+  255,
+  1155,
+  "Rates"
+ ],
+ "roll_expo": [
+  0,
+  0,
+  100,
+  1156,
+  "Rates"
+ ],
+ "pitch_expo": [
+  0,
+  0,
+  100,
+  1157,
+  "Rates"
+ ],
+ "yaw_expo": [
+  0,
+  0,
+  100,
+  1158,
+  "Rates"
+ ],
+ "roll_srate": [
+  67,
+  0,
+  255,
+  1159,
+  "Rates"
+ ],
+ "pitch_srate": [
+  67,
+  0,
+  255,
+  1160,
+  "Rates"
+ ],
+ "yaw_srate": [
+  67,
+  0,
+  255,
+  1161,
+  "Rates"
+ ],
+ "throttle_limit_type": [
+  "OFF",
+  [
+   "OFF",
+   "SCALE",
+   "CLIP"
+  ],
+  null,
+  1162,
+  "Rates"
+ ],
+ "throttle_limit_percent": [
+  100,
+  25,
+  100,
+  1163,
+  "Rates"
+ ],
+ "roll_rate_limit": [
+  1998,
+  200,
+  1998,
+  1164,
+  "Rates"
+ ],
+ "pitch_rate_limit": [
+  1998,
+  200,
+  1998,
+  1165,
+  "Rates"
+ ],
+ "yaw_rate_limit": [
+  1998,
+  200,
+  1998,
+  1166,
+  "Rates"
+ ],
+ "deadband": [
+  0,
+  0,
+  32,
+  1236,
+  "Global"
+ ],
+ "yaw_deadband": [
+  0,
+  0,
+  100,
+  1237,
+  "Global"
+ ],
+ "yaw_control_reversed": [
+  "OFF",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  1238,
+  "Global"
+ ],
+ "pid_process_denom": [
+  1,
+  1,
+  16,
+  1312,
+  "Global"
+ ],
+ "dterm_lpf1_dyn_min_hz": [
+  75,
+  0,
+  1000,
+  1324,
+  "PID"
+ ],
+ "dterm_lpf1_dyn_max_hz": [
+  150,
+  0,
+  1000,
+  1325,
+  "PID"
+ ],
+ "dterm_lpf1_dyn_expo": [
+  5,
+  0,
+  10,
+  1326,
+  "PID"
+ ],
+ "dterm_lpf1_type": [
+  "PT1",
+  [
+   "PT1",
+   "BIQUAD",
+   "PT2",
+   "PT3"
+  ],
+  null,
+  1328,
+  "PID"
+ ],
+ "dterm_lpf1_static_hz": [
+  75,
+  0,
+  1000,
+  1329,
+  "PID"
+ ],
+ "dterm_lpf2_type": [
+  "PT1",
+  [
+   "PT1",
+   "BIQUAD",
+   "PT2",
+   "PT3"
+  ],
+  null,
+  1330,
+  "PID"
+ ],
+ "dterm_lpf2_static_hz": [
+  150,
+  0,
+  1000,
+  1331,
+  "PID"
+ ],
+ "dterm_notch_hz": [
+  0,
+  0,
+  1000,
+  1332,
+  "PID"
+ ],
+ "dterm_notch_cutoff": [
+  0,
+  0,
+  1000,
+  1333,
+  "PID"
+ ],
+ "vbat_sag_compensation": [
+  0,
+  0,
+  150,
+  1335,
+  "PID"
+ ],
+ "pid_at_min_throttle": [
+  "ON",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  1337,
+  "PID"
+ ],
+ "anti_gravity_gain": [
+  80,
+  0,
+  250,
+  1338,
+  "PID"
+ ],
+ "anti_gravity_cutoff_hz": [
+  5,
+  2,
+  50,
+  1339,
+  "PID"
+ ],
+ "anti_gravity_p_gain": [
+  100,
+  0,
+  250,
+  1340,
+  "PID"
+ ],
+ "acc_limit_yaw": [
+  0,
+  0,
+  500,
+  1341,
+  "PID"
+ ],
+ "acc_limit": [
+  0,
+  0,
+  500,
+  1342,
+  "PID"
+ ],
+ "iterm_rotation": [
+  "OFF",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  1353,
+  "PID"
+ ],
+ "iterm_relax": [
+  "RP",
+  [
+   "OFF",
+   "RP",
+   "RPY",
+   "RP_INC",
+   "RPY_INC"
+  ],
+  null,
+  1355,
+  "PID"
+ ],
+ "iterm_relax_type": [
+  "SETPOINT",
+  [
+   "GYRO",
+   "SETPOINT"
+  ],
+  null,
+  1356,
+  "PID"
+ ],
+ "iterm_relax_cutoff": [
+  15,
+  1,
+  50,
+  1357,
+  "PID"
+ ],
+ "iterm_windup": [
+  80,
+  20,
+  100,
+  1359,
+  "PID"
+ ],
+ "pidsum_limit": [
+  500,
+  100,
+  1000,
+  1360,
+  "PID"
+ ],
+ "pidsum_limit_yaw": [
+  400,
+  100,
+  1000,
+  1361,
+  "PID"
+ ],
+ "yaw_lowpass_hz": [
+  100,
+  0,
+  500,
+  1362,
+  "PID"
+ ],
+ "throttle_boost": [
+  5,
+  0,
+  100,
+  1365,
+  "PID"
+ ],
+ "throttle_boost_cutoff": [
+  15,
+  5,
+  50,
+  1366,
+  "PID"
+ ],
+ "acro_trainer_angle_limit": [
+  20,
+  10,
+  80,
+  1370,
+  "PID"
+ ],
+ "acro_trainer_lookahead_ms": [
+  50,
+  10,
+  200,
+  1371,
+  "PID"
+ ],
+ "acro_trainer_gain": [
+  75,
+  25,
+  255,
+  1373,
+  "PID"
+ ],
+ "p_pitch": [
+  47,
+  0,
+  250,
+  1376,
+  "PID"
+ ],
+ "i_pitch": [
+  84,
+  0,
+  250,
+  1377,
+  "PID"
+ ],
+ "d_pitch": [
+  34,
+  0,
+  250,
+  1378,
+  "PID"
+ ],
+ "f_pitch": [
+  125,
+  0,
+  1000,
+  1379,
+  "PID"
+ ],
+ "p_roll": [
+  45,
+  0,
+  250,
+  1380,
+  "PID"
+ ],
+ "i_roll": [
+  80,
+  0,
+  250,
+  1381,
+  "PID"
+ ],
+ "d_roll": [
+  30,
+  0,
+  250,
+  1382,
+  "PID"
+ ],
+ "f_roll": [
+  120,
+  0,
+  1000,
+  1383,
+  "PID"
+ ],
+ "p_yaw": [
+  45,
+  0,
+  250,
+  1384,
+  "PID"
+ ],
+ "i_yaw": [
+  80,
+  0,
+  250,
+  1385,
+  "PID"
+ ],
+ "d_yaw": [
+  0,
+  0,
+  250,
+  1386,
+  "PID"
+ ],
+ "f_yaw": [
+  120,
+  0,
+  1000,
+  1387,
+  "PID"
+ ],
+ "angle_p_gain": [
+  50,
+  0,
+  200,
+  1395,
+  "PID"
+ ],
+ "angle_feedforward": [
+  50,
+  0,
+  200,
+  1396,
+  "PID"
+ ],
+ "angle_feedforward_smoothing_ms": [
+  80,
+  10,
+  250,
+  1397,
+  "PID"
+ ],
+ "angle_limit": [
+  60,
+  10,
+  80,
+  1398,
+  "PID"
+ ],
+ "angle_earth_ref": [
+  100,
+  0,
+  100,
+  1399,
+  "PID"
+ ],
+ "horizon_level_strength": [
+  75,
+  0,
+  100,
+  1401,
+  "PID"
+ ],
+ "horizon_limit_sticks": [
+  75,
+  10,
+  200,
+  1402,
+  "PID"
+ ],
+ "horizon_limit_degrees": [
+  135,
+  10,
+  250,
+  1403,
+  "PID"
+ ],
+ "horizon_ignore_sticks": [
+  "OFF",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  1404,
+  "PID"
+ ],
+ "horizon_delay_ms": [
+  500,
+  10,
+  5000,
+  1405,
+  "PID"
+ ],
+ "d_max_roll": [
+  40,
+  0,
+  250,
+  1420,
+  "PID"
+ ],
+ "d_max_pitch": [
+  46,
+  0,
+  250,
+  1421,
+  "PID"
+ ],
+ "d_max_yaw": [
+  0,
+  0,
+  250,
+  1422,
+  "PID"
+ ],
+ "d_max_gain": [
+  0,
+  0,
+  100,
+  1423,
+  "PID"
+ ],
+ "d_max_advance": [
+  35,
+  0,
+  200,
+  1424,
+  "PID"
+ ],
+ "motor_output_limit": [
+  100,
+  1,
+  100,
+  1427,
+  "PID"
+ ],
+ "thrust_linear": [
+  0,
+  0,
+  150,
+  1439,
+  "PID"
+ ],
+ "feedforward_transition": [
+  0,
+  0,
+  100,
+  1443,
+  "PID"
+ ],
+ "feedforward_averaging": [
+  "2_POINT",
+  [
+   "OFF",
+   "2_POINT",
+   "3_POINT",
+   "4_POINT"
+  ],
+  null,
+  1444,
+  "PID"
+ ],
+ "feedforward_smooth_factor": [
+  65,
+  0,
+  95,
+  1445,
+  "PID"
+ ],
+ "feedforward_jitter_factor": [
+  7,
+  0,
+  20,
+  1446,
+  "PID"
+ ],
+ "feedforward_boost": [
+  15,
+  0,
+  50,
+  1447,
+  "PID"
+ ],
+ "feedforward_max_rate_limit": [
+  90,
+  0,
+  200,
+  1448,
+  "PID"
+ ],
+ "feedforward_yaw_hold_gain": [
+  15,
+  0,
+  100,
+  1449,
+  "PID"
+ ],
+ "feedforward_yaw_hold_time": [
+  100,
+  10,
+  250,
+  1450,
+  "PID"
+ ],
+ "dyn_idle_min_rpm": [
+  0,
+  0,
+  200,
+  1454,
+  "PID"
+ ],
+ "dyn_idle_p_gain": [
+  50,
+  1,
+  250,
+  1455,
+  "PID"
+ ],
+ "dyn_idle_i_gain": [
+  50,
+  1,
+  250,
+  1456,
+  "PID"
+ ],
+ "dyn_idle_d_gain": [
+  50,
+  0,
+  250,
+  1457,
+  "PID"
+ ],
+ "dyn_idle_max_increase": [
+  150,
+  10,
+  255,
+  1458,
+  "PID"
+ ],
+ "simplified_pids_mode": [
+  "RPY",
+  [
+   "OFF",
+   "RP",
+   "RPY"
+  ],
+  null,
+  1463,
+  "PID"
+ ],
+ "simplified_master_multiplier": [
+  100,
+  0,
+  200,
+  1464,
+  "PID"
+ ],
+ "simplified_i_gain": [
+  100,
+  0,
+  200,
+  1465,
+  "PID"
+ ],
+ "simplified_d_gain": [
+  100,
+  0,
+  200,
+  1466,
+  "PID"
+ ],
+ "simplified_pi_gain": [
+  100,
+  0,
+  200,
+  1467,
+  "PID"
+ ],
+ "simplified_d_max_gain": [
+  100,
+  0,
+  200,
+  1468,
+  "PID"
+ ],
+ "simplified_feedforward_gain": [
+  100,
+  0,
+  200,
+  1469,
+  "PID"
+ ],
+ "simplified_pitch_d_gain": [
+  100,
+  0,
+  200,
+  1470,
+  "PID"
+ ],
+ "simplified_pitch_pi_gain": [
+  100,
+  0,
+  200,
+  1471,
+  "PID"
+ ],
+ "simplified_dterm_filter": [
+  "ON",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  1473,
+  "PID"
+ ],
+ "simplified_dterm_filter_multiplier": [
+  100,
+  10,
+  200,
+  1474,
+  "PID"
+ ],
+ "simplified_gyro_filter": [
+  "ON",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  1476,
+  "Global"
+ ],
+ "simplified_gyro_filter_multiplier": [
+  100,
+  10,
+  200,
+  1477,
+  "Global"
+ ],
+ "tpa_mode": [
+  "D",
+  [
+   "PD",
+   "D"
+  ],
+  null,
+  1479,
+  "PID"
+ ],
+ "tpa_rate": [
+  65,
+  0,
+  100,
+  1480,
+  "PID"
+ ],
+ "tpa_breakpoint": [
+  1350,
+  1000,
+  2000,
+  1481,
+  "PID"
+ ],
+ "tpa_low_rate": [
+  20,
+  0,
+  100,
+  1482,
+  "PID"
+ ],
+ "tpa_low_breakpoint": [
+  1050,
+  1000,
+  2000,
+  1483,
+  "PID"
+ ],
+ "tpa_low_always": [
+  "OFF",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  1484,
+  "PID"
+ ],
+ "ez_landing_threshold": [
+  25,
+  0,
+  200,
+  1514,
+  "PID"
+ ],
+ "ez_landing_limit": [
+  15,
+  0,
+  75,
+  1515,
+  "PID"
+ ],
+ "ez_landing_speed": [
+  50,
+  0,
+  250,
+  1516,
+  "PID"
+ ],
+ "rpm_filter_harmonics": [
+  3,
+  0,
+  3,
+  2135,
+  "Global"
+ ],
+ "rpm_filter_q": [
+  500,
+  250,
+  3000,
+  2137,
+  "Global"
+ ],
+ "rpm_filter_min_hz": [
+  100,
+  30,
+  200,
+  2138,
+  "Global"
+ ],
+ "rpm_filter_fade_range_hz": [
+  50,
+  0,
+  1000,
+  2139,
+  "Global"
+ ],
+ "rpm_filter_lpf_hz": [
+  150,
+  100,
+  500,
+  2140,
+  "Global"
+ ],
+ "rpm_filter_weights": [
+  [
+   100,
+   100,
+   100
+  ],
+  0,
+  100,
+  2136,
+  "Global"
+ ]
+}

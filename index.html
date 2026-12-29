@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"
+    />
+    <title>Apex FPV • Open world drone simulator</title>
+    <meta name="theme-color" content="#101419" />
+    <link rel="icon" href="/icon.svg" />
+    <link
+      rel="manifest"
+      crossorigin="use-credentials"
+      href="/manifest.webmanifest"
+    />
+  </head>
+  <body style="margin: 0; background: #101419; color: white">
+    <div id="menu">
+      <div id="cover"></div>
+      <div class="shade"></div>
+      <header>
+        <div class="logo">
+          <svg viewBox="0 0 80 52">
+            <path
+              fill="currentColor"
+              d="M0 49 38 3h14L16 49zm23 0 29-37 19 37H39l9-11h6l-4-8-14 19z"
+            /></svg
+          >APEX<span>FPV</span>
+        </div>
+        <nav id="tabs"></nav>
+        <div class="tools">
+          <button aria-label="Sound" id="sound"></button
+          ><button id="gear" aria-label="Settings"></button>
+        </div>
+      </header>
+      <div id="place"></div>
+      <small id="credit"></small>
+      <section id="launch">
+        <div class="locations">
+          <div class="kicker" id="mapLabel"></div>
+          <div id="cards"></div>
+        </div>
+        <div class="start">
+          <button id="labLaunch" data-act="lab">Physics Lab ↗</button
+          ><button id="mode"></button><button class="primary" id="fly"></button>
+        </div>
+      </section>
+    </div>
+    <div id="play" hidden>
+      <canvas id="viewport"></canvas>
+      <div id="interference"></div>
+      <div class="hud">
+        <div class="bar">
+          <button id="pause" aria-label="Pause"></button>
+          <div class="target">
+            <strong id="objective"></strong><small id="progress"></small>
+          </div>
+          <div class="readings">
+            <span id="link"></span><span id="bat"></span>
+          </div>
+          <button id="cam" aria-label="Switch camera"></button
+          ><button id="restart" aria-label="Restart"></button>
+        </div>
+        <button id="scope" aria-label="Toggle live roll graph">∿ Plot</button
+        ><select id="liveSelect" aria-label="Live plot signal" hidden></select>
+        <div id="legend" hidden></div>
+        <canvas
+          id="liveGraph"
+          width="864"
+          height="300"
+          aria-label="Live synthetic channels"
+          hidden
+        ></canvas>
+        <div id="crosshair"></div>
+        <div id="marker"></div>
+        <div id="toast"></div>
+        <div id="sticks">
+          <div class="stick" id="throttle">
+            <b></b><span>THROTTLE / YAW</span>
+          </div>
+          <button id="centerSteer" aria-label="Center held axes" hidden>
+            Center
+          </button>
+          <div class="stick" id="steer"><b></b><span>PITCH / ROLL</span></div>
+        </div>
+        <small id="sourceCredit"></small>
+        <div id="stats"></div>
+        <button id="snap" aria-label="Shutter" hidden></button>
+        <div id="hint"></div>
+      </div>
+    </div>
+    <dialog id="popup"></dialog>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

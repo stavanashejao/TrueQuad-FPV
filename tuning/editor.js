@@ -1,0 +1,788 @@
+import {
+  createElement,
+  Gauge,
+  Radio,
+  Fan,
+  Settings,
+  Cpu,
+  ShieldAlert,
+  Battery,
+  Monitor,
+  RadioTower,
+  ToggleRight,
+  MapPin,
+  Database,
+  ChartLine,
+  FileText,
+  Search,
+  SlidersHorizontal,
+  Terminal,
+  Gamepad2,
+  Drone,
+  Funnel,
+} from "lucide";
+import "@fontsource-variable/open-sans";
+import "./editor.css";
+import { controls, fields, switches } from "../settings.js";
+import { layouts, curves, layoutDescription } from "../sticks.js";
+import {
+  current,
+  versions,
+  reference,
+  slots,
+  profile,
+  selected,
+  writeBank,
+  update,
+  basicKeys,
+} from "./profile.js";
+import {
+  esc,
+  t,
+  box,
+  options,
+  help,
+  field,
+  factor,
+  pid,
+  rates,
+  filters,
+  receiver,
+  previews,
+  title,
+} from "./fields.js";
+import modern from "./2026.12.2-catalog.json" with { type: "json" };
+import legacy from "./4.5.5-catalog.json" with { type: "json" };
+import app from "./app.json" with { type: "json" };
+const appTabs = {
+  auxiliary: "tabAuxiliary",
+  configuration: "tabConfiguration",
+  failsafe: "tabFailsafe",
+  gps: "tabGPS",
+  logging: "tabLogging",
+  motors: "tabMotorTesting",
+  onboard_logging: "tabOnboardLogging",
+  osd: "tabOsd",
+  pid_tuning: "tabPidTuning",
+  power: "tabPower",
+  receiver: "tabReceiver",
+  sensors: "tabSensorConfig",
+  vtx: "tabVtx",
+  firmware_flasher: "tabFirmwareFlasher",
+  Options: "tabOptions",
+  "Blackbox viewer": "tabBlackboxViewer",
+};
+const catalogs = { [current]: modern, "4.5.5": legacy };
+const tabs = {
+  controller: "Controller settings",
+  quad: "Quad tuning",
+  sensors: t("tabSensorConfig"),
+  configuration: t("tabConfiguration"),
+  power: t("tabPower"),
+  failsafe: t("tabFailsafe"),
+  pid: t("tabPidTuning"),
+  receiver: t("tabReceiver"),
+  auxiliary: t("tabAuxiliary"),
+  gps: t("tabGPS"),
+  motors: t("tabMotorTesting"),
+  osd: t("tabOsd"),
+  vtx: t("tabVtx"),
+  logging: t("tabLogging"),
+  onboard_logging: t("tabOnboardLogging"),
+  "Blackbox viewer": t("tabBlackboxViewer"),
+  cli: t("tabCLI"),
+  Options: t("tabOptions"),
+  catalog: "Search settings",
+};
+const icons = {
+  controller: Gamepad2,
+  quad: Drone,
+  sensors: Cpu,
+  configuration: Settings,
+  power: Battery,
+  failsafe: ShieldAlert,
+  pid: Gauge,
+  receiver: Radio,
+  auxiliary: ToggleRight,
+  gps: MapPin,
+  motors: Fan,
+  osd: Monitor,
+  vtx: RadioTower,
+  logging: FileText,
+  onboard_logging: Database,
+  "Blackbox viewer": ChartLine,
+  cli: Terminal,
+  Options: SlidersHorizontal,
+  catalog: Search,
+  rates: Gauge,
+  filter: Funnel,
+};
+const escButton = (id, name, active = false) =>
+  '<button data-page="' +
+  id +
+  '" aria-pressed="' +
+  active +
+  '">' +
+  createElement(icons[id], { width: 16, height: 16, "stroke-width": 1.8 })
+    .outerHTML +
+  esc(name) +
+  "</button>";
+const list = (id, label, items, val) =>
+  "<label>" +
+  esc(label) +
+  ' <select id="' +
+  id +
+  '">' +
+  options(items, val) +
+  "</select></label>";
+const inputSel = (id, label, items, val) =>
+  list(
+    id,
+    label,
+    items.map((x, i) => [i, x.join(" · ")]),
+    val,
+  );
+const localRow = (o, [key, name, unit, , min, max, desc]) =>
+  '<div class="localRow"><label>' +
+  esc(name) +
+  " <small>" +
+  esc(unit) +
+  '</small><input type="number" min="' +
+  min +
+  '" max="' +
+  max +
+  '" aria-label="' +
+  key +
+  '" data-local="' +
+  key +
+  '" value="' +
+  o[key] +
+  '"></label><input type="range" aria-label="' +
+  esc(name) +
+  '" data-local="' +
+  key +
+  '" min="' +
+  min +
+  '" max="' +
+  max +
+  '" value="' +
+  o[key] +
+  '"><small>' +
+  esc(desc) +
+  "</small></div>";
+function controller(o, locked) {
+  const selected = fields.filter(
+    ([k]) =>
+      ["rate", "expo", "deadband", "rcLag", "jitter"].includes(k) &&
+      !(o.bf && basicKeys.includes(k)),
+  );
+  return (
+    '<div class="bfColumns"><div>' +
+    box(
+      "Flight control",
+      '<button id="mapPad">Gamepad · Calibration & button mapping</button><div class="bfNote">Gamepad mapping saves separately as you edit.</div>' +
+        (locked
+          ? "Freestyle · Acro"
+          : list(
+              "assist",
+              "Flight control",
+              [
+                [0, "Acro"],
+                [1, "Level"],
+              ],
+              +o.assist,
+            )) +
+        (!o.assist
+          ? inputSel("stickMode", "Acro stick release", layouts, o.stickMode) +
+            inputSel(
+              "throttleCenter",
+              "Acro throttle at center",
+              curves,
+              o.throttleCenter,
+            )
+          : "") +
+        "<p>" +
+        layoutDescription(o.stickMode, o.assist, o.throttleCenter) +
+        "</p>",
+    ) +
+    "</div><div>" +
+    box(
+      "Stick response",
+      (o.bf
+        ? '<div class="bfNote">Use Rate Profile Settings for rates and Receiver for deadband.</div>'
+        : "") + selected.map((row) => localRow(o, row)).join(""),
+    ) +
+    "</div></div>"
+  );
+}
+function quad(o) {
+  return (
+    (o.bf
+      ? '<div class="bfNote">PID Tuning and Receiver control gains, rates, gyro filters and deadband.</div>'
+      : "") +
+    '<div class="bfColumns">' +
+    [0, 1]
+      .map(
+        (side) =>
+          "<div>" +
+          controls
+            .filter((_, i) => [3, 4, 1, 2, 0][i] % 2 === side)
+            .map(([heading, all]) =>
+              box(
+                heading,
+                all
+                  .filter(([k]) => !(o.bf && basicKeys.includes(k)))
+                  .map((row) => localRow(o, row))
+                  .join(""),
+                heading === "Radio, sensors and PID" ||
+                  heading === "Frame and props",
+              ),
+            )
+            .join("") +
+          (side
+            ? box(
+                "Physical effects",
+                Object.entries(switches)
+                  .map(
+                    ([k, name]) =>
+                      '<label class="bfRow"><span>' +
+                      name +
+                      '</span><input type="checkbox" role="switch" data-local="' +
+                      k +
+                      '" ' +
+                      (o[k] ? "checked" : "") +
+                      "></label>",
+                  )
+                  .join(""),
+                false,
+              )
+            : "") +
+          "</div>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function source(c, [key, g, bounds, scope, n, guard]) {
+  const meta = versions[c.v][key],
+    active = meta && !reference(key);
+  const file = g === "CLI" ? "cli" : "settings";
+  const url =
+    "https://github.com/betaflight/betaflight/blob/" +
+    c.v +
+    "/src/main/cli/" +
+    file +
+    ".c#L" +
+    n;
+  return (
+    '<div class="bfEntry">' +
+    (active ? field(c, key) : "<strong>" + esc(key) + "</strong>") +
+    "<div>" +
+    esc(key) +
+    " · " +
+    (active ? "Simulated approximation" : "Reference only") +
+    " · " +
+    esc(g) +
+    " · " +
+    esc(scope) +
+    "</div><small>" +
+    esc(
+      meta
+        ? (Array.isArray(meta[1])
+            ? meta[1].join(" / ")
+            : meta[1] + " – " + meta[2]) +
+            " · Default " +
+            meta[0]
+        : bounds,
+    ) +
+    " " +
+    esc(guard) +
+    '</small><a href="' +
+    url +
+    '" target="_blank" rel="noopener noreferrer">' +
+    file +
+    ".c L" +
+    n +
+    "</a></div>"
+  );
+}
+const clean = (s) =>
+  String(s)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+export function editor({ config, start, locked, show, gamepad, save, cancel }) {
+  let root,
+    o,
+    banks,
+    c,
+    page = start,
+    showAll = false,
+    expert,
+    offset = 0,
+    q = "",
+    kind = "All",
+    ver = current,
+    msg = "",
+    area = "";
+  function reset() {
+    o = { ...config, bf: profile(config.bf) };
+    ver = o.bf?.v ?? current;
+    banks = Object.fromEntries(
+      Object.keys(versions).map((v) => [v, slots(o.banks, v)]),
+    );
+    if (o.bf) writeBank(banks, o.bf);
+    c = selected(banks, ver);
+    expert = config.expert !== false;
+    if (locked) o.assist = false;
+  }
+  reset();
+  const get = (id) => root.querySelector("#" + id);
+  const use = () => {
+    writeBank(banks, c);
+    if (o.bf) o.bf = c;
+  };
+  const pageName = () => (["rates", "filter"].includes(page) ? "pid" : page);
+  const scope = () => (page === "rates" ? "Rates" : "PID");
+  const sectionTitle = () => tabs[pageName()];
+  function search() {
+    const match = (x) => clean(x).includes(clean(q));
+    const result = [];
+    if (kind !== "App")
+      for (const row of catalogs[ver]) {
+        const [k, g, , scope] = row,
+          active = versions[ver][k] && !reference(k);
+        if (
+          (kind === "Editable" && !active) ||
+          (kind === "Reference" && active) ||
+          (kind === "CLI" && g !== "CLI") ||
+          (kind === "Firmware" && g === "CLI")
+        )
+          continue;
+        if (match([k, g, scope, title(k)].join(" ")))
+          result.push(() => source(c, row));
+      }
+    if (["All", "App", "Reference"].includes(kind))
+      for (const [name, tab, sub, section, advanced, key] of app) {
+        if (kind === "App" && area && tab !== area) continue;
+        if (match([name, t(appTabs[tab]), sub, section, key].join(" ")))
+          result.push(
+            () =>
+              '<div class="bfEntry"><strong>' +
+              esc(name) +
+              "</strong><div>App " +
+              current +
+              " · " +
+              esc([t(appTabs[tab]), sub, section].filter(Boolean).join(" / ")) +
+              " · Reference only</div><small>" +
+              esc(key) +
+              (advanced ? " · Expert" : "") +
+              "</small></div>",
+          );
+      }
+    const pageSize = 24;
+    get("hits").innerHTML =
+      '<div class="bfLine"><span>' +
+      (result.length ? offset + 1 : 0) +
+      "–" +
+      Math.min(offset + pageSize, result.length) +
+      " of " +
+      result.length +
+      '</span><button id="prev" ' +
+      (!offset ? "disabled" : "") +
+      '>Previous</button><button id="next" ' +
+      (offset + pageSize >= result.length ? "disabled" : "") +
+      ">Next</button></div>" +
+      result
+        .slice(offset, offset + pageSize)
+        .map((make) => make())
+        .join("");
+    if (!o.bf)
+      for (const el of get("hits").querySelectorAll("[data-bf], [data-weight]"))
+        el.disabled = true;
+  }
+  function header() {
+    const s = scope(),
+      b = banks[ver],
+      rate = s === "Rates",
+      name = rate ? "RateProfile" : "Profile";
+    const items = b.data[s].map((_, i) => [
+      i,
+      t(name + "Option").replace("$1", i + 1),
+    ]);
+    return (
+      '<div class="bfLine">' +
+      list("slot", t(name), items, b[s]) +
+      "<label>" +
+      t(rate ? "rateProfileName" : "pidProfileName") +
+      ' <input type="text" id="slotName" maxlength="8" value="' +
+      esc(b.names[s][b[s]]) +
+      '"></label>' +
+      (page === "filter"
+        ? ""
+        : '<button id="copySlot">' +
+          t("Copy" + name) +
+          "</button>" +
+          (rate
+            ? ""
+            : '<button id="resetSlot">' + t("ResetPidProfile") + "</button>")) +
+      (page === "pid"
+        ? '<button id="showAll">' +
+          t(showAll ? "HideUnusedPids" : "ShowAllPids") +
+          "</button>"
+        : "") +
+      '</div><div id="copyTo" hidden>' +
+      list(
+        "dest",
+        "Copy to",
+        items.filter(([i]) => i !== b[s]),
+        -1,
+      ) +
+      ' <button id="confirmCopy">Copy</button></div><div role="navigation" class="bfSub">' +
+      [
+        ["pid", "SubTabPid"],
+        ["rates", "SubTabRates"],
+        ["filter", "SubTabFilter"],
+      ]
+        .map(([p, k]) => escButton(p, t(k), page === p))
+        .join("") +
+      "</div>"
+    );
+  }
+  function render(keep = false) {
+    const navX = root.querySelector("aside")?.scrollLeft || 0;
+    const navY = root.querySelector("aside")?.scrollTop || 0;
+    const scroll = keep ? get("bfBody")?.scrollTop || 0 : 0;
+    const closed = keep
+      ? new Set(
+          Array.from(
+            root.querySelectorAll("details:not([open]) summary"),
+            (e) => e.textContent,
+          ),
+        )
+      : new Set();
+    const bfPage = ["pid", "receiver", "catalog"].includes(pageName());
+    const model = list(
+      "modelTune",
+      "Controller",
+      [
+        [0, "Apex"],
+        ...Object.keys(versions).map((v) => [v, "Betaflight " + v]),
+      ],
+      o.bf ? ver : 0,
+    );
+    let body = "";
+    if (page === "controller") body = controller(o, locked);
+    if (page === "quad") body = quad(o);
+    if (!bfPage && page !== "controller" && page !== "quad") {
+      const groups = new Map();
+      for (const [name, tab, , section, , key] of app) {
+        if (tab !== page) continue;
+        const label = section || tabs[page];
+        if (!groups.has(label)) groups.set(label, []);
+        groups
+          .get(label)
+          .push(
+            '<div class="bfEntry"><strong>' +
+              esc(name) +
+              "</strong><small>Reference only · " +
+              esc(key) +
+              "</small></div>",
+          );
+      }
+      body =
+        '<div class="bfNote">Betaflight App ' +
+        current +
+        " · Reference only. Search settings for firmware names, source lines and availability.</div>" +
+        Array.from(groups, ([heading, entries]) =>
+          box(heading, entries.join("")),
+        ).join("");
+    }
+    if (bfPage) {
+      const view =
+        page === "catalog"
+          ? '<div class="bfLine"><input id="query" type="search" aria-label="Search settings" placeholder="Name, CLI identifier or group" value="' +
+            esc(q) +
+            '">' +
+            list(
+              "kind",
+              "Show",
+              ["All", "Editable", "Reference", "Firmware", "CLI", "App"].map(
+                (x) => [x, x],
+              ),
+              kind,
+            ) +
+            (kind === "App"
+              ? list(
+                  "appTab",
+                  "Tab",
+                  [
+                    ["", "All"],
+                    ...Object.entries(appTabs).map(([id, key]) => [id, t(key)]),
+                  ],
+                  area,
+                )
+              : "") +
+            '</div><div class="bfNote">Firmware ' +
+            ver +
+            " · All build targets. App labels from " +
+            current +
+            '. Hardware, other vehicle types and commands are reference only. Feature guards and unresolved constants are shown as declared.</div><div id="hits"></div>'
+          : page === "receiver"
+            ? receiver(c)
+            : page === "filter"
+              ? filters(c)
+              : page === "rates"
+                ? rates(c)
+                : pid(c, expert, showAll);
+      body =
+        (pageName() === "pid" ? header() : "") +
+        (!o.bf
+          ? '<div class="bfNotice">Preview · Select Betaflight in Controller to use these settings. <button id="activate">Use ' +
+            ver +
+            "</button></div>"
+          : o.assist && page === "rates"
+            ? '<div class="bfNotice">Level uses assisted pitch, roll and climb. Choose Acro for full rate and throttle control.</div>'
+            : "") +
+        "<fieldset " +
+        (!o.bf && page !== "catalog" ? "disabled" : "") +
+        ">" +
+        view +
+        "</fieldset>";
+    }
+    root.innerHTML =
+      '<div class="bfShell"><aside>' +
+      Object.entries(tabs)
+        .map(([p, n]) => escButton(p, n, pageName() === p))
+        .join("") +
+      '</aside><div id="bfBody"><div class="bfTitle">' +
+      sectionTitle() +
+      '</div><div class="bfLine">' +
+      model +
+      (page === "pid"
+        ? '<label class="bfExpert"><input type="checkbox" id="bfExpert" ' +
+          (expert ? "checked" : "") +
+          ">" +
+          t("expertMode") +
+          "</label>"
+        : "") +
+      "</div>" +
+      body +
+      '</div></div><div class="bfFoot"><output id="bfStatus" role="status"></output><button id="bfRefresh">' +
+      t("refresh") +
+      '</button><button id="bfSave">' +
+      t("save") +
+      "</button></div>";
+    if (page === "catalog") search();
+    for (const d of root.querySelectorAll("details"))
+      if (closed.has(d.querySelector("summary").textContent)) d.open = false;
+    get("bfStatus").textContent =
+      msg ||
+      "Virtual only · " +
+        (o.bf ? "Betaflight " + ver + " · Approximation" : "Apex");
+    const aside = root.querySelector("aside");
+    aside.scrollLeft = navX;
+    aside.scrollTop = navY;
+    const active = aside.querySelector('[aria-pressed="true"]');
+    if (
+      active &&
+      (active.offsetLeft < aside.scrollLeft ||
+        active.offsetLeft + active.offsetWidth >
+          aside.scrollLeft + aside.clientWidth)
+    )
+      aside.scrollLeft = active.offsetLeft - 8;
+    if (
+      active &&
+      aside.scrollHeight > aside.clientHeight &&
+      (active.offsetTop < aside.scrollTop ||
+        active.offsetTop + active.offsetHeight >
+          aside.scrollTop + aside.clientHeight)
+    )
+      aside.scrollTop = active.offsetTop - 8;
+    get("bfBody").scrollTop = scroll;
+    previews(root, c);
+  }
+  function edit(k, value) {
+    c = profile(update(c, k, value));
+    use();
+    for (const node of root.querySelectorAll("[data-bf]")) {
+      const key = node.dataset.bf;
+      if (node.type === "checkbox") node.checked = c[key] === "ON";
+      else if (node.type === "number")
+        node.value = (c[key] * factor(c, key)).toFixed(
+          factor(c, key) === 0.01 ? 2 : factor(c, key) === 0.1 ? 1 : 0,
+        );
+      else node.value = c[key];
+    }
+    for (const node of root.querySelectorAll("[data-move]"))
+      node.value = c[node.dataset.move];
+    previews(root, c);
+  }
+  function local(el) {
+    const key = el.dataset.local;
+    if (el.type === "checkbox") {
+      o[key] = el.checked;
+      return;
+    }
+    if (el.value === "") return;
+    o[key] = Math.max(+el.min, Math.min(+el.max, Math.round(+el.value)));
+    for (const node of root.querySelectorAll('[data-local="' + key + '"]'))
+      if (node !== el) node.value = o[key];
+  }
+  function mount() {
+    root = show(cancel);
+    render();
+    root.oninput = ({ target: e }) => {
+      if (e.id === "query") {
+        q = e.value;
+        offset = 0;
+        search();
+      }
+      if (e.id === "slotName")
+        banks[ver].names[scope()][banks[ver][scope()]] = e.value.slice(0, 8);
+      if (e.dataset.local) local(e);
+      if (e.dataset.move) edit(e.dataset.move, +e.value);
+    };
+    root.onchange = ({ target: e }) => {
+      const id = e.id,
+        k = e.dataset.bf;
+      msg = "";
+      if (e.dataset.local) {
+        local(e);
+        if (e.type !== "checkbox") e.value = o[e.dataset.local];
+        return;
+      }
+      if (e.dataset.weight != null && o.bf) {
+        const i = +e.dataset.weight;
+        const weights = c.rpm_filter_weights.slice();
+        if (e.value !== "") weights[i] = +e.value;
+        edit("rpm_filter_weights", weights);
+        e.value = c.rpm_filter_weights[i];
+        return;
+      }
+      if (k) {
+        if (!o.bf) return;
+        if (e.type === "number" && e.value === "") {
+          e.value = c[k] * factor(c, k);
+          return;
+        }
+        edit(
+          k,
+          e.type === "checkbox"
+            ? e.checked
+              ? "ON"
+              : "OFF"
+            : e.type === "number"
+              ? Math.round(+e.value / factor(c, k))
+              : e.value,
+        );
+        if (
+          !/^(rates_type|rpm_filter_harmonics|simplified_.*(mode|filter)$|.*_dyn_min_hz)$/.test(
+            k,
+          )
+        )
+          return;
+      } else if (e.dataset.dyn) {
+        const key = e.dataset.dyn + "_lpf1_dyn_min_hz";
+        edit(key, +e.value ? versions[ver][key][0] : 0);
+      } else if (id === "kind") {
+        kind = e.value;
+        offset = 0;
+      } else if (id === "appTab") {
+        area = e.value;
+        offset = 0;
+      } else if (id === "modelTune") {
+        use();
+        ver = e.value === "0" ? ver : e.value;
+        c = selected(banks, ver);
+        o.bf = e.value === "0" ? null : c;
+        offset = 0;
+      } else if (id === "slot") {
+        use();
+        banks[ver][scope()] = +e.value;
+        c = selected(banks, ver);
+        use();
+      } else if (id === "bfExpert") expert = e.checked;
+      else if (["assist", "stickMode", "throttleCenter"].includes(id))
+        o[id] = id === "assist" ? !!+e.value : +e.value;
+      else return;
+      render(true);
+    };
+    root.onclick = ({ target }) => {
+      const el = target.closest("button");
+      if (!el) return;
+      const id = el.id,
+        b = banks[ver],
+        s = scope();
+      msg = "";
+      if (id === "showAll") showAll = !showAll;
+      if (el.dataset.page) {
+        page = el.dataset.page;
+        if (page === "cli") {
+          kind = "CLI";
+          q = "";
+          offset = 0;
+          page = "catalog";
+        } else if (page === "catalog") {
+          kind = "All";
+          area = "";
+          offset = 0;
+        }
+        render();
+        return;
+      }
+      if (el.dataset.help) {
+        const row = el.closest(".bfRow");
+        if (row.nextElementSibling?.classList.contains("bfHelp"))
+          row.nextElementSibling.remove();
+        else row.insertAdjacentHTML("afterend", help(c, el.dataset.help));
+        return;
+      }
+      if (id === "mapPad") {
+        gamepad(mount);
+        return;
+      }
+      if (id === "bfSave") {
+        use();
+        try {
+          save({ ...o, banks, expert });
+        } catch (err) {
+          get("bfStatus").textContent = err.message;
+        }
+        return;
+      }
+      if (id === "bfRefresh") {
+        reset();
+        offset = 0;
+        render();
+        return;
+      }
+      if (id === "activate") o.bf = c;
+      if (id === "copySlot") {
+        get("copyTo").hidden = !get("copyTo").hidden;
+        return;
+      }
+      if (id === "confirmCopy") {
+        use();
+        const dst = +get("dest").value;
+        b.data[s][dst] = { ...b.data[s][b[s]] };
+        b.names[s][dst] = b.names[s][b[s]];
+        msg = "Copied to slot " + (dst + 1) + " · Save to keep";
+      }
+      if (id === "resetSlot") {
+        const defaults = slots(null, ver);
+        b.data[s][b[s]] = defaults.data[s][0];
+        b.names[s][b[s]] = "";
+        c = selected(banks, ver);
+        use();
+      }
+      if (id === "prev" || id === "next") {
+        offset += id === "prev" ? -24 : 24;
+        render();
+        return;
+      }
+      render(true);
+    };
+  }
+  mount();
+}

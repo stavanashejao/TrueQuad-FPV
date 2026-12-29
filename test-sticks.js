@@ -1,0 +1,176 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { Vector3 } from "three";
+import { Flight, factory } from "./physics.js";
+import { StickState, attachSticks, stickThrottle } from "./sticks.js";
+import { worlds } from "./world.js";
+const idle = { lift: 0, pitch: 0, yaw: 0, roll: 0 };
+test("Acro right hold retains steering while throttle and yaw center", () => {
+  for (const assist of [false]) {
+    const sim = new Flight(
+      { ...factory(), assist },
+      new Vector3(0, 60, 0),
+      worlds[0],
+    );
+    const s = new StickState(sim.o.stickMode, sim.trim);
+    s.touch(false, 0.3, 0.6);
+    s.touch(true, -0.3, 0.25);
+    s.release(false);
+    s.release(true);
+    const held = s.read(idle, idle, 0.02);
+    assert.deepEqual(held, {
+      ...idle,
+      roll: -0.3,
+      pitch: 0.25,
+      throttle: sim.trim,
+    });
+    for (let i = 0; i < 70; i++) sim.step(held);
+    assert(sim.setpoint[0] < 0 && sim.setpoint[2] > 0);
+    if (!assist) assert.equal(sim.throttle, sim.trim);
+    s.center();
+    const cleared = s.read(idle, idle, 0.02);
+    for (let i = 0; i < 60; i++) sim.step(cleared);
+    assert.equal(cleared.roll, 0);
+    if (!assist)
+      assert(
+        Math.abs(sim.setpoint[0]) < 0.0001 &&
+          Math.abs(sim.setpoint[2]) < 0.0001,
+      );
+  }
+});
+test("A spring gamepad can position and recenter the retained command independently of display rate", () => {
+  const samples = [30, 60, 120].map((fps) => {
+    const s = new StickState(0, 0.36);
+    for (let i = 0; i < fps / 5; i++)
+      s.read(
+        { ...idle, roll: 0.55, pitch: 0.4, yaw: 0.4, lift: 0.5 },
+        idle,
+        1 / fps,
+      );
+    const held = s.read(idle, idle, 1 / fps);
+    assert(held.roll > 0.25 && held.pitch > 0.2);
+    assert.equal(held.yaw, 0);
+    assert.equal(held.lift, 0);
+    s.center();
+    assert.equal(s.read({ ...idle, roll: 0.3 }, idle, 0.05).roll, 0);
+    s.read(idle, idle, 0.05);
+    assert(s.read({ ...idle, roll: -0.8 }, idle, 0.05).roll < 0);
+    s.reset();
+    assert.equal(s.read(idle, idle, 0.05).roll, 0);
+    return held.roll;
+  });
+  assert(Math.max(...samples) - Math.min(...samples) < 1e-8);
+});
+test("Acro left hold retains both left axes on release and centers pitch and roll. Radio only retains power", () => {
+  for (const mode of [0, 1, 2, 3])
+    for (const curve of [0, 1, 2]) {
+      const s = new StickState(mode, 0.31, curve);
+      s.touch(false, -0.38, 0.6);
+      s.touch(true, 0.15, 0.4);
+      s.release(false);
+      s.release(true);
+      const a = s.read(idle, idle, 0.02);
+      assert.equal(
+        a.throttle,
+        stickThrottle(mode === 1 || mode === 3 ? 0.6 : 0, curve, 0.31),
+      );
+      assert.equal(a.yaw, mode === 3 ? -0.38 : 0);
+      assert.equal(a.pitch, mode === 0 ? 0.4 : 0);
+      assert.equal(a.roll, mode === 0 ? 0.15 : 0);
+      s.center();
+      const b = s.read(idle, idle, 0.02);
+      assert.deepEqual(b, { ...idle, throttle: [0.31, 0, 0.5][curve] });
+    }
+});
+test("Level ignores all stored Acro settings and releases to neutral, including gamepad", () => {
+  for (const mode of [0, 1, 2, 3])
+    for (const curve of [0, 1, 2]) {
+      const s = new StickState(mode, 0.31, curve, true);
+      s.touch(true, -0.1, 0.4);
+      s.touch(false, 0.5, 0.4);
+      s.release(false);
+      s.release(true);
+      s.read({ lift: -1, pitch: 0.2, roll: 0.5, yaw: 0.6 }, idle, 0.05);
+      assert.deepEqual(s.read(idle, idle, 0.02), {
+        ...idle,
+        throttle: undefined,
+      });
+    }
+});
+test("Center zero throttle leaves no power command below center and the quad falls after spool down", () => {
+  const s = new StickState(0, 0.31, 1);
+  for (const point of [-1, -0.7, 0, 0.3, 1]) {
+    s.touch(false, 0, point);
+    assert.equal(s.read(idle, idle, 0.05).throttle, Math.max(0, point));
+  }
+  s.release(false);
+  const sim = new Flight(
+    { ...factory(), assist: false, throttleCenter: 1 },
+    new Vector3(0, 66, 0),
+    worlds[0],
+  );
+  for (let i = 0; i < 240; i++) sim.step(s.read(idle, idle, 0.02));
+  assert.equal(sim.throttle, 0);
+  assert(sim.v.y < -2);
+  assert(sim.rps[0] > 0);
+});
+test("Virtual gamepad left hold retains independently on release and can be cleared", () => {
+  const s = new StickState(3, 0.31, 1);
+  const input = s.read(
+    { lift: 0.83, pitch: 0.2, roll: 0.5, yaw: -0.6 },
+    idle,
+    0.05,
+  );
+  const release = s.read(idle, idle, 0.05);
+  assert(input.throttle > 0 && input.yaw < 0);
+  assert.equal(input.throttle, release.throttle);
+  assert.equal(input.yaw, release.yaw);
+  assert.equal(release.roll, 0);
+  assert.equal(release.pitch, 0);
+  s.center();
+  assert.deepEqual(s.read(idle, idle, 0.05), { ...idle, throttle: 0 });
+});
+test("Two simultaneous touches, implicit loss after up, cancellation, reset and HUD match stick commands", () => {
+  const dom = new JSDOM(
+    '<div id="steer"><b></b></div><div id="throttle"><b></b></div><button id="centerSteer"></button>',
+  );
+  globalThis.document = dom.window.document;
+  const ui = attachSticks({ o: { stickMode: 0 }, trim: 0.25 });
+  const [r, l, button] = [...document.body.children];
+  const ev = (pointerId, x = 75, y = 35) => ({
+    pointerId,
+    clientX: x,
+    clientY: y,
+  });
+  for (const el of [l, r]) {
+    el.setPointerCapture = () => {};
+    el.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 100,
+    });
+  }
+  const sample = () => ui.read(idle, idle, 0.02);
+  l.onpointerdown(ev(1));
+  r.onpointerdown(ev(2));
+  assert(sample().yaw > 0 && sample().roll > 0);
+  l.onpointerup(ev(1));
+  r.onpointerup(ev(2));
+  r.onlostpointercapture(ev(2));
+  const held = sample();
+  assert(held.roll > 0 && held.pitch > 0 && !held.lift && !held.yaw);
+  assert.equal(button.hidden, false);
+  button.click();
+  assert.equal(sample().roll, 0);
+  r.onpointerdown(ev(3));
+  r.onpointercancel(ev(3));
+  assert.equal(sample().pitch, 0);
+  r.onpointerdown(ev(4));
+  ui.clear();
+  assert.equal(sample().pitch, 0);
+  assert(button.hidden);
+  ui.dispose();
+  assert.equal(r.onpointerdown, null);
+});

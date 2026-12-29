@@ -1,0 +1,475 @@
+import { areas, surveyPath } from "./survey.js";
+import { JSDOM } from "jsdom";
+import { createCanvas } from "@napi-rs/canvas";
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import * as T from "three";
+import { landscape } from "./landscape.js";
+import { landmarks, collisionGrid } from "./landmarks.js";
+import { makeLand, course, worlds } from "./world.js";
+import { craft } from "./craft.js";
+import { frames, dt, factory, Flight } from "./physics.js";
+import { registerHooks } from "node:module";
+const source = process.argv.includes("--source");
+if (source) {
+  registerHooks({
+    resolve(name, c, next) {
+      if (name.startsWith("@fontsource") || name.endsWith(".css"))
+        return {
+          shortCircuit: true,
+          url: 'data:text/javascript,export default ""',
+        };
+      if (
+        name.startsWith("./") &&
+        !name.endsWith(".js") &&
+        !name.endsWith(".json")
+      )
+        name += ".js";
+      return next(name, c);
+    },
+  });
+}
+const dom = new JSDOM(
+  fs.readFileSync(source ? "index.html" : "dist/index.html", "utf8"),
+  {
+    url: "https://appassets.androidplatform.net/",
+    pretendToBeVisual: true,
+  },
+);
+for (let key of [
+  "window",
+  "document",
+  "MutationObserver",
+  "location",
+  "localStorage",
+  "HTMLDialogElement",
+])
+  globalThis[key] = dom.window[key];
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+}
+globalThis.fetch = async () => new Response();
+await import(
+  source
+    ? "./main.js"
+    : "./dist/assets/" +
+      fs.readdirSync("dist/assets").find((file) => /^index-.*js$/.test(file))
+);
+const click = (q) => {
+  const elm = document.querySelector(q);
+  assert(elm, q);
+  elm.click();
+};
+for (let i = 0; i < 3; i++) {
+  click('[data-act="loc:' + i + '"]');
+  assert.equal(
+    document.querySelector("h1").textContent,
+    areas[i].name.replace(" ", ""),
+  );
+  click('[data-act="trip"]');
+  click('[data-act="sky:3"]');
+  click('[data-act="departure:3"]');
+  click('[data-act="close"]');
+  assert(document.querySelector(".conditions").textContent.includes("mist"));
+}
+click('[data-act="collection:0"]');
+for (let i = 0; i < 3; i++) {
+  click('[data-act="loc:' + i + '"]');
+  assert.equal(
+    document.querySelector("h1").textContent,
+    worlds[i].name.replace(" ", ""),
+  );
+}
+for (let i = 1; i < 4; i++) {
+  click('[data-act="nav:' + i + '"]');
+  assert(document.querySelector("dialog").open);
+  if (i === 1) {
+    assert(!document.querySelector('[data-act="stickMode:0"]'));
+    click('[data-act="assist:0"]');
+    click('[data-act="stickMode:3"]');
+    click('[data-act="throttleCenter:1"]');
+    const pref = JSON.parse(localStorage.getItem("apex.build"));
+    assert.equal(pref.stickMode, 3);
+    assert.equal(pref.throttleCenter, 1);
+    click('[data-act="assist:1"]');
+    assert(!document.querySelector('[data-act="throttleCenter:1"]'));
+    click('[data-act="assist:0"]');
+    assert(document.querySelector('[data-act="stickMode:3"].live'));
+    assert(document.querySelector('[data-act="throttleCenter:1"].live'));
+    click('[data-act="defaults"]');
+    click('[data-act="frame:1"]');
+    assert(document.querySelector("#mass").textContent.includes("315"));
+    click('[data-act="pidTune"]');
+    click("#activate");
+    click("#showAll");
+    window.dispatchEvent(
+      new window.KeyboardEvent("keydown", { ctrlKey: true, code: "KeyK" }),
+    );
+    assert.equal(document.activeElement.id, "query");
+    click('[data-page="pid"]');
+    const choose = (q, v) => {
+      const el = document.querySelector(q);
+      el.value = v;
+      el.dispatchEvent(new window.Event("change", { bubbles: true }));
+    };
+    choose('[data-bf="simplified_pids_mode"]', "OFF");
+    choose('[data-bf="p_roll"]', 51);
+    click('[data-page="filter"]');
+    choose('[data-weight="0"]', 40);
+    click("#bfSave");
+    const saved = JSON.parse(localStorage.getItem("apex.build"));
+    assert.equal(saved.bf.p_roll, 51);
+    assert.equal(saved.bf.rpm_filter_weights[0], 40);
+    click('[data-act="pidTune"]');
+    choose('[data-bf="p_roll"]', 61);
+    click("#bfRefresh");
+    assert.equal(document.querySelector('[data-bf="p_roll"]').value, "51");
+    choose("#modelTune", 0);
+    click("#bfSave");
+    click('[data-act="bench"]');
+    for (let k = 0; k < 15; k++) {
+      const sel = document.getElementById("experiment");
+      sel.value = k;
+      sel.dispatchEvent(new window.Event("change"));
+      const scrub = document.querySelector(".scrub input");
+      scrub.value = 3;
+      scrub.dispatchEvent(new window.Event("input", { bubbles: true }));
+      assert.equal(
+        document.querySelector(".scrub output").textContent,
+        "8.3 ms",
+      );
+      assert(!document.querySelector(".graph").innerHTML.includes("NaN"));
+    }
+    click('[data-act="close"]');
+  }
+  click('[data-act="close"]');
+}
+for (let i = 0; i < 6; i++) {
+  click("#mode");
+  click('[data-act="task:' + i + '"]');
+}
+click("#gear");
+click('[data-act="quality:0"]');
+click('[data-act="close"]');
+console.log("UI logic passed · maps, aircraft, menus, six modes and settings");
+const change = (id, value) => {
+  const e = document.getElementById(id);
+  assert(e, id);
+  e.value = value;
+  e.dispatchEvent(new window.Event("change", { bubbles: true }));
+};
+globalThis.requestAnimationFrame = () => 1;
+globalThis.cancelAnimationFrame = () => {};
+window.HTMLCanvasElement.prototype.getContext = function () {
+  this.surface ??= createCanvas(this.width, this.height);
+  return this.surface.getContext("2d");
+};
+click("#labLaunch");
+const wait = () => new Promise((r) => setTimeout(r, 100));
+await wait();
+assert(
+  !document.getElementById("viewRun").hidden,
+  document.getElementById("labMsg").textContent,
+);
+change("level", 2);
+assert(document.querySelectorAll("[data-field]").length >= 60);
+const p = document.querySelector('[data-field="P"]');
+p.value = 85;
+p.dispatchEvent(new window.Event("input", { bubbles: true }));
+click("#run");
+await wait();
+click("#saveExp");
+click("#factory");
+click("#library button");
+await wait();
+assert.equal(document.querySelector('[data-field="P"]').value, "85");
+for (let i = 0; i < 8; i++) {
+  change("lesson", i);
+  for (const n of [0, 1]) click("#answer" + n);
+}
+assert(document.getElementById("badges").textContent.includes("8 / 8"));
+click("#lessonRun");
+await wait();
+change("window", 2);
+const select = document.getElementById("channel");
+for (let i = 0; i < select.options.length; i++) {
+  change("channel", i);
+  assert(!document.getElementById("readout").textContent.includes("NaN"));
+}
+click("#playback");
+click("#playback");
+click('[data-act="close"]');
+click("#gear");
+click('[data-act="controller"]');
+assert(document.getElementById("padStatus").textContent.includes("Waiting"));
+click('[data-act="close"]');
+click('[data-act="close"]');
+console.log(
+  "Physics lab navigation, twin recording, all channels, saved settings, quizzes, controller panel passed",
+);
+for (let frame of frames) assert(craft(frame).children.length >= 5);
+document.createElement = () => createCanvas(384, 768);
+T.TextureLoader.prototype.loadAsync = async function (url) {
+  assert(fs.existsSync((source ? "public" : "dist") + url));
+  return new T.Texture();
+};
+for (let id = 0; id < 3; id++) {
+  const scene = new T.Scene(),
+    land = makeLand(id),
+    route = course(id, land.ground);
+  const world = await landscape(scene, id, land, 1, route);
+  let structures = landmarks(scene, id, land.ground, route);
+  world.prepare(structures);
+  const collision = collisionGrid(structures.boxes, world, land, route.pad);
+  for (let j = 1; j < 4; j++) {
+    let gap = route.gaps[j - 1];
+    let exit = gap.p.clone();
+    exit.z -= gap.d + 2;
+    for (let i = 0; i <= 100; i++) {
+      let pos = route.launches[j].p.clone().lerp(exit, i / 100),
+        c = collision(pos, 0.2);
+      assert(
+        !c.hit && c.floor < pos.y - 0.2,
+        gap.name + " approach " + i + " contact at " + pos.toArray(),
+      );
+    }
+  }
+  let g = scene.children.filter((c) => c.material?.isShaderMaterial);
+  assert.equal(g.length, 3);
+  for (let [i, m] of g.entries())
+    if (process.env.SHADERS) {
+      const vs =
+        "#version 300 es\nprecision highp float;\n#define varying out\n#define attribute in\nuniform mat4 projectionMatrix,modelViewMatrix,viewMatrix;in vec3 normal,position;\n";
+      const fsPre =
+        "#version 300 es\nprecision highp float;\n#define varying in\n#define texture2D texture\nout vec4 pc_fragColor;\n#define gl_FragColor pc_fragColor\nuniform vec3 cameraPosition;\n";
+      fs.writeFileSync(
+        process.env.SHADERS + "/" + i + ".vert",
+        vs + m.material.vertexShader,
+      );
+      fs.writeFileSync(
+        process.env.SHADERS + "/" + i + ".frag",
+        fsPre + m.material.fragmentShader,
+      );
+    }
+  let last = route.start;
+  const hits = [];
+  for (let [i, marker] of route.markers.entries()) {
+    for (let k = 0; k <= 50; k++) {
+      const pos = last.clone().lerp(marker, k / 50);
+      const c = collision(pos, 0.14);
+      if (c.hit || c.floor >= pos.y - 0.15) hits.push([i, pos.toArray()]);
+    }
+    last = marker;
+  }
+  console.log(
+    worlds[id].name,
+    world.items.length + " pines",
+    structures.boxes.length + " colliders",
+    hits.length + " course contacts",
+    hits.slice(0, 3),
+  );
+  const sim = new Flight(factory(), route.start, worlds[id]);
+  for (let n = 0; n < 480 * 5; n++) sim.step({ pitch: 1 });
+  console.log(
+    "Five seconds forward",
+    sim.p.toArray().map((x) => x.toFixed(1)),
+  );
+  assert(sim.p.z < 210 && sim.p.y > 8);
+  assert(!hits.length);
+}
+// Drive the actual fixed-step game loop with a virtual clock and a render spy.
+const { enterGame } = await import("./game.js");
+let callback = null,
+  now = performance.now(),
+  draws = 0;
+Object.assign(globalThis, {
+  innerWidth: 844,
+  innerHeight: 390,
+  matchMedia: () => ({ matches: true }),
+  requestAnimationFrame: (fn) => {
+    callback = fn;
+    return 1;
+  },
+  cancelAnimationFrame: () => {
+    callback = null;
+  },
+});
+const spy = {
+  setPixelRatio() {},
+  setSize() {},
+  setRenderTarget() {},
+  render(scene, camera) {
+    draws++;
+    assert(Number.isFinite(camera.position.y));
+  },
+  renderLists: { dispose() {} },
+};
+let paused = false,
+  done,
+  saved = 0;
+for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
+  let mode = run < 6 ? run : 0,
+    venue = run < 6 ? 0 : run - 5;
+  done = false;
+  paused = false;
+  let g = await enterGame({
+    o: {
+      ...factory(),
+      sound: false,
+      assist: mode !== 4,
+      stickMode: mode === 4 ? 1 : 0,
+      throttleCenter: mode === 4 ? 2 : 0,
+      quality: mode % 3,
+      ...(venue
+        ? { fov: 86, tilt: 23, video: 75, blur: 60, cameraVib: 70 }
+        : {}),
+    },
+    id: mode % 3,
+    mode,
+    venue,
+    log() {},
+    save() {
+      saved++;
+    },
+    openPause() {
+      paused = true;
+    },
+    finish() {
+      done = true;
+    },
+    rendererForTest: spy,
+  });
+  now = performance.now();
+  const advance = (n) => {
+    for (let i = 0; i < n && callback; i++) {
+      now += 1000 / 60;
+      callback(now);
+    }
+  };
+  advance(2);
+  assert.equal(g.info().time, 0);
+  document.getElementById("cam").click();
+  const stick = document.getElementById("throttle");
+  stick.setPointerCapture = () => {};
+  stick.getBoundingClientRect = () => ({
+    width: 150,
+    height: 150,
+    left: 0,
+    top: 0,
+  });
+  stick.onpointerdown({ clientX: 75, clientY: 28, pointerId: 3 });
+  advance(45);
+  stick.onpointerup({ pointerId: 3 });
+  assert(g.info().sim.p.y > (venue ? 4 : 19));
+  const startVz = g.info().sim.v.z;
+  window.dispatchEvent(new window.KeyboardEvent("keydown", { code: "KeyW" }));
+  if (mode === 4) {
+    // Acro commands continuous pitch. Check the first quarter turn, then inversion.
+    advance(8);
+    assert(g.info().sim.w.x < -5 && g.info().sim.v.z < startVz);
+    assert(g.info().sim.throttle > 0.9);
+    advance(13);
+    assert(g.info().sim.up.y < -0.65);
+    advance(24);
+    assert(g.info().sim.up.y > 0.5);
+  } else {
+    advance(45);
+    assert(g.info().sim.v.z < startVz);
+  }
+  window.dispatchEvent(new window.KeyboardEvent("keyup", { code: "KeyW" }));
+
+  assert(!done);
+  if (venue === 2) {
+    const pad = {
+      index: 1,
+      id: "Simulated controller",
+      axes: [0, 0, 0, 0],
+      buttons: Array(16).fill(0),
+      connected: true,
+      mapping: "standard",
+    };
+    globalThis.apexControllers = { 1: pad };
+    advance(2);
+    pad.buttons[3] = 1;
+    pad.axes[2] = 0.5;
+    advance(8);
+    assert(g.info().sim.setpoint[2] < 0);
+    assert(document.getElementById("viewport").style.filter.startsWith("blur"));
+    document.getElementById("scope").click();
+    advance(10);
+    assert(document.getElementById("legend").textContent.includes("gyro"));
+    globalThis.apexControllers = {};
+    advance(1);
+  } else document.getElementById("pause").click();
+  assert(paused && callback === null);
+  const pausedState = g.info();
+  const original = pausedState.sim.p.clone();
+  g.configure({ weight: 106, blades: 2, bf: { v: "2026.12.2", p_roll: 66 } });
+  assert.equal(g.info().recorder, pausedState.recorder);
+  assert.equal(g.info().time, pausedState.time);
+  assert.equal(g.info().score, pausedState.score);
+  assert(original.equals(g.info().sim.p));
+  assert.equal(g.info().sim.tune.c.p_roll, 66);
+  g.resume();
+  assert.throws(() => g.configure({ weight: 102 }), /Pause/);
+  advance(3);
+  g.dispose();
+}
+assert.equal(saved, 8);
+console.log(
+  "All game modes advanced under touch and keyboard input, camera toggle, pause, resume and exit. Render spy calls",
+  draws,
+);
+
+// Run each aerial landscape with the same loop and asset paths as a flight.
+globalThis.fetch = async (url) => {
+  assert.match(url, /^\/land\/area[012]\.bin$/);
+  return new Response(fs.readFileSync((source ? "public" : "dist") + url));
+};
+let scenicSaves = 0;
+for (let id = 0; id < 3; id++) {
+  const g = await enterGame({
+    o: { ...factory(), quality: id, sound: false },
+    id,
+    mode: 0,
+    real: true,
+    launchIndex: id + 1,
+    light: 3,
+    save() {
+      scenicSaves++;
+    },
+    finish(message) {
+      throw Error(message);
+    },
+    log() {},
+    openPause() {},
+    rendererForTest: spy,
+  });
+  now = performance.now();
+  callback((now += 17));
+  const a = g.info().atlas;
+  assert.equal(a.sights.length, 8);
+  assert.equal(a.sim.weather.alt, areas[id].alt);
+  const pin = a.sights[2].p.clone();
+  pin.x += 38;
+  g.mark(pin);
+  assert(g.info().atlas.waypoint.equals(pin));
+  g.mark(0);
+  assert.equal(g.info().atlas.waypoint, null);
+  const start = a.sim.p.clone();
+  window.dispatchEvent(new window.KeyboardEvent("keydown", { code: "KeyE" }));
+  for (let j = 0; j < 21; j++) callback((now += 17));
+  assert(a.sim.p.y > start.y);
+  window.dispatchEvent(new window.KeyboardEvent("keyup", { code: "KeyE" }));
+  g.pause();
+  g.dispose();
+}
+assert.equal(scenicSaves, 3);
+console.log(
+  "Survey starts, map pins, elevation files, moving and saving passed on all three real areas.",
+);

@@ -1,0 +1,189 @@
+export function explain(k) {
+  const rules = [
+    [
+      /^fpv_mix/,
+      "Rotates Acro roll and yaw commands by the chosen camera angle. Compare setpoints with a single stick movement.",
+    ],
+    [
+      /deadband/,
+      "Ignores small stick movements near center. More deadband can mask drift and fine control.",
+    ],
+    [
+      /yaw_control_reversed/,
+      "Reverses the yaw command before it reaches the controller.",
+    ],
+    [
+      /^tpa_/,
+      "TPA reduces D or PD as throttle passes a breakpoint. Too much can weaken damping. Compare D during a climb.",
+    ],
+    [
+      /^mass|^span/,
+      "Inertia grows with mass and the square of motor radius. Bigger frames can take longer to stop. Compare rise time and overshoot at fixed authority.",
+    ],
+    [
+      /^lag|^delay/,
+      "Motor lag spreads a command over time. Delay holds it back. Extra lag or delay can make P correct too late. Inspect crossings of the setpoint.",
+    ],
+    [
+      /^noise|^res/,
+      "Noise adds random and periodic sensor motion. Larger amplitudes increase D effort. Compare the raw spectrum and filtered gyro.",
+    ],
+    [
+      /^charge|^sag|^power|^vbat/,
+      "Less voltage or weaker props reduce available torque. Compare battery and rise time. Sag compensation partially counters the modeled voltage loss.",
+    ],
+    [
+      /^bias/,
+      "An off-center mass creates persistent torque. Compare I at neutral stick. Larger offsets can consume control authority.",
+    ],
+    [
+      /^drag|^duct/,
+      "Damping resists rotation. Ducts also change prop authority. Compare neutral recovery and tracking RMS before and after.",
+    ],
+    [
+      /^acc_limit/,
+      "Caps the change in commanded speed per second. Zero disables the cap. Low values spread steps over time and reduce feedforward peaks. Inspect setpoint.",
+    ],
+    [
+      /^thrust_linear/,
+      "Compensates for nonlinear thrust versus motor demand. An excessive correction can distort low throttle response.",
+    ],
+    [
+      /^pid_process/,
+      "Divides the sensor update frequency to set the control cadence. A larger divisor means longer between corrections.",
+    ],
+    [/^pid_at_min/, "Controls stabilization at minimum throttle."],
+    [
+      /^horizon|^angle_|^acro_trainer/,
+      "Assisted modes use tilt or an angle boundary to modify rate commands. Stronger intervention may fight a stick input.",
+    ],
+    [
+      /^ez_landing/,
+      "Changes how the mixer manages authority during landing. Too much correction can cause a bounce.",
+    ],
+    [
+      /^thr_|^throttle/,
+      "Shapes or limits throttle demand. Stronger shaping can change how quickly voltage sags during a transition.",
+    ],
+    [
+      /^dyn_idle|^motor_idle|^dshot_idle/,
+      "A minimum output keeps virtual motors spinning. Too much reduces usable range. Compare the four motor traces near low throttle. Dynamic idle uses a simplified floor.",
+    ],
+    [
+      /^simplified_pids_mode/,
+      "RP recalculates roll and pitch. RPY includes yaw. OFF leaves the most recent gains in place for direct editing. Compare the direct values before and after.",
+    ],
+    [
+      /^rates_type|_rc_rate|_srate|_expo|quickrates/,
+      "The selected rate law maps stick travel into speed. High sensitivity can magnify small inputs. Compare the center slope and full-stick command on the rate curve.",
+    ],
+    [
+      /^p_|pi_gain/,
+      "P pushes against current error. Too little slows rise, too much can overshoot. Compare rate with setpoint and D.",
+    ],
+    [
+      /^i_|i_gain|iterm/,
+      "I accumulates error. A small limit can leave drift, a large one can prolong recovery. Watch I after a gust. Relax reduces accumulation during quick commands.",
+    ],
+    [
+      /^f_|feedforward/,
+      "Anticipates stick changes. Too little can feel late, too much can spike past the target. Compare FF with RC smoothing.",
+    ],
+    [
+      /^d_|_d_gain|dmax/,
+      "D brakes changes in measured rate. Low damping can cause bounce-back, high damping magnifies noise. Compare D RMS. Dynamic boost needs nonzero D, gain and a higher ceiling.",
+    ],
+    [
+      /notch|rpm_filter/,
+      "Rejects narrow vibration bands. A wide notch adds phase shift, a narrow one can miss noise. Compare gyro FFT.",
+    ],
+    [
+      /lpf|filter|smoothing|lowpass/,
+      "Low-pass filtering smooths fast changes. A lower cutoff trades noise for delay. Compare input and output. Dynamic minimum overrides LPF 1 static when enabled. A zero RC cutoff uses the automatic factor and a modeled 100 Hz input stream.",
+    ],
+    [
+      /rate|expo/,
+      "Shapes desired speed before PID. Compare setpoints for the same stick input. High commands can saturate motors, low rates can mimic weak tracking.",
+    ],
+    [
+      /tpa/,
+      "Reduces D or PD above the throttle breakpoint. Too much loses damping, too little can leave high effort. Compare D during a throttle transition.",
+    ],
+    [
+      /gravity/,
+      "Adds correction during throttle changes. Weak correction may allow drift, excessive correction may overshoot. Compare I during a throttle transition.",
+    ],
+    [
+      /idle|limit/,
+      "Constrains virtual motor authority. A low ceiling can clip response, a high idle changes low-throttle authority. Watch motor outputs and saturation.",
+    ],
+    [
+      /simplified/,
+      "Recalculates direct values from firmware defaults. Higher multipliers can raise effort and overshoot. Compare the direct gains and rate traces.",
+    ],
+  ];
+  return (
+    rules.find(([r]) => r.test(k))?.[1] ||
+    "Compare the rate and effort traces under identical inputs. The frame and controller interact, so isolate one change at a time."
+  );
+}
+export function metadata(k) {
+  let unit = "CLI scale",
+    depends = "Selected axis, unless scoped globally";
+  for (let [re, u] of [
+    [/(_hz|_cutoff|_cutoff_hz)$/, "Hz"],
+    [/_ms$/, "ms"],
+    [/^dyn_idle_min_rpm/, "100 RPM"],
+    [/^motor_idle|^dshot_idle/, "0.01%"],
+    [/^acc_limit/, "100 °/s²"],
+    [/^(roll|pitch|yaw)_rate_limit$/, "°/s"],
+    [/_breakpoint$/, "µs"],
+    [
+      /^(simplified_|motor_output_limit|tpa_rate|iterm_windup|vbat_sag|throttle_limit_percent)|_expo$/,
+      "%",
+    ],
+    [/_q$/, "Q × 100"],
+    [
+      /(_type|_mode|_always|_rotation|_averaging|ignore_sticks)$|^quickrates|^rc_smoothing$|_filter$|^iterm_relax$|^pid_at_min/,
+      "choice",
+    ],
+  ])
+    if (re.test(k)) unit = u;
+  if (k.includes("lpf1_static")) depends = "Dynamic minimum must be zero";
+  if (k.includes("lpf1_dyn"))
+    depends = "Positive dynamic minimum. Expo bends the throttle curve";
+  if (k.includes("notch"))
+    depends = k.startsWith("dyn")
+      ? "Positive count and frame peak inside the search band"
+      : "Positive cutoff below notch center";
+  if (k.includes("rpm_filter"))
+    depends = "Positive harmonic count. Uses a simulated motor tone";
+  if (k.startsWith("simplified"))
+    depends = k.includes("filter")
+      ? "The corresponding simplified filter must be on"
+      : "RP or RPY simplified mode recalculates direct gains";
+  if (k.startsWith("anti_gravity")) depends = "Changing throttle";
+  if (k.startsWith("tpa_"))
+    depends = "Throttle region selected by breakpoint and attenuation mode";
+  if (k.startsWith("d_m"))
+    depends = "Positive base D, higher ceiling and nonzero boost gain";
+  if (k.startsWith("rc_smoothing_")) depends = "RC smoothing enabled";
+  if (k.startsWith("dyn_idle_")) depends = "Dynamic idle above zero";
+  if (k.startsWith("quick")) depends = "Quick rates with expo";
+  if (k.startsWith("iterm")) depends = "Nonzero I and sustained rate error";
+  if (k.startsWith("feedforward"))
+    depends = "Nonzero F and changing stick command";
+  if (
+    k.startsWith("horizon") ||
+    k.startsWith("angle") ||
+    k.startsWith("acro_trainer")
+  )
+    depends = "Level mode only";
+  return {
+    unit,
+    depends,
+    axis:
+      ["roll", "pitch", "yaw"].find((a) => k.includes(a)) ||
+      (/^(acc_limit|pidsum_limit)$/.test(k) ? "roll, pitch" : "shared"),
+  };
+}

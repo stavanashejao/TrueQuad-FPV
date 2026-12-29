@@ -1,0 +1,28 @@
+{
+  "name": "apex-fpv",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build && node cache.js",
+    "test": "node --test test*.js",
+    "verify": "npm test && npm run build && node integration.js",
+    "check-source": "npm test && node integration.js --source"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "latest",
+    "@fontsource-variable/open-sans": "^6.0.1",
+    "@fontsource/barlow-condensed": "latest",
+    "lucide": "latest",
+    "prettier": "latest",
+    "three": "^0.188.0",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "jsdom": "^31.3.0"
+  },
+  "license": "GPL-3.0-or-later"
+}

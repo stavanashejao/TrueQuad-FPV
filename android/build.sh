@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${ANDROID_JAR:?Path to Android 36 android.jar}" "${TOOLS:?Android build tools directory}" "${ECJ:?Path to ecj.jar}" "${APEX_KEY:?Path to a local test-signing keystore}"
+mkdir -p build/res/drawable-nodpi build/out build/dex
+cp public/icon512.png build/res/drawable-nodpi/icon.png
+"$TOOLS/aapt2" compile --dir build/res -o build/resources.zip
+"$TOOLS/aapt2" link -I "$ANDROID_JAR" --manifest android/AndroidManifest.xml -A dist -o build/raw.apk build/resources.zip
+java -jar "$ECJ" -nowarn -source 1.8 -target 1.8 -classpath "$ANDROID_JAR" -d build/out android/Player.java android/PadInput.java
+"$TOOLS/d8" --min-api 26 --lib "$ANDROID_JAR" --output build/dex build/out/games/apexfpv/valleys/*.class
+(cd build/dex && zip -q -u ../raw.apk classes.dex)
+"$TOOLS/zipalign" -f 4 build/raw.apk build/aligned.apk
+if [ ! -f "$APEX_KEY" ];then
+ keytool -genkeypair -keystore "$APEX_KEY" -keyalg RSA -keysize 3072 -alias apexdev -validity 3650 -dname "CN=Apex FPV Local Test Build" -storepass:env APEX_PASS
+fi
+"$TOOLS/apksigner" sign --ks "$APEX_KEY" --ks-pass env:APEX_PASS --out build/Apex-FPV.apk build/aligned.apk
+"$TOOLS/apksigner" verify --verbose build/Apex-FPV.apk
+"$TOOLS/aapt2" dump badging build/Apex-FPV.apk | sed -n "1,20p"

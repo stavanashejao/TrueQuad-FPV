@@ -1,0 +1,223 @@
+import { Vector3 as V } from "three";
+import { Flight, dt, rad } from "./physics.js";
+import { contact } from "./contact.js";
+export const channels = {
+  tracking: ["Setpoint / gyro", "°/s", ["target", "gyro"]],
+  motion: ["Body angular rate", "°/s", ["trueRate"]],
+  error: ["Rate error", "°/s", ["error"]],
+  pid: ["P / I / D / FF", "mN·m", ["P", "I", "D", "FF"]],
+  rpm: ["Rotor speed", "RPM", ["r1", "r2", "r3", "r4"]],
+  output: ["Motor command", "%", ["m1", "m2", "m3", "m4"]],
+  volts: ["Battery voltage", "V", ["volts"]],
+  amps: ["Current", "A", ["amps"]],
+  thermal: ["Pack / motor 1", "°C", ["batteryTemp", "motorTemp"]],
+  wind: ["Wind X / Y / Z", "m/s", ["windX", "windY", "windZ"]],
+  inflow: [
+    "Other rotors · signed inflow",
+    "m/s",
+    ["flow1", "flow2", "flow3", "flow4"],
+  ],
+  torque: ["Motor torque", "mN·m", ["q1", "q2", "q3", "q4"]],
+  damage: ["Blade damage", "%", ["damage"]],
+  cg: ["Thrust center X / Z", "mm", ["centerX", "centerZ"]],
+  pressure: ["Air pressure", "hPa", ["pressure"]],
+  density: ["Air density", "kg/m³", ["density"]],
+  wake: ["Wake exposure", "%", ["wash"]],
+  accel: ["World acceleration", "m/s²", ["ax", "ay", "az"]],
+  imu: ["Accelerometer", "m/s²", ["imuX", "imuY", "imuZ"]],
+  force: ["Thrust / drag / weight", "N", ["lift", "drag", "weight"]],
+  height: ["Height", "m", ["height"]],
+  speed: ["Speed", "m/s", ["speed"]],
+  drift: ["Horizontal travel", "m", ["drift"]],
+  vibration: ["Gyro vibration", "°/s", ["vibration"]],
+  spectrum: ["Vibration spectrum", "°/s", ["amplitude"]],
+};
+export const scenarios = [
+  "Roll step",
+  "Pitch step",
+  "Yaw step",
+  "Drop to idle",
+  "Climb and settle",
+  "Vertical wake",
+  "Moving descent",
+  "Wind corridor",
+  "Indoor gym",
+  "Open field",
+  "Banked hover",
+  "Hard landing",
+  "Near wall",
+  "Near ceiling",
+  "Ground cushion",
+];
+export function sample(s, axis = 2) {
+  const target = -s.setpoint[axis] / rad,
+    gyro = -s.sensor[axis] / rad;
+  const b = s.powertrain;
+  const data = {
+    t: s.t,
+    q: s.q.toArray(),
+    pos: s.p.toArray(),
+    target,
+    gyro,
+    error: target - gyro,
+    trueRate: -s.w.getComponent(axis) / rad,
+    P: -s.terms[0][axis] * 1000,
+    I: -s.terms[1][axis] * 1000,
+    D: -s.terms[2][axis] * 1000,
+    FF: -s.terms[3][axis] * 1000,
+    volts: s.volts,
+    amps: s.amps,
+    batteryTemp: b.pack,
+    motorTemp: b.temp[0],
+    windX: s.wind.x,
+    windY: s.wind.y,
+    windZ: s.wind.z,
+    ax: s.acceleration.x,
+    ay: s.acceleration.y,
+    az: s.acceleration.z,
+    imuX: s.acc[0],
+    imuY: s.acc[1],
+    imuZ: s.acc[2],
+    thrustVec: s.thrustVector.toArray(),
+    dragVec: s.dragForce.toArray(),
+    lift: s.thrustVector.length(),
+    drag: s.dragForce.length(),
+    weight: s.mass * 9.80665,
+    height: s.p.y,
+    speed: s.v.length(),
+    drift: Math.hypot(s.p.x - s.origin.x, s.p.z - s.origin.z),
+    vibration: s.vibration / rad,
+    wash: 100 * (s.fx?.wash || 0),
+    clipped: s.clipped || b.limited ? 1 : 0,
+    damage: Math.max(...s.damage) * 100,
+    pressure: s.airState.p / 100,
+    density: s.rho,
+    centerX: s.centerThrust.x * 1000,
+    centerZ: s.centerThrust.z * 1000,
+    center: s.centerThrust.toArray(),
+    kv: s.kv,
+    thermalLimit: b.limited,
+  };
+  for (let i = 0; i < 4; i++) {
+    data["q" + (i + 1)] = 1000 * b.torque[i];
+    data["flow" + (i + 1)] = s.wake.externalFlow[i];
+    data["m" + (i + 1)] = s.outputs[i] * 100;
+    data["r" + (i + 1)] = s.rps[i] * 60;
+  }
+  return data;
+}
+export function record(options, id) {
+  const indoor = id === 8;
+  const height = { 8: 3, 11: 1.8, 13: 4.84, 14: 0.12 }[id] ?? 25;
+  const weather = {
+    alt: 100,
+    indoor,
+    speed: id === 7 ? 5 : id === 9 ? 3 : 0,
+    az: 0,
+  };
+  const s = new Flight(
+    { ...options, assist: false },
+    new V(0, height, 0),
+    weather,
+  );
+  if (id === 5 || id === 6) s.v.set(id === 6 ? 8 : 0, -6, 0);
+  if (id === 10) s.q.setFromAxisAngle(new V(0, 0, 1), Math.PI / 3);
+  if (id === 11) s.v.y = -3;
+  const out = [];
+  for (let i = 0; i < Math.round(2.5 / dt); i++) {
+    const rc = {};
+    if (id < 3 && i >= 96 && i < 384) rc[["roll", "pitch", "yaw"][id]] = 0.48;
+    if (id === 3 || id === 11) rc.throttle = 0;
+    if (id === 4 && i > 96 && i < 384) rc.lift = 0.65;
+    if (id === 8 || id === 9) rc.pitch = i >= 96 && i < 180 ? 0.25 : 0;
+    s.step(
+      rc,
+      0,
+      id === 13 || indoor ? 5 : Infinity,
+      id === 12 || id === 7 ? s.d * 1.15 : Infinity,
+      -1,
+      0,
+    );
+    const floor = s.d * 0.5;
+    if (s.p.y < floor) contact(s, new V(0, 1, 0), floor - s.p.y);
+    if ((id === 13 || indoor) && s.p.y > 5 - floor)
+      contact(s, new V(0, -1, 0), s.p.y - 5 + floor);
+    out.push(sample(s, id === 1 ? 0 : id === 2 ? 1 : 2));
+  }
+  return out;
+}
+export function summary(rows, step = false) {
+  const rms = (k) =>
+    Math.sqrt(rows.reduce((a, r) => a + r[k] ** 2, 0) / rows.length);
+  const max = (k) => Math.max(...rows.map((r) => r[k]));
+  const peak = max("target");
+  const first = rows.findIndex((r) => r.target > 0.99 * peak);
+  const response =
+    step && peak > 1
+      ? rows.slice(first).filter((r) => r.target > 0.99 * peak)
+      : [];
+  let last = response.findLastIndex((r) => Math.abs(r.error) > 0.05 * peak);
+  return {
+    rms: rms("error"),
+    vibration: rms("vibration"),
+    wake: max("wash"),
+    clip: (100 * rows.filter((r) => r.clipped).length) / rows.length,
+    overshoot: response.length
+      ? Math.max(0, 100 * (Math.max(...response.map((r) => r.gyro)) / peak - 1))
+      : null,
+    settling:
+      response.length && last >= -1 && last + 1 < response.length - 24
+        ? (response[last + 1].t - response[0].t) * 1000
+        : null,
+  };
+}
+// Hann-windowed single-sided amplitude spectrum. Samples are taken at solver rate.
+export function spectrum(rows, end = rows.length) {
+  const n = Math.min(512, rows.length),
+    start = Math.max(0, Math.min(rows.length - n, end - n));
+  if (n < 4) return [];
+  let window = [],
+    scale = 0,
+    avg = 0;
+  for (let j = 0; j < n; j++) avg += rows[start + j].vibration / n;
+  for (let j = 0; j < n; j++) {
+    const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * j) / (n - 1));
+    window.push((rows[start + j].vibration - avg) * w);
+    scale += w;
+  }
+  return Array.from({ length: Math.floor(n / 2) + 1 }, (_, k) => {
+    let x = 0,
+      y = 0,
+      angle = (2 * Math.PI * k) / n,
+      c = Math.cos(angle),
+      s = Math.sin(angle),
+      re = 1,
+      im = 0;
+    for (const value of window) {
+      x += value * re;
+      y += value * im;
+      const next = re * c - im * s;
+      im = im * c + re * s;
+      re = next;
+    }
+    return {
+      t: k / (n * dt),
+      amplitude: (Math.hypot(x, y) / scale) * (k && 2 * k !== n ? 2 : 1),
+    };
+  });
+}
+export class Recorder {
+  constructor(size = 1920) {
+    this.size = size;
+    this.rows = [];
+    this.cursor = 0;
+  }
+  push(s) {
+    this.rows[this.cursor++ % this.size] = sample(s);
+  }
+  snapshot() {
+    if (this.cursor <= this.size) return this.rows.slice();
+    const i = this.cursor % this.size;
+    return this.rows.slice(i).concat(this.rows.slice(0, i));
+  }
+}
