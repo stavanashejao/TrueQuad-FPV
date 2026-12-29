@@ -10,7 +10,7 @@ Here, you can afford to find out.
 
 **TrueQuad FPV** is a free, open-source first-person view drone simulator for Android and the web. You choose the parts, tune the flight controller, and fly the quad you just built. When something feels wrong, you can pause, read the flight data, and find out why.
 
-**[Download Android 1.6](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.6/TrueQuad-FPV-1.6.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
+**[Download Android 1.6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.6/TrueQuad-FPV-1.6.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
 
 ## Flight parks
 
@@ -66,7 +66,7 @@ This is a game assist shared by the three controller models. It uses virtual coo
 
 ## Android download
 
-**[Download TrueQuad-FPV-1.6.apk](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.6/TrueQuad-FPV-1.6.apk)** · [Release notes](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.6) · [SHA-256 checksums](https://github.com/stavanashejao/apex-fpv/blob/android-1.6/TrueQuad-FPV-1.6-SHA256.txt) · [Matching source ZIP](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.6/TrueQuad-FPV-1.6-source.zip)
+**[Download TrueQuad-FPV-1.6.apk](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.6/TrueQuad-FPV-1.6.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.6) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/blob/android-1.6/TrueQuad-FPV-1.6-SHA256.txt) · [Matching source ZIP](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.6/TrueQuad-FPV-1.6-source.zip)
 
 > **Android 1.6 tip** · If Start Flight shows only the controls and VTX 0% with digital video, switch to the chase camera or equip an analog video system. The [latest source](#run-the-web-version-from-source) fixes automatic digital power and adds GPS Return to Home. Those changes are pending the next APK.
 
@@ -85,14 +85,14 @@ Play offline after installation. The optional [update check](ota/README.md) cont
 
 ![In-game first-person view over the Red Canyon river with the virtual voltage, timer and speed overlay](docs/views/pack1-red-canyon.jpg)
 
-*Red Canyon at launch in the simulator with the analog video effect and Betaflight overlay enabled. [Pack 1 source](https://github.com/stavanashejao/apex-fpv/tree/android-1.5-pack-1) · [Update details](ota/README.md)*
+*Red Canyon at launch in the simulator with the analog video effect and Betaflight overlay enabled. [Pack 1 source](https://github.com/stavanashejao/TrueQuad-FPV/tree/android-1.5-pack-1) · [Update details](ota/README.md)*
 
 - **Tune → Virtual systems** brings the total to [1,297 editable controls](VIRTUAL-SYSTEMS.md) across Betaflight 2026.12.2, INAV 9.0.1 and ArduPilot Copter 4.6.3. Experiment with filters, simulated sensors, power limits and an on-screen display. Settings for instruments and displays can change what you see without changing motion.
 - **Pause → Virtual instruments & logs** shows synthetic readings when virtual systems are configured. Use **View synthetic JSON → Copy JSON** on Android 1.5. The browser version supports file downloads. The native Android file picker requires a later APK.
 - **Analog and digital video** respond differently to simulated reception problems. Watch for monochrome noise on analog and block breakup on digital.
 - **Betaflight 2026** is the only selectable Betaflight profile in the pack. Compatible fields migrate from older saves. See the [controller guide](FIRMWARE.md), [core tests](docs/firmware-audit.csv) and [additional tests](docs/virtual-systems-audit.csv) for coverage and limitations.
 
-Want to help? [Report a reproducible issue](https://github.com/stavanashejao/apex-fpv/issues) with your device, pack number, virtual frame and steps. [Contributors](CONTRIBUTING.md) can improve the flight model, build courses, test controllers or add lessons.
+Want to help? [Report a reproducible issue](https://github.com/stavanashejao/TrueQuad-FPV/issues) with your device, pack number, virtual frame and steps. [Contributors](CONTRIBUTING.md) can improve the flight model, build courses, test controllers or add lessons.
 
 ## New in Android 1.5
 
@@ -137,8 +137,8 @@ Want to help? [Report a reproducible issue](https://github.com/stavanashejao/ape
 Install [Node.js 24](https://nodejs.org/) with npm and Git. Use a browser with WebGL 2.
 
 ```sh
-git clone https://github.com/stavanashejao/apex-fpv.git
-cd apex-fpv
+git clone https://github.com/stavanashejao/TrueQuad-FPV.git
+cd TrueQuad-FPV
 npm ci
 npm run dev
 ```
@@ -288,6 +288,6 @@ I’m keeping TrueQuad FPV open source for the FPV community. I want someone who
 
 **New to FPV?** Tell us where you got stuck. **Already flying?** Tell us which manoeuvre feels different from your own quad. **Like building things?** Bring a test flight, a better model, a clearer lesson, or a fix for the phone in your pocket.
 
-[Share a flight report](https://github.com/stavanashejao/apex-fpv/issues/new) · [Make your first contribution](CONTRIBUTING.md) · [Take your first flight](#android-download)
+[Share a flight report](https://github.com/stavanashejao/TrueQuad-FPV/issues/new) · [Make your first contribution](CONTRIBUTING.md) · [Take your first flight](#android-download)
 
 **Build it. Tune it. Fly it.** Then help the next pilot get airborne.

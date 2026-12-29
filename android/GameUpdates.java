@@ -10,7 +10,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 // A single fixed origin. No user identifiers or flight data in requests.
 final class GameUpdates {
-    private static final String ORIGIN="https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/";
+    private static final String ORIGIN="https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/";
     private final Context context;
     private final Runnable restart;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();

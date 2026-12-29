@@ -11,7 +11,7 @@ All experience levels are welcome. A detailed test from a phone or an explanatio
 
 ## Report a problem
 
-[Open an issue](https://github.com/stavanashejao/apex-fpv/issues/new) with the commit, device, OS and browser or WebView version. Include the map, frame, controller model, flight mode and steps to reproduce. Describe expected and observed behavior. For input problems include the controller type and whether the symptom survives a reset. Remove private information from logs and screenshots.
+[Open an issue](https://github.com/stavanashejao/TrueQuad-FPV/issues/new) with the commit, device, OS and browser or WebView version. Include the map, frame, controller model, flight mode and steps to reproduce. Describe expected and observed behavior. For input problems include the controller type and whether the symptom survives a reset. Remove private information from logs and screenshots.
 
 ## Send a change
 

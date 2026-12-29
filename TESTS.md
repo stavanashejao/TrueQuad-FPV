@@ -15,7 +15,7 @@ All 144 automated tests passed. The production build and integration checks pass
 
 **144 tests passed with zero failures or skips** on Node 24.22.3. The web build, integration checks and `npm run test:ota` passed. The web build warns about large JavaScript chunks.
 
-- The [1.5 APK](https://github.com/stavanashejao/apex-fpv/tree/android-1.5) matched its published checksum and verified with Android v2 and v3 signatures. Its manifest reports versionCode 6. Pack 1 uses the baseline and public key extracted from that APK. No new APK was built.
+- The [1.5 APK](https://github.com/stavanashejao/TrueQuad-FPV/tree/android-1.5) matched its published checksum and verified with Android v2 and v3 signatures. Its manifest reports versionCode 6. Pack 1 uses the baseline and public key extracted from that APK. No new APK was built.
 - The Java updater from the 1.5 source reconstructed all 81 packaged game files exactly against the production output. The actual signed pack passed simulated interruption and resumption, a failed trial launch followed by rollback, a confirmed restart, a repeated update check and restore. The signed index is 9,212 bytes and the 65 compressed blocks total 547,208 bytes. [OTA details](ota/README.md)
 - A scripted Chromium check at 844 × 390 with software WebGL loaded the APK game files, saved a Halo build, switched to the reconstructed files and retained Red Canyon and the build. It exercised the new Betaflight editor, launch, flight input, HUD placement, pause and the Android 1.5 JSON view. The bridge status was simulated. Separate Java tests exercised the actual update store. Physical Android WebView installation, clipboard limits, storage pressure, phone frame timing and gamepad feedback remain unverified.
 

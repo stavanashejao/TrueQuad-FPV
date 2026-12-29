@@ -6,14 +6,14 @@ Build 7 includes the previous pack. Install the [current APK](../README.md#andro
 
 ## Android 1.5 · Pack 1
 
-Install the [Android 1.5 APK](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.5/Apex-FPV-1.5.apk) once. If already installed, go directly to **Settings → Game updates → Check for updates → Install changes → Restart game**. Check this page again in the game for **Pack 1**. The Android version remains 1.5.
+Install the [Android 1.5 APK](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.5/Apex-FPV-1.5.apk) once. If already installed, go directly to **Settings → Game updates → Check for updates → Install changes → Restart game**. Check this page again in the game for **Pack 1**. The Android version remains 1.5.
 
 Pack 1 adds [Virtual systems](../VIRTUAL-SYSTEMS.md), revised controller behavior and analog and digital video effects. In Android 1.5, synthetic logs can be copied as JSON. Browser downloads and the newer native file picker are separate export paths.
 
 | Release detail | Value |
 | --- | --- |
 | Supported package | `games.apexfpv.valleys` versionCode 6, content sequence 1 |
-| Distribution | [Signed index](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) and 65 compressed blocks |
+| Distribution | [Signed index](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/6.idx) and 65 compressed blocks |
 | Transfer from the bundled build | 547,208 bytes of compressed data plus a 9,212-byte index before HTTPS overhead |
 | Size displayed in the game | 1,492 KiB before compression |
 | Signed index SHA-256 | `74a24caee3271f4a55e42d9d2ef4b3891b1bbe18d2fc2c43d604c524d5400242` |
