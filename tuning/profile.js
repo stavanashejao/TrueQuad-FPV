@@ -1,6 +1,5 @@
 import modern from "./2026.12.2.json" with { type: "json" };
-import old from "./4.5.5.json" with { type: "json" };
-export const versions = { "2026.12.2": modern, "4.5.5": old },
+export const versions = { "2026.12.2": modern },
   axes = ["roll", "pitch", "yaw"];
 export function update(c, k, v) {
   let n = { ...c, [k]: v },
@@ -124,7 +123,7 @@ export function limits(c, k) {
   ];
 }
 export function profile(raw) {
-  const v = raw?.v;
+  const v = raw?.v === "4.5.5" ? current : raw?.v;
   if (typeof v !== "string" || !Object.hasOwn(versions, v)) return null;
   const c = {
     v,
@@ -153,7 +152,7 @@ export function profile(raw) {
   return c;
 }
 export function slots(raw, v) {
-  const a = raw?.[v] || {};
+  const a = raw?.[v] ?? (v === current ? raw?.["4.5.5"] : null) ?? {};
   const slot = (x) => ([0, 1, 2, 3].includes(x) ? x : 0);
   const s = {
     PID: slot(a.PID),

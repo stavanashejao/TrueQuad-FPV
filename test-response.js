@@ -197,7 +197,7 @@ test("Moving vegetation fills incrementally, reuses fixed cells, and bounds each
   assert.equal(mesh.count, start);
 });
 test("Betaflight error in degrees per second gives a direct normalized roll command and signed motor split", () => {
-  for (const v of [current, "4.5.5"]) {
+  for (const v of [current]) {
     const s = new Flight(
       {
         ...factory(),

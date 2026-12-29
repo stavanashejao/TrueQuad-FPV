@@ -1,7 +1,7 @@
 import re, json, sys
 from pathlib import Path
 
-for v in ("2026.12.2", "4.5.5"):
+for v in ("2026.12.2",):
     root = Path(sys.argv[1]) / v / "src/main"
 
     def read(f):
@@ -193,6 +193,7 @@ for v in ("2026.12.2", "4.5.5"):
         ("rpm_limit_value",18000,1,65535),
         ("vbat_scale",110,0,255), ("vbat_divider",10,1,255), ("vbat_multiplier",1,1,255),
         ("vbat_display_lpf_period",30,1,255), ("vbat_sag_lpf_period",2,1,255),
+        ("bat_capacity",0,0,20000), ("force_battery_cell_count",0,0,24),
         ("vbat_max_cell_voltage",430,100,500), ("vbat_min_cell_voltage",330,100,500),
         ("vbat_warning_cell_voltage",350,100,500), ("vbat_hysteresis",1,0,250),
         ("vbat_duration_for_warning",0,0,150), ("vbat_duration_for_critical",0,0,150),

@@ -6,7 +6,6 @@ import { starter, alternate } from "./garage/firmware.js";
 import { current, profile } from "./tuning/profile.js";
 const builds = [
   [current, { bf: profile({ v: current }) }],
-  ["4.5.5", { bf: profile({ v: "4.5.5" }) }],
   ["INAV", { altTune: starter("inav") }],
   ["Copter stock", { altTune: alternate("ap") }],
   ["Copter game", { altTune: starter("ap") }],

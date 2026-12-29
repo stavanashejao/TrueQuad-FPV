@@ -1292,6 +1292,8 @@
   1077,
   "Global"
  ],
+ "bat_capacity": [0, 0, 20000, 1059, "Global"],
+ "force_battery_cell_count": [0, 0, 24, 1065, "Global"],
  "vbat_max_cell_voltage": [
   430,
   100,

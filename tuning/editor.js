@@ -52,7 +52,6 @@ import {
   title,
 } from "./fields.js";
 import modern from "./2026.12.2-catalog.json" with { type: "json" };
-import legacy from "./4.5.5-catalog.json" with { type: "json" };
 import app from "./app.json" with { type: "json" };
 const appTabs = {
   auxiliary: "tabAuxiliary",
@@ -72,7 +71,7 @@ const appTabs = {
   Options: "tabOptions",
   "Blackbox viewer": "tabBlackboxViewer",
 };
-const catalogs = { [current]: modern, "4.5.5": legacy };
+const catalogs = { [current]: modern };
 const tabs = {
   controller: "Controller settings",
   quad: "Quad tuning",
@@ -106,6 +105,8 @@ const simulatedPanels = {
   configuration: ["pid_process_denom", "airmode_start_throttle_percent"],
   motors: ["dshot_bidir", "motor_poles", "motor_kv", "dyn_idle_min_rpm"],
   power: [
+    "bat_capacity",
+    "force_battery_cell_count",
     "vbat_scale",
     "vbat_divider",
     "vbat_multiplier",

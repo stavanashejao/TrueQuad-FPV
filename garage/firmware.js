@@ -77,6 +77,7 @@ for (const i of [2, 0, 1]) {
     "Hz",
   );
   row("ap", "Rate " + title, prefix + "FLTD", 20, 5, yaw ? 50 : 100, 1, "Hz");
+  row("ap", "Rate " + title, prefix + "SMAX", 0, 0, 200, 0.5);
   row("ap", "Rate " + title, prefix + "PDMX", 0, 0, 1, 0.01);
   row("ap", "Rate " + title, prefix + "D_FF", 0, 0, 0.02, 0.0001);
   row(
@@ -224,6 +225,9 @@ option("inav", "Filters", "dterm_lpf_type", 2, [
   "LULU",
 ]);
 option("inav", "Filters", "gyro_lulu_enabled", 0);
+option("inav", "Filters", "dynamic_gyro_notch_enabled", 1);
+row("inav", "Filters", "dynamic_gyro_notch_q", 120, 1, 1000);
+row("inav", "Filters", "dynamic_gyro_notch_min_hz", 50, 30, 250, 1, "Hz");
 option("inav", "Filters", "rpm_gyro_filter_enabled", 0);
 for (const [name, v, min, max] of [
   ["gyro_anti_aliasing_lpf_hz", 250, 0, 1000],
@@ -405,6 +409,9 @@ export class RateLoop {
         ff: ap ? a("FF") : n("cd") / 7270,
         ilim: ap ? a("IMAX") : c.pid_iterm_limit_percent * 0.01,
         pdmax: a("PDMX"),
+        slewLimit: a("SMAX"),
+        previousPD: 0,
+        pdSlew: ap ? low(dt, 25) : null,
         dff: a("D_FF"),
         target: 0,
         shaped: 0,
@@ -592,6 +599,17 @@ export class RateLoop {
     P[i] = b.p * b.err;
     I[i] = s.I[i];
     D[i] = b.d * s.der[i];
+    // Reduced slew protection for the combined feedback terms.
+    if (b.slewLimit > 0) {
+      const pd = P[i] + D[i];
+      const slew = Math.abs(b.pdSlew((pd - b.previousPD) / this.h));
+      b.previousPD = pd;
+      if (slew > b.slewLimit) {
+        const gain = Math.max(0.1, b.slewLimit / slew);
+        P[i] *= gain;
+        D[i] *= gain;
+      }
+    }
     const mag = Math.abs(P[i] + D[i]);
     if (b.pdmax && mag > b.pdmax) {
       P[i] *= b.pdmax / mag;

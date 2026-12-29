@@ -17,7 +17,6 @@ import {
 } from "./tuning/profile.js";
 import { factor, pid, rates, filters, receiver, t } from "./tuning/fields.js";
 import modern from "./tuning/2026.12.2-catalog.json" with { type: "json" };
-import old from "./tuning/4.5.5-catalog.json" with { type: "json" };
 import app from "./tuning/app.json" with { type: "json" };
 const pos = new Vector3(0, 60, 0);
 const create = (bf, extra = {}) =>
@@ -43,10 +42,7 @@ const fly = (s, n = 180) => {
   return [s.p.toArray(), s.w.toArray(), s.q.toArray(), s.sensor, s.volts];
 };
 test("Offline catalog has unique keys, tag-specific line links and matching UI controls", () => {
-  for (const [v, catalog, count, active] of [
-    [current, modern, 937, 190],
-    ["4.5.5", old, 683, 190],
-  ]) {
+  for (const [v, catalog, count, active] of [[current, modern, 937, 192]]) {
     const c = profile({ v });
     assert.equal(catalog.filter((row) => row[1] !== "CLI").length, count);
     assert.equal(
@@ -234,4 +230,14 @@ test("Registry numeric extremes, enum choices and disabled modes remain finite",
       }
     }
   }
+});
+
+test("Legacy Betaflight saves migrate to the sole selectable profile", () => {
+  assert.deepEqual(Object.keys(versions), [current]);
+  assert.equal(profile({ v: "4.5.5", p_roll: 52 }).v, current);
+  assert.equal(profile({ v: "4.5.5", p_roll: 52 }).p_roll, 52);
+  const old = { PID: 1, data: { PID: [{}, { p_roll: 53 }] } };
+  const migrated = slots({ "4.5.5": old }, current);
+  assert.equal(selected({ [current]: migrated }, current).p_roll, 53);
+  assert.equal(slots({ "4.5.5": old, [current]: { PID: 2 } }, current).PID, 2);
 });

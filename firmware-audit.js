@@ -125,7 +125,7 @@ for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
           ? "overrun"
           : k === "MOT_YAW_HEADROOM"
             ? "saturation"
-            : /^(use_vbat|vbat_(?!sag)|BATT_|battery_capacity)/.test(k)
+            : /^(bat_capacity|force_battery_cell_count|use_vbat|vbat_(?!sag)|BATT_|battery_capacity)/.test(k)
               ? "battery"
               : /^gyro_adaptive/.test(k)
                 ? "adaptive"
@@ -273,6 +273,7 @@ for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
           : [
               ...(k === "gyro_adaptive_filter_max_hz" ? [55] : []),
               ...(k.endsWith("PDMX") ? [0.01] : []),
+              ...(k.endsWith("SMAX") ? [0.5] : []),
               ...(/^RC[1-4]_MIN/.test(k)
                 ? [1250]
                 : /^RC[1-4]_MAX/.test(k)

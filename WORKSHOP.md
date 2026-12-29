@@ -43,10 +43,9 @@ Crash damage is stored locally per prop and motor position plus frame and duct w
 
 | Virtual profile | Indexed names | Editable approximations | Reference only |
 | --- | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 937 | 190 | 747 |
-| Betaflight 4.5.5 | 683 | 190 | 493 |
-| INAV 9.0.1 | 663 | 88 | 575 |
-| ArduPilot Copter 4.6.3 | 4,517 | 87 | 4,430 |
+| Betaflight 2026.12.2 | 937 | 192 | 745 |
+| INAV 9.0.1 | 663 | 91 | 572 |
+| ArduPilot Copter 4.6.3 | 4,517 | 90 | 4,427 |
 
 See the [per-setting audit](REALISM.md) for the measured effects and test conditions. No controller has been validated as firmware-equivalent. Names are deduplicated across compile options and parameter groups, including identifiers unavailable on some vehicles. Read-only results do not affect the quad. UI layouts adapt familiar groupings to a touchscreen. The panels differ from the official applications in layout and coverage. The virtual controllers use separate rate loops and normalized motor mixing with shared rotor and airframe physics. See [response study and references](RESPONSE.md) for the Copter game preset, equations and stability limits. Flight assistance, synthetic latency and controller limits are game-specific. Navigation, hardware setup, missions, calibration of real sensors, motor tests, real firmware flashing and device protocols are excluded.
 

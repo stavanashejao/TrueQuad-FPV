@@ -87,7 +87,7 @@ export function garage({ user, config, first, panel, save, repair = false }) {
   }
   function resetFirmware() {
     family = config.altTune?.family || "bf";
-    v = config.bf?.v || current;
+    v = current;
     tune =
       family === "bf"
         ? profile(config.bf || { v })

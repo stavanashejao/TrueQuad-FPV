@@ -2,9 +2,9 @@
 
 Open **Tune** on the menu or use the controller settings in Pause. Start a **Response test** to compare an identical stick pulse with the reference profile. The controller runs inside the simulator. There is no flight controller connection, command interpreter or flashable output.
 
-The [coverage table](REALISM.md#controller-coverage) counts 555 editable entries across four versions, including overlapping names. Each has a positive [solver probe](docs/firmware-audit.csv). The [probe program](firmware-audit.js) compares two trajectories under identical input and uses additional preconditions for conditional features. Of these entries, 515 affected angular velocity and 40 changed an instrument or internal state without a measured change in rotation. Battery monitoring can change a warning without changing remaining physical energy. Firmware-equivalent settings verified against an actual firmware execution trace number zero.
+The [coverage table](REALISM.md#controller-coverage) counts 373 editable entries across three versions. Each has a positive [solver probe](docs/firmware-audit.csv). The [probe program](firmware-audit.js) compares two trajectories under identical input and uses additional preconditions for conditional features. Of these entries, 343 affected angular velocity and 30 changed an instrument or internal state without a measured change in rotation. Battery monitoring can change a warning without changing remaining physical energy. Firmware-equivalent settings verified against an actual firmware execution trace number zero.
 
-## Betaflight 2026.12.2 and 4.5.5
+## Betaflight 2026.12.2
 
 - The virtual receiver maps normalized sticks to pulse widths. Midpoint, deadband, yaw reversal and minimum throttle change the input. Board rotation acts on the gyro and attitude estimate. Accelerometer trim affects leveling. Incorrect alignment can destabilize a simulated flight.
 - Enable `dshot_bidir` to let RPM filtering, dynamic idle and the RPM limiter use virtual rotor telemetry. The default generic profile leaves it off. Pole count changes interpreted speed. `motor_kv` influences the limiter estimate while the fitted motor determines physical RPM. The drive and the speed estimator are separate.
@@ -36,3 +36,11 @@ The indexed names include board-specific features, peripherals, navigation and o
 The Physics Lab has a **Virtual accelerometer · body axes** trace. `acc_lpf_hz` (Betaflight and INAV) and `INS_ACCEL_FILTER` (Copter) change that trace without changing the applied forces. INAV's `acc_lpf_type` selects PT1 or biquad. Zero cutoff bypasses filtering. The accelerometer trace uses the simulator's reduced sensor path. Attitude estimation still uses the virtual attitude and gyro model. Copter's `ATC_RAT_YAW_FLTE` filters yaw-rate error before PID correction. A lower cutoff softens the response to a sudden error.
 
 The per-setting CSV checks that edits reach a measurable simulation output. The directional regression tests separately check the new filtering behavior. Upstream configuration catalogs also include target-specific, peripheral and aircraft automation settings beyond the manual virtual flight model. Those remain available as reference entries.
+
+## Betaflight version migration and added controls
+
+Betaflight 2026.12.2 is the selectable Betaflight version. Existing 4.5.5 saves migrate compatible names through the new version’s validation. An existing 2026.12.2 profile bank takes precedence over a legacy bank.
+
+- Betaflight `bat_capacity` changes the percentage reported by the meter. Zero uses the voltage estimate. `force_battery_cell_count` changes the meter’s cell count and per-cell warning calculations. The installed pack still determines physical voltage and energy. [Upstream battery code](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/sensors/battery.c)
+- INAV’s dynamic notch enable, Q and minimum frequency affect the virtual gyro filter. The game uses modeled frame resonance as the tracked frequency. Upstream spectral tracking and 3D notch modes remain reference-only. [INAV settings](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/fc/settings.yaml)
+- Copter’s roll, pitch and yaw `SMAX` settings reduce P and D gain when their combined output changes quickly. The game uses a reduced slew estimator with a 10% gain floor. Zero bypasses slew protection. [Upstream slew limiter](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/Filter/SlewLimiter.cpp)

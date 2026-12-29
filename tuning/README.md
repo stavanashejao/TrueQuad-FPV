@@ -6,8 +6,7 @@ The in-game editor follows the English Betaflight App 2026.12.2 naming and group
 
 | Firmware tag | Indexed setting identifiers | Editable approximations | Reference only | Verified firmware-equivalent | Additional command names |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [2026.12.2](https://github.com/betaflight/betaflight/releases/tag/2026.12.2) | 937 | 190 | 747 | 0 | 65 |
-| [4.5.5](https://github.com/betaflight/betaflight/releases/tag/4.5.5) | 683 | 190 | 493 | 0 | 56 |
+| [2026.12.2](https://github.com/betaflight/betaflight/releases/tag/2026.12.2) | 937 | 192 | 745 | 0 | 65 |
 
 These are unique names extracted from the tagged firmware's CLI value table, across conditional builds. A particular board exposes only a subset. Command descriptions are searchable text. The game has no command interpreter, hardware transport or firmware export.
 
@@ -40,11 +39,11 @@ Filters, low-throttle behavior and related fields depend on the current mode, cu
 
 The release-specific JSON files are checked in. Gameplay needs no access to GitHub. The optional extraction scripts require separate upstream source trees.
 
-- [2026.12.2 firmware value table](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/cli/settings.c) and [4.5.5 value table](https://github.com/betaflight/betaflight/blob/4.5.5/src/main/cli/settings.c)
+- [2026.12.2 firmware value table](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/cli/settings.c)
 - [Rate laws](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/fc/rc.c), [simplified tuning](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/config/simplified_tuning.c), [PID](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/pid.c) and [mixer](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/mixer.c)
 - [PID Tuning tab](https://github.com/betaflight/betaflight-app/blob/2026.12.2/src/components/tabs/PidTuningTab.vue), [English strings](https://github.com/betaflight/betaflight-app/blob/2026.12.2/locales/en/messages.json) and [App search plugin](https://github.com/betaflight/betaflight-app/blob/2026.12.2/scripts/vite-plugin-settings-search.mjs)
 
-Place the corresponding firmware sources in `2026.12.2/src/main` and `4.5.5/src/main` under one parent directory. The tagged App checkout needs its Vue SFC compiler and Vite dependencies. From the Apex FPV repository root run the following, replacing the two example paths.
+Place the corresponding firmware sources in `2026.12.2/src/main` under a parent directory. The tagged App checkout needs its Vue SFC compiler and Vite dependencies. From the Apex FPV repository root run the following, replacing the two example paths.
 
 ```sh
 (cd tuning && python3 registry.py /path/to/firmware-parent)
@@ -52,6 +51,6 @@ node tuning/app-index.mjs /path/to/betaflight-app
 node --test test-tuning.js
 ```
 
-The short JSON files each hold 190 curated entries with a default, minimum or enum choices, maximum, source line and scope. The generator includes explicit mappings for tables, macros and array defaults. Review these mappings against the upstream tag when updating. The larger catalog stores identifier, group, raw bounds or lookup, scope, source line and condition. The search index uses the App's static extraction plugin with English labels and stripped display markup.
+The short JSON file holds 192 curated entries with a default, minimum or enum choices, maximum, source line and scope. The generator includes explicit mappings for tables, macros and array defaults. Review these mappings against the upstream tag when updating. The larger catalog stores identifier, group, raw bounds or lookup, scope, source line and condition. The search index uses the App's static extraction plugin with English labels and stripped display markup.
 
 `profile.js` handles validation, rates, slider conversions and local storage structure. `controller.js` runs inside the physics tick. `editor.js`, `fields.js` and `help.js` present the values and dependencies. `level.js` handles the attitude aids and the low-throttle envelope. The original Apex control model remains available. See [workshop coverage](../WORKSHOP.md) for the separate INAV and Copter profiles. See the [test report](../TESTS.md) and [license notices](../public/THIRD-PARTY.txt).

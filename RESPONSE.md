@@ -10,7 +10,7 @@ The physics integrator runs at 480 Hz. Forces are in newtons, distances in meter
 
 | Virtual controller | How the signal changes | Upstream references |
 | --- | --- | --- |
-| Betaflight 2026.12.2 and 4.5.5 | Rate error in °/s, scaled P and I, measurement derivative, D Max, throttle-dependent gains, I-term relaxation, setpoint feedforward, gyro and D filters. Convert the sum to a fraction of the motor command range. Quad X mixing adjusts collective and limits span before idle and thrust shaping. | [Current PID](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/pid.c), [initialization](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/pid_init.c), [RC](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/fc/rc.c), [mixer](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/mixer.c), [legacy flight code](https://github.com/betaflight/betaflight/tree/4.5.5/src/main/flight) |
+| Betaflight 2026.12.2 | Rate error in °/s, scaled P and I, measurement derivative, D Max, throttle-dependent gains, I-term relaxation, setpoint feedforward, gyro and D filters. Convert the sum to a fraction of the motor command range. Quad X mixing adjusts collective and limits span before idle and thrust shaping. | [Current PID](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/pid.c), [initialization](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/pid_init.c), [RC](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/fc/rc.c), [mixer](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/mixer.c), [legacy flight code](https://github.com/betaflight/betaflight/tree/4.5.5/src/main/flight) |
 | INAV 9.0.1 | Input acceleration limits, throttle attenuation, P/31, I/4, D/1905 and control derivative/7270 in the degree-rate loop. CD follows target change. D boost and integrator constraints respond to motion and output limits. The sum is divided by 1,000 for mixing. | [PID](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/flight/pid.c), [constants](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/flight/pid.h), [mixer](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/flight/mixer.c) |
 | ArduPilot Copter 4.6.3 | Targets in rad/s, separate target, error and derivative filters, P+D limit, feedforward and integrator cap. Quad X factors act in normalized thrust with yaw headroom. An inverse quadratic maps thrust to drive between spin endpoints. | [Rate controller](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AC_PID/AC_PID.cpp), [matrix](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AP_Motors/AP_MotorsMatrix.cpp), [thrust curve](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AP_Motors/AP_Motors_Thrust_Linearization.cpp) |
 
@@ -29,7 +29,6 @@ Run `node response-study.js > response.csv` after installing the project depende
 | Virtual profile | Target °/s | Rise ms | Overshoot | Settling ms | RMS error °/s |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Betaflight 2026.12.2 | 171.84 | 18.75 | 22.74% | 127.08 | 18.13 |
-| Betaflight 4.5.5 | 171.84 | 20.83 | 27.78% | 118.75 | 24.33 |
 | INAV | 43.96 | 22.92 | 44.51% | 185.42 | 6.17 |
 | Copter reference | 124.08 | 87.50 | 8.54% | 277.08 | 7.51 |
 | Copter game preset | 124.08 | 83.33 | 9.70% | 225.00 | 13.34 |
@@ -39,7 +38,6 @@ In this trial the Copter game preset settles about 52 ms sooner with slightly gr
 | Profile | No settling result out of 63 | Largest residual °/s |
 | --- | ---: | ---: |
 | Betaflight 2026.12.2 | 5 | 1.96 |
-| Betaflight 4.5.5 | 7 | 1.96 |
 | INAV | 20 | 9.89 |
 | Copter reference | 50 | 200.21 |
 | Copter game preset | 35 | 4.48 |

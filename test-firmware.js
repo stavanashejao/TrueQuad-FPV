@@ -96,7 +96,6 @@ test("INAV and Copter virtual receiver calibration isolates yaw and roll, limits
 
 test("Firmware accelerometer cutoff filters sensor data without changing applied forces", () => {
   for (const config of [
-    (hz) => ({ bf: { v: "4.5.5", acc_lpf_hz: hz } }),
     (hz) => ({ bf: { v: current, acc_lpf_hz: hz } }),
     (hz) => ({ altTune: alternate("inav", { acc_lpf_hz: hz }) }),
     (hz) => ({ altTune: alternate("ap", { INS_ACCEL_FILTER: hz }) }),
@@ -133,4 +132,44 @@ test("Copter yaw error filtering slows the first proportional response", () => {
     return Math.abs(s.alt.axes[1].err);
   };
   assert(simulate(5) < simulate(0));
+});
+
+test("Betaflight meter battery overrides affect readings without changing the pack", () => {
+  const s = flight({
+    bf: { v: current, bat_capacity: 1000, force_battery_cell_count: 5 },
+  });
+  s.meter.used = 250;
+  s.meter.update(s, 0);
+  assert.equal(s.meter.percent, 0.75);
+  assert.equal(s.meter.cells, 5);
+  assert.notEqual(s.f.cells, 5);
+});
+
+test("Copter slew protection reduces transient P response and leaves I intact", () => {
+  const run = (limit) => {
+    const s = flight({ altTune: alternate("ap", { ATC_RAT_RLL_SMAX: limit }) });
+    s.setpoint[2] = 8;
+    s.alt.axis(s, 2, 0);
+    return [s.terms[0][2], s.I[2]];
+  };
+  const [limited, integral] = run(0.5);
+  const [unlimited, reference] = run(0);
+  assert(limited < unlimited);
+  assert.equal(integral, reference);
+});
+
+test("INAV dynamic notch attenuates the modeled frame resonance", () => {
+  const run = (enabled) => {
+    const s = flight({
+      altTune: alternate("inav", { dynamic_gyro_notch_enabled: enabled }),
+    });
+    const hz = s.f.res * Math.sqrt(s.o.stiffness / 100);
+    let energy = 0;
+    for (let n = 0; n < 480; n++) {
+      const y = s.alt.filters.apply(s, 0, Math.sin(2 * Math.PI * hz * n * dt));
+      if (n >= 240) energy += y * y;
+    }
+    return energy;
+  };
+  assert(run(1) < run(0) * 0.1);
 });

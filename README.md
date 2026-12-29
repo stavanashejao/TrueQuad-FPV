@@ -26,7 +26,7 @@ This project is for virtual flight only. It cannot connect to, program, arm or c
 
 - **Settings → Game updates** adds optional [signed downloads](ota/README.md) of changed game content on Android. Version 1.4 needs one APK upgrade to receive the updater.
 - **Physics Lab → Halo 3.5″ → VX3.5 motor response** compares an empirical drive curve against the stock model. Review [held-out flight results](REALISM.md) before interpreting the difference.
-- **Tune** now has [555 editable settings across four profiles](FIRMWARE.md). This includes receiver calibration, battery monitoring and RPM limits. See [the evidence for each setting](docs/firmware-audit.csv).
+- **Tune** now has [373 editable settings across three profiles](FIRMWARE.md). This includes receiver calibration, battery monitoring and RPM limits. See [the evidence for each setting](docs/firmware-audit.csv).
 
 - **Brush a tree** in a mapped landscape. Branches slow the quad and can nick a spinning prop. Guards reduce the wear. A solid trunk can still cause a crash.
 - **Tune** sits next to **Shop**. Finish the build first, then open the installed virtual controller from the main menu or pause screen. Betaflight gains Level Race Mode and crash recovery settings.
@@ -95,7 +95,6 @@ Open **Pause** with the on-screen button, **P** or the controller Menu button. T
 | Response test | Compare the reference and fitted firmware profiles. Change axis and stick amplitude to explore tracking and overshoot. |
 | Controller settings | Choose Acro stick release, center throttle behavior and gamepad vibration, calibration or button mapping. |
 | Quad tuning | Change a hardware or environment variable, save and resume the current flight. |
-| PID Tuning | Choose **Betaflight 2026.12.2** or **Betaflight 4.5.5** under **Controller**. Use the profile tabs to edit PID, rate and filter settings. |
 | INAV PID Tuning or Extended Tuning | With the corresponding firmware selected in the shop, adjust INAV or Copter gains, rates and filters. Search the reference by identifier. |
 
 ![In-game PID Tuning panel showing profile controls, sliders and an axis table](docs/views/tuning.png)

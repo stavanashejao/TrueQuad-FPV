@@ -39,11 +39,13 @@ export class Instruments {
       this.scale =
         ((c.vbat_scale / 110) * 10) / c.vbat_divider / c.vbat_multiplier;
       this.display = this.sag = s.volts * this.scale;
-      this.cells = clamp(
-        Math.floor((100 * this.display) / c.vbat_max_cell_voltage) + 1,
-        1,
-        8,
-      );
+      this.cells =
+        c.force_battery_cell_count ||
+        clamp(
+          Math.floor((100 * this.display) / c.vbat_max_cell_voltage) + 1,
+          1,
+          8,
+        );
     }
   }
   gyro(x) {
@@ -80,6 +82,12 @@ export class Instruments {
       const warning = c.vbat_warning_cell_voltage * this.cells,
         critical = c.vbat_min_cell_voltage * this.cells;
       const value = Math.round(this.display * 100);
+      const maximum = c.vbat_max_cell_voltage * this.cells;
+      this.percent = c.bat_capacity
+        ? clamp(1 - this.used / c.bat_capacity)
+        : maximum > critical
+          ? clamp((value - critical) / (maximum - critical))
+          : 0;
       this.elapsed += h;
       if (this.stage === 2) {
         if (value > critical) {

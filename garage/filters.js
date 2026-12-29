@@ -76,6 +76,9 @@ export class InavFilters {
         { length: c.rpm_gyro_filter_enabled ? 4 * c.rpm_gyro_harmonics : 0 },
         () => section(h, 0, c.rpm_gyro_q / 100),
       ),
+      resonanceNotch: c.dynamic_gyro_notch_enabled
+        ? section(h, 0, c.dynamic_gyro_notch_q / 100)
+        : null,
       main: low(h, 0),
       hp: low(h, c.gyro_adaptive_filter_hpf_hz),
       sd: low(0.01, c.gyro_adaptive_filter_std_lpf_hz),
@@ -89,6 +92,11 @@ export class InavFilters {
     for (let j = 0; j < b.bank.length; j++) {
       const hz = ((s.rps[j % 4] * 14) / c.motor_poles) * (1 + (j >> 2));
       y = b.bank[j](y, clamp(hz, c.rpm_gyro_min_hz, 0.48 / h));
+    }
+    // Use the virtual airframe resonance as the tracked peak.
+    if (b.resonanceNotch) {
+      const peak = s.f.res * Math.sqrt(s.o.stiffness / 100);
+      y = b.resonanceNotch(y, peak >= c.dynamic_gyro_notch_min_hz ? peak : 0);
     }
     if (b.lulu) y = b.lulu(y);
     const p = s.throttle;

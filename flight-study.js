@@ -40,7 +40,6 @@ const flights = [],
 const models = {
   Apex: {},
   [current]: { bf: profile({ v: current }) },
-  "4.5.5": { bf: profile({ v: "4.5.5" }) },
   INAV: { altTune: starter("inav") },
   Copter: { altTune: starter("ap") },
 };

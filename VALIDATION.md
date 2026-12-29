@@ -9,7 +9,7 @@ These 1,260 trials use the game’s simulation code. They test physical limits, 
 | 56 | The same command varies roll control on 7 frames with 8 configurations | [Tune sensitivity](docs/tune-trials.csv) |
 | 315 | `node response-study.js > docs/response-study.csv` varies 7 frames, 5 profiles, 3 axes and 3 stick amplitudes | [Step response](docs/response-study.csv) |
 
-The flight series uses Apex, two Betaflight versions, INAV and the Copter game preset. The step series swaps Apex for the Copter reference. The [flight study](FLIGHT-STUDY.md) covers units and aerodynamic assumptions. [Tests and device limits](TESTS.md) are separate from these parameter sweeps.
+The archived flight series uses Apex, two Betaflight versions, INAV and the Copter game preset. The step series swaps Apex for the Copter reference. The [flight study](FLIGHT-STUDY.md) covers units and aerodynamic assumptions. [Tests and device limits](TESTS.md) are separate from these parameter sweeps.
 
 See the [additional realism audit](REALISM.md) for real-log motor errors, controller coverage and tree contacts.
 
