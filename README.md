@@ -17,7 +17,7 @@ Apex FPV aims to make the relationship between pilot input, airframe dynamics an
 
 This project is for virtual flight only. It cannot connect to, program, arm or command aircraft. Flight models are educational approximations. Never copy simulated values to a real quad.
 
-## In the source version since Android 1.3
+## New in Android 1.4
 
 - **Pause → Graphics & FPS → Night visibility** offers Dim, Moonlight and Bright. Moonlight lifts dark terrain and preserves a cool night sky. Compare [before](docs/views/night-before.png), [Moonlight](docs/views/night.png) and [Bright](docs/views/night-bright.png) from the same midnight position.
 - **Pause → Vibration** controls phone and gamepad feedback for impacts, damage and propwash. The game prefers a vibration-capable controller. You can also run both together.
@@ -29,7 +29,6 @@ This project is for virtual flight only. It cannot connect to, program, arm or c
 
 ![Paused flight with a live field of view and FPV tilt panel](docs/views/camera-panel.png)
 
-The Android download below still contains the 1.3 release. Run the current source to try these changes.
 
 ## New in Android 1.3
 
@@ -42,9 +41,9 @@ The Android download below still contains the 1.3 release. Run the current sourc
 
 Fresh installs open the workshop. Returning players can select **Shop** from the main menu.
 
-[Download Apex FPV 1.3 for Android](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.3/Apex-FPV-1.3.apk) · [Test build notes and checksums](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.3)
+[Download Apex FPV 1.4 for Android](https://github.com/stavanashejao/apex-fpv/releases/download/v1.4/Apex-FPV-1.4.apk) · [Test build notes and checksums](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.4)
 
-Open **Apex-FPV-1.3.apk** in Downloads and choose **Install** or **Update**. If Android asks, allow this installer to open the APK. You can disable that permission after installation. This build uses the same signing certificate as the earlier 1.2 package. Keep your existing installation to retain local progress and settings.
+Open **Apex-FPV-1.4.apk** in Downloads and choose **Install** or **Update**. If Android asks, allow this installer to open the APK. You can disable that permission after installation. This build uses the same signing certificate as the earlier 1.3 package. Keep your existing installation to retain local progress and settings.
 
 For your first flight try **Shop → Halo 3.5″ → Level → Open field**. The game runs offline. The app uses Android vibration permission for supported controllers and, in the updated source, the phone. Installation and Bluetooth rumble still need testing on physical devices.
 
