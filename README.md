@@ -41,7 +41,7 @@ This project is for virtual flight only. It cannot connect to, program, arm or c
 
 Fresh installs open the workshop. Returning players can select **Shop** from the main menu.
 
-[Download Apex FPV 1.4 for Android](https://github.com/stavanashejao/apex-fpv/releases/download/v1.4/Apex-FPV-1.4.apk) · [Test build notes and checksums](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.4)
+[Download Apex FPV 1.4 for Android](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.4/Apex-FPV-1.4.apk) · [Build checksums](https://github.com/stavanashejao/apex-fpv/blob/android-1.4/Apex-FPV-1.4-SHA256.txt)
 
 Open **Apex-FPV-1.4.apk** in Downloads and choose **Install** or **Update**. If Android asks, allow this installer to open the APK. You can disable that permission after installation. This build uses the same signing certificate as the earlier 1.3 package. Keep your existing installation to retain local progress and settings.
 
