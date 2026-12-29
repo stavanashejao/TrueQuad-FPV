@@ -10,7 +10,7 @@ Here, you can afford to find out.
 
 **TrueQuad FPV** is a free, open-source first-person view drone simulator for Android and the web. You choose the parts, tune the flight controller, and fly the quad you just built. When something feels wrong, you can pause, read the flight data, and find out why.
 
-**[Download Android 1.6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.6/TrueQuad-FPV-1.6.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
+**[Download Android 1.7](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.7/TrueQuad-FPV-1.7.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
 
 ## Flight parks
 
@@ -54,7 +54,7 @@ We compare the math with [repeatable flight trials](FLIGHT-STUDY.md) and [public
 
 TrueQuad uses educational controller models. It cannot flash or control an aircraft. Keep experimental tunes in the simulator.
 
-### GPS and Return to Home in the latest source
+### GPS and Return to Home in Android 1.7
 
 ![Digital FPV at the Alpine Valley launch point, with GPS distance, speed, and the RTH control visible](docs/views/gps-home.jpg)
 
@@ -66,9 +66,13 @@ This is a game assist shared by the three controller models. It uses virtual coo
 
 ## Android download
 
-**[Download TrueQuad-FPV-1.6.apk](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.6/TrueQuad-FPV-1.6.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.6) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/blob/android-1.6/TrueQuad-FPV-1.6-SHA256.txt) · [Matching source ZIP](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.6/TrueQuad-FPV-1.6-source.zip)
+**[Download TrueQuad-FPV-1.7.apk](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.7/TrueQuad-FPV-1.7.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.7) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/blob/android-1.7/TrueQuad-FPV-1.7-SHA256.txt) · [Matching source ZIP](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.7/TrueQuad-FPV-1.7-source.zip)
 
-> **Android 1.6 tip** · If Start Flight shows only the controls and VTX 0% with digital video, switch to the chase camera or equip an analog video system. The [latest source](#run-the-web-version-from-source) fixes automatic digital power and adds GPS Return to Home. Those changes are pending the next APK.
+**New in Android 1.7** · Install over 1.6 to keep your saved builds. This release fixes the black digital FPV view at launch, adds GPS Return to Home and includes a new drone launcher icon.
+
+Tap **Game updates** in the main menu. The button shows the last known status, download progress or a restart prompt. Choose **Check for updates** to contact GitHub. You can close the panel while it installs and watch progress on the button.
+
+![Game updates button with status in the main menu](docs/views/menu-updates.jpg)
 
 Use Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView with WebGL 2 support. The APK is signed with the project's test certificate. Device performance and controller vibration vary.
 
@@ -245,7 +249,7 @@ Pair in Android Bluetooth settings first. The Android source has a shortcut to t
 | Menu | Pause or resume |
 | Y | Change camera |
 | X | Open the map during outdoor flight |
-| D-pad up | Start or cancel Return to Home with virtual GPS (latest source) |
+| D-pad up | Start or cancel Return to Home with virtual GPS |
 | A | Take a picture in Free Flight or Photo Run |
 | View | Open the restart prompt |
 

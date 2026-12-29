@@ -2426,3 +2426,51 @@ dialog.cameraPanel::backdrop {
 }
 #returnHome:disabled strong { background:#a9bac4; }
 #returnHome[aria-pressed=true] strong { background:#ff803a; }
+
+/* The Android update action and its live status share one touch target. */
+#menuUpdates {
+  width: auto;
+  height: 44px;
+  padding: 0 12px;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 3px;
+  border-radius: 13px;
+  background: #0c1927d9;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.12;
+}
+#menuUpdateState {
+  color: #83efd3;
+  font-size: .93em;
+  font-variant-numeric: tabular-nums;
+}
+#menuUpdates:is([data-state=available],[data-state=staged],[data-state=error]) strong {
+  color: #ffa06a;
+}
+@media (orientation: landscape), (min-width: 781px) and (min-aspect-ratio: 3/4) {
+  #menu header:has(#menuUpdates:not([hidden])) #tabs {
+    position: static;
+    transform: none;
+  }
+}
+@media (max-width: 1000px), (max-height: 520px) {
+  #menuUpdates {
+    height: 38px;
+    font-size: 10px;
+    padding: 0 7px;
+    border-radius: 10px;
+  }
+  #menu header:has(#menuUpdates:not([hidden])) .tools {gap: 4px}
+}
+@media (orientation: landscape) and (max-width: 680px), (orientation: portrait) and (max-width: 392px), (orientation: portrait) and (min-width: 781px) and (max-width: 900px) {
+  #menu header:has(#menuUpdates:not([hidden])) .logo {font-size: 0}
+  #menu header:has(#menuUpdates:not([hidden])) .logo svg {height: 24px}
+}
+@media (orientation: landscape) and (max-width: 610px) {
+  #menu header:has(#menuUpdates:not([hidden])) #tabs {gap: 1.4vw}
+  #menu header:has(#menuUpdates:not([hidden])) #tabs button {font-size: 10px}
+}

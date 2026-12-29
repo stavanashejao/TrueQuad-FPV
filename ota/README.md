@@ -1,8 +1,8 @@
 # Signed game updates
 
-## TrueQuad FPV 1.6
+## TrueQuad FPV 1.7
 
-Build 7 includes the previous pack. Install the [current APK](../README.md#android-download) for the new launcher name and icon. The following Pack 1 instructions apply only to Android 1.5.
+Build 8 includes the new main-menu Game updates button with status. Tap it to open the update panel. Checking for new content is optional. Install the [current APK](../README.md#android-download) for the new launcher name and icon. The following Pack 1 instructions apply only to Android 1.5.
 
 ## Android 1.5 · Pack 1
 

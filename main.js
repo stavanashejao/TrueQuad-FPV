@@ -1141,20 +1141,59 @@ function flightDisplay() {
     () => openPause(game.info()),
   );
 }
-function openUpdates() {
+const updateButton = $("menuUpdates");
+function showUpdateState(value) {
+  const [state, , , done, total] = value.split(" ");
+  const label = {
+    idle: "Check now",
+    checking: "Checking…",
+    available: "Available",
+    installing: "Installing " + Math.floor(100 * done / Math.max(1, total)) + "%",
+    staged: "Restart",
+    current: "Up to date",
+    unpublished: "No release",
+    error: "Retry",
+    unavailable: "Unavailable",
+  }[state] || "Unavailable";
+  const output = $("menuUpdateState");
+  if (output.textContent !== label) {
+    output.textContent = label;
+    updateButton.dataset.state = state;
+  }
+}
+let updateTimer;
+function syncMenuUpdates() {
+  clearTimeout(updateTimer);
+  if (!native || !window.ApexUpdates) return;
+  const value = window.ApexUpdates.status();
+  showUpdateState(value);
+  if (/^(checking|installing) /.test(value))
+    updateTimer = setTimeout(syncMenuUpdates, 400);
+}
+if (native && window.ApexUpdates) {
+  updateButton.hidden = false;
+  updateButton.onclick = () => openUpdates(() => {});
+  syncMenuUpdates();
+}
+function openUpdates(back = settings) {
   const api = window.ApexUpdates;
   if (!api) return settings();
   panel(
     "Game updates",
     '<p id="updateStatus" role="status"></p><div id="updateActions" class="choices"></div><h4>Optional downloads</h4><p>Check GitHub for signed game content. Only missing blocks download. Sizes are shown before compression. Changes to Android itself require a new APK.</p><p>Keep playing offline at any time. Restarting will end your current flight.</p>',
-    settings,
+    () => {
+      syncMenuUpdates();
+      back();
+    },
   );
+  clearTimeout(updateTimer);
   const status = $("updateStatus"),
     actions = $("updateActions");
   let last;
   function refresh() {
     if (!status.isConnected || !dialog.open) return;
     const value = api.status();
+    showUpdateState(value);
     if (value !== last) {
       last = value;
       const [state, installed, next, done, total] = value.split(" ");
