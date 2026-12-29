@@ -120,15 +120,26 @@ export async function enterGame({
   fpsLabel.hidden = !o.meter;
   let filter = training ? grade(o.color) : "";
   let oldBlur = -1,
-    oldCamera = -1;
+    oldCamera = -1,
+    oldAnalog = false;
   function color(blur = 0) {
     const b = Math.round(blur * 4) / 4;
     const blurOn = o.blur && !camMode;
-    if (oldBlur === (blurOn ? b : -1) && oldCamera === camMode) return;
+    const analog = !camMode && (sim.hw?.p.vtx.type ?? "Analog") === "Analog";
+    if (
+      oldBlur === (blurOn ? b : -1) &&
+      oldCamera === camMode &&
+      oldAnalog === analog
+    )
+      return;
+    oldAnalog = analog;
     oldCamera = camMode;
     oldBlur = blurOn ? b : -1;
+    const combinedBlur = Math.hypot(blurOn ? b : 0, analog ? 0.55 : 0);
     screen.style.filter =
-      (o.blur && !camMode ? "blur(" + b + "px)" : "") + filter;
+      (blurOn || analog ? "blur(" + combinedBlur + "px)" : "") +
+      filter +
+      (analog ? " saturate(.78) contrast(.88) brightness(1.05)" : "");
   }
   const live = $("liveGraph"),
     scope = $("scope");
@@ -758,6 +769,10 @@ export async function enterGame({
     const interference = $("interference");
     const digital = video && video.vtx.type !== "Analog";
     interference.classList.toggle("digital", !!digital);
+    const videoView = camMode ? "chase" : digital ? "digital" : "analog";
+    const play = $("play");
+    if (play.dataset.videoView !== videoView)
+      play.dataset.videoView = videoView;
     // Receiver breakup is a video effect only. Never skip physics or HUD updates.
     const severity = digital
       ? Math.max(0, 70 - signalPct) * 0.009

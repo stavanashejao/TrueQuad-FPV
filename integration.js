@@ -467,6 +467,7 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     o: {
       ...factory(),
       sound: false,
+      ...(run >= 5 ? { parts: { vtx: ["vtx-2", "vtx-4", "vtx-5"][run - 5] } } : {}),
       assist: mode !== 4,
       stickMode: mode === 4 ? 1 : 0,
       throttleCenter: mode === 4 ? 2 : 0,
@@ -499,6 +500,9 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   };
   advance(2);
   assert.equal(g.info().time, 0);
+  if (!g.info().view) {
+    assert.equal(document.getElementById("play").dataset.videoView, run >= 5 ? "digital" : "analog");
+  }
   document.getElementById("cam").click();
   const stick = document.getElementById("throttle");
   stick.setPointerCapture = () => {};
