@@ -1,12 +1,16 @@
 # TrueQuad FPV – Real Physics Drone Simulator
 
-**Build it. Tune it. Fly it.**
+## Build it. Tune it. Fly it.
 
-**Build a virtual quad, fly it from the pilot’s camera and learn why it handles the way it does.** TrueQuad FPV is an open-source first-person view (FPV) drone simulator for Android and the web. Practice a smooth turn, race through gates or test how a heavier battery changes the way you recover from a dive.
+**How many props will you break before you nail that gap?**
 
-**[Download the Android 1.6 APK](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.6/TrueQuad-FPV-1.6.apk)** · [Install and update](#android-download) · [Play from source](#run-the-web-version-from-source) · [Contribute](CONTRIBUTING.md)
+You’re lined up under Summit Bridge. A gust pushes you wide. You clip a branch and the picture starts to shake. Is it a chipped prop or a problem with your tune?
 
-**New in Android 1.6** — TrueQuad FPV has a new name and icon. Install over 1.5 to keep your local data. Pack 1 is included.
+Here, you can afford to find out.
+
+**TrueQuad FPV** is a free, open-source first-person view drone simulator for Android and the web. You choose the parts, tune the flight controller, and fly the quad you just built. When something feels wrong, you can pause, read the flight data, and find out why.
+
+**[Download Android 1.6](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.6/TrueQuad-FPV-1.6.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
 
 ## Flight parks
 
@@ -21,18 +25,50 @@
 
 These screenshots show the **Flight parks** selection menu from the Android 1.6 game files. Each fictional park offers six modes, including Photo Run, Freestyle and Precision Landing. For terrain based on geographic data, choose [Real places](#flying-the-landscapes).
 
-## What you can learn
+## Why does the same turn feel different on two quads?
 
-- **Build and repair a quad.** Choose a frame, motors, props, battery and video system. Swap a damaged prop after a rough landing and see what happens to vibration.
-- **Practice with your own controls.** Fly with touch, a keyboard or a [Bluetooth gamepad](#bluetooth-gamepad). Calibrate the sticks, try Level for assistance and switch to Acro for manual rate control.
-- **See what the sticks asked for.** Open **Plot** during flight. Compare the commanded roll rate with the measured response. Pause to replay the turn and check how long the quad took to stop rotating.
-- **Change one thing at a time.** In **Hangar → Physics Lab**, compare two virtual setups under identical inputs. Try more motor lag, different mass or a wind gust. The tuning coach suggests experiments and leaves the adjustments to you.
+We’ve spent many hours studying flight mechanics, aerodynamics, wind, and real flight logs to answer questions like that. A heavier battery adds energy, but it also adds mass. Where you mount it changes the balance of the frame. Now try arresting a dive just above the river.
 
-TrueQuad FPV is for simulated recreational flight only. It cannot connect to, flash or command an aircraft. The controller models are educational approximations. Never copy experimental settings to a real drone.
+The simulator calculates motion **480 times per simulated second**. Your sticks request a manoeuvre. The controller reacts to gyro feedback, the motors take time to spin up, and the props produce thrust and torque. As the quad moves, the air it meets changes too.
+
+| Try this | Watch for this |
+| --- | --- |
+| Fly a 3.5-inch ducted cinewhoop, then a 5-inch freestyle quad | How quickly each rolls, brakes, and settles after a turn |
+| Descend straight down, then repeat with forward speed | How crossing your own propwash changes the wobble |
+| Repeat a line in still air and a crosswind | How far you drift and how much bank it takes to hold the line |
+| Leave the quad powered at idle, then take off | How airflow changes the cooling of the virtual motors, ESC, and video transmitter |
+
+We compare the math with [repeatable flight trials](FLIGHT-STUDY.md) and [public Blackbox recordings](RESPONSE.md). Our [realism audit](REALISM.md) shows where the model agrees with measurements and where it still falls short. If you can explain a difference, we’d love to see your experiment.
+
+## From an empty workbench to your first clean line
+
+**1. Start with the frame.** Spend unlimited development credits in **Shop**. Pick a frame and geometry, match motors and propellers, choose a battery and stack, then fit a camera, video transmitter, receiver, and lights. Rotate your build in 3D. Check the weight before you buy.
+
+**2. Give it a tune.** Choose a virtual **Betaflight**, **INAV**, or **ArduPilot Copter** controller. Open **Tune** and try a roll. Rates change what your thumb asks for. PID gains, feedforward, and filtering change how the quad follows that request. Open **Plot** to see both traces. The [coverage table](VIRTUAL-SYSTEMS.md) explains which of the 1,297 editable controls affect flight, instruments, or other simulated systems.
+
+**3. Fly your own way.** Start in Level with touch controls or a [Bluetooth gamepad](#bluetooth-gamepad). Switch to Acro when you’re ready to manage the attitude yourself. Chase a gate time in Red Canyon, skim Pacific Coast, or explore [landscapes built from real elevation data](#flying-the-landscapes).
+
+**4. Crash. Inspect. Repair.** A brush with a branch can nick a blade. A harder hit can damage a motor or frame. Open **Pause → Damage & repairs**, inspect the four corners, then use **Shop → Repairs** to replace worn parts. Fly the same line again. Did the vibration disappear?
+
+**5. Test your theory.** In **Hangar → Physics Lab**, fly two virtual setups side by side through the same inputs and disturbances. Change one thing. Compare the traces. The tuning coach suggests what to look for and leaves the decision to you.
+
+TrueQuad uses educational controller models. It cannot flash or control an aircraft. Keep experimental tunes in the simulator.
+
+### GPS and Return to Home in the latest source
+
+![Digital FPV at the Alpine Valley launch point, with GPS distance, speed, and the RTH control visible](docs/views/gps-home.jpg)
+
+Fit **Shop → Control → GPS** and start an outdoor flight. The arrow points toward your launch point, and the distance is measured horizontally. The dual-band option adds ground speed. Look for the green home marker on the map.
+
+Tap **RTH**, press **G** or **D-pad up**, or select **Return to Home** in Pause. The quad climbs, returns, and holds at its original launch altitude, even above water. Move a stick or tap **Cancel** to take over. Watch for trees and structures. The game samples terrain height along the route and does not plan around obstacles. Wind, low battery, damage, or poor tuning can prevent a successful return.
+
+This is a game assist shared by the three controller models. It uses virtual coordinates only. Indoor practice and builds without a GPS have no return assist.
 
 ## Android download
 
 **[Download TrueQuad-FPV-1.6.apk](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.6/TrueQuad-FPV-1.6.apk)** · [Release notes](https://github.com/stavanashejao/apex-fpv/releases/tag/v1.6) · [SHA-256 checksums](https://github.com/stavanashejao/apex-fpv/blob/android-1.6/TrueQuad-FPV-1.6-SHA256.txt) · [Matching source ZIP](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.6/TrueQuad-FPV-1.6-source.zip)
+
+> **Android 1.6 tip** · If Start Flight shows only the controls and VTX 0% with digital video, switch to the chase camera or equip an analog video system. The [latest source](#run-the-web-version-from-source) fixes automatic digital power and adds GPS Return to Home. Those changes are pending the next APK.
 
 Use Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView with WebGL 2 support. The APK is signed with the project's test certificate. Device performance and controller vibration vary.
 
@@ -41,6 +77,9 @@ Use Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView with
 3. **Fly.** Choose **Fly → Flight parks → Alpine Valley → Free Flight → Start Flight**. Move a stick to begin. For a simpler practice area, try **Hangar → Open field**.
 
 Play offline after installation. The optional [update check](ota/README.md) contacts GitHub. Microphone access is optional for voice commands. If an update fails before the menu loads, close the app fully and reopen it. You can also choose **Restore bundled version** in **Game updates**.
+
+<details>
+<summary>Earlier Android releases and screenshots</summary>
 
 ## Android 1.5 · OTA Pack 1
 
@@ -54,9 +93,6 @@ Play offline after installation. The optional [update check](ota/README.md) cont
 - **Betaflight 2026** is the only selectable Betaflight profile in the pack. Compatible fields migrate from older saves. See the [controller guide](FIRMWARE.md), [core tests](docs/firmware-audit.csv) and [additional tests](docs/virtual-systems-audit.csv) for coverage and limitations.
 
 Want to help? [Report a reproducible issue](https://github.com/stavanashejao/apex-fpv/issues) with your device, pack number, virtual frame and steps. [Contributors](CONTRIBUTING.md) can improve the flight model, build courses, test controllers or add lessons.
-
-<details>
-<summary>Earlier Android features and screenshots</summary>
 
 ## New in Android 1.5
 
@@ -209,6 +245,7 @@ Pair in Android Bluetooth settings first. The Android source has a shortcut to t
 | Menu | Pause or resume |
 | Y | Change camera |
 | X | Open the map during outdoor flight |
+| D-pad up | Start or cancel Return to Home with virtual GPS (latest source) |
 | A | Take a picture in Free Flight or Photo Run |
 | View | Open the restart prompt |
 
@@ -244,3 +281,13 @@ The Android wrapper uses the normal `VIBRATE` permission with the selected joyst
 Original simulator code is licensed under GPL-3.0-or-later. The combined distribution uses [GPL version 3](LICENSE) with Betaflight App material. The game includes Betaflight-derived control calculations and English setting labels. Three.js, Lucide, Inter, Open Sans, Barlow Condensed, geographic data, textures and audio have their own [credits and terms](public/THIRD-PARTY.txt). UIUC propeller measurements are reduced to fitted coefficients.
 
 TrueQuad FPV is independent of Betaflight, space agencies and hardware manufacturers. Its synthetic plots and scores cannot certify flight readiness, thermal safety, motor life or real tuning choices.
+
+## The next pilot starts here
+
+I’m keeping TrueQuad FPV open source for the FPV community. I want someone who has never held a radio to be able to install the game, learn what goes into a quad, understand a tune, and fly their first clean line before spending money on parts.
+
+**New to FPV?** Tell us where you got stuck. **Already flying?** Tell us which manoeuvre feels different from your own quad. **Like building things?** Bring a test flight, a better model, a clearer lesson, or a fix for the phone in your pocket.
+
+[Share a flight report](https://github.com/stavanashejao/apex-fpv/issues/new) · [Make your first contribution](CONTRIBUTING.md) · [Take your first flight](#android-download)
+
+**Build it. Tune it. Fly it.** Then help the next pilot get airborne.

@@ -498,7 +498,7 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     o: {
       ...factory(),
       sound: false,
-      ...(run >= 5 ? { parts: { vtx: ["vtx-2", "vtx-4", "vtx-5"][run - 5] } } : {}),
+      ...(run >= 5 ? { parts: { gps:"gps-2", vtx: ["vtx-2", "vtx-4", "vtx-5"][run - 5] } } : {}),
       assist: mode !== 4,
       stickMode: mode === 4 ? 1 : 0,
       throttleCenter: mode === 4 ? 2 : 0,
@@ -533,6 +533,9 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   assert.equal(g.info().time, 0);
   if (!g.info().view) {
     assert.equal(document.getElementById("play").dataset.videoView, run >= 5 ? "digital" : "analog");
+    assert.match(document.getElementById("link").textContent, /VTX 100%/);
+    assert(!document.getElementById("interference").classList.contains("videoLost"));
+    assert(document.getElementById("videoWarning").hidden);
   }
   document.getElementById("cam").click();
   const stick = document.getElementById("throttle");
@@ -570,6 +573,20 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
 
   assert(!done);
   if (venue === 2) {
+    const rth = document.getElementById("returnHome");
+    assert(!rth.hidden && !rth.disabled);
+    rth.click();
+    advance(6);
+    assert.equal(g.info().returning,"Climb");
+    assert(g.info().atlas.home.equals(g.info().sim.origin));
+    window.dispatchEvent(new window.KeyboardEvent("keydown", {code:"KeyG"}));
+    window.dispatchEvent(new window.KeyboardEvent("keyup", {code:"KeyG"}));
+    assert(!g.info().returning);
+    rth.click();
+    window.dispatchEvent(new window.KeyboardEvent("keydown", {code:"KeyA"}));
+    advance(2);
+    window.dispatchEvent(new window.KeyboardEvent("keyup", {code:"KeyA"}));
+    assert(!g.info().returning);
     const pad = {
       index: 1,
       id: "Simulated controller",
@@ -680,6 +697,7 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     );
   }
   if (venue === 1) {
+    assert(!g.info().gpsReady && document.getElementById("returnHome").disabled);
     const pulses = [];
     let stops = 0;
     globalThis.apexControllers = {

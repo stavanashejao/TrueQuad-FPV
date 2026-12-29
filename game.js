@@ -1,3 +1,5 @@
+import { backupView, blankFrame } from "./backup-view.js";
+import { HomeFlight } from "./home.js";
 import { canStart } from "./firmware/flight.js";
 import { PoseBuffer, cameraSettings } from "./flight-camera.js";
 import { transmitter } from "./garage/radio.js";
@@ -77,13 +79,17 @@ export async function enterGame({
 }) {
   if (rendererForTest) renderer = rendererForTest;
   if (!renderer)
-    renderer = new T.WebGLRenderer({
-      canvas: $("viewport"),
-      antialias: false,
-      alpha: false,
-      powerPreference: "high-performance",
-      preserveDrawingBuffer: false,
-    });
+    try {
+      renderer = new T.WebGLRenderer({
+        canvas: $("viewport"),
+        antialias: false,
+        alpha: false,
+        powerPreference: "high-performance",
+        preserveDrawingBuffer: false,
+      });
+    } catch (error) {
+      console.warn("3D unavailable, using backup view", error);
+    }
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(77, 1, 0.038, 5900);
   const training = venue ? practice(scene, venue === 1) : null;
@@ -164,6 +170,25 @@ export async function enterGame({
   const detect = collisionGrid(stuff.boxes, world, land, pad);
   const rings = mode === 1 ? buildGates(scene, markers) : [];
   const sim = new Flight(o, start, weather);
+  const home = new HomeFlight(sim, land.ground);
+  const returnButton = $("returnHome");
+  function toggleHome() {
+    if (closing) return;
+    if (home.phase) {
+      home.stop();
+      clear();
+      credit(0, "Pilot control");
+    } else if (!home.installed || !home.fix) {
+      credit(0, home.label(), "warning");
+    } else if (!active) {
+      credit(0, "Move a stick to start flight first");
+    } else if (home.start()) {
+      clear();
+      credit(0, "Returning to launch · Move a stick to cancel");
+    } else credit(0, "Return unavailable", "warning");
+    uiTime = 0;
+    hud();
+  }
   const firmwareLog = new FlightLog();
   $("firmwareOSD").replaceChildren();
   if (!venue) sim.terrainHeight = (x, z) => land.ground(x, z);
@@ -226,6 +251,29 @@ export async function enterGame({
     waypoint = null,
     previous = 0,
     firstFrame = true;
+  const marker = $("marker");
+  const backup = $("backup");
+  let mapDraw,
+    checkFrame = true;
+  function useMap() {
+    if (!mapDraw) {
+      backup.width = max(1, innerWidth);
+      backup.height = max(1, innerHeight);
+      mapDraw = backupView(backup, land, world, stuff.boxes, weather.indoor);
+    }
+    marker.hidden = true;
+    screen.hidden = true;
+    backup.hidden = false;
+    firstFrame = true;
+  }
+  function contextLost(event) {
+    event.preventDefault();
+    useMap();
+  }
+  screen.hidden = false;
+  backup.hidden = true;
+  if (!renderer || renderer.getContext?.().isContextLost()) useMap();
+  screen.addEventListener("webglcontextlost", contextLost);
   function resize() {
     let x = innerWidth,
       y = innerHeight;
@@ -237,6 +285,11 @@ export async function enterGame({
         sqrt([540000, 1200000, 2100000][o.quality] / (x * y)),
       );
     // Set dimensions and DPR in one operation to avoid allocating two framebuffers.
+    if (mapDraw) {
+      backup.width = max(1, x);
+      backup.height = max(1, y);
+      return projection();
+    }
     if (renderer.setDrawingBufferSize)
       renderer.setDrawingBufferSize(x, y, dpr * pace.scale);
     else {
@@ -266,7 +319,11 @@ export async function enterGame({
     found: found.size,
     step,
     passes: [...achieved],
+    returning: home.phase,
+    gpsStatus: home.label(),
+    gpsReady: active && !!home.fix,
     atlas: {
+      home: home.fix ? sim.origin : null,
       land,
       path,
       id,
@@ -322,6 +379,7 @@ export async function enterGame({
   }
   function resume() {
     if (closing || running) return;
+    firstFrame = true;
     running = true;
     pace.reset();
     audioScene("flight", id, mode, venue);
@@ -332,9 +390,10 @@ export async function enterGame({
     pause();
     if (closing) controller.stopFeedback();
     audioScene("menu", id, mode);
+    returnButton.onclick = null;
     sticks.dispose();
     commit();
-    window.removeEventListener("resize", resize);
+    window.removeEventListener("resize", fit);
     window.removeEventListener("keyup", kbd);
     window.removeEventListener("keydown", kbd);
     window.removeEventListener("blur", pauseOpen);
@@ -352,7 +411,10 @@ export async function enterGame({
       if (obj.isInstancedMesh) obj.dispose();
     });
     scene.clear();
-    renderer.renderLists.dispose();
+    renderer?.renderLists.dispose();
+    screen.removeEventListener("webglcontextlost", contextLost);
+    backup.hidden = true;
+    screen.hidden = false;
   }
   function hidden() {
     if (document.hidden) pauseOpen();
@@ -433,10 +495,12 @@ export async function enterGame({
   }
   function toggleView() {
     camMode = 1 - camMode;
+    hud();
     credit(0, camMode ? "Chase camera" : "FPV camera", "camera");
     draw();
   }
   function target() {
+    if (home.phase && mode === 0) return sim.origin;
     if (mode === 0) {
       if (waypoint) return waypoint;
       if (pin >= 0) return sights[pin].p;
@@ -456,7 +520,7 @@ export async function enterGame({
   }
   function photograph(name) {
     effect("shutter");
-    let film = $("viewport");
+    let film = mapDraw ? backup : screen;
     if (real) {
       const output = document.createElement("canvas");
       output.width = film.width;
@@ -489,7 +553,7 @@ export async function enterGame({
       credit(0, "Photo saved to session gallery");
       return;
     }
-    if (!active) return;
+    if (!active || home.phase) return;
     let p = target(),
       dist = p.distanceTo(cam.position),
       aim = point.copy(p).project(cam);
@@ -529,6 +593,7 @@ export async function enterGame({
         return;
       }
       if (e.code === "KeyC") toggleView();
+      if (e.code === "KeyG") toggleHome();
       if (e.code === "KeyH") sticks.center();
       if (e.code === "KeyR") $("restart").click();
       if (e.code === "KeyF") shoot();
@@ -561,6 +626,7 @@ export async function enterGame({
       openAtlas();
       return;
     }
+    if (actions.includes("home")) toggleHome();
     if (actions.includes("camera")) toggleView();
     if (actions.includes("photo")) shoot();
     if (actions.includes("center")) sticks.center();
@@ -577,6 +643,15 @@ export async function enterGame({
     const hidden = !o.radioHud || !controller.p;
     if (radioRoot.hidden !== hidden) radioRoot.hidden = hidden;
     if (!radioRoot.hidden) radio(input, controller.previous, data);
+    if (
+      home.phase &&
+      [input.roll, input.pitch, input.lift, input.yaw].some(
+        (x) => abs(x) > 0.12,
+      )
+    ) {
+      home.stop();
+      credit(0, "Pilot control");
+    }
     return input;
   }
   const airFeedback = new AirFeedback();
@@ -621,7 +696,7 @@ export async function enterGame({
       if (!pointInfo.hit && sim.ext?.landing(impact, sim))
         return end("Landing disarm");
       if (!pointInfo.hit && speed < 2.5 && sim.up.y > 0.88) {
-        if (mode === 5 && pointInfo.padDist < 3)
+        if (!home.phase && mode === 5 && pointInfo.padDist < 3)
           return end("Precision landing", true);
         contactTime += elapsed;
         if (contactTime > 0.12) return end("Soft landing");
@@ -655,6 +730,14 @@ export async function enterGame({
       return end("Map boundary reached");
     if (sim.energy <= 0) return end("Pack depleted");
     travel += p.distanceTo(lastPosition);
+    if (home.phase) {
+      // Assisted returns cannot clear a gate or earn a challenge reward.
+      lastPosition.copy(p);
+      passStates.fill(0);
+      if (mode === 1)
+        previous = dir.copy(p).sub(markers[step]).dot(rings[step].direction);
+      return;
+    }
     if (mode === 0) {
       if (waypoint && p.distanceTo(waypoint) < 35) {
         waypoint = null;
@@ -721,7 +804,6 @@ export async function enterGame({
   }
   // Keep the cue locked to the interpolated camera, independent of the
   // lower-frequency battery/radio readouts. Transforms avoid layout work.
-  const marker = $("marker");
   function updateMarker() {
     const sight = target();
     if (marker.hidden === !!sight) marker.hidden = !sight;
@@ -785,22 +867,22 @@ export async function enterGame({
         Number.isFinite(gap) ? gap : 0.075,
       );
     paint($("firmwareOSD"), sim);
-    const gps = video?.gps.g
-      ? " · " +
-        Math.round(distance) +
-        " m" +
-        (video.gps.g > 5
-          ? " · " + Math.round(Math.hypot(sim.v.x, sim.v.z)) + " m/s"
-          : "")
-      : "";
+    returnButton.hidden = !home.installed || !live.hidden;
+    returnButton.disabled = !active || !home.fix;
+    const gps = $("homeStatus");
+    const status = home.label();
+    if (gps.textContent !== status) gps.textContent = status;
+    const caption = home.phase ? "Cancel" : "RTH";
+    if ($("homeAction").textContent !== caption)
+      $("homeAction").textContent = caption;
+    returnButton.setAttribute("aria-pressed", String(!!home.phase));
     const heatLoss = 1 - sim.powertrain.videoScale;
     $("link").textContent =
       (tx ? tx.mhz + " MHz · " : "") +
       "VTX " +
       signalPct +
       "%" +
-      (heatLoss > 0 ? " · " + Math.round(sim.powertrain.vtx) + "°C" : "") +
-      gps;
+      (heatLoss > 0 ? " · " + Math.round(sim.powertrain.vtx) + "°C" : "");
     $("bat").textContent =
       (sim.meter.absent ? "NO BAT · " : sim.ext?.rejected ? "RX LOST · " : "") +
       (
@@ -830,10 +912,15 @@ export async function enterGame({
       (digital ? 0 : 0.09) + severity + heatLoss * (digital ? 0.6 : 0.32),
     );
     interference.style.opacity = camMode ? 0 : opacity;
-    interference.classList.toggle(
-      "videoLost",
-      !camMode && !!digital && signalPct < 12,
-    );
+    const lost = !camMode && !!digital && signalPct < 12;
+    interference.classList.toggle("videoLost", lost);
+    const warning = $("videoWarning");
+    warning.hidden = !lost;
+    if (lost)
+      warning.textContent =
+        (tx?.mw === 0
+          ? "VTX off · Check virtual video power"
+          : "Video signal lost") + " · Tap for chase view";
     if (opacity > 0 && !camMode) {
       const staticFrame = Math.floor((t + sim.powertrain.idleTime) * 24);
       interference.style.backgroundPosition = digital
@@ -881,11 +968,13 @@ export async function enterGame({
       "</strong> km/h</div><div><strong>" +
       alt.toFixed(1) +
       '</strong> m AGL</div><div class="minor">' +
-      (o.assist
-        ? "LEVEL"
-        : "ACRO " +
-          Math.round(100 * (active ? sim.throttle : sticks.idleThrottle)) +
-          "%") +
+      (home.phase
+        ? "RTH"
+        : o.assist
+          ? "LEVEL"
+          : "ACRO " +
+            Math.round(100 * (active ? sim.throttle : sticks.idleThrottle)) +
+            "%") +
       " · " +
       sim.wind.length().toFixed(1) +
       " m/s WIND" +
@@ -932,7 +1021,33 @@ export async function enterGame({
   const quietMenu = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function draw(now = performance.now()) {
     camera();
-    updateMarker();
+    if (!mapDraw) updateMarker();
+    if (!mapDraw) {
+      try {
+        renderWorld(now);
+        if (
+          checkFrame &&
+          renderer.getContext &&
+          blankFrame(renderer.getContext())
+        )
+          useMap();
+        checkFrame = false;
+      } catch (error) {
+        if (rendererForTest) throw error;
+        console.warn("3D render failed, using backup view", error);
+        renderer?.setRenderTarget(null);
+        useMap();
+      }
+    }
+    if (mapDraw)
+      mapDraw(
+        blended.p,
+        history.heading,
+        home.fix ? sim.origin : null,
+        target(),
+      );
+  }
+  function renderWorld(now) {
     flock?.(sim.t + skyTime, sim);
     stuff.update?.(sim);
     stuff.blades.forEach(
@@ -1008,14 +1123,12 @@ export async function enterGame({
       let info = detect(sim.p, radius);
       while (acc >= dt && !closing) {
         try {
-          sim.step(
-            input,
-            max(info.floor, 0),
-            info.ceiling,
-            info.wall,
-            info.wx,
-            info.wz,
-          );
+          const lastPhase = home.phase;
+          home.step(input, info);
+          if (lastPhase && !home.phase)
+            credit(0, "RTH interrupted · Pilot control", "warning");
+          else if (lastPhase !== "Home" && home.phase === "Home")
+            credit(0, "Home · Holding at launch altitude");
         } catch (e) {
           return end(e.message);
         }
@@ -1122,7 +1235,8 @@ export async function enterGame({
   window.addEventListener("blur", pauseOpen);
   document.addEventListener("visibilitychange", hidden);
   $("pause").onclick = pauseOpen;
-  $("cam").onclick = toggleView;
+  returnButton.onclick = toggleHome;
+  $("cam").onclick = $("videoWarning").onclick = toggleView;
   $("snap").hidden = !!venue || (mode !== 3 && mode !== 0);
   $("snap").onclick = shoot;
   $("restart").onclick = () => {
@@ -1138,6 +1252,7 @@ export async function enterGame({
     resume,
     dispose,
     info,
+    toggleHome,
     changeWeather(options, hour) {
       if (running || closing) throw new Error("Pause before changing weather.");
       sim.director = scenario(
@@ -1230,6 +1345,9 @@ export async function enterGame({
       if (running || closing)
         throw new Error("Pause before changing the quad.");
       sim.retune(options);
+      home.next = 0;
+      home.sample();
+      if (home.phase && !home.fix) home.stop();
       if (o.blades !== sim.o.blades) {
         scene.remove(drone);
         drone.traverse((obj) => {

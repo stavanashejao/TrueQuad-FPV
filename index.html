@@ -9,7 +9,7 @@
     <title>TrueQuad FPV – Real Physics Drone Simulator</title>
     <meta name="description" content="Build it. Tune it. Fly it. TrueQuad FPV – Real Physics Drone Simulator" />
     <meta name="theme-color" content="#101419" />
-    <link rel="icon" href="/icon.svg" />
+    <link rel="icon" href="/icon192.png" />
     <link
       rel="manifest"
       crossorigin="use-credentials"
@@ -49,9 +49,10 @@
       </section>
     </div>
     <div id="play" hidden>
-      <canvas id="viewport"></canvas><output id="frameRate" hidden></output><div id="flightRadio" hidden></div>
+      <canvas id="viewport"></canvas><canvas id="backup" hidden></canvas><output id="frameRate" hidden></output><div id="flightRadio" hidden></div>
       <div id="interference" aria-hidden="true"></div>
       <div id="firmwareOSD" aria-hidden="true"></div><div class="hud">
+        <button id="videoWarning" hidden></button>
         <div class="bar">
           <button id="pause" aria-label="Pause"></button>
           <div class="target">
@@ -63,6 +64,7 @@
           <button id="cam" aria-label="Switch camera"></button
           ><button id="restart" aria-label="Restart"></button>
         </div>
+        <button id="returnHome" aria-label="Toggle Return to Home" hidden><span id="homeStatus"></span><strong id="homeAction">RTH</strong></button>
         <button id="scope" aria-label="Toggle live roll graph">∿ Plot</button
         ><select id="liveSelect" aria-label="Live plot signal" hidden></select>
         <div id="legend" hidden></div>

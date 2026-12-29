@@ -8,6 +8,7 @@ rm -rf build/ota-assets
 cp -R dist build/ota-assets
 rm -f build/ota-assets/sw.js
 node ota/package.js dist build/ota-assets "$version" 0
+cp -R android/res/. build/res/
 cp public/icon512.png build/res/drawable-nodpi/icon.png
 "$TOOLS/aapt2" compile --dir build/res -o build/resources.zip
 "$TOOLS/aapt2" link -I "$ANDROID_JAR" --manifest android/AndroidManifest.xml -A build/ota-assets -o build/raw.apk build/resources.zip

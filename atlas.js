@@ -100,6 +100,17 @@ export function atlas(el, run, onPick) {
         run.achieved.has(gap.name) ? "#76f9be" : "#87e5ff",
       ),
     );
+  if (run.home) {
+    ctx.save();
+    ctx.strokeStyle = "#54ffda";
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(...center(sim.p));
+    ctx.lineTo(...center(run.home));
+    ctx.stroke();
+    ctx.restore();
+    dot(run.home, "⌂", "#54ffda");
+  }
   if (run.waypoint) dot(run.waypoint, "+", "#fc963b");
   let [x, y] = center(sim.p);
   ctx.translate(x, y);

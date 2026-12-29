@@ -1,5 +1,12 @@
 # Verification and validation status
 
+## Source after Android 1.6
+
+- 152 automated tests passed on Node 24. The production web build and integration checks passed. The bundler warns about large JavaScript chunks.
+- Mobile-sized Chromium with software WebGL reproduced VTX 0% and the black digital view using a saved DJI O4 selection and the released APK assets. The same selection showed the Alpine Valley scene at VTX 100% after the fix. The hardware test covers every catalog transmitter and explicit firmware power-off. With WebGL disabled, Chromium showed the overhead backup map.
+- Three 42-second virtual return trials started about 78 m horizontally from launch, with 4 m/s ambient wind, a nonzero initial heading, a simulated ridge, and a GPS-equipped Halo. Betaflight, INAV and Copter models each ended within 1.6 m of the original airborne spawn. Tests also cover indoor and missing receivers, delayed acquisition, lost fix, override, and D-pad input.
+- Android launcher resources compiled and linked as a resource library. No new APK or OTA was released. Phone and physical controller validation remain pending.
+
 ## TrueQuad FPV Android 1.6
 
 All 144 automated tests passed. The production build and integration checks passed, including touch and keyboard flight, simulated update bridge, haptic events and survey saves. Verified APK alignment, signing certificate continuity and launcher metadata. Physical device upgrades and Bluetooth hardware remain unverified.

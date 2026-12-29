@@ -616,6 +616,7 @@ summary::-webkit-details-marker {
   }
 }
 #viewport,
+#backup,
 .hud,
 #interference {
   position: absolute;
@@ -2386,3 +2387,42 @@ dialog.cameraPanel::backdrop {
   #menu .logo { font-size: clamp(16px, 2.15vw, 38px); gap: 2px; }
   #menu .logo svg { height: 1.25em; }
 }
+
+#videoWarning {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  transform: translate(-50%,-50%);
+  z-index: 4;
+  background: #301808;
+  border: 1px solid #ff8639;
+  color: #ffdfb1;
+  font-weight: bold;
+  border-radius: 14px;
+  padding: 12px;
+}
+#returnHome {
+  position:absolute;
+  top:clamp(68px,12vh,110px);
+  left:calc(max(3vw,env(safe-area-inset-left)) + 80px);
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:clamp(11px,1.8vh,14px);
+  font-variant-numeric:tabular-nums;
+  min-height:40px;
+  padding:4px 6px 4px 11px;
+  border:1px solid #b2d6e55e;
+  border-radius:12px;
+  background:#081421df;
+  color:white;
+  z-index:2;
+}
+#returnHome strong {
+  padding:7px 9px;
+  border-radius:7px;
+  background:#77f7d4;
+  color:#061821;
+}
+#returnHome:disabled strong { background:#a9bac4; }
+#returnHome[aria-pressed=true] strong { background:#ff803a; }

@@ -160,12 +160,17 @@ for (const [i, [name, type, g, delay, powers]] of [
     type,
     delay,
     powers,
-    watts: powers ? 1 : 4.8,
+    // 4.8 W digital budget includes 3 × 0.1 W of synthetic RF load.
+    watts: powers ? 1 : 4.5,
   });
 }
 for (const mw of [25, 100, 400, 800, 1000, 1600])
   add("power", mw, mw + " mW", 0, 0, "Analog · " + mw / 1000 + " W", { mw });
-add("power", "auto", "Digital link", 0, 0, "Automatic simulation", { mw: 0 });
+// Keep the saved ID. Auto selects a model, never a zero-power transmitter.
+add("power", "auto", "Digital link", 0, 0, "Automatic simulation", {
+  auto: true,
+  mw: 100,
+});
 for (const [i, [name, type, g, fov]] of [
   ["Phoenix 2 class", "Analog", 8, 92],
   ["Nano low light", "Analog", 1.8, 86],
@@ -209,8 +214,8 @@ for (const [i, link] of [
 }
 for (const k of ["gps", "led", "buzzer"])
   add(k, "off", "None", 0, 0, "No extra load", { watts: 0, color: 0 });
-add("gps", 1, "M10 nano", 56, 3, "Distance from launch", { watts: 0.25 });
-add("gps", 2, "M10 dual-band", 88, 11, "Distance + ground speed", {
+add("gps", 1, "M10 nano", 56, 3, "Home arrow, distance & RTH", { watts: 0.25 });
+add("gps", 2, "M10 dual-band", 88, 11, "Home arrow, distance, speed & RTH", {
   watts: 0.62,
 });
 add("buzzer", 1, "Piezo", 12, 1, "Low battery reminder", { watts: 0.03 });
@@ -254,7 +259,7 @@ export function options(k, parts) {
         (x.type !== "DJI" || +x.id.slice(-1) === +parts.vtx.slice(-1) + 1)
       );
     if (k === "power")
-      return vtx.powers ? vtx.powers.includes(x.mw) : x.mw === 0;
+      return vtx.powers ? !x.auto && vtx.powers.includes(x.mw) : x.auto;
     if (k === "radio") return x.link === byId.get(parts.rx).link;
     return true;
   });

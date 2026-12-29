@@ -15,6 +15,7 @@ const actions = {
   photo: "Take photo",
   restart: "Restart prompt",
   map: "Open map",
+  home: "Return to Home / cancel",
   start: "Start flight",
 };
 const sign = [1, -1, 1, -1];
@@ -51,6 +52,7 @@ export function defaults(p) {
     photo: 0,
     restart: 8,
     map: 2,
+    home: 12,
     start: 7,
   };
   for (const key in map) if (map[key] >= p.buttons.length) map[key] = -1;
@@ -248,6 +250,12 @@ export class Controller {
           !Object.values(this.profile.buttons).includes(11)
             ? 11
             : -1;
+      if (this.profile.buttons.home === undefined)
+        this.profile.buttons.home = !Object.values(
+          this.profile.buttons,
+        ).includes(12)
+          ? fallback.buttons.home
+          : -1;
       this.previous = down;
       this.neutral = false;
     }

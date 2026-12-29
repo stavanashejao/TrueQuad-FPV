@@ -1264,7 +1264,7 @@ function controls(back) {
       (o.assist ? "Level" : layouts[o.stickMode][0]) +
       "</h4><p>" +
       layoutDescription(o.stickMode, o.assist, o.throttleCenter) +
-      "</p><h4>Keyboard or gamepad</h4><p>W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · P pause · R restart · F shutter. Set up sticks and buttons under Settings → Controller.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Real places use measured terrain with simulated vegetation. Flight parks are fictional. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Maps have a 2.2 km square flight area. Wind, aircraft and video reception are simulated.</p>" +
+      "</p><h4>Keyboard or gamepad</h4><p>W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up sticks and buttons under Settings → Controller.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, move a stick, then tap RTH or D-pad up to return and hold at launch altitude. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Real places use measured terrain with simulated vegetation. Flight parks are fictional. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Maps have a 2.2 km square flight area. Wind, aircraft and video reception are simulated.</p>" +
       btn("Got it", "close", "primary"),
     back,
   );
@@ -1404,7 +1404,7 @@ function openAtlas() {
   const data = game.info().atlas;
   panel(
     current().name,
-    '<div id="atlas"></div><p>Orange shows your position and heading. ' +
+    '<div id="atlas"></div><p>Orange shows your position and heading. A green house marks GPS home when available. ' +
       (mode === 0
         ? "Tap a sight or any open spot to place a guide pin. " +
           (real ? areas[id].credit : "Letters mark fly-through gaps.")
@@ -1443,6 +1443,9 @@ function openPause(s, retry = false, disconnected = false) {
     (disconnected
       ? "<p role=alert>Controller disconnected. Reconnect and center both sticks, or resume with touch.</p>"
       : "") +
+      (s.gpsReady
+        ? btn((s.returning ? "Cancel Return to Home" : "Return to Home") + " · " + s.gpsStatus, "goHome")
+        : "<p>" + s.gpsStatus + (f.hw?.p.gps.g && !s.time && !f.weather.indoor ? " · Start flying to use RTH" : "") + "</p>") +
       tuningLinks() +
       summary(s) +
       overview(f) +
@@ -1763,6 +1766,10 @@ document.addEventListener("click", async (e) => {
         },
       );
       bindFeedback(dialog);
+      break;
+    case "goHome":
+      game.toggleHome();
+      close();
       break;
     case "flightDisplay":
       flightDisplay();
