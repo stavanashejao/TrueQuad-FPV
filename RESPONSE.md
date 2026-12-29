@@ -28,23 +28,23 @@ Run `node response-study.js > response.csv` after installing the project depende
 
 | Virtual profile | Target °/s | Rise ms | Overshoot | Settling ms | RMS error °/s |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 171.84 | 18.75 | 25.73% | 125.00 | 18.15 |
-| Betaflight 4.5.5 | 171.84 | 18.75 | 29.11% | 110.42 | 24.33 |
-| INAV | 44.28 | 18.75 | 47.95% | 160.42 | 6.39 |
-| Copter reference | 132.90 | 18.75 | 51.98% | 508.33 | 23.76 |
-| Copter game preset | 132.90 | 39.58 | 18.09% | 141.67 | 23.27 |
+| Betaflight 2026.12.2 | 171.84 | 18.75 | 22.74% | 127.08 | 18.13 |
+| Betaflight 4.5.5 | 171.84 | 20.83 | 27.78% | 118.75 | 24.33 |
+| INAV | 43.96 | 22.92 | 44.51% | 185.42 | 6.17 |
+| Copter reference | 124.08 | 87.50 | 8.54% | 277.08 | 7.51 |
+| Copter game preset | 124.08 | 83.33 | 9.70% | 225.00 | 13.34 |
 
-In this trial the Copter game preset has a slower initial rise and considerably less overshoot at the same target. New Copter setups use simulated roll and pitch P of 0.055 and D of 0.0008 because the reference gains produced large oscillations on compact game frames. The reference defaults and saved profiles remain available. These are test inputs for the game only.
+In this trial the Copter game preset settles about 52 ms sooner with slightly greater peak overshoot and higher RMS error. New Copter setups use simulated roll and pitch P of 0.055 and D of 0.0008 because the reference gains produced large oscillations on compact game frames. The reference defaults and saved profiles remain available. These are test inputs for the game only.
 
 | Profile | No settling result out of 63 | Largest residual °/s |
 | --- | ---: | ---: |
-| Betaflight 2026.12.2 | 1 | 0.40 |
-| Betaflight 4.5.5 | 3 | 0.45 |
-| INAV | 13 | 0.70 |
-| Copter reference | 45 | 197.59 |
-| Copter game preset | 23 | 5.14 |
+| Betaflight 2026.12.2 | 5 | 1.96 |
+| Betaflight 4.5.5 | 7 | 1.96 |
+| INAV | 20 | 9.89 |
+| Copter reference | 50 | 200.21 |
+| Copter game preset | 35 | 4.48 |
 
-Some cases have little residual after release but miss the tight settling criterion during the pulse. The Quill 3″ with Copter reference gains still rotates at 197.59°/s RMS at the end of the 15% roll trial. That instability is a concern even at low input. All 315 comparisons maintain ground clearance. Separate [impact and tuning experiments](VALIDATION.md) test contact damage and the effect of changing individual settings. Treat these as limitations of this plant, sample rate and controller combination. The data cannot establish what a real aircraft would do.
+Some cases have little residual after release but miss the tight settling criterion during the pulse. The Quill 3″ with Copter reference gains still rotates at 200.21°/s RMS at the end of the 15% roll trial. That instability is a concern even at low input. All 315 comparisons maintain ground clearance. Separate [impact and tuning experiments](VALIDATION.md) test contact damage and the effect of changing individual settings. Treat these as limitations of this plant, sample rate and controller combination. The data cannot establish what a real aircraft would do.
 
 ## Independent log checks
 

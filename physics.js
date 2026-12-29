@@ -10,10 +10,11 @@ import {
   xs as xdir,
   zs as zdir,
 } from "./damage.js";
+import { Instruments } from "./tuning/instruments.js";
 import { Tune } from "./tuning/controller.js";
 import { profile } from "./tuning/profile.js";
 import { atmosphere, windField } from "./air.js";
-import { Power, InputQueue } from "./systems.js";
+import { Power, InputQueue, driveFraction, rotorFraction } from "./systems.js";
 import { initial, validated } from "./settings.js";
 import { Wake, inducedSpeed } from "./wake.js";
 import {
@@ -313,6 +314,13 @@ export class Flight {
       ((f.lag * 0.001 * opt.lag) / 100) *
       (0.55 + (0.45 * opt.propMass) / 100) *
       (0.7 + (0.3 * opt.pitch) / 100);
+    // One craft's measured response is opt-in and never used for a custom build.
+    this.bend = 0;
+    if (opt.vxDrive && !this.hw && opt.frame === 1) {
+      this.bend = 0.422332904;
+      this.maxSpin *= 2598.61059 / (f.rpm / (4.2 * f.cells));
+      this.tau *= 38.0387238 / f.lag;
+    }
     this.rps = new Float64Array(4).fill(
       Math.sqrt((this.mass * g) / 4 / thrust(this.rho, 1, this.d, this.ct)),
     );
@@ -358,15 +366,19 @@ export class Flight {
     this.powertrain = new Power(this, this.airState.T - 273.15);
     this.powertrain.rotorPower.fill(this.power / (4 * opt.efficiency * 0.01));
     this.powertrain.update(this, 0);
-    this.trim = clamp((this.trim * 4.2 * f.cells) / this.volts);
+    this.trim = driveFraction(
+      clamp((this.trim * 4.2 * f.cells) / this.volts),
+      this.bend,
+    );
     this.throttle = this.trim;
     this.outputs.fill(this.trim);
     if (this.alt?.ap) this.trim = copterThrust(this.alt.c, this.trim);
     else if (this.alt || this.tune) {
-      const idle = this.tune?.idle ?? 0.045;
+      const idle = this.tune?.idle ?? this.alt?.idle ?? 0.045;
       this.trim = clamp((this.trim - idle) / (1 - idle));
     }
     this.specific.y = g;
+    this.meter = new Instruments(this);
   }
   // Construct first so invalid geometry never partially mutates an active run.
   retune(changes) {
@@ -401,6 +413,12 @@ export class Flight {
       this.mixRange = 0;
       this.clipped = false;
       this.alt = next.alt;
+      if (this.meter.bf === next.meter.bf && this.meter.ap === next.meter.ap) {
+        next.meter.used = this.meter.used;
+        next.meter.usedWh = this.meter.usedWh;
+        if (next.meter.bf) next.meter.critical = this.meter.critical;
+      }
+      this.meter = next.meter;
       this.aid = next.aid;
       this.I.fill(0);
       this.der.fill(0);
@@ -422,6 +440,7 @@ export class Flight {
       "dragArea",
       "kv",
       "maxSpin",
+      "bend",
       "propInertia",
       "tau",
       "hoverSpin",
@@ -461,7 +480,9 @@ export class Flight {
   ) {
     const { p, v, w, q, o, f, J, t } = this;
     const up = this.up.set(0, 1, 0).applyQuaternion(q);
-    const e = this.heading.setFromQuaternion(q, "YXZ");
+    this.heading.setFromQuaternion(q, "YXZ");
+    const e = (this.controlAttitude = this.meter.attitude(this));
+    this.meter.update(this, dt);
     if (this.pending) checkFault(this);
     const sky = this.director;
     if (sky) sky.observe(this, floor, dt);
@@ -470,7 +491,11 @@ export class Flight {
     const tune = this.tune,
       bf = o.bf;
     const axis = (k) => {
-      const x = Number.isFinite(rc[k]) ? clamp(rc[k], -1, 1) : 0;
+      let x = Number.isFinite(rc[k]) ? clamp(rc[k], -1, 1) : 0;
+      if (k !== "lift") {
+        if (this.alt) return this.alt.input(k, x);
+        if (bf) x = clamp(x + (1500 - bf.mid_rc) / 500, -1, 1);
+      }
       const zone = bf
         ? k === "lift"
           ? 0
@@ -506,15 +531,9 @@ export class Flight {
     let target = tune
       ? tune.rates(pitch, yaw, roll)
       : this.alt
-        ? this.alt.rates(pitch, yaw, roll)
+        ? this.alt.rates(pitch, yaw, roll, o.assist, o.aid)
         : [-curve(pitch), -curve(yaw) * 0.69, -curve(roll)];
-    const outputScale = tune
-      ? tune.ceiling *
-        (1 -
-          bf.vbat_sag_compensation *
-            0.01 *
-            clamp(1 - (3.5 * f.cells) / this.volts))
-      : 1;
+    const outputScale = tune ? tune.ceiling * this.meter.sagScale() : 1;
     let collective;
     if (o.assist) {
       const lateral = v.x * Math.cos(e.y) - v.z * Math.sin(e.y),
@@ -543,18 +562,32 @@ export class Flight {
       ];
       collective =
         (this.mass * clamp(g + 3.6 * (lift * 7 - v.y), 0, 4 * g)) /
-        Math.max(0.45, up.y);
+        (this.alt?.ap && !this.alt.c.ATC_ANGLE_BOOST
+          ? 1
+          : Math.max(0.45, up.y));
     } else {
       // Manual throttle in Acro. Copter commands thrust, other profiles command drive.
       this.throttle = clamp(
         throttle ?? this.trim + lift * (lift > 0 ? 1 - this.trim : this.trim),
       );
-      if (tune) this.throttle = tune.throttle(this.throttle);
+      if (tune) {
+        const raw = this.throttle;
+        const span = 2000 - bf.min_check;
+        const input = span > 0 ? clamp(1 - (1000 - 1000 * raw) / span) : 0;
+        this.throttle = tune.limitRPM(
+          this,
+          tune.throttle(input * this.meter.cut),
+          raw,
+        );
+      } else if (this.alt) this.throttle = this.alt.throttle(this.throttle);
       collective =
         4 *
         thrust(
           rho,
-          (this.maxSpin * this.throttle * this.volts * outputScale) /
+          (this.maxSpin *
+            rotorFraction(this.throttle, this.bend) *
+            this.volts *
+            outputScale) /
             (4.2 * f.cells),
           this.d,
           this.ct,
@@ -564,6 +597,7 @@ export class Flight {
     // A damped frame mode driven by rotor imbalance, sampled by the gyro.
     const sampledFrame = o.vibrationOn ? frameResponse(this, dt, mean) : 0;
     this.vibration = sampledFrame;
+    if (this.alt) this.alt.shape(this, target, pitch, roll, e);
     if (bf) this.aid.shape(this, target, pitch, roll, e, dt);
     const updatePID = !tune || this.tick % bf.pid_process_denom === 0;
     if (tune && updatePID) tune.prepare(this, target, mean, [pitch, yaw, roll]);
@@ -585,6 +619,7 @@ export class Flight {
             o.electrical * 0.000015 * this.amps) +
         (a === 2 ? (o.bias + (t * o.drift) / 60) * rad : 0);
     }
+    this.meter.gyro(measurement);
     // Interpolate adjacent samples for delays shorter than a tick.
     const sensed = buffer[(this.tick + 2) % buffer.length],
       older = buffer[(this.tick + 1) % buffer.length];
@@ -645,9 +680,15 @@ export class Flight {
     const inverse = 1 / thrust(rho, 1, this.d, this.ct);
     if (o.assist)
       this.throttle = maxRps
-        ? clamp(Math.sqrt((collective * inverse) / 4) / maxRps)
+        ? driveFraction(
+            clamp(Math.sqrt((collective * inverse) / 4) / maxRps),
+            this.bend,
+          )
         : 0;
-    const direction = bf?.yaw_motors_reversed === "ON" ? -1 : 1;
+    const direction =
+      bf?.yaw_motors_reversed === "ON" || this.alt?.c.motor_direction_inverted
+        ? -1
+        : 1;
     if (tune || this.alt) {
       mixFirmware(
         this,
@@ -691,7 +732,10 @@ export class Flight {
       for (let i = 0; i < 4; i++) {
         const force = common + authority * this.mix[i];
         this.outputs[i] = maxRps
-          ? clamp(Math.sqrt(Math.max(0, force) * inverse) / maxRps)
+          ? driveFraction(
+              clamp(Math.sqrt(Math.max(0, force) * inverse) / maxRps),
+              this.bend,
+            )
           : 0;
       }
     }
@@ -869,6 +913,9 @@ export class Flight {
         this.specific.getComponent(a) +
         o.noise * 0.0015 * this.rand() +
         (a === 0 ? (o.bias + (t * o.drift) / 60) * 0.005 : 0);
+    }
+    this.meter.gyro(current);
+    for (let a = 0; a < 3; a++) {
       const delayed =
         recent[a] + this.sensorFraction * (olderAccel[a] - recent[a]);
       this.acc[a] += cutoff * (delayed - this.acc[a]);

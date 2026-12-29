@@ -10,6 +10,14 @@ export function temperature(t, air, watts, conductance, capacity, h) {
     (air + watts / conductance - t) * -Math.expm1((-conductance * h) / capacity)
   );
 }
+// Bounded, monotone command curve fitted by fit-drive.py. Both endpoints
+// are fixed, so voltage and output limits continue to set the speed ceiling.
+export function rotorFraction(x, b) {
+  return b ? (x * (1 + b)) / (1 + b * x) : x;
+}
+export function driveFraction(y, b) {
+  return b ? y / (1 + b - b * y) : y;
+}
 export class Power {
   constructor(s, ambient) {
     this.ambient = ambient;
@@ -66,9 +74,12 @@ export class Power {
       desired > limit
     )
       s.clipped = true;
+    if (s.bend && max > 0 && this.steady !== "hover")
+      desired = max * rotorFraction(clip(desired / max, 0, 1), s.bend);
     const command = clip(
       desired * (1 + spread) * (1 - wear),
-      (s.tune?.idle ?? (s.alt?.ap ? s.alt.c.MOT_SPIN_MIN : 0.045)) * limit,
+      (s.tune?.idle ??
+        (s.alt?.ap ? s.alt.c.MOT_SPIN_MIN : (s.alt?.idle ?? 0.045))) * limit,
       limit,
     );
     const request = (this.escState[i] =

@@ -1140,6 +1140,80 @@ function flightDisplay() {
     () => openPause(game.info()),
   );
 }
+function openUpdates() {
+  const api = window.ApexUpdates;
+  if (!api) return settings();
+  panel(
+    "Game updates",
+    '<p id="updateStatus" role="status"></p><div id="updateActions" class="choices"></div><h4>Optional downloads</h4><p>Check GitHub for signed game content. Only missing blocks download. Sizes are shown before compression. Changes to Android itself require a new APK.</p><p>Keep playing offline at any time. Restarting will end your current flight.</p>',
+    settings,
+  );
+  const status = $("updateStatus"),
+    actions = $("updateActions");
+  let last;
+  function refresh() {
+    if (!status.isConnected || !dialog.open) return;
+    const value = api.status();
+    if (value !== last) {
+      last = value;
+      const [state, installed, next, done, total] = value.split(" ");
+      const msg = {
+        idle: "Ready to check.",
+        checking: "Checking for updates…",
+        available:
+          "Pack " +
+          next +
+          " available · " +
+          Math.ceil(total / 1024) +
+          " KiB of changes",
+        installing:
+          "Verifying and installing… " +
+          Math.floor((100 * done) / Math.max(1, total)) +
+          "%",
+        staged: "Update verified. Restart to try it.",
+        current: "Up to date.",
+        unpublished: "No update published for this Android version.",
+        error:
+          "Could not verify or install the update. Check your connection and free space, then retry.",
+        unavailable: "Update storage unavailable. Playing the bundled game.",
+      };
+      status.textContent =
+        (+installed ? "Pack " + installed : "Bundled game") +
+        " · " +
+        msg[state];
+      actions.replaceChildren();
+      function action(label, op) {
+        const button = document.createElement("button");
+        button.className = "btn";
+        button.textContent = label;
+        button.onclick = () => {
+          if (op === "restore" && !button.dataset.confirm) {
+            button.dataset.confirm = "yes";
+            button.textContent = "Confirm restore and restart";
+            return;
+          }
+          button.disabled = true;
+          setTimeout(() => {
+            button.disabled = false;
+          }, 1000);
+          api.request(op);
+        };
+        actions.append(button);
+      }
+      if (state === "available") action("Install changes", "install");
+      else if (state === "staged") action("Restart game", "restart");
+      else if (["idle", "current", "error", "unpublished"].includes(state))
+        action("Check for updates", "check");
+      if (
+        (+installed || state === "staged") &&
+        !["checking", "installing"].includes(state)
+      )
+        action("Restore bundled version", "restore");
+    }
+    setTimeout(refresh, 350);
+  }
+  refresh();
+}
 function settings() {
   panel(
     "Settings",
@@ -1171,7 +1245,9 @@ function settings() {
       ready +
       "</p>" +
       (native
-        ? ""
+        ? window.ApexUpdates
+          ? btn(icon(Download) + " Game updates", "updates")
+          : ""
         : install
           ? btn(icon(Download) + " Install app", "install", "primary")
           : "<p>On Android, open in Chrome and select Add to Home screen from the browser menu.</p>") +
@@ -1850,6 +1926,9 @@ document.addEventListener("click", async (e) => {
     case "retry":
       launch();
       break;
+    case "updates":
+      openUpdates();
+      break;
     case "install":
       if (install) {
         await install.prompt();
@@ -1939,6 +2018,9 @@ window.apexBack = () => {
   return false;
 };
 if (native) {
+  window.requestAnimationFrame(() =>
+    window.requestAnimationFrame(() => window.ApexUpdates?.ready()),
+  );
   ready = "Installed locally · No connection required";
   document.addEventListener("click", async (e) => {
     const a = e.target.closest(".photos a");

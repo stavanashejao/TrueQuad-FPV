@@ -8,7 +8,8 @@
     "build": "vite build && node cache.js",
     "test": "node --test test*.js",
     "verify": "npm test && npm run build && node integration.js",
-    "check-source": "npm test && node integration.js --source"
+    "check-source": "npm test && node integration.js --source",
+    "test:ota": "node ota/test.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "latest",

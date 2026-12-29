@@ -54,6 +54,22 @@ if (!HTMLDialogElement.prototype.showModal) {
   };
 }
 globalThis.fetch = async () => new Response();
+let acknowledged = false;
+let otaState = "idle 0 0 0 0";
+const operations = [];
+window.ApexUpdates = {
+  ready() {
+    acknowledged = true;
+  },
+  status() {
+    return otaState;
+  },
+  request(op) {
+    operations.push(op);
+    if (op === "check") otaState = "available 0 2 0 4096";
+    if (op === "install") otaState = "staged 0 0 4096 4096";
+  },
+};
 await import(
   source
     ? "./main.js"
@@ -151,6 +167,22 @@ assert.equal(restored.parts.vtx, "vtx-4");
 assert.equal(restored.altTune.values.mc_p_roll, 67);
 click('[data-act="defaults"]');
 click('[data-act="close"]');
+click("#gear");
+click('[data-act="updates"]');
+const pollUpdate = () => new Promise((r) => setTimeout(r, 450));
+assert.deepEqual(operations, []);
+click("#updateActions button");
+await pollUpdate();
+assert(acknowledged);
+assert.match(document.querySelector("#updateStatus").textContent, /4 KiB/);
+click("#updateActions button");
+await pollUpdate();
+assert.match(document.querySelector("#updateStatus").textContent, /verified/);
+click("#updateActions button");
+assert.deepEqual(operations, ["check", "install", "restart"]);
+click('[data-act="close"]');
+click('[data-act="close"]');
+console.log("Native menu update workflow passed with a simulated bridge");
 for (let i = 0; i < 3; i++) {
   click('[data-act="loc:' + i + '"]');
   assert.equal(

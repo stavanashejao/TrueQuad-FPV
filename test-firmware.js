@@ -1,0 +1,95 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Vector3 } from "three";
+import { factory, Flight, dt } from "./physics.js";
+import { driveFraction, rotorFraction } from "./systems.js";
+import { alternate, RateLoop } from "./garage/firmware.js";
+import { versions, profile, current } from "./tuning/profile.js";
+import { Instruments } from "./tuning/instruments.js";
+const flight = (args = {}) =>
+  new Flight({ ...factory(), frame: 1, ...args }, new Vector3(0, 90, 0), {
+    az: 0,
+    alt: 0,
+    speed: 0,
+  });
+test("VX3.5 curve has an exact inverse, monotonic response and a frame-specific scope", () => {
+  const vx = flight({ vxDrive: true, assist: false });
+  assert.equal(flight().bend, 0);
+  assert.equal(flight({ vxDrive: true, frame: 2 }).bend, 0);
+  assert.ok(Math.abs(vx.tau - 0.0380387238) < 1e-9);
+  let prev = -1;
+  for (let i = 0; i <= 100; i++) {
+    const y = rotorFraction(i / 100, vx.bend);
+    assert.ok(y > prev && y <= 1);
+    assert.ok(Math.abs(driveFraction(y, vx.bend) - i / 100) < 1e-12);
+    prev = y;
+  }
+  assert.ok(
+    Math.abs(
+      (rotorFraction(vx.trim, vx.bend) * vx.maxSpin * vx.volts) / 16.8 -
+        vx.hoverSpin,
+    ) < 1e-8,
+  );
+  const stock = flight({ assist: false });
+  for (const s of [stock, vx])
+    for (let i = 0; i < 480; i++)
+      s.step({ throttle: 0.55, roll: i < 30 ? 0.04 : 0 });
+  assert.ok(vx.rps.every(Number.isFinite) && vx.rps[0] > stock.rps[0]);
+});
+test("Virtual low-voltage protection ramps over ten seconds and remains latched after recovery", () => {
+  for (const v of Object.keys(versions)) {
+    const bf = profile({
+      v,
+      vbat_cutoff_percent: 50,
+      vbat_display_lpf_period: 0,
+    });
+    const s = { o: { bf }, f: { cells: 4 }, volts: 16.5, amps: 3.6 };
+    const meter = new Instruments(s);
+    s.volts = 12;
+    for (let i = 0; i < 480; i++) meter.update(s, dt);
+    assert.equal(meter.stage, 2);
+    assert.ok(Math.abs(meter.used - 1) < 1e-8);
+    assert.ok(meter.alert && meter.cut > 0.94 && meter.cut < 0.96);
+    s.volts = 16;
+    for (let i = 0; i < 4800; i++) meter.update(s, dt);
+    assert.equal(meter.alert, false);
+    assert.equal(meter.cut, 0.5);
+    assert.equal(s.volts, 16);
+  }
+});
+test("Disabled DShot telemetry prevents dynamic idle and RPM filtering", () => {
+  const bf = { v: current, dyn_idle_min_rpm: 40, rpm_filter_harmonics: 3 };
+  const off = flight({ bf: { ...bf, dshot_bidir: "OFF" } });
+  const on = flight({ bf: { ...bf, dshot_bidir: "ON" } });
+  assert.equal(off.tune.filters[0].rpm.length, 0);
+  assert.equal(on.tune.filters[0].rpm.length, 12);
+  const idle = off.tune.idle;
+  for (const s of [off, on]) {
+    s.rps.fill(1);
+    s.step({ throttle: 0 });
+  }
+  assert.equal(off.tune.idle, idle);
+  assert.notEqual(on.tune.idle, idle);
+});
+test("INAV and Copter virtual receiver calibration isolates yaw and roll, limits throttle", () => {
+  const ap = new RateLoop(
+    alternate("ap", {
+      RC1_DZ: 60,
+      RC1_REVERSED: 1,
+      RC3_MIN: 1750,
+      RC3_MAX: 1200,
+    }),
+    dt,
+  );
+  assert.equal(Math.abs(ap.input("roll", 0.08)), 0);
+  assert.ok(ap.input("roll", 0.8) < 0 && ap.input("yaw", 0.8) > 0);
+  assert.equal(ap.throttle(0.8), 0);
+  const nav = new RateLoop(
+    alternate("inav", { deadband: 25, yaw_deadband: 0, throttle_scale: 0.5 }),
+    dt,
+  );
+  assert.equal(nav.input("roll", 0.04), 0);
+  assert.equal(nav.input("yaw", 0.04), 0.04);
+  for (let i = 0; i < 240; i++) nav.throttle(1);
+  assert.ok(Math.abs(nav.throttle(1) - 0.5) < 0.0001);
+});

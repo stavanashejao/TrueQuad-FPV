@@ -1,5 +1,6 @@
 // Body rates in rad/s. INAV gains operate on degrees/s, Copter uses
 // radians/s. Both return normalized corrections before motor allocation.
+import { InavFilters, stickDynamics, lulu } from "./filters.js";
 import { low } from "../tuning/controller.js";
 export const firmware = {
   bf: "Betaflight 2026.12.2",
@@ -104,9 +105,9 @@ for (const [k, v, max] of [
   row("inav", "Filters", k, v, 0, max, 1, "Hz");
 row("ap", "Stabilize", "ANGLE_MAX", 4500, 1000, 8000, 10, "0.01°");
 row("ap", "Acro", "ACRO_RP_RATE", 360, 1, 1080, 1, "°/s");
-row("ap", "Acro", "ACRO_Y_RATE", 180, 1, 360, 1, "°/s");
-row("ap", "Acro", "ACRO_RP_EXPO", 0.3, -0.5, 0.95, 0.01);
-row("ap", "Acro", "ACRO_Y_EXPO", 0, 0, 0.95, 0.01);
+row("ap", "Acro", "ACRO_Y_RATE", 202.5, 1, 360, 0.1, "°/s");
+row("ap", "Acro", "ACRO_RP_EXPO", 0.3, -0.5, 1, 0.01);
+row("ap", "Acro", "ACRO_Y_EXPO", 0, -0.5, 1, 0.01);
 row("ap", "Rate Yaw", "ATC_RAT_YAW_FLTE", 2.5, 0, 20, 0.1, "Hz");
 row("ap", "Filters", "INS_GYRO_FILTER", 20, 0, 256, 1, "Hz");
 row("ap", "Motors", "MOT_THST_EXPO", 0.65, -1, 1, 0.01);
@@ -152,6 +153,165 @@ row(
 row("inav", "Filters", "d_boost_gyro_delta_lpf_hz", 80, 10, 250, 1, "Hz");
 row("inav", "TPA", "tpa_breakpoint", 1500, 1000, 2000, 1, "µs");
 row("inav", "TPA", "tpa_rate", 0, 0, 200, 1, "%");
+// Numeric enum values are local storage indexes. Show the upstream labels.
+const on = ["OFF", "ON"];
+function option(f, group, k, v, labels = on) {
+  row(f, group, k, v, 0, labels.length - 1);
+  specs[f][k].options = labels;
+}
+for (const [k, v, min, max, unit] of [
+  ["deadband", 2, 0, 32, "µs"],
+  ["yaw_deadband", 2, 0, 100, "µs"],
+  ["min_check", 1100, 1000, 2000, "µs"],
+  ["fpv_mix_degrees", 0, 0, 50, "°"],
+  ["thr_mid", 50, 0, 100, "%"],
+  ["thr_expo", 0, 0, 100, "%"],
+  ["rc_filter_lpf_hz", 50, 15, 250, "Hz"],
+  ["rc_filter_smoothing_factor", 30, 1, 100, "%"],
+])
+  row("inav", "Rates & Expo", k, v, min, max, 1, unit);
+option("inav", "Rates & Expo", "rc_filter_auto", 1);
+for (const area of ["center", "end"]) {
+  for (const [name, v, min, max] of [
+    ["sensitivity", 100, 25, 175],
+    ["weight", 0, 0, 95],
+    ["correction", 10, 10, 95],
+  ])
+    row(
+      "inav",
+      "Rate dynamics",
+      "rate_dynamics_" + area + "_" + name,
+      v,
+      min,
+      max,
+      1,
+      "%",
+    );
+}
+row("inav", "Level", "mc_i_level", 15, 0, 255, 1, "Hz");
+row("inav", "Level", "mc_d_level", 75, 0, 255, 1, "Horizon %");
+option("inav", "I-term", "mc_iterm_relax", 1, ["OFF", "RP", "RPY"]);
+option("inav", "TPA", "tpa_on_yaw", 0);
+option("inav", "Motors", "motor_direction_inverted", 0);
+row("inav", "Motors", "throttle_idle", 8, 0, 30, 1, "%");
+row("inav", "Motors", "throttle_scale", 1, 0, 1, 0.01);
+row("inav", "Motors", "motor_poles", 14, 4, 255);
+for (const name of axes)
+  row("inav", "Alignment", "align_board_" + name, 0, -1800, 3600, 1, "0.1°");
+option("inav", "Filters", "gyro_filter_mode", 1, [
+  "OFF",
+  "STATIC",
+  "DYNAMIC",
+  "ADAPTIVE",
+]);
+option("inav", "Filters", "dterm_lpf_type", 2, [
+  "PT1",
+  "BIQUAD",
+  "PT2",
+  "PT3",
+  "LULU",
+]);
+option("inav", "Filters", "gyro_lulu_enabled", 0);
+option("inav", "Filters", "rpm_gyro_filter_enabled", 0);
+for (const [name, v, min, max] of [
+  ["gyro_anti_aliasing_lpf_hz", 250, 0, 1000],
+  ["gyro_lulu_sample_count", 3, 1, 15],
+  ["gyro_dyn_lpf_min_hz", 200, 40, 400],
+  ["gyro_dyn_lpf_max_hz", 500, 40, 1000],
+  ["gyro_dyn_lpf_curve_expo", 5, 1, 10],
+  ["rpm_gyro_harmonics", 1, 1, 3],
+  ["rpm_gyro_min_hz", 100, 30, 200],
+  ["rpm_gyro_q", 500, 1, 3000],
+  ...[
+    ["min_hz", 50, 0, 250],
+    ["max_hz", 150, 0, 505],
+    ["std_lpf_hz", 2, 0, 10],
+    ["hpf_hz", 10, 1, 50],
+    ["integrator_threshold_high", 4, 1, 10],
+    ["integrator_threshold_low", -2, -10, 0],
+  ].map(([x, ...r]) => ["gyro_adaptive_filter_" + x, ...r]),
+])
+  row("inav", "Filters", name, v, min, max, 1, name.endsWith("hz") ? "Hz" : "");
+for (const [k, v] of [
+  ["max", 420],
+  ["warning", 350],
+  ["min", 330],
+])
+  row(
+    "inav",
+    "Battery",
+    "vbat_" + k + "_cell_voltage",
+    v,
+    100,
+    500,
+    1,
+    "0.01 V",
+  );
+option("inav", "Battery", "battery_capacity_unit", 0, ["MAH", "MWH"]);
+for (const k of ["", "_warning", "_critical"])
+  row("inav", "Battery", "battery_capacity" + k, 0, 0, 4294967295);
+for (const [i, axis] of ["P", "Y", "R"].entries()) {
+  row(
+    "ap",
+    "Stabilize",
+    "ATC_ACCEL_" + axis + "_MAX",
+    i === 1 ? 27000 : 110000,
+    0,
+    i === 1 ? 72000 : 180000,
+    1,
+    "0.01°/s²",
+  );
+  row("ap", "Stabilize", "ATC_RATE_" + axis + "_MAX", 0, 0, 1080, 1, "°/s");
+}
+row("ap", "Stabilize", "ATC_INPUT_TC", 0.15, 0, 1, 0.01, "s");
+option("ap", "Stabilize", "ATC_RATE_FF_ENAB", 1);
+option("ap", "Stabilize", "ATC_ANGLE_BOOST", 1);
+for (const tag of ["ACRO_RP", "ACRO_Y", "PILOT_Y"])
+  row(
+    "ap",
+    tag === "PILOT_Y" ? "Stabilize" : "Acro",
+    tag + "_RATE_TC",
+    0,
+    0,
+    1,
+    0.01,
+    "s",
+  );
+row("ap", "Stabilize", "PILOT_Y_RATE", 202.5, 1, 360, 0.1, "°/s");
+row("ap", "Stabilize", "PILOT_Y_EXPO", 0, -0.5, 1, 0.01);
+row("ap", "Acro", "ACRO_THR_MID", 0, 0, 1, 0.01);
+row("ap", "Acro", "PILOT_THR_FILT", 0, 0, 10, 0.5, "Hz");
+row("ap", "Motors", "MOT_THST_HOVER", 0.35, 0.125, 0.6875, 0.0001);
+for (const dir of ["UP", "DN"])
+  row("ap", "Motors", "MOT_SLEW_" + dir + "_TIME", 0, 0, 0.5, 0.001, "s");
+for (const n of [1, 2, 3, 4]) {
+  const id = "RC" + n + "_";
+  for (const [suffix, v] of [
+    ["MIN", 1100],
+    ["TRIM", 1500],
+    ["MAX", 1900],
+  ]) {
+    if (n === 3 && suffix === "TRIM") continue;
+    row("ap", "Radio calibration", id + suffix, v, 800, 2200, 1, "µs");
+  }
+  row("ap", "Radio calibration", id + "DZ", n === 3 ? 30 : 20, 0, 200, 1, "µs");
+  option("ap", "Radio calibration", id + "REVERSED", 0, ["Normal", "Reversed"]);
+}
+row("ap", "Battery", "BATT_CAPACITY", 3300, 0, 100000, 1, "mAh");
+row("ap", "Battery", "BATT_LOW_TIMER", 10, 0, 120, 1, "s");
+for (const type of ["LOW", "CRT"]) {
+  row(
+    "ap",
+    "Battery",
+    "BATT_" + type + "_VOLT",
+    type === "LOW" ? 10.5 : 0,
+    0,
+    100,
+    0.1,
+    "V",
+  );
+  row("ap", "Battery", "BATT_" + type + "_MAH", 0, 0, 100000, 1, "mAh");
+}
 const clamp = (x, l, h) => Math.max(l, Math.min(h, x));
 export function alternate(f, raw = {}) {
   if (typeof f !== "string" || !Object.hasOwn(specs, f)) return null;
@@ -188,6 +348,28 @@ export class RateLoop {
       alpha = (hz) => (hz ? dt / (dt + 1 / (2 * Math.PI * hz)) : 1);
     this.gyro = alpha(ap ? c.INS_GYRO_FILTER : c.gyro_main_lpf_hz);
     this.ap = ap;
+    if (!ap) {
+      this.filters = new InavFilters(c, dt);
+      this.throttleFilter = stickDynamics(c, dt);
+      this.idle = c.throttle_idle / 100;
+      this.curve = Array.from({ length: 11 }, (_, i) => {
+        const d = i * 10 - c.thr_mid,
+          span = d < 0 ? c.thr_mid : 100 - c.thr_mid;
+        return (
+          (10 * c.thr_mid +
+            Math.trunc(
+              (d *
+                (100 -
+                  c.thr_expo +
+                  Math.trunc(
+                    (c.thr_expo * d * d) / Math.max(1, span * span),
+                  ))) /
+                10,
+            )) /
+          1000
+        );
+      });
+    } else this.throttleFilter = low(dt, c.PILOT_THR_FILT);
     this.axes = axes.map((k, i) => {
       const yaw = i === 1,
         tag = yaw ? "Y" : "RP",
@@ -213,10 +395,25 @@ export class RateLoop {
         pdmax: a("PDMX"),
         dff: a("D_FF"),
         target: 0,
+        shaped: 0,
+        angle: 0,
+        stick: ap ? null : stickDynamics(c, dt),
+        angleFilter: ap ? null : low(dt, c.mc_i_level),
+        maxAccel: ap ? c["ATC_ACCEL_" + code[0] + "_MAX"] * 0.01 * rad : 0,
+        maxRate: ap ? c["ATC_RATE_" + code[0] + "_MAX"] * rad : 0,
         err: 0,
         ef: ap ? alpha(a("FLTE")) : 1,
         tf: ap ? alpha(a("FLTT")) : 1,
-        df: low(dt, ap ? a("FLTD") : c.dterm_lpf_hz, ap ? "PT1" : "PT2"),
+        df:
+          !ap && c.dterm_lpf_type === 4 && c.dterm_lpf_hz
+            ? lulu(c.dterm_lpf_hz)
+            : low(
+                dt,
+                ap ? a("FLTD") : c.dterm_lpf_hz,
+                ap
+                  ? "PT1"
+                  : specs.inav.dterm_lpf_type.options[c.dterm_lpf_type],
+              ),
         cf: low(dt, ap ? 0 : c.mc_cd_lpf_hz, "PT3"),
         accel: yaw ? c.rate_accel_limit_yaw : c.rate_accel_limit_roll_pitch,
         pf: low(dt, !ap && yaw ? c.yaw_lpf_hz : 0),
@@ -226,18 +423,143 @@ export class RateLoop {
       };
     });
   }
-  rates(...sticks) {
-    return sticks.map((x, i) => {
-      const { rate, expo } = this.axes[i];
-      return -rate * x * (1 - expo + expo * x * x);
+  input(key, x) {
+    const c = this.c;
+    if (!this.ap) {
+      const dz = (key === "yaw" ? c.yaw_deadband : c.deadband) / 500;
+      return (Math.sign(x) * Math.max(0, Math.abs(x) - dz)) / (1 - dz);
+    }
+    const prefix = key === "roll" ? "RC1_" : key === "pitch" ? "RC2_" : "RC4_";
+    const d = 400 * x + 1500 - c[prefix + "TRIM"],
+      dz = c[prefix + "DZ"];
+    const range =
+      d < 0
+        ? c[prefix + "TRIM"] - c[prefix + "MIN"]
+        : c[prefix + "MAX"] - c[prefix + "TRIM"];
+    return (
+      (c[prefix + "REVERSED"] ? -1 : 1) *
+      Math.sign(d) *
+      clamp((Math.abs(d) - dz) / Math.max(1, range - dz), 0, 1)
+    );
+  }
+  throttle(x) {
+    const c = this.c;
+    if (!this.ap) {
+      const k =
+        c.min_check >= 2000
+          ? 0
+          : 10 * clamp(1 - ((1 - x) * 1000) / (2000 - c.min_check), 0, 1);
+      const i = Math.min(9, Math.floor(k));
+      return (
+        c.throttle_scale *
+        this.throttleFilter(
+          this.curve[i] + (k - i) * (this.curve[i + 1] - this.curve[i]),
+          true,
+        )
+      );
+    }
+    const width = c.RC3_MAX - c.RC3_MIN;
+    if (width <= c.RC3_DZ) return 0;
+    const value = 1100 + 800 * x;
+    const t = clamp(
+      ((c.RC3_REVERSED ? c.RC3_MAX - value : value - c.RC3_MIN) - c.RC3_DZ) /
+        (width - c.RC3_DZ),
+      0,
+      1,
+    );
+    const m =
+      width > 2 * c.RC3_DZ ? (width / 2 - c.RC3_DZ) / (width - c.RC3_DZ) : 0.5;
+    const a = t < m ? (0.5 * t) / m : 0.5 + (0.5 * (t - m)) / (1 - m);
+    const e = clamp(
+      (0.5 - (c.ACRO_THR_MID || c.MOT_THST_HOVER)) / 0.375,
+      -0.5,
+      1,
+    );
+    return this.throttleFilter(a * (1 - e + e * a * a));
+  }
+  slew(previous, desired) {
+    const time =
+      desired > previous ? this.c.MOT_SLEW_UP_TIME : this.c.MOT_SLEW_DN_TIME;
+    return time
+      ? clamp(desired, previous - this.h / time, previous + this.h / time)
+      : desired;
+  }
+  rates(pitch, yaw, roll, level, aid) {
+    const c = this.c;
+    const scale = this.ap ? Math.max(1, Math.hypot(pitch, roll)) : 1;
+    const rates = [pitch / scale, yaw, roll / scale].map((x, i) => {
+      const b = this.axes[i],
+        pilot = this.ap && level && i === 1;
+      const e = pilot ? c.PILOT_Y_EXPO : b.expo;
+      const u = x * (1 - e + e * x * x);
+      return (
+        -(pilot ? c.PILOT_Y_RATE * rad : b.rate) * (this.ap ? u : b.stick(u))
+      );
     });
+    if (!this.ap && !level && aid !== 1 && c.fpv_mix_degrees) {
+      const a = c.fpv_mix_degrees * rad,
+        r = rates[2],
+        y = rates[1];
+      rates[1] = y * Math.cos(a) + r * Math.sin(a);
+      rates[2] = r * Math.cos(a) - y * Math.sin(a);
+    }
+    return rates;
+  }
+  shape(s, target, pitch, roll, e) {
+    const c = this.c,
+      level = s.o.assist;
+    if (!this.ap) {
+      const horizon = !level && s.o.aid === 1;
+      if (!level && !horizon) return;
+      const blend = clamp(
+        (Math.max(Math.abs(pitch), Math.abs(roll)) * 100) /
+          clamp(c.mc_d_level, 1, 100),
+        0,
+        1,
+      );
+      for (const i of [0, 2]) {
+        const b = this.axes[i];
+        const angle = horizon ? -(i === 0 ? e.x : e.z) * b.level : target[i];
+        const correction = b.angleFilter(clamp(angle, -b.rate, b.rate));
+        target[i] = horizon
+          ? correction * (1 - blend) + target[i] * blend
+          : correction;
+      }
+      return;
+    }
+    // Reduced outer attitude loop. The angular-velocity input shaper follows
+    // input_shaping_ang_vel. The inner rate controller operates in radians.
+    for (let i = 0; i < 3; i++) {
+      const b = this.axes[i];
+      const stabilizing = level && i !== 1;
+      const tc = stabilizing
+        ? c.ATC_INPUT_TC
+        : i !== 1
+          ? c.ACRO_RP_RATE_TC
+          : level
+            ? c.PILOT_Y_RATE_TC
+            : c.ACRO_Y_RATE_TC;
+      let goal = target[i];
+      if (level && b.maxRate) goal = clamp(goal, -b.maxRate, b.maxRate);
+      if (!c.ATC_RATE_FF_ENAB) {
+        target[i] = goal;
+        continue;
+      }
+      const delta = (goal - b.shaped) * (tc ? this.h / Math.max(0.01, tc) : 1);
+      b.shaped += b.maxAccel
+        ? clamp(delta, -b.maxAccel * this.h, b.maxAccel * this.h)
+        : delta;
+      target[i] = b.shaped;
+    }
   }
   axis(s, i, reading) {
     const b = this.axes[i],
       last = s.sensor[i],
       before = b.target,
       h = this.h;
-    s.sensor[i] += this.gyro * (reading - last);
+    s.sensor[i] = this.ap
+      ? last + this.gyro * (reading - last)
+      : this.filters.apply(s, i, reading);
     if (!this.ap && b.accel > 50) {
       const bound = b.accel * h * rad;
       s.setpoint[i] = clamp(s.setpoint[i], before - bound, before + bound);
@@ -272,7 +594,7 @@ export class RateLoop {
       [P, I, D, F] = s.terms;
     const throttle = 1000 + 1000 * s.throttle;
     const tpa =
-      yaw || throttle <= c.tpa_breakpoint
+      (yaw && !c.tpa_on_yaw) || throttle <= c.tpa_breakpoint
         ? 1
         : 1 -
           (0.01 * c.tpa_rate * (throttle - c.tpa_breakpoint)) /
@@ -294,9 +616,10 @@ export class RateLoop {
     const sum = (P[i] + I[i] + D[i] + F[i]) * 1000,
       limit = yaw ? 400 : 500;
     const output = clamp(sum, -limit, limit);
-    const relax = yaw
-      ? 1
-      : clamp(1 - Math.abs(b.target - b.relax(b.target)) / (40 * rad), 0, 1);
+    const relax =
+      !c.mc_iterm_relax || (yaw && c.mc_iterm_relax === 1)
+        ? 1
+        : clamp(1 - Math.abs(b.target - b.relax(b.target)) / (40 * rad), 0, 1);
     const room = s.o.antiWindup
       ? clamp((1 - (s.mixRange || 0)) / (1 - c.iterm_windup * 0.01), 0, 1)
       : 1;

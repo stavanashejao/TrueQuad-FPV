@@ -170,6 +170,11 @@ export function laboratory(
         test.frame,
       ) +
       "</select></label>" +
+      (test.frame === 1 && !test.parts
+        ? '<label><input type="checkbox" id="vxDrive" ' +
+          (test.vxDrive ? "checked" : "") +
+          "> VX3.5 motor response</label><p>Optional fit to one flight log. Changes speed per volt, throttle curve and motor lag. Compare RPM with stock Halo at the same throttle.</p>"
+        : "") +
       controls
         .map(([label, fields]) => {
           const shown = fields.filter(([k]) => allowed(k));
@@ -223,8 +228,17 @@ export function laboratory(
         : "");
     $("model").onchange = (e) => {
       test.frame = +e.target.value;
+      test.vxDrive = false;
+      edit();
       changed();
     };
+    if ($("vxDrive"))
+      $("vxDrive").onchange = (e) => {
+        test.vxDrive = e.target.checked;
+        key = "rpm";
+        $("channel").value = Object.keys(channels).indexOf(key);
+        changed();
+      };
     $("controls").oninput = (e) => {
       const k = e.target.dataset.field;
       if (!k) return;
@@ -363,6 +377,8 @@ export function laboratory(
         ([k, label, u]) =>
           label + " " + baseline[k] + " → " + test[k] + " " + u,
       );
+    if (!!test.vxDrive !== !!baseline.vxDrive)
+      changes.push(test.vxDrive ? "VX3.5 drive" : "Stock drive");
     for (const [k, title] of Object.entries(switches))
       if (test[k] !== baseline[k])
         changes.push(title + (test[k] ? " on" : " off"));

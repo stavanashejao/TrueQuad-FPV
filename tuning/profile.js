@@ -91,7 +91,9 @@ export function rate(c, x, u) {
 }
 // Scope is defined by the tagged firmware, slots are local game saves.
 export const current = "2026.12.2";
-export const reference = (k) => /^(dyn_idle_start)/.test(k);
+export const reference = (k) =>
+  k !== "v" &&
+  !Object.values(versions).some((fields) => Object.hasOwn(fields, k));
 export const basicKeys = [
   "P",
   "I",

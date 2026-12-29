@@ -1125,6 +1125,225 @@
   688,
   "Global"
  ],
+ "mid_rc": [
+  1500,
+  1200,
+  1700,
+  745,
+  "Global"
+ ],
+ "min_check": [
+  1050,
+  750,
+  2250,
+  746,
+  "Global"
+ ],
+ "max_check": [
+  1900,
+  750,
+  2250,
+  747,
+  "Global"
+ ],
+ "airmode_start_throttle_percent": [
+  25,
+  0,
+  100,
+  786,
+  "Global"
+ ],
+ "acc_trim_pitch": [
+  0,
+  -300,
+  300,
+  714,
+  "Global"
+ ],
+ "acc_trim_roll": [
+  0,
+  -300,
+  300,
+  715,
+  "Global"
+ ],
+ "align_board_roll": [
+  0,
+  -180,
+  360,
+  886,
+  "Global"
+ ],
+ "align_board_pitch": [
+  0,
+  -180,
+  360,
+  887,
+  "Global"
+ ],
+ "align_board_yaw": [
+  0,
+  -180,
+  360,
+  888,
+  "Global"
+ ],
+ "motor_kv": [
+  1960,
+  1,
+  40000,
+  849,
+  "Global"
+ ],
+ "motor_poles": [
+  14,
+  4,
+  255,
+  868,
+  "Global"
+ ],
+ "dshot_bidir": [
+  "OFF",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  856,
+  "Global"
+ ],
+ "rpm_limit": [
+  "OFF",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  953,
+  "Global"
+ ],
+ "rpm_limit_p": [
+  25,
+  0,
+  100,
+  954,
+  "Global"
+ ],
+ "rpm_limit_i": [
+  10,
+  0,
+  1000,
+  955,
+  "Global"
+ ],
+ "rpm_limit_d": [
+  8,
+  0,
+  100,
+  956,
+  "Global"
+ ],
+ "rpm_limit_value": [
+  18000,
+  1,
+  65535,
+  957,
+  "Global"
+ ],
+ "vbat_scale": [
+  110,
+  0,
+  255,
+  919,
+  "Global"
+ ],
+ "vbat_divider": [
+  10,
+  1,
+  255,
+  920,
+  "Global"
+ ],
+ "vbat_multiplier": [
+  1,
+  1,
+  255,
+  921,
+  "Global"
+ ],
+ "vbat_display_lpf_period": [
+  30,
+  1,
+  255,
+  910,
+  "Global"
+ ],
+ "vbat_sag_lpf_period": [
+  2,
+  1,
+  255,
+  912,
+  "Global"
+ ],
+ "vbat_max_cell_voltage": [
+  430,
+  100,
+  500,
+  897,
+  "Global"
+ ],
+ "vbat_min_cell_voltage": [
+  330,
+  100,
+  500,
+  899,
+  "Global"
+ ],
+ "vbat_warning_cell_voltage": [
+  350,
+  100,
+  500,
+  900,
+  "Global"
+ ],
+ "vbat_hysteresis": [
+  1,
+  0,
+  250,
+  901,
+  "Global"
+ ],
+ "vbat_duration_for_warning": [
+  0,
+  0,
+  150,
+  915,
+  "Global"
+ ],
+ "vbat_duration_for_critical": [
+  0,
+  0,
+  150,
+  916,
+  "Global"
+ ],
+ "use_vbat_alerts": [
+  "ON",
+  [
+   "OFF",
+   "ON"
+  ],
+  null,
+  905,
+  "Global"
+ ],
+ "vbat_cutoff_percent": [
+  100,
+  0,
+  100,
+  908,
+  "Global"
+ ],
  "crash_dthreshold": [
   50,
   10,

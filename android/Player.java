@@ -12,12 +12,13 @@ import android.webkit.*;
 import android.widget.Toast;
 import java.io.*;
 
-// All resources are installed locally with the app. No INTERNET permission.
+// WebView is local-only. GameUpdates owns the optional signed asset transfer.
 public final class Player extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
     private byte[] pending;
     private PadInput pad;
+    private GameUpdates updates;
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         return (pad!=null&&pad.key(e))||super.dispatchKeyEvent(e);
     }
@@ -48,6 +49,7 @@ public final class Player extends Activity {
         if (f.endsWith(".png")) return "image/png";
         if (f.endsWith(".jpg")) return "image/jpeg";
         if (f.endsWith(".webmanifest")) return "application/manifest+json";
+        if (f.endsWith(".txt")) return "text/plain";
         return "text/html";
     }
 
@@ -75,8 +77,9 @@ public final class Player extends Activity {
         web = new WebView(this);
         setContentView(web);
         WebSettings prefs = web.getSettings();
-        prefs.setAllowContentAccess(false);
+        prefs.setCacheMode(WebSettings.LOAD_NO_CACHE);
         prefs.setAllowFileAccess(false);
+        prefs.setAllowContentAccess(false);
         prefs.setJavaScriptEnabled(true);
         // Hardware gamepad presses are consumed before they reach Chromium.
         prefs.setMediaPlaybackRequiresUserGesture(false);
@@ -85,6 +88,10 @@ public final class Player extends Activity {
         web.setBackgroundColor(0xff101419);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         pad=new PadInput(this,web);
+        updates=new GameUpdates(this,
+            ()->runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())web.loadUrl("https://"+HOST+"/");}),
+            ()->runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())recreate();}));
+        web.addJavascriptInterface(updates, "ApexUpdates");
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView v,String url){pad.refresh();}
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
@@ -98,7 +105,10 @@ public final class Player extends Activity {
                     String f = path.equals("/") ? "index.html" : path.substring(1);
                     try {
                         String mime=type(f);
-                        return new WebResourceResponse(mime,mime.equals("application/octet-stream")||mime.startsWith("audio")||mime.startsWith("image")||mime.startsWith("font")?null:"UTF-8",getAssets().open(f));
+                        WebResourceResponse response=new WebResourceResponse(mime,mime.equals("application/octet-stream")||mime.startsWith("audio")||mime.startsWith("image")||mime.startsWith("font")?null:"UTF-8",updates.open(f));
+                        response.setResponseHeaders(java.util.Collections.singletonMap("Content-Security-Policy",
+                            "default-src 'self' blob: data:; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"));
+                        return response;
                     } catch(IOException ignored) {}
                 }
                 return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",null,new ByteArrayInputStream(new byte[0]));
@@ -110,7 +120,6 @@ public final class Player extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> back());
         }
-        web.loadUrl("https://"+HOST+"/");
     }
 
     private void back(){
@@ -123,7 +132,7 @@ public final class Player extends Activity {
         super.onPause();
     }
     @Override public void onResume(){super.onResume();if(web!=null){web.onResume();web.evaluateJavascript("window.dispatchEvent(new Event('focus'))",null);}if(pad!=null){pad.refresh();pad.focus(hasWindowFocus());}}
-    @Override public void onDestroy(){if(pad!=null)pad.close();if(web!=null)web.destroy();super.onDestroy();}
+    @Override public void onDestroy(){if(updates!=null)updates.close();if(pad!=null)pad.close();if(web!=null)web.destroy();super.onDestroy();}
 
     final class PhotoExport {
         @JavascriptInterface public void save(String data) {

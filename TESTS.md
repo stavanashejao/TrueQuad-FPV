@@ -1,6 +1,15 @@
 # Verification and validation status
 
-## Source changes after Android 1.4
+## Delta updates and controller audit · source only
+
+**116 automated tests passed with zero failures or skips** in `npm run verify` on Node 24.22.3. The production web build and integration suite passed, including the Android menu with a simulated update bridge. The service worker test uses an in-memory cache and checks changed-file downloads, integrity and old-version availability.
+
+- Ran the [1,260 trial studies](VALIDATION.md) and repeated all 550 [firmware probes](docs/firmware-audit.csv) with identical CSV results on the final probe run. Four [real-log replays](REALISM.md) cover the optional VX3.5 model. The first log was used for fitting.
+- All Java sources compiled with ECJ against the Android 36 SDK using Java 8 compatibility. D8 successfully converted the classes for minimum API 26. `npm run test:ota` used ephemeral keys and local files. A small insertion in a renamed 2 MiB asset plus a changed entry point needed two blocks totaling 40,450 uncompressed bytes. A separate entry-point edit to the production bundle required one 1,348-byte compressed object and a 2,782-byte signed index, excluding network headers.
+- The Java tests exercised rejection of tampering, wrong build, corrupt data and downgrade, resume after interruption, zero-data updates, startup rollback, confirmation and restore. The production asset fixture also passed Java assembly and opening the new entry point and unchanged icon.
+- No APK or live update feed was released. Physical Android storage, WebView, Bluetooth feedback, frame pacing and live HTTPS delivery still need device testing. See [update instructions](ota/README.md).
+
+## Earlier source changes after Android 1.4
 
 **111 automated tests passed, zero failed or skipped** on Node 24.22.3. The web integration run also exercised an FPV video signal with a hot virtual VTX and after cooling, and a live brush through an Alpine Valley pine. The unit tests cover overlapping foliage, a second pass after leaving the canopy, guard protection, the damage switch, trunk deflection, shop wear persistence and repair, four LED modes and virtual crash disarm.
 

@@ -746,7 +746,14 @@ export async function enterGame({
       (heatLoss > 0 ? " · " + Math.round(sim.powertrain.vtx) + "°C" : "") +
       gps;
     $("bat").textContent =
-      sim.volts.toFixed(1) + "V  " + Math.round(sim.energy * 100) + "%";
+      (sim.meter.display ?? sim.volts).toFixed(1) +
+      "V  " +
+      Math.round((sim.meter.percent ?? sim.energy) * 100) +
+      "%" +
+      ["", " · LOW", " · CRITICAL"][sim.meter.stage] +
+      (sim.meter.cut < 1
+        ? " · LVC " + Math.round(100 * sim.meter.cut) + "%"
+        : "");
     const interference = $("interference");
     const digital = video && video.vtx.type !== "Analog";
     interference.classList.toggle("digital", !!digital);
@@ -911,6 +918,7 @@ export async function enterGame({
             ? weather.speed * o.wind * 0.01 * (sim.director?.speed ?? 1)
             : 0;
         sim.powertrain.idle(sim, 0.05, cooling);
+        sim.meter.update(sim, 0.05);
         idleSeconds -= 0.05;
         if (sim.energy <= 0) return end("Pack depleted");
       }
@@ -980,13 +988,17 @@ export async function enterGame({
       if (
         active &&
         sim.hw?.p.buzzer.g &&
-        sim.energy < 0.14 &&
+        (sim.meter.c ? sim.meter.alert : sim.energy < 0.14) &&
         sim.t >= nextBeep
       ) {
         effect("warning");
         nextBeep = sim.t + 4;
       }
-      if (active && sim.energy < 0.16 && !batteryAlert) {
+      if (
+        active &&
+        (sim.meter.c ? sim.meter.stage > 0 : sim.energy < 0.16) &&
+        !batteryAlert
+      ) {
         batteryAlert = true;
         credit(0, "Low battery", "warning");
       }

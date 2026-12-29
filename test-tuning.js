@@ -44,8 +44,8 @@ const fly = (s, n = 180) => {
 };
 test("Offline catalog has unique keys, tag-specific line links and matching UI controls", () => {
   for (const [v, catalog, count, active] of [
-    [current, modern, 937, 159],
-    ["4.5.5", old, 683, 158],
+    [current, modern, 937, 189],
+    ["4.5.5", old, 683, 189],
   ]) {
     const c = profile({ v });
     assert.equal(catalog.filter((row) => row[1] !== "CLI").length, count);
@@ -190,7 +190,7 @@ test("Retune preserves dynamic state, resizes delay queues and rejects collision
 });
 test("Both controller profiles change dynamics deterministically on all seven quads", () => {
   for (const v of Object.keys(versions)) {
-    const basis = profile({ v });
+    const basis = profile({ v, dshot_bidir: "ON" });
     for (let frame = 0; frame < frames.length; frame++) {
       const a = fly(create(basis, { frame }));
       assert.deepEqual(fly(create(basis, { frame })), a);

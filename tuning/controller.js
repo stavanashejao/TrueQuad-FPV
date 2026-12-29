@@ -18,7 +18,7 @@ export function low(h, hz, type = "PT1", initial = 0) {
     return x;
   };
 }
-function section(h, hz, q, lpf = false, initial = 0) {
+export function section(h, hz, q, lpf = false, initial = 0) {
   let x1 = initial,
     x2 = initial,
     y1 = initial,
@@ -100,8 +100,9 @@ function axisFilters(c, h, i, seed) {
     dynamic: Array.from({ length: c.dyn_notch_count }, () =>
       tracking(h, c.dyn_notch_q, seed),
     ),
-    rpm: Array.from({ length: 4 * c.rpm_filter_harmonics }, () =>
-      tracking(h, c.rpm_filter_q, seed),
+    rpm: Array.from(
+      { length: c.dshot_bidir === "ON" ? 4 * c.rpm_filter_harmonics : 0 },
+      () => tracking(h, c.rpm_filter_q, seed),
     ),
     yaw: low(h, i === 1 ? c.yaw_lowpass_hz : 0),
     rc: low(h, rc, "PT3"),
@@ -142,6 +143,16 @@ export class Tune {
     this.h = h;
     this.filters = names.map((_, i) => axisFilters(c, h, i, sensor[i]));
     this.idleI = 0;
+    this.rpmMean = low(h, 6);
+    this.offset = low(h, 2);
+    this.limitI = 0;
+    this.prevError = 0;
+    this.telemetry = c.dshot_bidir === "ON";
+    this.poleScale = 14 / c.motor_poles;
+    this.startIdle =
+      c.dyn_idle_start_increase != null
+        ? c.dyn_idle_start_increase / 1000
+        : c.motor_idle / 10000;
     this.throttleOld = null;
     this.idle = (c.motor_idle ?? c.dshot_idle_value) / 10000;
     this.tpaFaded = false;
@@ -192,6 +203,44 @@ export class Tune {
       ? p / (1 + (e - 0.5 * e * e) * (1 - p) ** 2)
       : clamp(p * (1 - e * (1 - p)));
   }
+  // The limiter uses sensed electrical speed and an estimated loaded motor speed.
+  // Neither setting changes the physical KV or the pole count of the virtual motor.
+  limitRPM(s, throttle, raw) {
+    const { c, h } = this;
+    if (!this.telemetry || c.rpm_limit !== "ON") return throttle;
+    if (s.tick % c.pid_process_denom === 0) {
+      const u = s.meter.display * c.motor_kv;
+      const estimate = clamp(
+        c.rpm_limit_value / Math.max(1, u * (0.944 - 5.44e-6 * u)),
+      );
+      if (this.initialScale === undefined)
+        this.initialScale = this.learned = estimate;
+      const rpm = this.rpmMean(
+        s.rps.reduce((sum, x) => sum + x, 0) * 15 * this.poleScale,
+      );
+      const error = rpm - c.rpm_limit_value;
+      this.limitI = Math.max(
+        0,
+        this.limitI + error * c.rpm_limit_i * 0.001 * h,
+      );
+      const correction =
+        this.limitI +
+        error * c.rpm_limit_p * 15e-6 +
+        ((error - this.prevError) * c.rpm_limit_d * 3e-7) / h;
+      const us = 1000 + 1000 * raw;
+      if (error > 0 && us < c.max_check) this.learned *= 1 - 4.8 * h;
+      else if (correction < -400 * h && us >= c.max_check - 5 && !s.clipped)
+        this.learned *= 1 + 3.2 * h;
+      this.learned = clamp(this.learned, 0.01, 1);
+      this.limited = clamp(
+        throttle *
+          clamp(this.learned + this.offset(estimate - this.initialScale)) -
+          Math.max(0, correction),
+      );
+      this.prevError = error;
+    }
+    return this.limited ?? throttle;
+  }
   motor(x) {
     const e = this.c.thrust_linear / 100;
     return clamp(
@@ -241,7 +290,7 @@ export class Tune {
         this.crashSince = null;
       return;
     }
-    const e = s.heading;
+    const e = s.controlAttitude ?? s.heading;
     const settled =
       s.mixRange < 1 &&
       s.sensor.every((x) => Math.abs(x) < c.crash_recovery_rate * rad);
@@ -285,12 +334,14 @@ export class Tune {
       ) * c.anti_gravity_gain;
     this.throttleOld = p;
     this.rps = rps;
-    for (let j = 0; j < 4; j++) this.tones[j] = this.rpm[j](s.rps[j]);
+    for (let j = 0; j < 4; j++)
+      this.tones[j] = this.rpm[j](s.rps[j] * this.poleScale);
     this.peak = s.f.res * Math.sqrt(s.o.stiffness / 100);
-    if (c.dyn_idle_min_rpm) {
-      const min = Math.min(...s.rps),
+    if (this.telemetry && c.dyn_idle_min_rpm) {
+      if (p * 100 >= c.airmode_start_throttle_percent) this.raised = true;
+      const min = Math.min(...s.rps) * this.poleScale,
         error = (c.dyn_idle_min_rpm * 100) / 60 - min,
-        limit = c.dyn_idle_max_increase * 0.001;
+        limit = this.raised ? c.dyn_idle_max_increase * 0.001 : this.startIdle;
       this.idleI = clamp(
         this.idleI + Math.max(-0.1, error) * c.dyn_idle_i_gain * 0.01 * h,
         0,

@@ -1,6 +1,83 @@
 export function explain(k) {
   const rules = [
     [
+      /^align_board_/,
+      "Rotate the virtual gyro and attitude reference. A wrong mounting angle mixes axes and can destabilize the quad.",
+    ],
+    [
+      /^acc_trim/,
+      "Shift the estimated level point for assisted flight. Watch for a bank or drift at centered sticks.",
+    ],
+    [
+      /^mid_rc/,
+      "Receiver pulse at neutral. An offset commands rotation even with centered sticks.",
+    ],
+    [
+      /^min_check/,
+      "Manual throttle starts above this pulse. An endpoint at or above 2000 leaves no usable range.",
+    ],
+    [/^max_check/, "High stick threshold for learning the RPM limiter scale."],
+    [
+      /^airmode_start/,
+      "Latch the running dynamic idle ceiling after raising throttle past this point.",
+    ],
+    [
+      /^dshot_bidir/,
+      "Return virtual rotor speed to the RPM filters, limiter and dynamic idle.",
+    ],
+    [
+      /^motor_poles/,
+      "Convert electrical to mechanical speed. A wrong pole count also shifts the RPM notches.",
+    ],
+    [
+      /^motor_kv/,
+      "Estimate loaded maximum motor RPM for the limiter from the battery voltage.",
+    ],
+    [
+      /^rpm_limit_value/,
+      "Target average rotor speed. An unreachable target can prevent the limiter from engaging.",
+    ],
+    [
+      /^rpm_limit_[pid]$/,
+      "P reacts to excess speed, I accumulates it and D reacts to its change. Compare motor outputs during a throttle step.",
+    ],
+    [
+      /^rpm_limit/,
+      "Limit manual throttle using measured mean rotor RPM and available voltage.",
+    ],
+    [
+      /^vbat_(scale|divider|multiplier)/,
+      "Calibrate the virtual voltmeter. Compare the HUD with true battery voltage in the plot. Miscalibration can trigger early warnings.",
+    ],
+    [
+      /^vbat_max_cell/,
+      "Estimate cell count at power-up from pack voltage and this per-cell upper bound.",
+    ],
+    [
+      /^vbat_.*lpf_period/,
+      "A longer period smooths voltage changes and delays the displayed reading or sag response.",
+    ],
+    [
+      /^vbat_.*cell_voltage/,
+      "Per-cell threshold for a low or critical voltage reading. Compare the HUD against battery telemetry.",
+    ],
+    [
+      /^vbat_hysteresis/,
+      "Extra pack voltage drop required to enter a warning state. Reduces warning chatter.",
+    ],
+    [
+      /^vbat_duration/,
+      "Delay before the meter enters this state under sustained low voltage.",
+    ],
+    [
+      /^use_vbat_alerts/,
+      "Sound a warning through an equipped virtual buzzer. The visual indicator remains active.",
+    ],
+    [
+      /^vbat_cutoff/,
+      "Manual throttle remaining after a sustained critical reading. 100 disables the throttle reduction.",
+    ],
+    [
       /^level_race_mode$/,
       "Self-level roll while keeping pitch under direct rate control.",
     ],
@@ -250,6 +327,16 @@ export function metadata(k) {
             ? "ms"
             : "°/s";
   }
+  if (/^align_board/.test(k)) unit = "°";
+  if (/^acc_trim/.test(k)) unit = "0.1°";
+  if (/^(mid_rc|min_check|max_check)/.test(k)) unit = "µs";
+  if (/^(rpm_limit|motor_kv|max_check)/.test(k))
+    depends = "Bidirectional DShot and RPM limit enabled";
+  if (k === "motor_kv") unit = "RPM/V";
+  if (k === "rpm_limit_value") unit = "RPM";
+  if (/^(vbat_.*cell_voltage|vbat_hysteresis)/.test(k)) unit = "0.01 V";
+  if (/^vbat_.*(period|duration|critical|warning)/.test(k)) unit = "0.1 s";
+  if (/percent$/.test(k)) unit = "%";
   if (k === "yaw_spin_threshold") {
     unit = "°/s";
     depends = "yaw_spin_recovery ON";

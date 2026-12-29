@@ -57,7 +57,13 @@ function run(config, mode) {
   if (mode === "gps") s.v.x = 12;
   if (mode === "spin") s.w.y = 17;
   const trace = [];
-  for (let i = 0; i < 180; i++) {
+  const battery = mode === "battery";
+  for (let i = 0; i < (mode === "adaptive" ? 720 : battery ? 720 : 180); i++) {
+    if (battery) s.volts = s.f.cells * (i < 10 ? 4.1 : i < 90 ? 3.48 : 3.1);
+    if (mode === "idle" && i < 2) s.rps.fill(1);
+    if (mode === "adaptive" && i % 5 === 0) s.w.x += i % 10 === 0 ? 1 : -1;
+    if (mode === "overrun" && i < 60) s.rps.fill(300);
+    if (mode === "saturation" && i === 19) s.w.set(18, 16, 18);
     if (mode === "impact" && i === 25) {
       s.w.set(15, 7, 18);
       s.q.setFromAxisAngle(new Vector3(0, 0, 1), 0.24);
@@ -76,15 +82,35 @@ function run(config, mode) {
       pitch: a * 0.87,
       yaw: a * 0.62,
       roll: a,
-      throttle: i < 45 ? 0.19 : i < 97 ? 0.92 : 0,
+      throttle:
+        mode === "adaptive" || battery
+          ? 0.7
+          : mode === "idle"
+            ? 0.05
+            : i < 45
+              ? 0.19
+              : i < 97
+                ? 0.92
+                : 0,
     });
-    trace.push(...s.outputs, s.w.x, s.w.y, s.w.z);
+    trace.push(
+      ...s.outputs,
+      s.w.x,
+      s.w.y,
+      s.w.z,
+      s.meter.display,
+      s.meter.percent ?? -1,
+      s.meter.stage,
+      Number(s.meter.alert),
+      s.meter.cut,
+      s.alt?.filters?.cutoff ?? 0,
+    );
   }
   if (!trace.every(Number.isFinite)) throw Error("Nonfinite trace");
   return trace;
 }
 console.log(
-  "profile,setting,probe,from,to,peak_motor_delta,peak_rate_delta_rad_s",
+  "profile,setting,probe,from,to,peak_motor_delta,peak_rate_delta_rad_s,peak_instrument_or_filter_delta",
 );
 for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
   const bf = !!versions[family];
@@ -93,20 +119,99 @@ for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
     if (k === "v") continue;
     let best = null;
     for (const pass of ["standard", "conditional"]) {
-      const mode = k.startsWith("crash_")
-        ? "impact"
-        : k === "ez_landing_speed"
-          ? "gps"
-          : /^horizon/.test(k)
-            ? "horizon"
-            : /trainer/.test(k)
-              ? "trainer"
-              : /angle|level|ATC_ANG|ANGLE_MAX/.test(k)
-                ? "level"
-                : /yaw_spin/.test(k)
-                  ? "spin"
-                  : "acro";
+      const mode =
+        k === "rpm_limit_i"
+          ? "overrun"
+          : k === "MOT_YAW_HEADROOM"
+            ? "saturation"
+            : /^(use_vbat|vbat_(?!sag)|BATT_|battery_capacity)/.test(k)
+              ? "battery"
+              : /^gyro_adaptive/.test(k)
+                ? "adaptive"
+                : /^(airmode_start|dyn_idle_start)/.test(k)
+                  ? "idle"
+                  : k === "mc_d_level"
+                    ? "horizon"
+                    : /^(acc_trim|ATC_INPUT|ATC_RATE_[RPY]_MAX|PILOT_Y|ATC_ANGLE_BOOST|ATC_ANG|.*inclination)/.test(
+                          k,
+                        )
+                      ? "level"
+                      : k.startsWith("crash_")
+                        ? "impact"
+                        : k === "ez_landing_speed"
+                          ? "gps"
+                          : /^horizon/.test(k)
+                            ? "horizon"
+                            : /trainer/.test(k)
+                              ? "trainer"
+                              : /angle|level|ATC_ANG|ANGLE_MAX/.test(k)
+                                ? "level"
+                                : /yaw_spin/.test(k)
+                                  ? "spin"
+                                  : "acro";
       const extra = pass === "standard" ? {} : { ...conditions };
+      if (
+        bf &&
+        /^(rpm_|motor_(poles|kv)|dyn_idle|airmode_start|max_check)/.test(k)
+      )
+        extra.dshot_bidir = "ON";
+      if (bf && /^(rpm_limit|motor_kv|max_check)/.test(k))
+        Object.assign(extra, { rpm_limit: "ON", rpm_limit_value: 8000 });
+      if (bf && /^(airmode_start|dyn_idle_start)/.test(k))
+        Object.assign(extra, {
+          dyn_idle_min_rpm: 70,
+          dyn_idle_p_gain: 200,
+          dyn_idle_max_increase: 100,
+        });
+      if (bf && k.startsWith("vbat_sag")) extra.vbat_sag_compensation = 70;
+      if (family === "inav") {
+        if (k === "thr_mid") extra.thr_expo = 70;
+        if (k === "rc_filter_lpf_hz") extra.rc_filter_auto = 0;
+        if (k.includes("correction"))
+          extra.rate_dynamics_center_sensitivity = 40;
+        if (k === "tpa_on_yaw") extra.tpa_rate = 50;
+        if (k.startsWith("gyro_dyn")) extra.gyro_filter_mode = 2;
+        if (k.startsWith("gyro_adaptive"))
+          Object.assign(extra, {
+            gyro_filter_mode: 3,
+            gyro_adaptive_filter_integrator_threshold_high: 1,
+            gyro_adaptive_filter_integrator_threshold_low: 0,
+          });
+        if (k === "gyro_adaptive_filter_max_hz")
+          Object.assign(extra, { gyro_adaptive_filter_min_hz: 0 });
+        if (k === "gyro_lulu_sample_count") extra.gyro_lulu_enabled = 1;
+        if (k === "motor_poles" || k.startsWith("rpm_gyro_"))
+          Object.assign(extra, { rpm_gyro_filter_enabled: 1, motor_poles: 42 });
+        if (k.startsWith("battery_capacity"))
+          Object.assign(extra, {
+            battery_capacity: 100,
+            battery_capacity_warning: 90,
+            battery_capacity_critical: 80,
+          });
+      }
+      if (k === "rpm_limit_i")
+        Object.assign(extra, { rpm_limit_p: 0, rpm_limit_d: 0 });
+      if (family === "ap") {
+        if (/^RC[124]_/.test(k))
+          Object.assign(extra, {
+            ATC_ACCEL_R_MAX: 0,
+            ATC_ACCEL_P_MAX: 0,
+            ATC_ACCEL_Y_MAX: 0,
+          });
+        if (k.startsWith("BATT_"))
+          Object.assign(extra, {
+            BATT_LOW_TIMER: 1,
+            BATT_LOW_VOLT: 15,
+            BATT_CRT_VOLT: 13,
+          });
+        if (k === "ATC_RATE_FF_ENAB" || k.includes("RATE_TC"))
+          Object.assign(extra, {
+            ATC_ACCEL_R_MAX: 0,
+            ATC_ACCEL_P_MAX: 0,
+            ATC_ACCEL_Y_MAX: 0,
+            ACRO_RP_RATE_TC: 0.15,
+          });
+      }
       if (k.startsWith("crash_"))
         Object.assign(extra, {
           crash_recovery: "ON",
@@ -165,6 +270,19 @@ for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
         : Array.isArray(lo)
           ? lo
           : [
+              ...(k === "gyro_adaptive_filter_max_hz" ? [55] : []),
+              ...(k.endsWith("PDMX") ? [0.01] : []),
+              ...(/^RC[1-4]_MIN/.test(k)
+                ? [1250]
+                : /^RC[1-4]_MAX/.test(k)
+                  ? [1700]
+                  : /^RC[1-4]_TRIM/.test(k)
+                    ? [1420]
+                    : []),
+              ...(/^ATC_RATE_[RPY]_MAX/.test(k) ? [15] : []),
+              ...(k === "motor_poles" ? [84] : []),
+              ...(k === "rpm_gyro_min_hz" ? [200] : []),
+              ...(k === "BATT_LOW_TIMER" ? [0] : []),
               lo,
               hi,
               ...(lo === 0 ? [1] : []),
@@ -174,11 +292,13 @@ for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
         const changed = bf ? update(c, k, value) : { ...c, [k]: value };
         const second = run(wrap(changed), mode);
         let motor = 0,
-          rate = 0;
+          rate = 0,
+          other = 0;
         for (let i = 0; i < first.length; i++) {
           const d = Math.abs(first[i] - second[i]);
-          if (i % 7 < 4) motor = Math.max(motor, d);
-          else rate = Math.max(rate, d);
+          if (i % 13 < 4) motor = Math.max(motor, d);
+          else if (i % 13 < 7) rate = Math.max(rate, d);
+          else other = Math.max(other, d);
         }
         best = [
           family,
@@ -188,10 +308,15 @@ for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
           String(value).replaceAll(",", "/"),
           motor,
           rate,
+          other,
         ];
-        if (rate > 1e-7) break;
+        if (Math.max(rate, motor, other) > 1e-7) break;
       }
-      if (best?.[6] > 1e-7) break;
+      if (best && Math.max(...best.slice(5)) > 1e-7) break;
+    }
+    if (!best || Math.max(...best.slice(5)) <= 1e-7) {
+      console.error("No observed change", family, k);
+      process.exitCode = 1;
     }
     console.log(best.join(","));
   }

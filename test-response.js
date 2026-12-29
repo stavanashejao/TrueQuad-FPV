@@ -234,6 +234,12 @@ test("Identical setups replay exactly. Changing the game preset alters measured 
   assert.equal(first[300].target, second[300].target);
   const u = summary(first, true),
     v = summary(second, true);
-  assert(u.rise > 0 && v.rise > 0 && v.overshoot > u.overshoot);
-  assert(u.clip < v.clip);
+  // The acceleration-limited stick ramp no longer clips either mixer.
+  near(first[300].target, 124.07832745, 1e-5);
+  assert(u.rise > 80 && u.rise < 86 && v.rise > 86 && v.rise < 90);
+  assert(
+    u.overshoot > 9 && u.overshoot < 10 && v.overshoot > 8 && v.overshoot < 9,
+  );
+  assert.equal(u.clip, 0);
+  assert.equal(v.clip, 0);
 });

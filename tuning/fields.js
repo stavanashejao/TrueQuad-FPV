@@ -489,7 +489,7 @@ export function pid(c, expert, showAll = false) {
       "CLI",
       rows(
         c,
-        "tpa_low_rate tpa_low_breakpoint tpa_low_always anti_gravity_cutoff_hz anti_gravity_p_gain pid_at_min_throttle acc_limit acc_limit_yaw pidsum_limit pidsum_limit_yaw iterm_windup iterm_limit throttle_boost_cutoff feedforward_yaw_hold_gain feedforward_yaw_hold_time dyn_idle_p_gain dyn_idle_i_gain dyn_idle_d_gain dyn_idle_max_increase motor_idle dshot_idle_value",
+        "tpa_low_rate tpa_low_breakpoint tpa_low_always anti_gravity_cutoff_hz anti_gravity_p_gain pid_at_min_throttle acc_limit acc_limit_yaw pidsum_limit pidsum_limit_yaw iterm_windup iterm_limit throttle_boost_cutoff feedforward_yaw_hold_gain feedforward_yaw_hold_time dyn_idle_p_gain dyn_idle_i_gain dyn_idle_d_gain dyn_idle_max_increase dyn_idle_start_increase motor_idle dshot_idle_value",
       ),
       false,
     ) +
@@ -664,7 +664,36 @@ export function receiver(c) {
   return (
     box(
       "receiverDeadband",
-      rows(c, "deadband yaw_deadband yaw_control_reversed fpv_mix_degrees"),
+      rows(
+        c,
+        "mid_rc min_check max_check deadband yaw_deadband yaw_control_reversed fpv_mix_degrees",
+      ),
+    ) +
+    box(
+      "Board alignment and trim",
+      rows(
+        c,
+        "align_board_roll align_board_pitch align_board_yaw acc_trim_roll acc_trim_pitch",
+      ),
+      false,
+    ) +
+    box(
+      "Motor telemetry and RPM limit",
+      rows(
+        c,
+        "dshot_bidir motor_poles motor_kv airmode_start_throttle_percent rpm_limit rpm_limit_value rpm_limit_p rpm_limit_i rpm_limit_d",
+      ) +
+        '<div class="bfNote">Turn on dshot_bidir for virtual ESC telemetry, dynamic idle, RPM filters and the RPM limiter. The virtual motor has 14 poles. Changing motor_kv here changes only the limiter estimate.</div>',
+      false,
+    ) +
+    box(
+      "Voltage meter and protection",
+      rows(
+        c,
+        "vbat_scale vbat_divider vbat_multiplier vbat_display_lpf_period vbat_sag_lpf_period vbat_max_cell_voltage vbat_warning_cell_voltage vbat_min_cell_voltage vbat_hysteresis vbat_duration_for_warning vbat_duration_for_critical use_vbat_alerts vbat_cutoff_percent",
+      ) +
+        '<div class="bfNote">One active pack per build. Meter calibration affects reported voltage. Critical cutoff reduces manual throttle over ten seconds. Restart the run to reset the latch.</div>',
+      false,
     ) +
     box(
       "receiverRcSmoothing",

@@ -1,0 +1,42 @@
+# Signed game updates
+
+The existing Android 1.4 installation needs a new APK once. It has no updater. On an updater-enabled installation use **Settings → Game updates → Check for updates**. The check contacts GitHub only when requested. It sends no account data, diagnostics, controller state or flight data. GitHub sees normal connection information including your IP address. A 404 means no compatible pack was found. Offline play requires no check.
+
+Choose **Install changes** to download missing data. The displayed size counts missing bytes before compression, excluding the signed index and HTTPS overhead. **Restart game** tries the new content. If the game fails before its menu acknowledges startup, close it fully and relaunch to return to the last confirmed version. A working menu also offers **Restore bundled version**. Restoring changes files only. Keep saves backward compatible. A crash after confirmation will not trigger a rollback.
+
+The Android shell, key, permissions, WebView integration and any other native changes require an APK. The updater handles the packaged game, including JavaScript, styles, audio, terrain and images. No APK, DEX or native library transport is provided. A heavily rebuilt game may still need a large download. The browser edition updates independently using a service worker that reuses identical files and activates after the old clients close.
+
+## Preparing a base
+
+For a new distributor, change the fixed HTTPS origin in [GameUpdates.java](../android/GameUpdates.java) to your own controlled feed. Generate an update signing key once, separately from Android signing. Store both private keys outside the checkout with secure backups. The following example uses a private directory on a local signing machine.
+
+```sh
+umask 077
+mkdir -m 700 "$HOME/apex-update-keys" || exit 1
+cd "$HOME/apex-update-keys" || exit 1
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out update-private.pem
+openssl pkey -in update-private.pem -pubout -out update-public.pem
+export APEX_OTA_PUBLIC="$PWD/update-public.pem"
+```
+
+Back in the checkout, follow the [Android build instructions](../README.md#building-an-apk-from-source). The build embeds **only** the public key and the original asset index. Archive `build/ota-assets/baseline.idx` and `build/ota-assets/update.der` together for each released versionCode. Do not regenerate them from later source. Use a new versionCode for each new APK. Losing the private key requires distributing a new APK.
+
+## Preparing a content update
+
+With the exact archived baseline and its adjacent public key, the same signing key and a clean production web build, choose a strictly increasing sequence per Android build. Example for versionCode 6, pack 1, from the project root:
+
+```sh
+npm ci
+npm run verify
+npm run test:ota
+export APEX_OTA_KEY="$HOME/apex-update-keys/update-private.pem"
+export APEX_OTA_BASE="$HOME/released-bases/6/baseline.idx"
+node ota/package.js dist build/feed 6 1
+```
+
+The packager makes local files only. Publish only after testing and release approval. The configured feed reads `6.idx` and `objects/<sha256>` from the public `ota` branch. Keep earlier objects available for clients in progress. Publish objects before the index or together in an atomic commit. Include the corresponding source and license notices with distributions. Do not put credentials or private keys on that branch.
+
+- The signed index includes the SHA-256 fingerprint of the exact APK baseline, build number, sequence, final file set and digests. Unchanged files reference the embedded index. The client accepts only the embedded RSA key and verifies SHA256withRSA before applying file entries.
+- Content-defined blocks of up to 64 KiB allow reuse across renames and insertions. Each feed snapshot can service skipped versions. It omits all blocks present in the original APK. The client also skips any blocks present in the current version or verified partial downloads. Compression is per block. A tiny edit can require an entire block.
+- Files are assembled in private storage, bounded, verified and moved into place before the pending index is committed. The running WebView keeps its snapshot. The last confirmed files remain available during a trial. Local storage must accommodate old and new content plus temporary blocks. A fresh installation resets the local rollback floor.
+- `npm run test:ota` requires Java and javac or the `ECJ` compiler jar path. It uses ephemeral keys, local fixtures and the real web output if present. Validate actual Android WebView startup, device storage pressure, network interruption and rollback on a test device before publishing. No running update service or live release is implied by this source.

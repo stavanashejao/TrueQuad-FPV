@@ -23,20 +23,35 @@ In all four logs, holding the initial speed beat both simulated configurations a
 - Convert logged eRPM in hundreds to shaft RPM with seven pole pairs. Scale DShot commands over 48–2047, including the idle offset. Skip missing or nonpositive RPM, voltages outside 10–18 V, idle or clipped outputs, and break windows at sample gaps outside 0.9–1.1 ms. The last log uses 48 for idle, the others 158. This selection excludes several hard cases including motor stops.
 - Initialize the ESC lag state and shaft speed from the first observation. Sample-and-hold commands and voltage at 480 Hz for each 40 ms window. Compare against the nearest logged timestamps. This isolates the drive response from closed-loop pilot, tune, heat and battery behavior. The prior local regression in RESPONSE.md fits a different model at 1 ms. It cannot validate the game's motor predictor.
 
+### Optional calibrated drive
+
+In **Physics Lab**, select the Halo 3.5″, reset Motor lag to 100% for both runs, enable **VX3.5 motor response** on B and compare RPM traces. The new option is restricted to the loaner Halo. Workshop builds retain their own specifications.
+
+| Log | Use | Stock RMSE at 39.58 ms, RPM | VX3.5 RMSE at 39.58 ms, RPM |
+| --- | --- | ---: | ---: |
+| 1 | Fit | 3,752 | 503 |
+| 2 | Held out | 3,712 | 542 |
+| 3 | Held out | 3,840 | 481 |
+| 4 | Held out | 3,696 | 510 |
+
+Run `python3 fit-drive.py first.csv` with NumPy and SciPy. The script uses only the first recording, minimizing squared errors at 10 and 19 simulation ticks across 2,655 windows. The empirical steady speed in RPM is `2598.61 × V × u × (1 + b) / (1 + b × u)`, with measured volts V, normalized drive u and fitted b = 0.42233. A first-order response has a fitted 38.04 ms time constant. The loaded speed scale is an empirical coefficient. It does not measure unloaded motor KV. The inverse curve preserves initial hover trim. The comparison uses the actual simulation motor function and default virtual controls.
+
+Three other logs from the same named craft beat the hold baseline at both horizons with this option. Similar hardware, shared recording conditions and excluded idle and clipping intervals limit generalization. This only tests short-horizon speed prediction. Thrust, battery drain, crashes, controller equivalence and pilot feel require separate measurements.
+
 ## Controller coverage
 
 | Virtual profile | Unique upstream names indexed | Editable | Changed simulated rotation in a probe | Reference only |
 | --- | ---: | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 937 | 159 | 159 | 778 |
-| Betaflight 4.5.5 | 683 | 158 | 158 | 525 |
-| INAV 9.0.1 | 663 | 35 | 35 | 628 |
-| ArduPilot Copter 4.6.3 | 4,517 | 42 | 42 | 4,475 |
+| Betaflight 2026.12.2 | 937 | 189 | 178 | 748 |
+| Betaflight 4.5.5 | 683 | 189 | 178 | 494 |
+| INAV 9.0.1 | 663 | 86 | 79 | 577 |
+| ArduPilot Copter 4.6.3 | 4,517 | 86 | 80 | 4,431 |
 
 [Betaflight definitions and sources](tuning/README.md) · [INAV and Copter sources](WORKSHOP.md) · [Per-setting results](docs/firmware-audit.csv) · [Probe code](firmware-audit.js)
 
 These counts cover deduplicated identifiers across the pinned source tables or parameter documentation. Actual availability depends on build options, board and vehicle. Betaflight CLI commands and App search labels are counted separately. The INAV index includes four names beginning with `3d_`. Rows from different versions can describe the same feature. **Zero profiles have verified firmware equivalence.** Read-only entries provide lookup only.
 
-Run `node firmware-audit.js > docs/firmware-audit.csv`. Each pair uses 180 fixed ticks of identical input. Change one setting through the simulator's profile logic, including dependent recalculations, and record the peak motor command and angular velocity differences. A change above 0.0000001 rad/s on any axis counts. Standard probes include relevant preconditions such as enabling recovery before testing its thresholds. Conditional probes enable additional dependencies. The impact case injects an angular disturbance. Each setting needs only one positive case. These checks establish activity in the solver. They cannot establish accurate magnitude, direction, behavior across all modes, UI parity or matching flight firmware.
+Run `node firmware-audit.js > docs/firmware-audit.csv`. Each pair uses 180 fixed ticks of identical input, extended to 720 ticks for battery and adaptive filter trials. Change one setting through the simulator's profile logic, including dependent recalculations, and record the peak motor command and angular velocity differences. A change above 0.0000001 rad/s on any axis counts for rotation. The other 35 entries affect simulated instruments or a filter state. Instrument and filter differences use the maximum absolute change among displayed volts, remaining fraction, warning flags, cutoff fraction and adaptive cutoff in Hz. The mixed-unit column is only an activity check. See [model dependencies](FIRMWARE.md). Standard probes include relevant preconditions such as enabling recovery before testing its thresholds. Conditional probes enable additional dependencies. The impact case injects an angular disturbance. Each setting needs only one positive case. These checks establish activity in the solver. They cannot establish accurate magnitude, direction, behavior across all modes, UI parity or matching flight firmware.
 
 ## What a pilot can expect
 

@@ -21,7 +21,7 @@ export function mixFirmware(s, cmd, direction, deflection) {
     c = tune?.c,
     ap = alt?.ap,
     scale = ap ? 0.5 : 1;
-  const idle = tune?.idle ?? (ap ? 0 : 0.045);
+  const idle = tune?.idle ?? (ap ? 0 : (alt?.idle ?? 0.045));
   const span = 1 - idle;
   let throttle = s.throttle;
   if (s.o.assist) {
@@ -99,7 +99,7 @@ export function mixFirmware(s, cmd, direction, deflection) {
       u = clamp(raw);
     if (Math.abs(raw - u) > 1e-6) s.clipped = true;
     outputs[i] = ap
-      ? copterDrive(alt.c, u)
+      ? alt.slew(outputs[i], copterDrive(alt.c, u))
       : idle + span * (tune ? tune.motor(u) : u);
   }
 }

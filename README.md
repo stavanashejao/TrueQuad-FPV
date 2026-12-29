@@ -19,6 +19,10 @@ This project is for virtual flight only. It cannot connect to, program, arm or c
 
 ## Current source · beyond Android 1.4
 
+- **Settings → Game updates** adds optional [signed downloads](ota/README.md) of changed game content on Android. Version 1.4 needs one APK upgrade to receive the updater. This is source for a future build.
+- **Physics Lab → Halo 3.5″ → VX3.5 motor response** compares an empirical drive curve against the stock model. Review [held-out flight results](REALISM.md) before interpreting the difference.
+- **Tune** now has [550 editable settings across four profiles](FIRMWARE.md). This includes receiver calibration, battery monitoring and RPM limits. See [the evidence for each setting](docs/firmware-audit.csv).
+
 - **Brush a tree** in a mapped landscape. Branches slow the quad and can nick a spinning prop. Guards reduce the wear. A solid trunk can still cause a crash.
 - **Tune** sits next to **Shop**. Finish the build first, then open the installed virtual controller from the main menu or pause screen. Betaflight gains Level Race Mode and crash recovery settings.
 - **Airframe → LEDs** offers Static, Flash, Sequence and Rainbow after you fit a light. Monitor VTX temperature as the transmitter heats up. Watch for analog interference or digital breakup in FPV.
@@ -130,11 +134,11 @@ The instrumental score includes Summit Light, Slipstream and Tideline. Four synt
 
 ## Android
 
-Use the APK in [Releases](https://github.com/stavanashejao/apex-fpv/releases) to play. The ZIP files contain source code for developers. Apex FPV requires Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView supporting WebGL 2.
+Use the [Android 1.4 package](https://raw.githubusercontent.com/stavanashejao/apex-fpv/android-1.4/Apex-FPV-1.4.apk) to play the last packaged version. The ZIP files contain source code for developers. Apex FPV requires Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView supporting WebGL 2.
 
 ## Building an APK from source
 
-Use Node 24, Java 21, zip, the Android 36 platform, Android Build Tools 36.0.0 and Eclipse ECJ 3.40.0. In a clean checkout run `npm ci` and `npm run verify`. Set `ANDROID_JAR` to the platform android.jar, `TOOLS` to the build tools directory, `ECJ` to the compiler jar and `APEX_KEY` to the path for your own keystore outside the project. Provide the keystore password via the `APEX_PASS` environment variable. Run `bash android/build.sh` from the project root. The script creates a key if the file is absent, signs `build/Apex-FPV.apk` and verifies the signature. Keep the same key for your future updates. The distributed source excludes private keys and signing credentials.
+Use Node 24, Java 21, zip, the Android 36 platform, Android Build Tools 36.0.0 and Eclipse ECJ 3.40.0. In a clean checkout run `npm ci` and `npm run verify`. Set `ANDROID_JAR` to the platform android.jar, `TOOLS` to the build tools directory, `ECJ` to the compiler jar and `APEX_KEY` to the path for your own keystore outside the project. Set `APEX_OTA_PUBLIC` to the [separate RSA public key](ota/README.md#preparing-a-base) for content updates. Provide the keystore password via the `APEX_PASS` environment variable. Run `bash android/build.sh` from the project root. The script creates a key if the file is absent, signs `build/Apex-FPV.apk` and verifies the signature. Keep the same key for your future updates. The distributed source excludes private keys and signing credentials.
 
 ## Flying the landscapes
 

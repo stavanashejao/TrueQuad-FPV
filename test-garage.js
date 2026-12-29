@@ -196,43 +196,31 @@ test("Wear persists per rotor and item across changes, practice reset and re-ent
       ok.damage.every((x) => !x),
   );
 });
-test("Alternate registries use source names and every active parameter affects its simulated signal", () => {
+import { readFileSync } from "node:fs";
+test("Alternate settings accept endpoints, stay finite and have a measured effect in the full audit", () => {
+  const probes = new Map(
+    readFileSync(new URL("./docs/firmware-audit.csv", import.meta.url), "utf8")
+      .trim()
+      .split("\n")
+      .slice(1)
+      .map((row) => [row.split(",").slice(0, 2).join(","), row.split(",")]),
+  );
+
   for (const family of ["ap", "inav"]) {
     for (const { k, v, min, max } of Object.values(specs[family])) {
       assert(names[family].includes(k), k);
-      const make = (value) => {
-        const level = /^ANGLE|^ATC_ANG|inclination|level/.test(k);
-        const s = model({
-          altTune: alternate(family, {
-            ATC_RAT_YAW_D: 0.003,
-            tpa_rate: 50,
-            [k]: value,
-          }),
-          assist: level,
-          noise: 0,
-        });
-        const stress = /windup|HEADROOM|iterm_limit/.test(k);
-        run(
-          s,
-          stress
-            ? { roll: 1, pitch: 1, yaw: 1, throttle: 0.9 }
-            : { roll: 0.21, pitch: 0.31, yaw: 0.24, throttle: 0.7 },
-          stress ? 100 : 30,
-        );
-        return [s.w.toArray(), s.sensor, s.setpoint, s.terms];
-      };
-      const other = k.endsWith("PDMX")
-        ? 0.01
-        : k === "pid_iterm_limit_percent"
-          ? 1
-          : k === "rate_accel_limit_roll_pitch"
-            ? 100
-            : k === "MOT_YAW_HEADROOM"
-              ? 500
-              : v === min
-                ? max
-                : min;
-      assert.notDeepEqual(make(v), make(other), k);
+      const recorded = probes.get(family + "," + k);
+      assert(recorded, k);
+      const [, , , from, to, motor, rate, other] = recorded;
+      const battery = /^(vbat_|BATT_|battery_capacity)/.test(k);
+      assert(battery ? +other > 1e-7 : +rate > 1e-7, k);
+      for (const x of [min, v, max, +from, +to]) {
+        const t = alternate(family, { [k]: x });
+        assert.equal(t.values[k], x, k);
+        const s = model({ altTune: t, assist: false });
+        run(s, { roll: 0.21, pitch: 0.31, yaw: 0.24, throttle: 0.7 }, 25);
+        assert(Number.isFinite(s.w.length() + s.volts + s.meter.display), k);
+      }
     }
     const t = alternate(family);
     const s = model({ altTune: t });

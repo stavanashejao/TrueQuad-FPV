@@ -23,8 +23,8 @@ Free-flight tests start at 120 m with the floor moved out of reach. The solver a
 | Restore air resistance | Drops shrank to 4.316–4.750 m. The 301.9 g Halo fell 4.417 m. | Drag opposes descent. In contrast, zero throttle starts with spinning rotors, residual thrust and idle control. |
 | Two-second assisted hover | All 70 standard and heavy cases stayed within 1 cm vertically. | This checks the calculated hover initialization in still air. It would overstate real pilot precision. |
 | 0.25 s full throttle on Halo with Apex | At 301.9 g the quad gained 0.825 m and reached 7.49 m/s up. At 392.47 g it gained 0.606 m and reached 5.57 m/s. | More mass lowers acceleration for similar thrust. The controller also encounters drive limits. |
-| 6 m/s crosswind for 1 s | Median horizontal displacement was 0.832 m. Halo with Apex moved 1.244 m. | The air-relative velocity changes drag. Separate gust tests include fluctuating wind and a pulse over 1.5 s, so distances are not a matched-duration comparison. |
-| Descent at the ideal induced velocity for 80 ticks | With no lateral motion the median peak wake score was 99.9%. Adding lateral speed at 1.25 times induced velocity reduced it to 12.5%. | Lateral movement helps leave the modeled wake. This is an exposure score, not a percentage of thrust lost or a prediction of vortex ring onset. |
+| 6 m/s crosswind for 1 s | Median horizontal displacement was 0.813 m. Halo with Apex moved 1.244 m. | The air-relative velocity changes drag. Separate gust tests include fluctuating wind and a pulse over 1.5 s, so distances are not a matched-duration comparison. |
+| Descent at the ideal induced velocity for 80 ticks | With no lateral motion the median peak wake score was 95.6%. Adding lateral speed at 1.25 times induced velocity reduced it to 10.1%. | Lateral movement helps leave the modeled wake. This is an exposure score, not a percentage of thrust lost or a prediction of vortex ring onset. |
 | Halo with Apex and one affected rotor | Peak body rate over 0.6 s was 51°/s for the bent prop, 89°/s for the bearing fault and 303°/s for a motor stop. The strike produced 560°/s. | Asymmetric thrust and contact torque disturb the attitude. Peak rate combines all three axes. Damage fractions and contact impulses use synthetic material properties. |
 
 The drop checks use [NASA Glenn’s vacuum model](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-fall-without-air-resistance/) and [fall with drag](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/falling-object-with-air-resistance/). The [wake model](wake.js) approximates induced flow and recirculation. It does not resolve individual blade vortices.
@@ -35,16 +35,16 @@ On the Halo 3.5″ with the virtual Betaflight 2026.12.2 profile, a 48% roll pul
 
 | Change from reference | Rise ms | Overshoot | Settling ms | RMS tracking error °/s |
 | --- | ---: | ---: | ---: | ---: |
-| Reference | 18.75 | 25.73% | 125.00 | 18.15 |
-| Lower P | 64.58 | 30.25% | — | 36.92 |
-| Higher P | 14.58 | 71.43% | — | 32.95 |
-| Zero D and D Max | 16.67 | 75.52% | — | 52.92 |
-| Zero feedforward | 25.00 | 18.19% | 122.92 | 21.26 |
-| Zero I | 18.75 | 25.02% | 110.42 | 17.79 |
-| Slower gyro filter | 18.75 | 44.79% | 225.00 | 23.33 |
-| Extra processing and sensor delay | 16.67 | 113.82% | — | 97.19 |
+| Reference | 18.75 | 22.74% | 127.08 | 18.13 |
+| Lower P | 66.67 | 33.42% | — | 40.34 |
+| Higher P | 14.58 | 66.70% | — | 28.75 |
+| Zero D and D Max | 16.67 | 70.74% | — | 41.73 |
+| Zero feedforward | 27.08 | 17.52% | 91.67 | 21.60 |
+| Zero I | 18.75 | 21.87% | 110.42 | 17.83 |
+| Slower gyro filter | 18.75 | 40.68% | 227.08 | 22.60 |
+| Extra processing and sensor delay | 16.67 | 82.62% | — | 61.12 |
 
-The first crossing can be fast even as overshoot worsens. Removing I slightly reduces average error here but raises residual body rate from 0.11 to 2.69°/s. A single score would miss that trade-off. A gain change, filtering and delay can produce similar symptoms. Compare their individual traces in **Pause → Response test**. Some Copter reference runs remain unstable on the smaller frames. The game preset is a distinct starting point. These comparisons do not establish firmware equivalence.
+The first crossing can be fast even as overshoot worsens. Removing I slightly reduces average error here but raises residual body rate from 0.11 to 2.85°/s. A single score would miss that trade-off. A gain change, filtering and delay can produce similar symptoms. Compare their individual traces in **Pause → Response test**. Some Copter reference runs remain unstable on the smaller frames. The game preset is a distinct starting point. These comparisons do not establish firmware equivalence.
 
 ## Power and heat
 
@@ -71,6 +71,6 @@ The stopped motors stay at ambient while the transmitter heats up without propel
 
 ## Device-dependent effects
 
-The wake signal and thrust relative to weight control pulse strength and timing. The model emitted 35 wake cues in the 35 vertical wake trials and 20 in the 35 lateral trials. Hover and steady crosswind produced none. The CSV counts requested cues before driver filtering. Impact speed and actual damage events override weaker pulses. Actuator output stays outside the physics loop. See [phone and gamepad settings](README.md#flight-vibration) for device limits.
+The wake signal and thrust relative to weight control pulse strength and timing. The model emitted 35 wake cues in the 35 vertical wake trials and 8 in the 35 lateral trials. Hover produced none. Crosswind produced 10, so an isolated cue cannot diagnose a vertical wake. The CSV counts requested cues before driver filtering. Impact speed and actual damage events override weaker pulses. Actuator output stays outside the physics loop. See [phone and gamepad settings](README.md#flight-vibration) for device limits.
 
 The [midnight comparison](docs/views/night.png) uses the same scene and time as the [earlier view](docs/views/night-before.png). Night visibility changes the rendered light and shadow response only. Real Android display contrast, haptics, sustained frame rate and perceived flight feel still require physical testing.

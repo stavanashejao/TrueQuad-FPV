@@ -1,0 +1,32 @@
+# Virtual firmware settings
+
+Open **Tune** on the menu or use the controller settings in Pause. Start a **Response test** to compare an identical stick pulse with the reference profile. The controller runs inside the simulator. There is no flight controller connection, command interpreter or flashable output.
+
+The [coverage table](REALISM.md#controller-coverage) counts 550 editable entries across four versions, including overlapping names. Each has a positive [solver probe](docs/firmware-audit.csv). The [probe program](firmware-audit.js) compares two trajectories under identical input and uses additional preconditions for conditional features. Of these entries, 515 affected angular velocity and 35 changed an instrument or internal state without a measured change in rotation. Battery monitoring can change a warning without changing remaining physical energy. Firmware-equivalent settings verified against an actual firmware execution trace number zero.
+
+## Betaflight 2026.12.2 and 4.5.5
+
+- The virtual receiver maps normalized sticks to pulse widths. Midpoint, deadband, yaw reversal and minimum throttle change the input. Board rotation acts on the gyro and attitude estimate. Accelerometer trim affects leveling. Incorrect alignment can destabilize a simulated flight.
+- Enable `dshot_bidir` to let RPM filtering, dynamic idle and the RPM limiter use virtual rotor telemetry. The default generic profile leaves it off. Pole count changes interpreted speed. `motor_kv` influences the limiter estimate while the fitted motor determines physical RPM. The drive and the speed estimator are separate.
+- Calibration, divider ratio and smoothing affect the displayed voltage. Warning and critical thresholds use per-cell readings, hysteresis and timers. A fitted virtual buzzer can sound when alerts are active. The modeled cutoff latches after a critical reading and ramps down the manual throttle ceiling over ten seconds. Sag compensation uses a separately filtered voltage reading. The RPM limiter takes priority.
+- Compare [settings and version tags](tuning/README.md), [voltage](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/sensors/voltage.c), [battery state](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/sensors/battery.c) and [mixer and RPM limiting](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/mixer.c).
+
+## INAV 9.0.1
+
+- Center and end-stick response, virtual receiver smoothing, throttle midpoint, expo, idle, scaling, board alignment, Horizon behavior and direction affect the modeled control path. The auto cutoff assumes a steady 120 Hz receiver.
+- Compare static, throttle-dependent and adaptive gyro filtering. The adaptive approximation uses measured motion and activity to move the cutoff inside its bounds. LULU suppresses brief extrema with a sample delay. Harmonic filters depend on interpreted rotor speeds. Inspect raw gyro and filtered response under the same disturbance.
+- A configured battery capacity uses mAh or mWh. With zero capacity the model uses a per-cell voltage estimate. A capacity alarm has no effect without a configured capacity.
+- See [settings](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/fc/settings.yaml), [rate dynamics](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/flight/rate_dynamics.c), [adaptive filter](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/flight/adaptive_filter.c) and [RPM filtering](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/flight/rpm_filter.c).
+
+## ArduPilot Copter 4.6.3
+
+- The simulator uses virtual RC1–4 channels for roll, pitch, throttle and yaw. Endpoints, trim where applicable, reversal and dead zones affect how much command reaches the controller.
+- Compare Acro with Level using angle gain, target smoothing, rate and acceleration limits, yaw shaping and feedforward. Throttle midpoint, hover thrust, filtering, motor slew and yaw headroom can alter the response even with identical rate gains.
+- Low and critical voltage timers and capacity thresholds feed the warning display. The monitor integrates current from the start of the virtual flight. A configured capacity that differs from the actual fitted pack can mislead the pilot. This is a simulated meter. The physical energy model still determines depletion.
+- See [attitude control](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AC_AttitudeControl/AC_AttitudeControl.cpp), [motors](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AP_Motors/AP_MotorsMulticopter.cpp), [battery monitor](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AP_BattMonitor/AP_BattMonitor_Backend.cpp) and the [parameter catalog](WORKSHOP.md#firmware-references-and-limits).
+
+## Remaining limits
+
+All three families use the same 480 Hz physics model. The 240 Hz Nyquist limit precludes matching high-frequency firmware behavior. Betaflight loop division can lower the effective bandwidth further. Motor telemetry, sampling clocks, voltage sensing, adaptive filters, controller safeguards, Level assistance and mode transitions are reduced models. Copter reference settings still produce unstable results on some virtual frames. See the [response study](RESPONSE.md) before comparing setups.
+
+The indexed names include board-specific features, peripherals, navigation and other settings outside the manual recreational simulation. Read-only entries have no effect. No standalone firmware binaries run in this project. The UI, parameter coverage and real-time execution differ from the upstream applications. Do not transfer these settings to aircraft.

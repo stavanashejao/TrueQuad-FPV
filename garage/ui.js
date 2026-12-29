@@ -357,7 +357,9 @@ export function garage({ user, config, first, panel, save, repair = false }) {
   }
   draw();
 }
-function numeric(k, v, { min, max, step, unit = "" }) {
+function numeric(k, v, { min, max, step, unit = "", options }) {
+  if (options)
+    return `<label>${k}<select aria-label="${k}" data-gain="${k}">${options.map((label, i) => `<option value="${i}" ${i === v ? "selected" : ""}>${label}</option>`).join("")}</select></label>`;
   return `<label>${k}<input type="number" required value="${v}" min="${min}" max="${max}" step="${step}" data-gain="${k}"><small>${unit}</small></label>`;
 }
 export function tuneAlternate({
@@ -375,6 +377,7 @@ export function tuneAlternate({
     registry = specs[family];
   let group = ap ? "Extended Tuning" : "PID gains",
     query = "";
+  let aid = config.aid === 1 ? 1 : 0;
   const pages = ap
     ? ["Extended Tuning", "Acro", "Filters", "Full Parameter List"]
     : ["PID gains", "Rates & Expo", "Filters", "Settings"];
@@ -407,7 +410,10 @@ export function tuneAlternate({
       `<section id="altSettings" class="${family}"><header>${ap ? "CONFIG / TUNING" : "INAV · PID tuning"}</header><div class="shopTabs">${pages.map((k) => button(k, k, group === k)).join("")}</div><main>${
         search
           ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><div id="indexResults"></div>'
-          : (!ap && group === pages[0] ? matrix() : "") +
+          : (!ap && group === pages[0]
+              ? matrix() +
+                `<label>Manual throttle mode<select id="inavAid"><option value="0">Acro</option><option value="1" ${aid ? "selected" : ""}>Horizon</option></select></label>`
+              : "") +
             groups
               .filter((g) => ap || !["Roll", "Pitch", "Yaw"].includes(g))
               .map(
@@ -456,6 +462,10 @@ export function tuneAlternate({
         return;
       }
       const el = e.target;
+      if (el.id === "inavAid") {
+        aid = +el.value;
+        return;
+      }
       if (el.validity.valid) values[el.dataset.gain] = +el.value;
     };
     root.onclick = (e) => {
@@ -465,7 +475,26 @@ export function tuneAlternate({
         if (!n.reportValidity()) return;
       if (key === "save") {
         try {
-          save({ ...config, bf: null, altTune: alternate(family, values) });
+          if (ap)
+            for (const n of [1, 2, 3, 4]) {
+              const pre = "RC" + n + "_",
+                min = values[pre + "MIN"],
+                max = values[pre + "MAX"],
+                dz = values[pre + "DZ"],
+                trim = n === 3 ? (min + max) / 2 : values[pre + "TRIM"];
+              if (trim - dz <= min || trim + dz >= max)
+                throw Error(
+                  "RC" +
+                    n +
+                    " needs room between the endpoints for trim and dead zone.",
+                );
+            }
+          save({
+            ...config,
+            aid: ap ? 0 : aid,
+            bf: null,
+            altTune: alternate(family, values),
+          });
         } catch (e) {
           root.querySelector("output").textContent = e.message;
         }

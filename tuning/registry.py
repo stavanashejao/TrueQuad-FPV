@@ -179,6 +179,26 @@ for v in ("2026.12.2", "4.5.5"):
         ("yaw_spin_threshold", 1950, 500, 1950),
     ]:
         reg[key] = [default, lo, hi, next(row[4] for row in entries if row[0] == key), "Global"]
+    # Virtual receiver, board, battery and motor telemetry. Generic multirotor
+    # reset values from pg/{rx,motor}.c, flight/mixer_init.c and sensors/.
+    # The sim has one active pack, shared by the four local PID slots.
+    for key, default, lo, hi in [
+        ("mid_rc",1500,1200,1700), ("min_check",1050,750,1999 if v=="2026.12.2" else 2250),
+        ("max_check",1900,750,2250), ("airmode_start_throttle_percent",25,0,100),
+        ("acc_trim_pitch",0,-300,300), ("acc_trim_roll",0,-300,300),
+        *[("align_board_"+axis,0,-180,360) for axis in ["roll","pitch","yaw"]],
+        ("motor_kv",1960,1,40000), ("motor_poles",14,4,255),
+        ("dshot_bidir","OFF",["OFF","ON"],None), ("rpm_limit","OFF",["OFF","ON"],None),
+        ("rpm_limit_p",25,0,100), ("rpm_limit_i",10,0,1000), ("rpm_limit_d",8,0,100),
+        ("rpm_limit_value",18000,1,65535),
+        ("vbat_scale",110,0,255), ("vbat_divider",10,1,255), ("vbat_multiplier",1,1,255),
+        ("vbat_display_lpf_period",30,1,255), ("vbat_sag_lpf_period",2,1,255),
+        ("vbat_max_cell_voltage",430,100,500), ("vbat_min_cell_voltage",330,100,500),
+        ("vbat_warning_cell_voltage",350,100,500), ("vbat_hysteresis",1,0,250),
+        ("vbat_duration_for_warning",0,0,150), ("vbat_duration_for_critical",0,0,150),
+        ("use_vbat_alerts","ON",["OFF","ON"],None), ("vbat_cutoff_percent",100,0,100)
+    ]:
+        reg[key] = [default, lo, hi, next(row[4] for row in entries if row[0]==key), "Global"]
     # Crash detector thresholds from pid.c, bounds and option order from cli/settings.c.
     for key, default in dict(crash_dthreshold=50, crash_gthreshold=400,
         crash_setpoint_threshold=350, crash_time=500, crash_delay=0,
