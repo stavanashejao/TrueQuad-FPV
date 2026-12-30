@@ -12,9 +12,9 @@ Here, you can afford to find out.
 
 **TrueQuad FPV** is a free, open-source first-person view drone simulator for Android and the web. You choose the parts, tune the flight controller, and fly the quad you just built. When something feels wrong, you can pause, read the flight data, and find out why.
 
-[![Android 1.7 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.7/TrueQuad-FPV-1.7.apk?label=Android%201.7%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.7/TrueQuad-FPV-1.7.apk)
+[![Android 1.8 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.8/TrueQuad-FPV-1.8.apk?label=Android%201.8%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.8/TrueQuad-FPV-1.8.apk)
 
-**[Download Android 1.7](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.7/TrueQuad-FPV-1.7.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
+**[Download Android 1.8](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.8/TrueQuad-FPV-1.8.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
 
 ## Flight parks
 
@@ -70,11 +70,13 @@ This is a game assist shared by the three controller models. It uses virtual coo
 
 ## Android download
 
-**[Download TrueQuad-FPV-1.7.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.7/TrueQuad-FPV-1.7.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.7) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/blob/android-1.7/TrueQuad-FPV-1.7-SHA256.txt) · [Matching source ZIP](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.7/TrueQuad-FPV-1.7-source.zip)
+**[Download TrueQuad-FPV-1.8.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.8/TrueQuad-FPV-1.8.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.8) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.8/TrueQuad-FPV-1.8-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.8/TrueQuad-FPV-1.8-source.zip)
 
-**New in Android 1.7** · Install over 1.6 to keep your saved builds. This release fixes the black digital FPV view at launch, adds GPS Return to Home and includes a new drone launcher icon.
+**New in Android 1.8** · Tap **Pause → Tune** to adjust your fitted Betaflight, INAV or ArduPilot simulation, save and resume the same flight. Switch Acro, Level and Horizon in flight. Balanced softens small inputs by default. Choose Soft or Direct in Sticks & modes.
 
-**Android 1.7 · OTA Pack 2** includes the orange drone menu icon and automatic update checks. To get this pack from the original APK or Pack 1, choose **Game updates → Check for updates → Install changes → Restart game** once.
+![The in-flight pause menu](docs/views/flight-pause.jpg)
+
+**Already on Android 1.7?** Get the same game changes through signed **OTA Pack 3**. Tap **Game updates → Check for updates → Install changes → Restart game**. Your Android version stays at 1.7. The 1.8 APK includes this content.
 
 After that, opening or returning to the game checks GitHub for signed content. When a new pack is ready, **Update Available** appears on **Game updates**, as illustrated below. Tap to review the size and choose whether to install. The same button shows progress and when to restart.
 
@@ -165,7 +167,7 @@ The four props use the selected blade count and spin in opposing pairs at a deli
 
 ## Change settings during flight
 
-The redesigned [pause menu](docs/views/flight-pause.jpg) is in the source tree for the next release. Open it with the pause icon, **P** or the controller Menu button. [See the portrait layout](docs/views/flight-pause-portrait.jpg).
+The redesigned [pause menu](docs/views/flight-pause.jpg) is available in Android 1.8 and 1.7 Pack 3. Open it with the pause icon, **P** or the controller Menu button. [See the portrait layout](docs/views/flight-pause-portrait.jpg).
 
 **Pause → Tune → Save → Resume** keeps you in the same flight. The Tune tile names the controller on your quad. It opens the corresponding virtual editor directly. Close the editor to discard a draft. Saving takes you back to Pause, where the orange Resume button continues the flight.
 

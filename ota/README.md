@@ -1,5 +1,9 @@
 # Signed game updates
 
+## Android 1.8 and 1.7 Pack 3
+
+Android 1.8 bundles the new pause menu, live mode switches and stick response curves. On 1.7 open **Game updates → Check for updates → Install changes → Restart game** to receive the same game files via [signed Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx). Only changed content downloads. The installed Android version stays at 1.7.
+
 ## TrueQuad FPV 1.7
 
 Pack 1 replaces the Q in the game header with the launcher drone. Open **Game updates → Check for updates → Install changes → Restart game**. The updater shows 91 KiB before compression. Five compressed blocks plus the signed index total 40,574 bytes.

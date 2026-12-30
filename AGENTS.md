@@ -1,0 +1,9 @@
+# TrueQuad FPV release workflow
+
+When the project owner says “Build it”, include all three deliverables unless they specify a narrower scope.
+
+1. Build and verify the signed Android APK, source archive and checksums. Keep the application ID and signing identity compatible with earlier releases.
+2. Prepare and publish the signed incremental OTA for the preceding compatible Android build. Verify the exact published baseline, increment the pack sequence, and test reconstruction against the new game files before publishing. State which versions can install it. Native changes require the APK.
+3. Update the GitHub source, release notes, download links and GitHub Release assets. Verify the public APK and OTA feed and report the links and installation steps.
+
+Keep credentials and signing keys outside the repository. If any step is blocked, report the specific missing deliverable. For ordinary edits, wait for a build or release request.

@@ -1,6 +1,8 @@
 # Verification and validation status
 
-## In-flight tuning and control changes · unreleased
+## In-flight tuning and control changes · Android 1.8 and 1.7 Pack 3
+
+- The Java updater reconstructed all 80 game files from both the original 1.7 APK and Pack 2. Each file matched the 1.8 APK. Signature, rollback and interrupted download checks passed.
 
 - `npm run verify` passed all 155 tests on Node 24, built the production web assets and passed the integration checks. Vite still warns about large chunks.
 - The stick tests cover analog and digital response, full deflection, throttle, release, holding a touch across mode changes and recovery from a bank in the Betaflight, INAV, ArduPilot and loaner models. Integration checks exercise the mode buttons, number keys and a simulated D-pad, including preservation of the active position, battery state and recording.
