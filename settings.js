@@ -627,11 +627,11 @@ export function validated(o, n) {
   if ("view" in result) result.view = +(result.view === 1);
   if (![0, 1, 2].includes(result.throttleCenter)) result.throttleCenter = 0;
   if (![0, 1, 2, 3].includes(result.stickMode)) result.stickMode = 0;
+  if (![0, 1, 2, 3].includes(result.refresh)) result.refresh = 0;
   for (const [k, def] of Object.entries({
     response: 1,
     quality: 1,
     resolution: 0,
-    refresh: 0,
     night: 1,
     color: 1,
     aid: 0,

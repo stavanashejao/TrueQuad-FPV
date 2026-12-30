@@ -199,7 +199,9 @@ uniform vec2 speedXZ;
 varying vec3 pos;
 float bed(vec2 uv){
  // Match the two triangles in world.ground, including their shared diagonal.
- vec2 grid=clamp(uv/6.+(gridSize-1.)*.5,vec2(1.),vec2(gridSize-2.));
+ vec2 coord=uv/6.;
+ if(gridSize!=505.)coord-=sign(uv)*max(abs(uv)-1152.,vec2(0.))/12.;
+ vec2 grid=clamp(coord+(gridSize-1.)*.5,vec2(1.),vec2(gridSize-2.));
  vec2 f=fract(grid),i=(floor(grid)+.5)/gridSize;
  float s=1./gridSize;
  float a=texture2D(seaFloor,i).r,b=texture2D(seaFloor,i+vec2(s,0.)).r;

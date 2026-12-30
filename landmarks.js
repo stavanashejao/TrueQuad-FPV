@@ -1,6 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { rng } from "./world.js";
+import {districts} from "./parks/districts.js";
 const pi = Math.PI;
 export function landmarks(scene, id, ground, course) {
   const parts = [],
@@ -384,7 +385,8 @@ export function landmarks(scene, id, ground, course) {
     scene.add(group);
     rockwork.forEach((g) => g.dispose());
   }
-  return { boxes, blades, cliffs };
+  const updateDistricts = districts(scene,id,boxes,course);
+  return { boxes, blades, cliffs, updateDistricts };
 }
 export function collisionGrid(boxes, landscape, land, pad) {
   let grid = new Map(),

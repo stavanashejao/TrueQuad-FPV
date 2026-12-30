@@ -1,3 +1,6 @@
+import {extendRoute} from "./parks/districts.js";
+import {parks} from "./parks/catalog.js";
+import {cell,coordinate,size,heightsFor} from "./parks/terrain.js";
 import { surveyGrid } from "./survey.js";
 import { exploration } from "./routes.js";
 import { Vector3 as V } from "three";
@@ -163,28 +166,16 @@ export function elevation(id, x, z) {
   }
   return a;
 }
-export function makeLand(id, raw) {
-  // Triangles and collision samples share a single height field. Stretch the far border into a skyline.
-  const N = raw ? 504 : 424,
-    edge = 190,
-    coord = (i) =>
-      Math.abs(i) <= edge
-        ? 6 * i
-        : Math.sign(i) *
-          (edge * 6 +
-            6 * (abs(i) - edge) +
-            (raw ? 0.87 : 4) * (abs(i) - edge) ** 2);
-  const heights = raw
-      ? surveyGrid(id, raw, N + 1)
-      : new Float32Array((N + 1) ** 2),
-    coords = Array.from({ length: N + 1 }, (_, i) => coord(i - N / 2));
-  if (!raw)
-    for (let j = 0; j <= N; j++)
-      for (let i = 0; i <= N; i++)
-        heights[j * (N + 1) + i] = elevation(id, coords[i], coords[j]);
+export function makeLand(id, raw, prepared) {
+  const N=raw?504:size(id);
+  const coords=Array.from({length:N+1},(_,i)=>{
+    const k=i-N/2;
+    return raw ? Math.sign(k)*(6*Math.abs(k)+.87*Math.max(0,Math.abs(k)-190)**2) : coordinate(k,id);
+  });
+  const heights=raw?surveyGrid(id,raw,N+1):prepared??heightsFor(id,coords,elevation,noise);
   function ground(x, z) {
-    let u = clamp(x / 6 + N / 2, 1, N - 1),
-      v = clamp(z / 6 + N / 2, 1, N - 1),
+    let u = clamp((raw?x/6:cell(x)) + N / 2, 1, N - 1),
+      v = clamp((raw?z/6:cell(z)) + N / 2, 1, N - 1),
       i = floor(u),
       j = floor(v),
       index = j * (N + 1) + i,
@@ -199,6 +190,8 @@ export function makeLand(id, raw) {
       ? a + (b - a) * u + (c - a) * v
       : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   }
+  ground.half=raw?HALF:parks[id].half;
+  ground.ceiling=raw?980:parks[id].ceiling;
   return { real: !!raw, N, heights, coords, ground };
 }
 export function course(id, ground) {
@@ -241,11 +234,11 @@ export function course(id, ground) {
     p: new V(x, y + max(ground(x, z), 0), z),
     name: worlds[id].places[i],
   }));
-  return {
+  return extendRoute(id,{
     start,
     markers,
     sites,
     ...exploration(id, sites, river, start),
     pad: new V(river(163), 2, 163),
-  };
+  });
 }

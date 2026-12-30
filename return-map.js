@@ -3,7 +3,7 @@
 export function scan(start, home, ground, boxes=[], trees=[]) {
   const x=home.x-start.x,z=home.z-start.z;
   const length=Math.hypot(x,z);
-  if(!Number.isFinite(length)||length>4000) return {blocked:true};
+  if(!Number.isFinite(length)||length>Math.SQRT2*2*(ground.half??1500)+1) return {blocked:true};
   const n=Math.max(1,Math.ceil(length));
   const terrain=new Float64Array(n+1);
   const nx=z/(length||1),nz=-x/(length||1);
@@ -35,6 +35,6 @@ export function scan(start, home, ground, boxes=[], trees=[]) {
   // Suffix maxima permit descent only after the last high obstacle.
   for(let i=n-1;i>=0;i--)terrain[i]=Math.max(terrain[i],terrain[i+1]);
   const top=terrain[0];
-  return {top,ceiling,blocked:top>=ceiling-.5||top>970,
+  return {top,ceiling,blocked:top>=ceiling-.5||top>(ground.ceiling??980)-10,
     remaining:distance=>terrain[Math.max(0,Math.min(n,n-Math.ceil(distance)))]};
 }

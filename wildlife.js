@@ -59,7 +59,12 @@ export function wildlife(scene, id, land, path) {
     last = t;
     for (let b of birds) {
       const { bird, phase, rate, center, radius, level } = b;
-      const near = last > 0 && bird.position.distanceToSquared(sim.p) < 28 * 28;
+      if(center.distanceToSquared(sim.p)>320**2){
+        bird.visible=false;
+        b.flight=0;
+        continue;
+      }
+      const near = bird.visible && last > 0 && bird.position.distanceToSquared(sim.p) < 28 * 28;
       b.flight = T.MathUtils.damp(
         b.flight,
         near ? 1 : 0,

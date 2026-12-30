@@ -17,12 +17,12 @@ export function launchSite(anchor, ground, detect, heading, indoor = false) {
       const a = (j * 2 * Math.PI) / count;
       const x = anchor.x + dist * Math.cos(a),
         z = anchor.z + dist * Math.sin(a);
-      if (Math.max(Math.abs(x), Math.abs(z)) > 987) continue;
+      if (Math.max(Math.abs(x), Math.abs(z)) > (ground.half ?? 1100) - 16) continue;
       const y = ground(x, z);
       if (
         !Number.isFinite(y) ||
         y < 0 ||
-        y > 870 ||
+        y > (ground.ceiling ?? 980) - 60 ||
         (!indoor && y < 0.2 && y !== 0.01)
       )
         continue;

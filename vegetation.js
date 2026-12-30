@@ -95,7 +95,7 @@ export function vegetation(
     trunks.set(a * 1024 + b, [x, z]);
     return true;
   }
-  const clear = [...course.sites, ...course.launches, ...course.gaps];
+  const clear = [...course.sites, ...course.launches.slice(0,4), ...course.gaps.slice(0,3)];
   for (let i = 0; i < (land.real && id !== 1 ? 103000 : 66000); i++) {
     const x = (random() - 0.5) * 2230,
       z = (random() - 0.5) * 2230,
@@ -146,6 +146,20 @@ export function vegetation(
         (id === 2 ? 1.32 : 1) *
         (1 - Math.min(0.56, y * 0.0014));
       if (clearTrunk(x, z)) items.push([x, y - 0.43, z, h]);
+    }
+  }
+  if(!land.real){
+    const outer=rng(2256+id);
+    for(let j=0;j<1700;j++){
+      const a=(outer()*2-1)*ground.half, b=(outer()*2-1)*ground.half;
+      if(Math.max(Math.abs(a),Math.abs(b))<1165)continue;
+      for(let k=0;k<11;k++){
+        const x=a+outer()*86-43, z=b+outer()*86-43, y=ground(x,z);
+        if(y<1||y>455||Math.abs(ground(x+2,z)-y)>2.5)continue;
+        if(course.destinations.some(p=>Math.abs(p.x-x)<105&&Math.abs(p.z-z)<105))continue;
+        if(id===1||outer()<.28)shrubs.push([x,y-.11,z,.42+outer()*1.3]);
+        else if(clearTrunk(x,z))items.push([x,y-.43,z,4+outer()**2*17]);
+      }
     }
   }
   const group = new T.Group();

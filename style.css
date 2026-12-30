@@ -2806,3 +2806,12 @@ dialog.gpsEditor {max-width:450px;padding:18px}
   65%,90% {transform:translateX(5px)}
   78% {transform:translateX(1px)}
 }
+
+.mapTools { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:10px 0; }
+.mapTools button, .mapSearch { background:#18232d; min-width:40px; min-height:42px; border:1px solid var(--line); color:white; padding:6px 12px; border-radius:10px; }
+.mapTools button[aria-pressed="true"] {color:#ffb982;border-color:var(--hot)}
+.mapSearch { width:100%; font:inherit }
+.mapList { max-height:38vh; overflow:auto; overscroll-behavior:contain }
+.mapList .btn {display:block;text-align:left}
+.mapList .btn[hidden] {display:none}
+.mapList small { display:block; padding-top:4px; color:#b9d0dc }

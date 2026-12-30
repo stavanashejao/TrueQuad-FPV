@@ -112,7 +112,7 @@ export class HomeFlight {
     const map=scan(p,origin,this.ground,this.boxes,this.trees);
     const top=Math.max(origin.y+this.route.height,map.top);
     this.reason="";
-    if(map.blocked||top>970||top>=map.ceiling-.5){
+    if(map.blocked||top>(this.ground.ceiling??980)-10||top>=map.ceiling-.5){
       this.reason="Return path blocked · Take control";
       return false;
     }

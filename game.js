@@ -32,7 +32,11 @@ import { link, paint } from "./firmware/display.js";
 import { Flight, signal, clamp, rad, dt } from "./physics.js";
 import { landscape } from "./landscape.js";
 import { landmarks, collisionGrid } from "./landmarks.js";
-import { makeLand, course, worlds, tasks, HALF } from "./world.js";
+import {traffic,swell,deckDwell} from "./parks/traffic.js";
+import {raceLine,crossed,gateNormal} from "./parks/race.js";
+import {loadPark} from "./parks/load.js";
+import {parks,inside} from "./parks/catalog.js";
+import { course, worlds, tasks } from "./world.js";
 import { brushTree, requestFault } from "./damage.js";
 import { craft, rotorPose } from "./craft.js";
 import { scenario, clock, fronts } from "./director.js";
@@ -47,12 +51,12 @@ const axis = V(0, 1, 0),
 let renderer;
 // A warm restart is scoped to the same map and virtual GPS in this session.
 const recentFix = new Map();
-function buildGates(scene, route) {
+function buildGates(scene, route, race) {
   let rings = [];
   route.forEach((p, i) => {
     let group = new T.Group();
     group.position.copy(p);
-    let direction = (route[i + 1] || p)
+    let direction = race?gateNormal(route,i,V(race.place.x,race.place.y,race.place.z+58)):(route[i + 1] || p)
       .clone()
       .sub(route[i - 1] || V(0, 19, 240))
       .normalize();
@@ -70,6 +74,7 @@ function buildGates(scene, route) {
       band.rotation.z = (TAU * j) / 8;
       group.add(band);
     }
+    if(race)group.scale.setScalar(race.radius/7);
     scene.add(group);
     rings.push({ group, direction, ring });
   });
@@ -84,6 +89,9 @@ export async function enterGame({
   openAtlas,
   venue = 0,
   launchIndex = 0,
+  raceIndex = -1,
+  parkOptions = {},
+  records = [],
   light = id,
   conditions,
   finish,
@@ -106,23 +114,28 @@ export async function enterGame({
       console.warn("3D unavailable, using backup view", error);
     }
   const scene = new T.Scene(),
-    cam = new T.PerspectiveCamera(77, 1, 0.038, 5900);
+    cam = new T.PerspectiveCamera(77, 1, 0.038, 9900);
   const training = venue ? practice(scene, venue === 1) : null;
   const weather = training?.weather || worlds[id],
-    land = training?.land || makeLand(id),
+    land = training?.land || await loadPark(id),
     path = training?.path || course(id, land.ground);
-  const startOption = mode === 0 ? path.launches?.[launchIndex] : null;
+  const race=!venue&&mode===1?parks[id].races[raceIndex]:null;
+  if(race)path.markers=raceLine(race);
+  const startOption = race ? {p:V(race.place.x,race.place.y,race.place.z+58),heading:0} : mode === 0 ? path.launches?.[launchIndex] : null;
   if (startOption) path.start = startOption.p;
   const gaps = mode === 0 ? path.gaps || [] : [],
     achieved = new Set(),
     passStates = new Int8Array(gaps.length);
-  const sights = [...path.sites, ...gaps];
-  const flock = training ? null : wildlife(scene, id, land, path);
+  const extra=mode===0&&!venue?path.destinations:[];
+  const visited=new Set(records);
+  const sights = [...path.sites, ...gaps,...extra], guides=[...path.sites,...extra];
+  const flock = training || parkOptions.wildlife===false ? null : wildlife(scene, id, land, path);
   const { sites, pad, markers } = path;
   const world =
     training?.world ||
     (await landscape(scene, id, land, o.quality, path, light, o.color));
   const stuff = training?.stuff || landmarks(scene, id, land.ground, path);
+  const fleet=(!venue&&mode===0&&parkOptions.traffic!==false)?traffic(scene,id,path):null;
   world.prepare?.(stuff);
   const recorder = new Recorder(),
     pace = new Pacer(o.refresh);
@@ -199,7 +212,7 @@ export async function enterGame({
   }
   let lastStats, graphTick = 0,
     contactTime = 0;
-  const rings = mode === 1 ? buildGates(scene, markers) : [];
+  const rings = mode === 1 ? buildGates(scene, markers,race) : [];
   const detectMap = collisionGrid(stuff.boxes, world, land, pad);
   const site = launchSite(
     path.start,
@@ -224,7 +237,7 @@ export async function enterGame({
     const result = detectMap(p, r);
     if (Math.hypot(p.x - site.x, p.z - site.z) < 0.57)
       result.floor = Math.max(result.floor, site.y);
-    return result;
+    return fleet?fleet.probe(p,r,sim.t+skyTime,result):result;
   };
   const fixKey = [id, venue, sim.hw?.p.gps.id].join("-");
   const home = new HomeFlight(
@@ -236,7 +249,7 @@ export async function enterGame({
     performance.now() - (recentFix.get(fixKey) ?? -Infinity) < 60000,
     stuff.boxes, world.items,
   );
-  let lifted = false;
+  let lifted=false,settled=0,deckAward=false;
   let coach = new FlightCoach();
   const returnButton = $("returnHome");
   function toggleHome() {
@@ -320,7 +333,7 @@ export async function enterGame({
     uiTime = 0;
   let pin =
       mode === 0 && startOption && launchIndex
-        ? sites.length + launchIndex - 1
+        ? launchIndex<=3 ? sites.length + launchIndex - 1 : sights.findIndex(s=>s.name===startOption.name)
         : -1,
     waypoint = null,
     previous = 0,
@@ -393,6 +406,8 @@ export async function enterGame({
     volts: sim.volts,
     sim,
     found: found.size,
+    raceId:race?.id,
+    expanded:[...visited],
     step,
     passes: [...achieved],
     returning: home.phase,
@@ -407,6 +422,7 @@ export async function enterGame({
       mode,
       found,
       achieved,
+      visited,
       sights,
       waypoint,
       photo: world.photo,
@@ -636,14 +652,15 @@ export async function enterGame({
     draw();
   }
   function target() {
+    if (mode===0 && parkOptions.guidance===false) return null;
     if (home.phase && mode === 0) return sim.origin;
     if (mode === 0) {
       if (waypoint) return waypoint;
       if (pin >= 0) return sights[pin].p;
       let closest;
-      for (let s of sites)
+      for (let s of guides)
         if (
-          !found.has(s.name) &&
+          !visited.has(s.id)&&!found.has(s.name) &&
           (!closest ||
             s.p.distanceToSquared(sim.p) < closest.distanceToSquared(sim.p))
         )
@@ -674,7 +691,7 @@ export async function enterGame({
       return;
     }
     if (!active || home.phase) return;
-    let p = target(),
+    let p = sites[step].p,
       dist = p.distanceTo(cam.position),
       aim = point.copy(p).project(cam);
     if (
@@ -813,7 +830,8 @@ export async function enterGame({
       height = p.y - max(pointInfo.floor, 0);
     maxSpeed = max(maxSpeed, speed);
     maxHeight = max(maxHeight, height);
-    if (p.y < 0.08 && pointInfo.floor < 0) {
+    const tide = id===2 && !venue && mode===0 && pointInfo.floor<0 ? swell(p.x,p.z,sim.t+skyTime) : 0;
+    if (p.y < tide+0.08 && pointInfo.floor < 0) {
       controller.vibrate(flightCue(speed, null, true));
       return end("Water contact");
     }
@@ -832,11 +850,14 @@ export async function enterGame({
     const contactRadius = sim.d * 0.52;
     if (!lifted && height > contactRadius + 0.14) lifted = true;
     if (pointInfo.hit || (height < contactRadius && pointInfo.floor >= 0)) {
+      const surface=pointInfo.surfaceVelocity;
+      if(surface)v.sub(surface);
       const impact = contact(
         sim,
         pointInfo.hit ? pointInfo.normal : axis,
         pointInfo.hit ? pointInfo.depth : contactRadius - height,
       );
+      if(surface)v.add(surface);
       // Judge the contact and its damage together, before a crash can end play.
       const event = sim.incidents[0] !== incident ? sim.incidents[0] : null;
       if (
@@ -852,9 +873,9 @@ export async function enterGame({
       if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
         credit(0, "Impact · " + impact.toFixed(1) + " m/s");
       if (impact > 16) return end("Severe impact");
-      if (lifted && !pointInfo.hit && sim.ext?.landing(impact, sim))
+      if (lifted && !pointInfo.actor && !pointInfo.hit && sim.ext?.landing(impact, sim))
         return end("Landing disarm");
-      if (lifted && !pointInfo.hit && speed < 2.5 && sim.up.y > 0.88) {
+      if (lifted && !pointInfo.actor && !pointInfo.hit && speed < 2.5 && sim.up.y > 0.88) {
         if (!home.phase && mode === 5 && pointInfo.padDist < 3)
           return end("Precision landing", true);
         contactTime += elapsed;
@@ -864,6 +885,14 @@ export async function enterGame({
       touching = false;
       if (height > contactRadius + 0.01) contactTime = 0;
     }
+    if(pointInfo.actor&&!home.phase&&lifted){
+      settled=deckDwell(settled,pointInfo,sim,elapsed);
+      if(settled>=1.5&&!deckAward){
+        deckAward=true;
+        visited.add("coast-deck-landing");
+        credit(250,"Moving deck landing · Hold or lift off","reward");
+      }
+    }else settled=0;
     if (!touching) {
       const bump = bumpFeedback.sample(
         sim,
@@ -890,7 +919,7 @@ export async function enterGame({
         "warning",
       );
     }
-    if (max(abs(p.x), abs(p.z)) > HALF || p.y > 980)
+    if (venue ? max(abs(p.x),abs(p.z))>1100 || p.y>980 : !inside(id,p.x,p.z,p.y))
       return end("Map boundary reached");
     if (sim.energy <= 0) return end("Pack depleted");
     travel += p.distanceTo(lastPosition);
@@ -909,12 +938,29 @@ export async function enterGame({
       }
       for (let i = 0; i < gaps.length; i++) {
         let gap = gaps[i];
+        if (Math.abs(p.z-gap.p.z)>gap.d+2 || Math.abs(p.x-gap.p.x)>gap.w+2){
+          passStates[i]=0;
+          continue;
+        }
         if (achieved.has(gap.name)) continue;
         passStates[i] = enterPass(gap, lastPosition, p, passStates[i]);
         if (passStates[i] === 2) {
           achieved.add(gap.name);
           if (sights[pin] === gap) pin = -1;
           credit(120, gap.name + " cleared", "gap");
+        }
+      }
+      if(extra.length){
+        if(pin>=0 && extra.includes(sights[pin]) && sights[pin].p.distanceToSquared(p)<45**2)pin=-1;
+        for(const place of extra){
+          if(Math.abs(p.x-place.x)>45 || place.p.distanceToSquared(p)>45**2 || visited.has(place.id))continue;
+          visited.add(place.id);
+          credit(75,"Discovered "+place.name);
+        }
+        for(const secret of path.secrets){
+          if(secret.p.distanceToSquared(p)>5**2 || visited.has(secret.id))continue;
+          visited.add(secret.id);
+          credit(125,"Found "+secret.name);
         }
       }
       for (let place of sites) {
@@ -933,7 +979,8 @@ export async function enterGame({
       let pos = markers[step],
         ring = rings[step];
       let side = dir.copy(p).sub(pos).dot(ring.direction);
-      if (side >= 0 && previous < 0 && p.distanceTo(pos) < 7) {
+      if (race ? crossed(lastPosition,p,pos,ring.direction,race.radius-radius-.4)
+        : side >= 0 && previous < 0 && p.distanceTo(pos) < 7) {
         if (sim.ext) lap(sim.ext, sim.t);
         ring.group.visible = false;
         credit(30, "Gate " + (step + 1), "gate");
@@ -1118,7 +1165,7 @@ export async function enterGame({
               (waypoint
                 ? "Your pin"
                 : sights.find((s) => s.p === sight)?.name || ""),
-          "Gate " + min(10, step + 1) + " / 10",
+          (race?race.name+" · ":"")+"Gate " + min(10, step + 1) + " / 10",
           Math.floor(low) + " / 350 m  ·  Below 5 m, above 18 km/h",
           sites[step]?.name || "Complete",
           flightMode(o) !== 0
@@ -1175,8 +1222,11 @@ export async function enterGame({
                 "Left stick holds · Tap Center to release",
               ][stickLayout(o)]
         : "WASD fly   •   E / Q throttle   •   Z / X yaw   •   H center   •   P pause";
-    if (max(abs(p.x), abs(p.z)) > 1000 || p.y > 910) {
-      $("toast").textContent = "Map boundary ahead";
+    const limit=venue?1100:parks[id].half;
+    const high=p.y>(venue?980:parks[id].ceiling)-70;
+    if (max(abs(p.x), abs(p.z)) > limit-max(100,sim.v.length()*4) || high) {
+      const direction = abs(p.x)>abs(p.z) ? p.x>0?"west":"east" : p.z>0?"north":"south";
+      $("toast").textContent = high?"Ceiling · Descend":"Map edge · Turn "+direction;
       $("toast").hidden = false;
     } else if (blocked && t > toastTime) {
       $("toast").textContent = "Ridge blocking video";
@@ -1218,8 +1268,10 @@ export async function enterGame({
       );
   }
   function renderWorld(now) {
+    fleet?.draw(sim.t+skyTime);
     flock?.(sim.t + skyTime, sim);
     stuff.update?.(sim);
+    stuff.updateDistricts?.(cam.position,o.quality,sim.director?.hour??(light===3?23:14));
     stuff.blades.forEach(
       (b) =>
         (b.rotation.z =
@@ -1496,7 +1548,7 @@ export async function enterGame({
           Number.isInteger(value) &&
           value >= 0 &&
           value <=
-            (key === "hideSticks" ||
+            (key === "refresh"?3:key === "hideSticks" ||
             key === "meter" ||
             key === "radioHud" ||
             key === "reflections"
@@ -1513,6 +1565,7 @@ export async function enterGame({
       });
       if (pace.mode !== o.refresh) {
         pace.mode = o.refresh;
+        pace.reset();
         requestRate(o.refresh);
       }
       if (previous !== o.quality || o.resolution !== priorResolution) {

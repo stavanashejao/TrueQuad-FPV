@@ -1,5 +1,6 @@
 import { skyLighting } from "./weather-view.js";
-import { terrainPatches } from "./terrain-mesh.js";
+import {swellVertex} from "./parks/traffic.js";
+import { terrainPatches,terrainDetail } from "./terrain-mesh.js";
 import * as T from "three";
 import { clamp } from "./physics.js";
 import { rng, worlds } from "./world.js";
@@ -173,11 +174,11 @@ export async function landscape(
       h = heights[k];
     a.setXYZ(k, x, h, z);
     let horizon = 0;
-    if (Math.abs(x) < 1100 && Math.abs(z) < 1100)
-      for (let j = 9; j < 610; j *= 1.72) {
+    if (Math.abs(x) <= ground.half && Math.abs(z) <= ground.half)
+      for (let j = 9; j < 610; j *= Math.max(Math.abs(x),Math.abs(z))<1100?1.72:2.85) {
         const u = x + j * sun.x,
           w = z + j * sun.z;
-        if (Math.max(Math.abs(u), Math.abs(w)) > 1130) break;
+        if (Math.max(Math.abs(u), Math.abs(w)) > ground.half+60) break;
         horizon = Math.max(
           horizon,
           clamp((ground(u, w) - h - j * sun.y) / (0.19 * j)),
@@ -196,6 +197,7 @@ export async function landscape(
       fragmentShader: groundFS,
     }),
   );
+  const levels=terrainDetail(terrain,N);
   scene.add(terrain);
   const waterTarget = new T.WebGLRenderTarget(
     quality === 2 ? 768 : 384,
@@ -205,13 +207,22 @@ export async function landscape(
     mirrorVP = new T.Matrix4();
   const wash = new T.Vector4(),
     speedXZ = new T.Vector2();
+  // Dense local water rings follow the eye on a snapped grid. The outer
+  // rings extend beyond every shoreline, including from the far corner.
+  const ocean = id===2;
+  const sea=new T.PlaneGeometry(2,2,ocean?144:1,ocean?144:1).rotateX(-Math.PI/2);
+  const vertices=sea.attributes.position;
+  const offset=a=>ocean?216*a+Math.sign(a)*12*Math.max(0,Math.abs(a)*72-48)**2:a*7300;
+  for(let j=0;j<vertices.count;j++)vertices.setXYZ(j,offset(vertices.getX(j)),0,offset(vertices.getZ(j)));
+  const origin=new T.Vector2();
   const water = new T.Mesh(
-    new T.PlaneGeometry(7300, 7300).rotateX(-Math.PI / 2),
+    sea,
     new T.ShaderMaterial({
       uniforms: {
         ...shared,
         gridSize: { value: N + 1 },
         seaFloor: { value: seaFloor },
+        origin:{value:origin},
         surf: { value: id === 2 ? 1 : 0 },
         wash: { value: wash },
         speedXZ: { value: speedXZ },
@@ -221,11 +232,11 @@ export async function landscape(
         reflecting: { value: quality > 0 ? 1 : 0 },
         base: { value: colors(land.real ? area.water : world.water) },
       },
-      vertexShader:
-        "varying vec3 pos;void main(){pos=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",
+      vertexShader:swellVertex,
       fragmentShader: oceanFS,
     }),
   );
+  water.frustumCulled=false;
   scene.add(water);
   scene.fog = new T.FogExp2(fog, light === 3 ? 0.0036 : 0.00082);
   const sunlight = new T.DirectionalLight(
@@ -260,8 +271,9 @@ export async function landscape(
     atlas.depthTexture.compareFunction = T.LessEqualCompare;
     atlas.depthTexture.magFilter = atlas.depthTexture.minFilter =
       T.LinearFilter;
-    const eye = new T.OrthographicCamera(-1440, 1440, 1440, -1440, 1, 6400);
-    eye.position.copy(sun).multiplyScalar(3140);
+    const extent = ground.half * Math.SQRT2 + 120;
+    const eye = new T.OrthographicCamera(-extent, extent, extent, -extent, 1, 12000);
+    eye.position.copy(sun).multiplyScalar(5800);
     eye.lookAt(0, 0, 0);
     eye.updateMatrixWorld();
     shared.shadowVP.value.multiplyMatrices(
@@ -317,6 +329,7 @@ export async function landscape(
       }
     },
     dispose() {
+      levels.dispose();
       forest.dispose();
       waterTarget.dispose();
       atlas?.dispose();
@@ -341,10 +354,12 @@ export async function landscape(
         );
         speedXZ.set(sim.v.x, sim.v.z);
       }
+      if(ocean)origin.set(Math.round(cam.position.x/3)*3,Math.round(cam.position.z/3)*3);
+      const wet=levels.update(cam,quality);
       // Refresh the depth atlas at intervals as the sun moves.
       if (quality && (!atlas || bakedSun.dot(sun) < 0.995)) bake(renderer);
       forest.update(cam);
-      const reflections = quality > 0 && sim?.o?.reflections !== 0;
+      const reflections = wet && quality > 0 && sim?.o?.reflections !== 0;
       water.material.uniforms.reflecting.value = reflections ? 1 : 0;
       if (!reflections || !active) return;
       // The mirrored layer is a cache, including its own view/projection.

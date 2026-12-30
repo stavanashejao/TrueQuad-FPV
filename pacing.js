@@ -2,7 +2,7 @@ import { FrameForecast } from "./intelligence/models.js";
 // Measured RAF cadence, independent of the 480 Hz simulation. Ask Android
 // for a mode but never synthesize callbacks or count a skipped draw as FPS.
 export function requestRate(mode) {
-  globalThis.ApexDisplay?.prefer(mode === 1 ? 60 : 120);
+  globalThis.ApexDisplay?.prefer(mode === 1 || mode === 3 ? 60 : 120);
 }
 export function grade(mode) {
   return (
@@ -32,14 +32,14 @@ export class Pacer {
     if (!Number.isFinite(this.start)) this.start = now;
     const gap = now - this.last;
     this.last = now;
-    if (this.mode !== 1 && gap > 0) {
+    if (this.mode !== 1 && this.mode !== 3 && gap > 0) {
       if (gap < 9.7 && ++this.fast >= 6) this.hz = 120;
       else if (gap >= 9.7 && gap < 12.6 && ++this.mid >= 8 && this.fast < 6)
         this.hz = 90;
     }
     if (!this.mode && !this.cooldown)
       this.forecast.observe(gap, 1000 / this.hz);
-    const period = 1000 / (this.mode === 1 || this.cooldown ? 60 : 120);
+    const period = 1000 / (this.mode === 3 ? 30 : this.mode === 1 || this.cooldown ? 60 : 120);
     // RAF timestamps drift slightly even on a locked panel. Don't skip a
     // real refresh for arriving 1 ms early, then draw twice in quick succession.
     // Keep the phase accumulator for panel rates higher than the chosen cap.
@@ -50,7 +50,7 @@ export class Pacer {
     const ms = now - this.start;
     if (ms >= 900) {
       this.fps = Math.round((1000 * (this.frames - 1)) / ms);
-      const target = this.cooldown ? 60 : this.hz;
+      const target = this.mode===3 ? 30 : this.cooldown ? 60 : this.hz;
       // Auto gives a struggling high-refresh GPU a longer frame budget
       // before re-probing. Explicit 120 keeps asking for every available draw.
       if (this.cooldown) {

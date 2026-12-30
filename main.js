@@ -99,6 +99,7 @@ import {
   Download,
   Expand,
 } from "lucide";
+import {parks} from "./parks/catalog.js";
 import { worlds, tasks } from "./world";
 import { editor } from "./tuning/editor.js";
 import { coachKey,signature } from "./intelligence/flight-coach.js";
@@ -379,6 +380,9 @@ function shop(repair = false) {
 function fittedFrame() {
   return custom ? { ...frames[o.frame], ...custom.frame } : frames[o.frame];
 }
+const parkOptions=read("apex.parkOptions",{});
+let raceIndex=-1;
+const activityName=()=>mode===1&&raceIndex>=0?parks[id].races[raceIndex].name:tasks[mode][0];
 let venue = 0;
 let light = id,
   launchIndex = 0;
@@ -387,7 +391,7 @@ function objective(i = mode) {
   return tasks[i][2];
 }
 function trip() {
-  const starts = ["Original start", ...openings[id]];
+  const starts = ["Original start", ...openings[id],...parks[id].starts.map(s=>s.name)];
   const label = (name, act, chosen) =>
     btn(
       icon(chosen ? Check : MapPin, 18) + name,
@@ -416,7 +420,9 @@ function trip() {
             .join("") +
           "</div>"
         : "<p>Challenges use a fixed start. Choose Free Flight for more launch points.</p>") +
-      "<p>Fly through the three marked gaps to earn 120 XP for each one. Enter from either direction and clear the entire opening.</p>" +
+      (mode===0&&launchIndex>3?`<p>${starts[launchIndex]} · Face north · ${parks[id].starts[launchIndex-4].width*2} m main opening · 58 m approach</p>`:"")+
+      (id===2&&mode===0&&parkOptions.traffic!==false?"<p>Ferry landing · From Pelican Platform fly south 250 m. Match the ship, settle on H and hold for 1.5 seconds.</p>":"")+
+      "<h4>Park options</h4>"+grid(...["guidance","wildlife","traffic"].map((k,i)=>shortcut([MapPin,Wind,Activity][i],["Guidance","Wildlife","Traffic"][i],"parkOption:"+i,parkOptions[k]===false?"Off":"On")))+
       btn("Done", "close", "primary"),
     render,
   );
@@ -554,7 +560,7 @@ function render() {
   $("mode").innerHTML =
     icon(icons[tasks[mode][1]], 23) +
     "<span><small>Activity</small>" +
-    tasks[mode][0] +
+    activityName() +
     "</span>" +
     icon(ChevronDown);
   put("apex.world", id);
@@ -1115,7 +1121,9 @@ function selectMode(challenges = false) {
           );
         })
         .join("") +
-      "<p>Each completed challenge awards 150 XP. Repeat activities and beat your time on each map.</p>",
+      "<h4>Park races · 10 gates</h4>" + parks[id].races.map((r,i)=>
+        btn(icon(Timer)+"<span>"+r.name+"<small>"+r.place.name+" · Ø "+r.radius*2+" m"+(stats.races?.[r.id]?" · Best "+stats.races[r.id].toFixed(1)+" s":"")+"</small></span>"+icon(ChevronRight),"race:"+i,"rowbtn")).join("")+
+      "<p>Clear the ten gates in order. Start Flight begins at the course pad. Your first stick input starts the timer.</p>",
   );
 }
 function gamepadSettings(back = settings) {
@@ -1242,6 +1250,7 @@ function displayChoices() {
       ["Auto", "Up to 120"],
       ["60 Hz", "Battery saver"],
       ["120 Hz", "High refresh"],
+      ["30 Hz", "Steady"],
     ]) +
     choices("Render resolution", "resolution", [
       ["Adaptive"],
@@ -1409,7 +1418,7 @@ function controls(back) {
       (o.assist ? "Level" : layouts[stickLayout(o)][0]) +
       "</h4><p>" +
       layoutDescription(stickLayout(o), o.assist, o.throttleCenter) +
-      "</p><h4>Keyboard or gamepad</h4><p>1/2/3 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up buttons under Gamepad. Hold directions to steer. Flip upright works when inverted and nearly stationary on the ground. Reset immediately restarts the flight.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, move a stick, then tap RTH or D-pad up to start a simulated return. Configure altitude, speed and landing in Tune → GPS. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Flight parks are fictional. In Settings → Vibration, adjust flight vibration separately from impacts. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Maps have a 2.2 km square flight area. Wind, aircraft and video reception are simulated.</p>" +
+      "</p><h4>Keyboard or gamepad</h4><p>1/2/3 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up buttons under Gamepad. Hold directions to steer. Flip upright works when inverted and nearly stationary on the ground. Reset immediately restarts the flight.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, move a stick, then tap RTH or D-pad up to start a simulated return. Configure altitude, speed and landing in Tune → GPS. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Flight parks are fictional. In Settings → Vibration, adjust flight vibration separately from impacts. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Alpine Valley is 4 km wide, Red Canyon 5 km and Pacific Coast 6 km. Wind, aircraft and video reception are simulated.</p>" +
       btn("Got it", "close", "primary"),
     back,
   );
@@ -1421,8 +1430,10 @@ function pilot() {
     ["Distance", (stats.travel / 1000).toFixed(2) + " km"],
     ["Top speed", Math.round(stats.speed * 3.6) + " km/h"],
     ["Peak AGL", Math.round(stats.peak) + " m"],
-    ["Discoveries", stats.visits.length + " / 36"],
-    ["Gaps cleared", (stats.passes || []).length + " / 9"],
+    ["Classic sights", stats.visits.filter(s=>worlds.some(w=>w.places.includes(s))).length + " / 12"],
+    ["Park finds", (stats.expanded||[]).filter(x=>x!=="coast-deck-landing").length + " / "+ parks.reduce((n,p)=>n+p.districts.length+20,0)],
+    ["Park races",Object.keys(stats.races||{}).length+" / 30"],
+    ["Gaps cleared", (stats.passes || []).length + " / "+parks.reduce((n,p)=>n+3+2*p.districts.length,0)],
   ];
   panel(
     "Pilot log",
@@ -1495,7 +1506,11 @@ function save(s) {
   stats.visits = [
     ...new Set([...stats.visits, ...(venue ? [] : s.discoveries)]),
   ];
-  if (s.win) {
+  if(s.expanded)stats.expanded=[...new Set([...(stats.expanded||[]),...s.expanded])];
+  if(s.win&&s.raceId){
+    stats.races??={};
+    stats.races[s.raceId]=Math.min(stats.races[s.raceId]??Infinity,s.time);
+  }else if (s.win) {
     stats.wins[key] = true;
     if (mode === 1)
       stats.best[id] = Math.min(stats.best[id] || Infinity, s.time);
@@ -1507,7 +1522,7 @@ function summary(s) {
     "<h4>" +
     (venue ? ["", "Indoor gym", "Open field"][venue] : current().name) +
     " / " +
-    tasks[mode][0] +
+    activityName() +
     '</h4><div class="numbers">' +
     [
       ["Time", s.time.toFixed(1) + " s"],
@@ -1543,26 +1558,25 @@ function openAtlas() {
           "Letters mark fly-through gaps."
         : "") +
       "</p>" +
-      data.sights
-        .map((s, i) =>
-          btn(
-            (s.w
-              ? String.fromCharCode(65 + i - data.path.sites.length)
-              : i + 1) +
-              ". " +
-              s.name +
-              " · " +
-              Math.round(data.sim.p.distanceTo(s.p)) +
-              " m " +
-              (s.w ? " · Gap " : "") +
-              (data.found.has(s.name) || data.achieved.has(s.name) ? "✓" : ""),
-            mode === 0 ? "pin:" + i : "close",
-          ),
-        )
-        .join("") +
+      (mode===0?'<input class="mapSearch" placeholder="Find a sight or gap" aria-label="Find a sight or gap">':"")+
+      '<div class="mapList">'+data.sights.map((s,i)=>({s,i,dist:data.sim.p.distanceTo(s.p)}))
+        .sort((a,b)=>a.dist-b.dist)
+        .map(({s,i,dist})=>{
+          const j=data.path.gaps.indexOf(s);
+          const code=s.w?(j<3?String.fromCharCode(65+j):"G"+(j+1)):i<4?i+1:i-data.path.gaps.length+1;
+          const done=data.found.has(s.name)||data.achieved.has(s.name)||data.visited.has(s.id);
+          return btn(code+" · "+s.name+(done?" ✓":"")+"<small>"+ Math.round(dist)+" m"+
+            (s.w?" · "+(2*s.w).toFixed(1)+" × "+(2*s.h).toFixed(1)+" m clear · N / S":"")+"</small>",
+            mode===0?"pin:"+i:"close");
+        }).join("")+"</div>"+
       btn("Back", "close", "primary"),
     () => openPause(game.info()),
   );
+  const search=dialog.querySelector(".mapSearch");
+  if(search)search.oninput=()=>{
+    for(const b of dialog.querySelectorAll(".mapList button"))
+      b.hidden=!b.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+  };
   atlas($("atlas"), data, (i) => {
     game.mark(i);
     onClose = () => game.resume();
@@ -1590,7 +1604,7 @@ function openPause(s, retry = false, disconnected = false) {
       icon(MapPin, 16) +
       location +
       " · " +
-      tasks[mode][0] +
+      activityName() +
       "<b>" +
       flightModes[flightMode(o)] +
       " · " +
@@ -1809,9 +1823,10 @@ async function launch() {
       },
       openAtlas,
       venue,
-      light,
-      conditions,
+      light:mode===1&&parks[id].races[raceIndex]?.night?3:light,
+      conditions:mode===1&&raceIndex>=0?{mode:"off"}:conditions,
       launchIndex,
+      raceIndex,parkOptions,records:stats.expanded,
       finish,
       save,
       log: (blob, name) => {
@@ -1952,6 +1967,20 @@ document.addEventListener("click", async (e) => {
       light = n;
       trip();
       break;
+    case "parkOption": {
+      const k=["guidance","wildlife","traffic"][n];
+      parkOptions[k]=parkOptions[k]===false;
+      put("apex.parkOptions",parkOptions);
+      trip();
+      break;
+    }
+    case "race":
+      mode=1;
+      raceIndex=n;
+      launchIndex=0;
+      close();
+      render();
+      break;
     case "departure":
       launchIndex = n;
       trip();
@@ -1960,12 +1989,14 @@ document.addEventListener("click", async (e) => {
       selectMode(true);
       break;
     case "loc":
+      raceIndex=-1;
       id = n;
       launchIndex = 0;
       light = id;
       render();
       break;
     case "task":
+      raceIndex=-1;
       if (![0,3].includes(n)) launchIndex = 0;
       mode = n;
       if (mode === 4) Object.assign(o, modeSettings(0));
@@ -1976,6 +2007,7 @@ document.addEventListener("click", async (e) => {
       close();
       break;
     case "practice":
+      raceIndex=-1;
       venue = n;
       mode = 0;
       close();
@@ -2195,6 +2227,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (game || dialog.open || busy) return;
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    raceIndex=-1; launchIndex=0;
     id = (id + (e.key === "ArrowLeft" ? 2 : 1)) % 3;
     render();
   }
