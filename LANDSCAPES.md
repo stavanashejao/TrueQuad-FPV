@@ -1,5 +1,7 @@
 # Landscapes and rendering
 
+For the three expanded parks, see [the development graphics and performance report](OPEN-WORLDS.md).
+
 Version 1.9 ships Flight Parks only. Keep future courses vibrant, with color separation between routes and obstacles, depth from atmospheric lighting and open ground for takeoff.
 
 ## Archived survey data

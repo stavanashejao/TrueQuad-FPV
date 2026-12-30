@@ -34,6 +34,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         page=browser.new_page()
         page.on("pageerror",lambda e:errors.append(str(e)))
         page.on("console",lambda m:errors.append(m.text) if m.type=="error" or "Fallback surface" in m.text else None)
+        page.on("console",lambda m:print(m.text,flush=True) if m.text.startswith("pixels ") else None)
         page.route("**/*",handle)
         page.expose_function("keepView",keep)
         page.goto("http://localhost/")
