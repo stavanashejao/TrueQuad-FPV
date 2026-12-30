@@ -34,8 +34,8 @@ export const weatherHeader =
 const weather = [
   ["still", 0], ["breeze", 4], ["strong", 12], ["gale", 22],
   ["highland", 4, { elevation: 2500 }], ["heat", 4, { temp: 25 }],
-  ["cold", 4, { temp: -24 }], ["humidity", 4, { humidity: 95 }],
-  ["rain", 4, {}, "shower"], ["ice", 4, { temp: -24 }, "shower"],
+  ["cold", 4, { temp: -20 }], ["humidity", 4, { humidity: 95 }],
+  ["rain", 4, {}, "shower"], ["ice", 4, { temp: -20 }, "shower"],
   ["squall", 12, {}, "squall"],
 ];
 export function weatherTrials(frames = catalog.frame) {

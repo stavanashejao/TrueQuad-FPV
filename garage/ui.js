@@ -192,7 +192,7 @@ export function garage({
             if (
               !slots.has("fc") ||
               !slots.has("esc") ||
-              compatible("esc")[index]?.id !== parts.esc
+              index < 0 || parts.fc.replace("fc-", "esc-") !== parts.esc
             )
               return null;
             return {

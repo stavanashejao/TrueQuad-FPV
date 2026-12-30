@@ -23,8 +23,7 @@ export const channels = {
     ["motorTemp", "motor2Temp", "motor3Temp", "motor4Temp"],
   ],
   moisture: ["Board wetness / rotor film / ice","%",["wet","film","ice"]],
-  atmosphere: ["Ambient / dew point / board surface","°C",["outside","dew","surface"]],
-  density: ["Air density","kg/m³",["rho"]],
+  atmosphere: ["Ambient / dew point / board surface","°C",["ambient","dew","surface"]],
   electrical: ["Pack / connector / regulator load","%",["packLoad","leadLoad","railLoad"]],
   wind: ["Wind X / Y / Z", "m/s", ["windX", "windY", "windZ"]],
   inflow: [
@@ -92,7 +91,7 @@ export const scenarios = [
   "Highland · B at 2,500 m",
   "Heat · B at +25 °C offset",
   "Humidity · B at 95% RH",
-  "Cold pack · B at −24 °C offset",
+  "Cold pack · B at −20 °C offset",
   "Freezing rain · B only",
   "Squall · B only",
 ];
@@ -122,7 +121,7 @@ function emptySample() {
     hotMotor: 0,
     escTemp: 0,
     vtxTemp: 0,
-    film:0, wet:0, ice:0, outside:0, dew:0, surface:0, rho:0, packLoad:0, leadLoad:0, railLoad:0, stopped:0, stopReason:"",
+    film:0, wet:0, ice:0, dew:0, surface:0, packLoad:0, leadLoad:0, railLoad:0, stopped:0, stopReason:"",
     powerLimit: false,
     windX: 0,
     windY: 0,
@@ -219,7 +218,7 @@ export function sample(s, axis = 2, data = emptySample()) {
   data.escTemp = b.esc;
   data.vtxTemp = b.vtx;
   data.wet=100*b.wet; data.film=100*b.film; data.ice=100*b.ice;
-  data.outside=b.ambient; data.surface=b.surface; data.rho=s.rho;
+  data.surface=b.surface;
   data.dew=Math.max(-100,s.airState.dew);
   const build=s.hw?.build;
   data.packLoad=build ? 100*s.amps/(build.packLimit*s.o.capacity*.01) : 0;
@@ -311,8 +310,9 @@ export function record(options, id, experiment = true, amplitude = 0.48) {
     {
       ...options,
       assist: id>=21,
-      ...(id>=21 ? {gust:0,eddy:0,shear:0,seed:411,elevation:id===22&&experiment?2500:0,
-        temp:id===26 || (id===25&&experiment)?-24:id===23&&experiment?25:0,
+      ...(id>=21 ? {wind:100, heading:0, gust:0, eddy:0, shear:0, draft:0, thermal:0, squall:0,
+        windOn:true, pressure:0, seed:411, elevation:id===22&&experiment?2500:0,
+        temp:id===26 || (id===25&&experiment)?-20:id===23&&experiment?25:0,
         humidity:id===24&&experiment?95:0} : {}),
       ...(id === 20 ? { friction: experiment ? 105 : 40 } : {}),
     },

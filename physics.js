@@ -214,6 +214,28 @@ export class Flight {
     this.powertrain = new Power(this, this.airState.T - 273.15);
     this.powertrain.rotorPower.fill(this.power / (4 * opt.efficiency * 0.01));
     this.powertrain.update(this, 0);
+    // Mid-air labs request a hover initial condition. Limit it to the
+    // loaded drive's attainable steady speed. Keep the theoretical hover
+    // target separate so a weak build still asks for full collective.
+    let specificY = g;
+    if (this.hw) {
+      const drive = this.powertrain;
+      const perVolt = this.maxSpin / (4.2 * f.cells);
+      const cannotStart = this.hw.build.under || this.hw.build.over;
+      drive.solve(this, dt, cannotStart ? 0 : perVolt, "hover");
+      this.rps.set(drive.nextSpeed);
+      drive.speeds.set(this.rps);
+      this.motor = this.rps.reduce((a,b) => a + b, 0) / (4 * this.maxSpin);
+      this.power = 0;
+      for (let i = 0; i < 4; i++) {
+        const n = this.rps[i];
+        this.thrust[i] = thrust(this.rho, n, this.d, this.ct) *
+          (1 - this.damage[i]) * this.rotors.force[i];
+        this.power += drive.aeroTorque[i] * 2 * Math.PI * n;
+      }
+      specificY = this.thrust.reduce((a,b) => a + b, 0) / this.mass;
+      drive.update(this, 0);
+    }
     this.trim = driveFraction(
       clamp((this.trim * 4.2 * f.cells) / this.volts),
       this.bend,
@@ -225,7 +247,7 @@ export class Flight {
       const idle = this.tune?.idle ?? this.alt?.idle ?? 0.045;
       this.trim = clamp((this.trim - idle) / (1 - idle));
     }
-    this.specific.y = g;
+    this.specific.y = specificY;
     this.meter = new Instruments(this);
     this.ext?.setupMeter(this);
   }

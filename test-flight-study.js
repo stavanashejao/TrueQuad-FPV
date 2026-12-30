@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
 import { dt } from "./physics.js";
+import { airframe } from "./airframe.js";
+import { initial } from "./settings.js";
 import { account, checkout, purchase, quote, settle, snapshot } from "./garage/store.js";
 import { catalog, fit, hardware } from "./garage/parts.js";
 import { cleanBuild } from "./garage/construction.js";
@@ -13,7 +15,7 @@ import { plan, returns } from "./return-profile.js";
 import { navigation, policy } from "./navigation.js";
 import { scan } from "./return-map.js";
 import { HomeFlight } from "./home.js";
-import { record, summary, sample } from "./telemetry.js";
+import { record, summary, sample, channels } from "./telemetry.js";
 import { rig, fitTrials, investigations, selectionPairs, weatherTrials } from "./checks/flight-study.js";
 
 test("All disjoint item and stack pairs retain the user's choices", () => {
@@ -36,6 +38,10 @@ test("Sweep all frame and prop sets, including a 10-inch frame with 3-inch props
   assert(r.thrust > 1 && r.ratio < .11 && r.weight > 17);
   assert.equal(staticBench(hardware(parts, { mount: 1 })).blocked, "Hub does not fit");
   const s = rig(parts, { assist: false });
+  assert(s.hoverSpin > s.maxSpin);
+  assert(s.rps.every(n => n > 0 && n <= s.maxSpin));
+  assert(s.specific.y < 1.1);
+  assert(rig({ frame: "frame-4", prop: "prop-6-0" }).rps.every(n => n === 0));
   s.rps.fill(0);
   s.powertrain.speeds.fill(0);
   for (let i = 0; i < 1 / dt; i++) s.step({ throttle: 1 });
@@ -171,4 +177,39 @@ test("Weather preview uses fitted mass, density and quadratic wind drag", () => 
   assert.equal(strong.drag, light.drag * 4);
   assert.equal(siteLoad(s.o, { speed: 8, indoor: true }).drag, 0);
   assert(siteLoad(s.o, { speed: 8, alt: 2500 }).rho < strong.rho);
+});
+test("Lab weather presets override map offsets and feed the displayed channels", () => {
+  const o = { ...rig().o, wind: 230, heading: 110, draft: 6, thermal: 8, temp: 21 };
+  const differences = ["drift","density","ambient","dew","volts","ice","windX"];
+  for (const [i, key] of differences.entries()) {
+    const a = record(o, 21 + i, false).at(-1);
+    const b = record(o, 21 + i, true).at(-1);
+    assert(!a.stopped && !b.stopped);
+    assert(Math.abs(b[key] - a[key]) > 1e-6, key);
+    for (const name of ["atmosphere","density","moisture","electrical","wind"]) {
+      for (const k of channels[name][2]) assert(Number.isFinite(b[k]), k);
+    }
+    if (i === 0) {
+      assert.equal(a.windX, 4);
+      assert.equal(b.windX, 22);
+      assert.equal(b.windY, 0);
+    }
+    if (i === 4) assert(b.ambient < -4 && b.ambient > -6);
+  }
+  assert.equal(o.wind, 230);
+  assert.equal(o.temp, 21);
+});
+test("Extreme fitted mass distributions keep positive principal inertia", () => {
+  for (const frame of catalog.frame) {
+    const props = [catalog.prop[0], catalog.prop.at(-1), catalog.prop.find(p => p.diam === frame.diam)];
+    const packs = [catalog.pack[0], catalog.pack.at(-1), catalog.pack.find(p => p.cells === frame.cells)];
+    for (const motor of catalog.motor) for (const prop of props) for (const pack of packs) {
+      const hw = hardware({
+        frame: frame.id, motor: motor.id, prop: prop.id, pack: pack.id,
+      }, { battery: 1, layup: 1, lead: 1 });
+      const model = airframe({ ...initial, ...hw.settings }, hw);
+      const values = [...model.J, model.mass, model.maxSpin, model.tau];
+      assert(values.every(x => Number.isFinite(x) && x > 0), frame.id + " / " + motor.id);
+    }
+  }
 });

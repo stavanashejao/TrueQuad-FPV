@@ -54,7 +54,7 @@ export function controls(f, raw){
   return '<h3>Return flight · simulation</h3><small>Map clearance can raise altitude. Aircraft performance limits speed.</small>'+
     Object.entries(returnFields[f]).map(([k,[,lo,hi,unit,step]])=>{
       const input=Array.isArray(lo) ? '<select name="'+k+'">'+lo.map(v=>
-        '<option '+(selected[k]===v?'selected':'')+'>'+v+'</option>').join("")+'</select>' :
+        '<option value="'+v+'" '+(selected[k]===v?'selected':'')+'>'+v+'</option>').join("")+'</select>' :
         '<input required type="number" name="'+k+'" value="'+selected[k]+'" min="'+lo+'" max="'+hi+'" step="'+(step||1)+'">';
       return '<label>'+k+(unit?' · '+unit:'')+input+'</label>';
     }).join("");

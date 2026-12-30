@@ -284,6 +284,14 @@ for (let i = 0; i < 3; i++) {
   modeSelect.value = "adaptive";
   modeSelect.dispatchEvent(new window.Event("input", { bubbles: true }));
   click('[data-front="shower"]');
+  const wind = document.querySelector('[data-air="wind"]');
+  assert.equal(document.querySelectorAll("[data-air]").length, 12);
+  wind.value = "170";
+  wind.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(document.querySelector("#airRead-wind").value, "170 %");
+  assert(!document.querySelector("#wxLoad").textContent.includes("NaN"));
+  click("#wxDefaults");
+  assert.equal(wind.value, "100");
   click("#wxApply");
   assert.equal(
     JSON.parse(localStorage.getItem("apex.weather")).start,

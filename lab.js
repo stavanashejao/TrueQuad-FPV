@@ -68,6 +68,9 @@ export function laboratory(
   equipped = null,
 ) {
   let pairMode = "practice";
+  const scenarioName = i => pairMode === "stock"
+    ? scenarios[i].replace("B only", "both").replace("B at", "both at")
+    : scenarios[i];
   const craftName = o => byId.get(o.parts?.frame)?.name ?? frames[o.frame].name;
   const archived = !!flightLog;
   let baseline = { ...config },
@@ -552,7 +555,7 @@ export function laboratory(
             " / " +
             craftName(test) +
             " · " +
-            scenarios[scenario] +
+            scenarioName(scenario) +
             " · " +
             (changes.join(" · ") || "Matched controls"),
     );
@@ -661,9 +664,7 @@ export function laboratory(
         [baseline, test] = workshopPair(equipped, mode);
       }
       for (let i = 0; i < scenarios.length; i++) {
-        $("scenario").options[i].textContent = mode === "stock"
-          ? scenarios[i].replace("B only", "both").replace("B at", "both at")
-          : scenarios[i];
+        $("scenario").options[i].textContent = scenarioName(i);
       }
     }
     if ($("labPair")) $("labPair").onchange = e => {
@@ -671,7 +672,7 @@ export function laboratory(
       if (scenario < 15 && pairMode !== "practice") scenario = 21;
       $("scenario").value = scenario;
       edit();
-      $("scenario").onchange();
+      $("scenario").onchange({ target: $("scenario") });
     };
     $("level").onchange = (e) => {
       level = +e.target.value;

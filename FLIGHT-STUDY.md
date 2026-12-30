@@ -33,12 +33,15 @@ The following experiments use the configurations in [checks/flight-study.js](che
 | Experiment | Scope | Result |
 | --- | --- | --- |
 | Selection | 51,774 disjoint item or stack pairs | Explicit choices survived the fit function. This checks inventory selection only. |
+| Mass distribution | 12,528 evaluations across all frame and motor sets, with three prop and three battery choices per pair | Inertias, mass, motor speed limit and lag stayed finite and positive. This is a numerical check. Some choices repeat and many assemblies cannot fly. |
 | [Bench and short throttle tests](docs/study-fit.csv) | 29 frames × 52 prop sets. Each swap keeps the rest of the suggested kit. Start from rest at 30 m, command 60% for up to 0.35 s. | 594 obstructed, 365 clear with static thrust below weight, 549 clear with at least unit thrust-to-weight. The test also checks finite state, normalized attitude and bounded commands. |
 | [Weather](docs/study-weather.csv) | 29 frames × 11 conditions. Two seconds of neutral Level input from 30 m with seed 411. | In the 22 m/s case, Sprig drifted 19.07 m, Halo 18.06 m and Atlas 11.99 m. This compares short-term drift without position hold. |
 | [Controlled changes](docs/study-controls.csv) | 42 trials in 12 groups. Numeric variants follow the zero-based choices in [Construction](garage/construction.js). | One wrong hand reached 178.48° of tilt. An upside-down blade reached 1.90° and reduced climb. Compare 0.03° in the matched trial. |
 | Exposure | Fixed squall at idle, then separate 130-second dry video heating trials | The open model reached a wet board stop at 29.5 s. The coated and enclosed models completed 45 s. In the heating trials the enclosed transmitter reached 82.09 °C versus 80.38 °C open. These times and temperatures are synthetic. |
 
-The lab also offers high wind, highland, heat, humidity, cold pack, freezing rain and squall comparisons. The cold stress scenario uses a −24 °C offset, beyond the normal weather editor range. The short weather sweep cannot predict endurance or cumulative damage. The selected trials do not cover every possible combination of components, tunes, locations, pilot inputs and failures.
+Airborne trials cap initial rotor speeds at what the loaded motors can deliver. A build that cannot hover begins to descend. Ground launches start from rest.
+
+The lab also offers high wind, highland, heat, humidity, cold pack, freezing rain and squall comparisons. The cold scenario uses the editor’s minimum offset of −20 °C. The preset lab scenarios reset the map wind and offsets to make the comparisons repeatable. The short weather sweep cannot predict endurance or cumulative damage. The selected trials do not cover every possible combination of components, tunes, locations, pilot inputs and failures.
 
 ## Return settings and upstream references
 
@@ -61,7 +64,9 @@ node checks/run-flight-study.mjs
 npm run check-source
 ```
 
-The simulator experiments were exercised in an isolated JavaScript runtime. Full browser, graphics performance, release verification and Android device checks remain separate.
+An isolated V8 harness passed 61 synchronous tests across the flight study, navigation, physics, workshop, garage, return and preset suites. It loaded the project's modules and Three.js source with a test adapter and used a lightweight DOM for the radio display. Separate checks exercised shop purchases, wind controls, motor assignment and comparison modes. All 342 part images were checked for distinct content and 322 × 230 dimensions. The 3D geometry checks covered 342 cards and 116 assembly stages.
+
+The harness cannot verify Android frame pacing, WebGL rendering, touch layout or the complete browser and Node integration suite. These checks and release verification remain outstanding.
 
 ## Physics and hardware reading
 

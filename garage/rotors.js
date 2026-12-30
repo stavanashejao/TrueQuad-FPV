@@ -30,7 +30,7 @@ export function motorEditor(o, save) {
     const fields = ["Front left","Front right","Rear right","Rear left"].map((label,i)=>{
       const cw = (i%2===0) !== reversed;
       const sel = (k,list,n)=>'<label>'+k+'<select data-i="'+i+'" aria-label="'+label+' '+k+'">'+
-        list.map((x,j)=>'<option '+(j===n?'selected':'')+'>'+x+'</option>').join("")+'</select></label>';
+        list.map((x,j)=>'<option value="'+x+'" '+(j===n?'selected':'')+'>'+x+'</option>').join("")+'</select></label>';
       const pair = cw ? ["CW","CCW"] : ["CCW","CW"];
       return '<fieldset><legend>'+label+'</legend>'+sel("Output",[1,2,3,4],data.order[i]-1)+
         sel("Spin",pair,(data.reversed>>i)&1)+sel("Prop",pair,(data.hand>>i)&1)+
