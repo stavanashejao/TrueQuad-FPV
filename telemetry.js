@@ -417,19 +417,66 @@ export function summary(rows, step = false) {
         : null,
   };
 }
+// Iterative radix-2 transform for the live 512-sample view. Keep the exact
+// sample spacing for short arbitrary-length selections (no zero padding).
+function transform(real) {
+  const n = real.length, imag = new Float64Array(n);
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    while (bit & j) {
+      j ^= bit;
+      bit >>= 1;
+    }
+    j ^= bit;
+    if (i < j) {
+      const tmp = real[i];
+      real[i] = real[j];
+      real[j] = tmp;
+    }
+  }
+  for (let width = 2; width <= n; width *= 2) {
+    const half = width / 2;
+    const cos = Math.cos(2 * Math.PI / width), sin = Math.sin(2 * Math.PI / width);
+    let c = 1, s = 0;
+    for (let j = 0; j < half; j++) {
+      for (let i = j; i < n; i += width) {
+        const k = i + half;
+        const x = real[k] * c - imag[k] * s;
+        const y = real[k] * s + imag[k] * c;
+        real[k] = real[i] - x;
+        imag[k] = imag[i] - y;
+        real[i] += x;
+        imag[i] += y;
+      }
+      const next = c * cos - s * sin;
+      s = s * cos + c * sin;
+      c = next;
+    }
+  }
+  return imag;
+}
+
 // Hann-windowed single-sided amplitude spectrum. Samples are taken at solver rate.
 export function spectrum(rows, end = rows.length) {
   const n = Math.min(512, rows.length),
     start = Math.max(0, Math.min(rows.length - n, end - n));
   if (n < 4) return [];
-  let window = [],
-    scale = 0,
+  const window = new Float64Array(n);
+  let scale = 0,
     avg = 0;
   for (let j = 0; j < n; j++) avg += rows[start + j].vibration / n;
   for (let j = 0; j < n; j++) {
     const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * j) / (n - 1));
-    window.push((rows[start + j].vibration - avg) * w);
+    window[j] = (rows[start + j].vibration - avg) * w;
     scale += w;
+  }
+  const bin = (k, x, y) => ({
+    t: k / (n * dt),
+    amplitude: (Math.hypot(x, y) / scale) * (k && 2 * k !== n ? 2 : 1),
+  });
+  if ((n & (n - 1)) === 0) {
+    const imag = transform(window);
+    return Array.from({ length: n / 2 + 1 }, (_, k) => bin(k, window[k], imag[k]));
   }
   return Array.from({ length: Math.floor(n / 2) + 1 }, (_, k) => {
     let x = 0,
@@ -446,10 +493,7 @@ export function spectrum(rows, end = rows.length) {
       im = im * c + re * s;
       re = next;
     }
-    return {
-      t: k / (n * dt),
-      amplitude: (Math.hypot(x, y) / scale) * (k && 2 * k !== n ? 2 : 1),
-    };
+    return bin(k, x, y);
   });
 }
 export class Recorder {

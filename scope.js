@@ -30,12 +30,14 @@ export function graph(canvas, runs, key, index, width = 1, traces = null) {
   const n = runs[0].length,
     span = Math.max(2, Math.round(n * width)),
     a = Math.max(0, Math.min(n - span, index - Math.round(0.5 * span)));
-  const data = runs.map((r) =>
-    isFFT
-      ? spectrum(r.slice(a, a + span), index - a + 1)
-      : r.slice(a, a + span),
-  );
-  if (!data[0].length) return "";
+  const data = runs.map((r) => {
+    const window = a === 0 && span >= r.length ? r : r.slice(a, a + span);
+    return isFFT ? spectrum(window, index - a + 1) : window;
+  });
+  if (!data[0].length) {
+    c.clearRect(0, 0, w, h);
+    return isFFT ? "Zoom out to include at least four samples." : "";
+  }
   let lo = Infinity,
     hi = -Infinity;
   for (const arr of data)

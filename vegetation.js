@@ -187,7 +187,7 @@ export function vegetation(
   const col = new T.Color(),
     m = new T.Matrix4();
   for (let entry of items.concat(shrubs)) {
-    let [x, y, z, h] = entry;
+    let [x, y, z] = entry;
     let key = Math.floor(x / 144) * 100 + Math.floor(z / 144);
     if (!chunks.has(key)) chunks.set(key, { bounds: new T.Box3(), list: [] });
     let bin = chunks.get(key);

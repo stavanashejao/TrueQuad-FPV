@@ -324,10 +324,11 @@ If the selected controller disconnects during flight, the game pauses. A reconne
 
 ### Flight vibration
 
-Open **Settings → Gamepad** or **Pause → Gamepad**. Select your controller and tap **Test vibration**. Strength defaults to 100% for new controller profiles and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
+Open **Settings → Gamepad** or **Pause → Gamepad**. Select your controller and tap **Test gamepad**. Strength defaults to 100% for new controller profiles and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
 
-Phone strength starts at 90% in **Settings → Vibration**. Existing saved levels are preserved. The selected controller takes priority when its driver reports a usable actuator. Check **Vibrate phone and gamepad together** to enable both outputs. A muted controller still takes priority. If its driver reports an actuator but drops the request, use the dual setting to keep phone feedback.
+Phone strength starts at 90% in **Settings → Vibration**. Existing saved levels are preserved. The selected controller takes priority when its driver reports a usable actuator. Check **Vibrate both devices** to enable both outputs. A muted controller still takes priority. If its driver reports an actuator but drops the request, use the dual setting to keep phone feedback.
 
+- **Settings → Vibration** has independent gamepad, phone and flight vibration levels. In flight use **Pause → More → Vibration** outdoors or **Pause → Vibration** indoors. Lower flight vibration to soften the effects of turbulence, frame vibration, propwash and bumps while keeping impacts. The simulator samples changes in airflow and frame vibration over 50 ms windows. The strength and timing are designed for feedback. Hardware response depends on your controller and driver.
 - Wake exposure and current thrust determine propwash pulse spacing and strength. Collisions interrupt these softer pulses.
 - Branch brushes and small changes in acceleration give short, spaced taps. Faster hits last longer and use more of the strong motor. Damage adds a sharper pulse to the same hit. Water contact has a separate cue.
 - A simulated propeller or motor fault gives a brief shudder when it takes effect in flight. A fault applied while paused is felt when the simulation runs again. Repairs, canceled drills and replay are silent on the pad.

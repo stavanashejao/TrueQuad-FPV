@@ -488,7 +488,9 @@ for (const el of document.querySelectorAll(".tools button, .bar > button"))
 $("cam").innerHTML = icon(SwitchCamera);
 $("restart").innerHTML = icon(RotateCcw);
 $("snap").innerHTML = icon(Camera, 20);
+let previewRevision = 0;
 function render() {
+  previewRevision++;
   custom = o.parts ? hardware(o.parts, o.construction) : null;
   let w = current();
   configureAudio(o.sound, mix);
@@ -1407,7 +1409,7 @@ function controls(back) {
       (o.assist ? "Level" : layouts[stickLayout(o)][0]) +
       "</h4><p>" +
       layoutDescription(stickLayout(o), o.assist, o.throttleCenter) +
-      "</p><h4>Keyboard or gamepad</h4><p>1/2/3 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up buttons under Gamepad. Hold directions to steer. Flip upright works when inverted and nearly stationary on the ground. Reset immediately restarts the flight.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, move a stick, then tap RTH or D-pad up to start a simulated return. Configure altitude, speed and landing in Tune → GPS. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Real places use measured terrain with simulated vegetation. Flight parks are fictional. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Maps have a 2.2 km square flight area. Wind, aircraft and video reception are simulated.</p>" +
+      "</p><h4>Keyboard or gamepad</h4><p>1/2/3 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up buttons under Gamepad. Hold directions to steer. Flip upright works when inverted and nearly stationary on the ground. Reset immediately restarts the flight.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, move a stick, then tap RTH or D-pad up to start a simulated return. Configure altitude, speed and landing in Tune → GPS. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Flight parks are fictional. In Settings → Vibration, adjust flight vibration separately from impacts. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Maps have a 2.2 km square flight area. Wind, aircraft and video reception are simulated.</p>" +
       btn("Got it", "close", "primary"),
     back,
   );
@@ -1993,13 +1995,18 @@ document.addEventListener("click", async (e) => {
     case "flightFeedback":
       panel(
         "Vibration",
-        feedbackMarkup() + btn("Done", "close", "primary"),
+        feedbackMarkup(),
         () => {
+          refreshFeedback = null;
           controller.stopFeedback();
           backToHub();
         },
       );
-      bindFeedback(dialog);
+      dialog.classList.add("vibrationSettings");
+      const done = dialog.querySelector(".panelHead button");
+      done.innerHTML = icon(Check, 22);
+      done.setAttribute("aria-label", "Done");
+      refreshFeedback = bindFeedback(dialog);
       break;
     case "goHome":
       game.toggleHome();
@@ -2199,16 +2206,17 @@ window.addEventListener("keydown", (e) => {
 render();
 if (first) shop();
 // Also cover test pulses in settings and the last impact on the results screen.
-window.addEventListener("blur", () => controller.rumble.stop());
+window.addEventListener("blur", () => controller.stopFeedback());
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) controller.stopFeedback();
 });
-let preview,
+let preview, refreshFeedback,
   initPreview = true;
 // One consumer at a time preserves button edges in flight and calibration.
 const flock = skyFlock($("flock"));
 function menuPad(now) {
-  flock(now, !game && !busy && !document.hidden && !dialog.open);
+  const active = !game && !busy && !document.hidden && !dialog.open;
+  flock(now, active);
   // The optional preview must never break menu input on limited WebViews.
   try {
     if (initPreview) {
@@ -2217,9 +2225,10 @@ function menuPad(now) {
     }
     preview?.(
       now,
-      game ? frames[o.frame] : fittedFrame(),
+      active ? fittedFrame() : null,
       o,
-      !game && !busy && !document.hidden && !dialog.open,
+      active,
+      previewRevision,
     );
   } catch (error) {
     console.warn("Quad preview unavailable", error);
@@ -2228,6 +2237,7 @@ function menuPad(now) {
   }
   if (!document.hidden && !busy && !$("padConfig") && (!game || dialog.open)) {
     const { actions } = controller.poll();
+    refreshFeedback?.();
     if (
       dialog.open &&
       game &&

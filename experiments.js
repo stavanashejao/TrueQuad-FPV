@@ -1,4 +1,4 @@
-import { Flight, dt, factory, density, g, signal, aero } from "./physics.js";
+import { Flight, dt, factory, signal } from "./physics.js";
 import { Vector3 } from "three";
 const model = (cfg = {}, speed = 0, h = 500) =>
   new Flight(

@@ -8,7 +8,7 @@ import { factory, family } from "./finishes.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { hardware, byId, stackKits } from "./parts.js";
+import { hardware, stackKits } from "./parts.js";
 import { frames } from "../airframe.js";
 
 const tau = 2 * Math.PI;
@@ -2068,7 +2068,7 @@ export function stackModel(i, base = Math.floor(i/3), wear = {}) {
 const boardScale=board=>board.mount?board.mount/30:[.96,.78,.96,.54,.64,.96,.96][board.base];
 export function assembly(hw, installed, wear = {}) {
   const root = new T.Group(),
-    { p, frame, base } = hw;
+    { p, base } = hw;
   root.name = "Assembly";
   if (!installed.has("frame")) return root;
 

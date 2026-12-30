@@ -69,7 +69,6 @@ const percent = (x) => round(x) + "%";
 function readings(s) {
   const { c, f, nav, radio } = s.ext,
     ap = f === "ap",
-    bf = f === "bf",
     fix = s.homeFix !== undefined ? s.homeFix : nav.fix;
   const gps = s.homeFix !== undefined || ap ? !!fix : true;
   const north =
@@ -166,7 +165,6 @@ function readings(s) {
     climb,
     speed: speed * speedFactor,
     speedText,
-    speedUnit,
     voltage,
     cell,
     a,
@@ -204,7 +202,6 @@ function nativeDisplay(s) {
     climb,
     speed,
     speedText,
-    speedUnit,
     voltage,
     cell,
     a,

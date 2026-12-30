@@ -276,3 +276,30 @@ test("96 seeded hardware and weather combinations stay finite for 600 mixed tick
     }
   }
 });
+
+test("Live vibration FFT matches a direct Hann transform at every bin, including DC and Nyquist", () => {
+  for (const length of [4, 31, 64, 480, 512, 750]) {
+    const rows = Array.from({length},(_,i)=>({
+      vibration: 3.2 + Math.sin(i*.52) + .1*Math.cos(i*.03) + (i%2 ? .4 : -.4),
+    }));
+    const end = Math.min(627,length);
+    const samples = rows.slice(Math.max(0,end-512),end);
+    const n = samples.length;
+    const avg = samples.reduce((a,s)=>a+s.vibration,0)/n;
+    const weights = samples.map((_,i)=>.5-.5*Math.cos(2*Math.PI*i/(n-1)));
+    const normalization = weights.reduce((a,w)=>a+w,0);
+    const bins = spectrum(rows,end);
+    assert.equal(bins.length,1+Math.floor(n/2));
+    bins.forEach((bin,k)=>{
+      let real=0,imag=0;
+      samples.forEach(({vibration},i)=>{
+        const value=(vibration-avg)*weights[i],angle=2*Math.PI*i*k/n;
+        real+=Math.cos(angle)*value;
+        imag-=Math.sin(angle)*value;
+      });
+      const expected=Math.hypot(real,imag)/normalization*(k===0||k===n/2?1:2);
+      assert(Math.abs(bin.amplitude-expected)<1e-11);
+      assert.equal(bin.t,k/(n*dt));
+    });
+  }
+});

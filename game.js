@@ -25,7 +25,7 @@ import { practice } from "./practice.js";
 import { Recorder, channels } from "./telemetry.js";
 import { graph } from "./scope.js";
 import { controller } from "./controller.js";
-import { flightCue, AirFeedback, BumpFeedback } from "./rumble.js";
+import { flightCue, AirFeedback, BumpFeedback, MotionFeedback } from "./rumble.js";
 import * as T from "three";
 import { FlightLog, lap, collect } from "./firmware/records.js";
 import { link, paint } from "./firmware/display.js";
@@ -197,7 +197,7 @@ export async function enterGame({
       pauseOpen();
     }else lastTap=e;
   }
-  let graphTick = 0,
+  let lastStats, graphTick = 0,
     contactTime = 0;
   const rings = mode === 1 ? buildGates(scene, markers) : [];
   const detectMap = collisionGrid(stuff.boxes, world, land, pad);
@@ -463,6 +463,7 @@ export async function enterGame({
   };
   paintMode();
   function pause() {
+    motionFeedback.reset();
     if (!closing) controller.stopFeedback();
     running = false;
     cancelAnimationFrame(frame);
@@ -501,6 +502,9 @@ export async function enterGame({
     audioScene("menu", id, mode);
     modes.onclick = null;
     returnButton.onclick = null;
+    scope.onclick = null;
+    for (const id of ["pause", "cam", "videoWarning", "snap", "restart"])
+      $(id).onclick = null;
     sticks.dispose();
     commit();
     $("play").removeEventListener("pointerup",skyTap);
@@ -800,7 +804,8 @@ export async function enterGame({
     return input;
   }
   const airFeedback = new AirFeedback(),
-    bumpFeedback = new BumpFeedback();
+    bumpFeedback = new BumpFeedback(),
+    motionFeedback = new MotionFeedback(dt);
   let nextBeep = 0;
   function check(pointInfo, elapsed) {
     const { p, v, w } = sim,
@@ -864,9 +869,10 @@ export async function enterGame({
         sim,
         pointInfo.foliage ? pointInfo.density : 0,
       );
-      const cue = airFeedback.sample(sim) || bump;
+      const ride = motionFeedback.sample(sim);
+      const cue = airFeedback.sample(sim) || ride || bump;
       if (cue) controller.vibrate(cue);
-    }
+    } else motionFeedback.reset();
     if (sim.director && sim.director.history[0] !== announced) {
       announced = sim.director.history[0];
       credit(0, "Weather · " + fronts[announced.key][0]);
@@ -1150,7 +1156,10 @@ export async function enterGame({
     const stats=(visible(o,"speed")?`<div><strong>${Math.round(3.6*sim.v.length())}</strong> km/h</div>`:"")+
       (visible(o,"altitude")?`<div><strong>${alt.toFixed(1)}</strong> m AGL</div>`:"")+
       (lines.length?`<div class="minor">${lines.join("<br>")}</div>`:"");
-    if($("stats").innerHTML!==stats)$("stats").innerHTML=stats;
+    if (lastStats !== stats) {
+      $("stats").innerHTML = stats;
+      lastStats = stats;
+    }
     $("sticks").hidden = !!o.hideSticks;
     $("hint").hidden = active || !!o.hideSticks || home.blocked;
     if (!active)
@@ -1174,7 +1183,6 @@ export async function enterGame({
       $("toast").hidden = false;
     }
     paint($("firmwareOSD"), sim);
-    if (!mapDraw) updateMarker();
   }
   let batteryAlert = false;
   let windRotation = 0,
@@ -1287,7 +1295,7 @@ export async function enterGame({
     }
     if (active) {
       acc += elapsed;
-      let info = detect(sim.p, radius);
+      let info = acc >= dt ? detect(sim.p, radius) : null;
       while (acc >= dt && !closing) {
         try {
           const lastPhase = home.phase;
@@ -1352,7 +1360,7 @@ export async function enterGame({
       }
       if (!live.hidden && recorder.cursor > 4 && now >= graphTick) {
         const arr = recorder.view(960);
-        liveLegend.innerHTML = graph(
+        const legend = graph(
           live,
           [arr],
           channelSelector.value,
@@ -1360,6 +1368,7 @@ export async function enterGame({
           1,
           channelSelector.value==="tracking" ? [visible(o,"setpointTrace"),visible(o,"gyroTrace")] : null,
         );
+        liveLegend.innerHTML = legend || "Traces hidden · Choose another channel or enable traces in OSD.";
         graphTick = now + 110;
       }
       if (

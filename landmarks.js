@@ -146,8 +146,7 @@ export function landmarks(scene, id, ground, course) {
   }
   function mesa(x, z, r, h, base = ground(x, z) - 18) {
     const steps = 20,
-      S = 16,
-      C = id === 1 ? 0xc46e3e : 0x7c7366;
+      S = 16;
     let geo = new T.CylinderGeometry(1, 1, 1, S, steps),
       p = geo.attributes.position;
     let offsets = Array.from({ length: S }, () => 0.8 + 0.31 * rand());
@@ -219,7 +218,7 @@ export function landmarks(scene, id, ground, course) {
     stone(g, 0, 0, 0);
   }
   const tau = Math.PI * 2;
-  const [a, b, c, d] = sites.map((s) => s.p);
+  const [a, b, c] = sites.map((s) => s.p);
   if (id === 0) {
     const { x, z } = a;
     box(x, 29, z, 310, 2, 9, 0x5a6063);
@@ -392,7 +391,7 @@ export function collisionGrid(boxes, landscape, land, pad) {
     size = 38,
     key = (i, j) => i * 1000 + j;
   function put(box) {
-    let [x, y, z, w, h, d] = box;
+    let [x, , z, w, , d] = box;
     for (
       let i = Math.floor((x - w - 8) / size);
       i <= Math.floor((x + w + 8) / size);

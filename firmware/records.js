@@ -41,38 +41,57 @@ export function policy(f, c, armed, prior = false, elapsed = 0) {
     precision: c.blackbox_high_resolution ? 6 : 3,
   };
 }
+// Only read enabled channels. Copy rounded values straight into each
+// snapshot so the flight log never aliases the solver's mutable buffers.
 function row(s, channels, precision, armed) {
-  const ex = s.ext,
-    rc = ex.rc ?? {},
-    fix = ex.nav.fix;
-  const values = {
-    attitude: s.heading.toArray().slice(0, 3),
-    gps:
-      ex.f === "ap"
-        ? [fix?.north, fix?.east, fix?.height]
-        : [s.origin.z - s.p.z, s.p.x - s.origin.x, s.p.y - s.origin.y],
-    alt: [ex.f === "ap" ? ex.nav.alt : s.p.y - s.origin.y],
-    rc: [rc.roll ?? 0, rc.pitch ?? 0, rc.yaw ?? 0, rc.throttle ?? s.throttle],
-    gyro: s.sensor,
-    acc: s.acc,
-    gyrounfilt:
-      s.gyroDelay[(s.tick + s.gyroDelay.length - 1) % s.gyroDelay.length],
-    bat: [s.meter.display, s.meter.used, ex.current],
-    motors: armed ? s.outputs : [0, 0, 0, 0],
-    pids: s.terms.flat(),
-    rpm: armed ? s.rps.map((x) => 60 * x) : [0, 0, 0, 0],
-    setpoint: s.setpoint,
-    rssi: [ex.rssi],
-  };
+  const ex = s.ext, rc = ex.rc, fix = ex.nav.fix;
   const factor = precision === 6 ? 1e6 : 1000;
+  const round = (v) => v == null ? null : Math.round(v * factor) / factor;
   const packet = {
     time: Math.round((s.t + s.powertrain.idleTime) * 1e6) / 1e6,
     armed,
   };
-  for (const k of channels)
-    packet[k] = Array.from(values[k], (v) =>
-      v == null ? null : Math.round(v * factor) / factor,
-    );
+  for (const key of channels) {
+    switch (key) {
+      case "attitude":
+        packet.attitude = [round(s.heading.x), round(s.heading.y), round(s.heading.z)];
+        break;
+      case "gps":
+        packet.gps = ex.f === "ap"
+          ? [round(fix?.north), round(fix?.east), round(fix?.height)]
+          : [round(s.origin.z - s.p.z), round(s.p.x - s.origin.x), round(s.p.y - s.origin.y)];
+        break;
+      case "alt":
+        packet.alt = [round(ex.f === "ap" ? ex.nav.alt : s.p.y - s.origin.y)];
+        break;
+      case "rc":
+        packet.rc = [round(rc?.roll ?? 0), round(rc?.pitch ?? 0),
+          round(rc?.yaw ?? 0), round(rc?.throttle ?? s.throttle)];
+        break;
+      case "bat":
+        packet.bat = [round(s.meter.display), round(s.meter.used), round(ex.current)];
+        break;
+      case "pids":
+        packet.pids = [];
+        for (const terms of s.terms)
+          for (const value of terms) packet.pids.push(round(value));
+        break;
+      case "rssi":
+        packet.rssi = [round(ex.rssi)];
+        break;
+      default: {
+        const values = key === "gyro" ? s.sensor
+          : key === "gyrounfilt" ? s.gyroDelay[(s.tick + s.gyroDelay.length - 1) % s.gyroDelay.length]
+          : key === "motors" ? s.outputs
+          : key === "rpm" ? s.rps
+          : s[key];
+        const result = packet[key] = [];
+        const rotor = key === "rpm" || key === "motors";
+        for (let i = 0; i < values.length; i++)
+          result.push(rotor && !armed ? 0 : round(key === "rpm" ? 60 * values[i] : values[i]));
+      }
+    }
+  }
   return packet;
 }
 export class FlightLog {

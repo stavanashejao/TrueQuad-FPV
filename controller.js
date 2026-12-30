@@ -57,6 +57,8 @@ const stickNames = ["Yaw", "Throttle", "Roll", "Pitch"];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const identity = (p) =>
   JSON.stringify([p.id, p.mapping, p.axes.length, p.buttons.length]);
+const samePad = (a, b) => a.id === b.id && a.mapping === b.mapping &&
+  a.axes.length === b.axes.length && a.buttons.length === b.buttons.length;
 const profileKey = (p) => "apex.pad.v1." + identity(p);
 export function defaults(p) {
   const map = {
@@ -196,6 +198,8 @@ export class Controller {
     this.phone = new Rumble();
     const level = read("apex.phoneStrength", 90);
     this.phoneStrength = Number.isFinite(level) ? clamp(level, 0, 100) : 90;
+    const texture = read("apex.motionStrength", 100);
+    this.motionStrength = Number.isFinite(texture) ? clamp(texture, 0, 100) : 100;
     this.both = read("apex.dualFeedback", false) === true;
     this.profile = null;
     this.p = null;
@@ -205,6 +209,11 @@ export class Controller {
     this.which = null;
   }
   vibrate(cue) {
+    if (cue?.texture && this.motionStrength < 100) {
+      if (!this.motionStrength) return false;
+      const scale = this.motionStrength / 100;
+      cue = { ...cue, strong: cue.strong * scale, weak: cue.weak * scale };
+    }
     const connected = !!rumbleType(this.p);
     const pad = this.rumble.play(this.p, this.profile?.rumble, cue);
     if (cue === testCue || (connected && !this.both) || !this.phoneStrength)
@@ -228,14 +237,14 @@ export class Controller {
     let p = pads.find(
       (d) =>
         d.index === this.which &&
-        (!this.preferred || identity(d) === this.preferred),
+        (!this.preferred || (old && samePad(old, d)) || identity(d) === this.preferred),
     );
     p ??= this.preferred
       ? pads.find((d) => identity(d) === this.preferred)
       : pads[0];
     const change =
       !p !== !old ||
-      (p && old && (p.index !== old.index || identity(p) !== identity(old)));
+      (p && old && (p.index !== old.index || !samePad(p, old)));
     const lost = !!(change && old);
     if (change) this.stopFeedback();
     this.p = p || null;
@@ -286,7 +295,8 @@ export class Controller {
     const data = inputs(p, this.profile);
     if (!this.neutral && Object.values(data).every((x) => Math.abs(x) < 0.06))
       this.neutral = true;
-    this.edges = down.flatMap((b, i) => (b && !this.previous[i] ? [i] : []));
+    for (let i = 0; i < down.length; i++)
+      if (down[i] && !this.previous[i]) this.edges.push(i);
     this.previous = down;
     const held = (name) => +!!down[this.profile.buttons[name]];
     const directions = {
@@ -297,9 +307,9 @@ export class Controller {
     };
     if (!this.buttonsReady && !Object.values(directions).some(Boolean))
       this.buttonsReady = true;
-    const active = Object.keys(actions).filter((key) =>
-      this.edges.includes(this.profile.buttons[key]),
-    );
+    const active = this.edges.length
+      ? Object.keys(actions).filter((key) => this.edges.includes(this.profile.buttons[key]))
+      : [];
     return {
       lost,
       data: this.neutral ? data : inputs(null),
@@ -321,8 +331,7 @@ export function controllerPanel(root, source = controller, style = 1) {
     capture = null,
     until = 0,
     loopId = 0,
-    options = "",
-    note = "";
+    options = "";
   const find = (id) => root.querySelector("#" + id);
   root.innerHTML =
     "<p>Pair in Bluetooth settings, press A, then center both sticks.</p>" +
@@ -334,7 +343,6 @@ export function controllerPanel(root, source = controller, style = 1) {
   if (find("pair"))
     find("pair").onclick = () => globalThis.ApexInput.bluetooth();
   const status = (msg) => {
-    note = msg;
     find("padStatus").textContent = msg;
   };
   function refresh() {
@@ -365,8 +373,7 @@ export function controllerPanel(root, source = controller, style = 1) {
           ? standardButtons[i]
           : "Button " + i;
     cfg.innerHTML =
-      '<div class="padRumble"><label class="range">Gamepad vibration <output id="rumbleValue" for="padRumble"></output><input id="padRumble" type="range" min="0" max="100" step="5" aria-label="Vibration strength" aria-describedby="rumbleStatus"></label>' +
-      '<div><button type="button" class="btn" id="testRumble">Test vibration</button><span role="status" id="rumbleStatus"></span></div></div>' +
+      padRumbleMarkup +
       '<div class="padReadings">' +
       signals
         .map(
@@ -446,46 +453,7 @@ export function controllerPanel(root, source = controller, style = 1) {
         commit();
       };
     });
-    const slider = find("padRumble"),
-      test = find("testRumble"),
-      hint = find("rumbleStatus"),
-      type = rumbleType(p);
-    slider.value = profile.rumble;
-    slider.disabled = !type;
-    function showStrength() {
-      const label = !type
-        ? "Unavailable"
-        : profile.rumble
-          ? profile.rumble + "%"
-          : "Off";
-      find("rumbleValue").textContent = label;
-      slider.setAttribute("aria-valuetext", label);
-      test.disabled = !type || !profile.rumble || !!cal;
-      hint.textContent = !type
-        ? "No vibration reported on this connection."
-        : cal
-          ? "Finish calibration to test."
-          : profile.rumble
-            ? type + " · Set to 0 to turn off."
-            : "Raise strength to enable.";
-    }
-    showStrength();
-    slider.oninput = () => {
-      source.stopFeedback();
-      profile.rumble = Number(slider.value);
-      showStrength();
-      if (!source.commit()) status("Saved for this session only.");
-    };
-    test.onclick = async () => {
-      test.disabled = true;
-      hint.textContent = "Testing…";
-      const ok = await source.vibrate(testCue);
-      if (!test.isConnected || !test.disabled || cal || !profile.rumble) return;
-      test.disabled = false;
-      hint.textContent = ok
-        ? "Test sent. Check the controller."
-        : "Vibration unavailable or interrupted.";
-    };
+    const showStrength = bindPadRumble(root, source, () => !!cal, status);
     find("padDead").oninput = (e) => {
       profile.dead = +e.target.value / 100;
       find("deadValue").textContent = e.target.value + "%";
@@ -550,8 +518,8 @@ export function controllerPanel(root, source = controller, style = 1) {
     if (!root.isConnected) return;
     const list = devices();
     const names = JSON.stringify(list.map((d) => [d.index, d.id]));
-    const state = source.poll(list),
-      p = source.p;
+    source.poll(list);
+    const p = source.p;
     if (names !== options) {
       menu.replaceChildren();
       for (const d of list) {
@@ -580,12 +548,14 @@ export function controllerPanel(root, source = controller, style = 1) {
       const data = inputs(p, source.profile);
       radio(data, source.previous);
       signals.forEach((name, i) => {
-        find("axisValue" + i).textContent = Math.round(data[name] * 100) + "%";
+        const label = find("axisValue" + i), value = Math.round(data[name] * 100) + "%";
+        if (label.textContent !== value) label.textContent = value;
         find("cursor" + i).style.left = 50 + data[name] * 47 + "%";
       });
-      const down = source.previous.flatMap((x, i) => (x ? [i] : []));
-      find("rawPad").textContent =
-        "Buttons down · " + (down.join(", ") || "None");
+      const down = [];
+      source.previous.forEach((pressed, i) => { if (pressed) down.push(i); });
+      const raw = find("rawPad"), label = "Buttons down · " + (down.join(", ") || "None");
+      if (raw.textContent !== label) raw.textContent = label;
       if (capture && source.edges.length) {
         assign(source.profile, capture, source.edges[0]);
         capture = null;
@@ -623,11 +593,66 @@ export function controllerPanel(root, source = controller, style = 1) {
   };
 }
 
+const padRumbleMarkup =
+  '<div class="padRumble"><label class="range">Gamepad <output id="rumbleValue" for="padRumble"></output><input id="padRumble" type="range" min="0" max="100" step="5" aria-label="Gamepad vibration strength" aria-describedby="rumbleStatus"></label>' +
+      '<div><button type="button" class="btn" id="testRumble">Test gamepad</button><span role="status" id="rumbleStatus"></span></div></div>';
+function bindPadRumble(root, source, calibrating, status) {
+  const find = (id) => root.querySelector("#" + id);
+  const { p, profile } = source;
+  const slider = find("padRumble"),
+    test = find("testRumble"),
+    hint = find("rumbleStatus"),
+    type = rumbleType(p);
+  slider.value = profile?.rumble ?? 0;
+  slider.disabled = !type;
+  function showStrength() {
+    const label = !type
+      ? "Unavailable"
+      : profile.rumble
+        ? profile.rumble + "%"
+        : "Off";
+    find("rumbleValue").textContent = label;
+    slider.setAttribute("aria-valuetext", label);
+    test.disabled = !type || !profile.rumble || calibrating();
+    hint.textContent = !type
+      ? p ? "No vibration support." : "Pair a pad and press A."
+      : calibrating()
+        ? "Finish calibration to test."
+        : profile.rumble
+          ? type + " connected"
+          : "Raise strength to enable.";
+  }
+  showStrength();
+  slider.oninput = () => {
+    source.stopFeedback();
+    profile.rumble = Number(slider.value);
+    showStrength();
+    if (!save(profileKey(p), profile)) status("Saved for this session only.");
+  };
+  test.onclick = async () => {
+    test.disabled = true;
+    hint.textContent = "Testing…";
+    const ok = await source.vibrate(testCue);
+    if (profile !== source.profile || !test.isConnected || !test.disabled || calibrating() || !profile.rumble) return;
+    test.disabled = false;
+    hint.textContent = ok
+      ? "Test sent. Check the controller."
+      : "Vibration unavailable or interrupted.";
+  };
+  return showStrength;
+}
+
 export function feedbackMarkup() {
-  return `<section class="padRumble">
- <label class="range">Phone vibration <output id="phoneLevel"></output><input aria-label="Phone vibration strength" id="phoneIntensity" type="range" min="0" max="100" step="5"></label>
- <label><input id="phoneBoth" type="checkbox"> Vibrate phone and gamepad together</label>
- <div><button class="btn" id="phoneTest">Test phone</button><span role="status" id="phoneHint"></span></div></section>`;
+  return `<section class="feedbackPanel">
+ <div class="padRumble">
+ <label class="range">Flight vibration <output id="motionLevel" for="motionIntensity"></output><input id="motionIntensity" type="range" min="0" max="100" step="5" aria-label="Flight vibration strength" aria-describedby="motionHint"></label>
+ <div id="motionHint">Turbulence, propwash, bumps and frame vibration. Excludes impacts.</div>
+ </div>
+ ${padRumbleMarkup}
+ <div class="padRumble">
+ <label class="range">Phone <output id="phoneLevel"></output><input aria-label="Phone vibration strength" id="phoneIntensity" type="range" min="0" max="100" step="5"></label>
+ <div><button class="btn" id="phoneTest">Test phone</button><span role="status" id="phoneHint"></span></div></div>
+ <label class="together"><input id="phoneBoth" type="checkbox"> Vibrate both devices</label></section>`;
 }
 export function bindFeedback(root, source = controller) {
   const seek = (id) => root.querySelector("#" + id);
@@ -635,6 +660,21 @@ export function bindFeedback(root, source = controller) {
     both = seek("phoneBoth"),
     test = seek("phoneTest"),
     hint = seek("phoneHint");
+  const motion = seek("motionIntensity");
+  const showMotion = () => {
+    motion.value = source.motionStrength;
+    const label = source.motionStrength ? motion.value + "%" : "Off";
+    seek("motionLevel").textContent = label;
+    motion.setAttribute("aria-valuetext", label);
+  };
+  motion.oninput = () => {
+    source.stopFeedback();
+    source.motionStrength = +motion.value;
+    showMotion();
+    if (!save("apex.motionStrength", source.motionStrength))
+      seek("motionHint").textContent = "Saved for this session only.";
+  };
+  showMotion();
   const device = handset();
   const sync = () => {
     slider.value = source.phoneStrength;
@@ -645,10 +685,10 @@ export function bindFeedback(root, source = controller) {
     test.disabled = !device || !source.phoneStrength;
     slider.disabled = both.disabled = !device;
     hint.textContent = !device
-      ? "Phone vibration unavailable on this device."
+      ? "Unavailable on this device."
       : source.both
-        ? "Play effects on both outputs."
-        : "Use the phone when gamepad vibration is unavailable.";
+        ? "Both enabled."
+        : "Fallback for gamepad.";
   };
   slider.oninput = () => {
     source.stopFeedback();
@@ -668,4 +708,18 @@ export function bindFeedback(root, source = controller) {
     hint.textContent = sent ? "Test sent." : "Vibration request declined.";
   };
   sync();
+  // The menu already polls the controller. Rebind only when the active
+  // device or its vibration support changes, including hot plug.
+  let lastProfile, lastType;
+  const refresh = () => {
+    const type = rumbleType(source.p);
+    if (source.profile === lastProfile && type === lastType) return;
+    lastProfile = source.profile;
+    lastType = type;
+    bindPadRumble(root, source, () => false, (msg) => {
+      seek("rumbleStatus").textContent = msg;
+    });
+  };
+  refresh();
+  return refresh;
 }

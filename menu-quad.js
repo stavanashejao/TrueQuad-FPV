@@ -203,34 +203,42 @@ export function menuQuad(button) {
       refresh();
     }
   };
-  return (now, frame, o, active) => {
+  let seenRevision, ledSettings;
+  return (now, frame, o, active, revision) => {
     if (!active) {
       last = undefined;
       boost = 0;
       return;
     }
-    const next = [
-      o.frame,
-      o.blades,
-      o.span,
-      o.diameter,
-      o.quality,
-      frame.accent,
-      frame.led,
-      frame.aspect,
-      frame.sweep,
-      frame.gps,
-      JSON.stringify(frame.visual),
-      JSON.stringify(o.parts),JSON.stringify(o.navigation), JSON.stringify(o.construction),o.bf?.yaw_motors_reversed,o.altTune?.family,o.altTune?.values?.motor_direction_inverted,
-      JSON.stringify(o.wear),
-    ].join("/");
-    if (model !== next) {
-      if (quad) release(quad);
-      quad = displayCraft(frame, o);
-      scene.add(quad);
-      model = next;
-      orbit = target = tilt = 0;
+    // Inspect configuration once per menu change. Serializing the full
+    // parts list and resolving firmware on every animation frame is costly.
+    if (revision === undefined || seenRevision !== revision || last === undefined) {
+      seenRevision = revision;
       dirty = true;
+      ledSettings = o.bf && o.extensions?.bf?.strip
+        ? resolve("bf", o.extensions.bf) : null;
+      const next = [
+        o.frame,
+        o.blades,
+        o.span,
+        o.diameter,
+        o.quality,
+        frame.accent,
+        frame.led,
+        frame.aspect,
+        frame.sweep,
+        frame.gps,
+        JSON.stringify(frame.visual),
+        JSON.stringify(o.parts),JSON.stringify(o.navigation), JSON.stringify(o.construction),o.bf?.yaw_motors_reversed,o.altTune?.family,o.altTune?.values?.motor_direction_inverted,
+        JSON.stringify(o.wear),
+      ].join("/");
+      if (model !== next) {
+        if (quad) release(quad);
+        quad = displayCraft(frame, o);
+        scene.add(quad);
+        model = next;
+        orbit = target = tilt = 0;
+      }
     }
     const motion = !reduced.matches;
     if (
@@ -277,7 +285,7 @@ export function menuQuad(button) {
     quad.userData.lights?.(
       motion ? o.ledMode : 0,
       time,
-      o.bf && o.extensions?.bf?.strip ? resolve("bf", o.extensions.bf) : null,
+      ledSettings,
       false,
     );
     quad.rotation.x += tilt;

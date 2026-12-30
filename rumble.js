@@ -81,6 +81,7 @@ export class Rumble {
   async play(p, strength, cue, now = performance.now()) {
     if (
       !cue ||
+      !Number.isFinite(cue.strong + cue.weak + cue.duration) ||
       !(strength > 0 && strength <= 100) ||
       globalThis.document?.hidden
     )
@@ -91,9 +92,10 @@ export class Rumble {
     if (
       cue !== testCue &&
       now < this.until &&
-      !(this.texture && !cue.texture) &&
-      peak < this.peak + 0.12 &&
-      !(cue.strong === 1 && this.peak < 1)
+      (cue.texture
+        ? !this.texture || peak < this.peak + 0.12
+        : !this.texture && peak < this.peak + 0.12 &&
+          !(cue.strong === 1 && this.peak < 1))
     )
       return false;
     try {
@@ -111,8 +113,8 @@ export class Rumble {
         this.cancel = () => api.stopRumble(p.index);
         result = api.rumble(
           p.index,
-          Math.round(255 * strong),
-          Math.round(255 * weak),
+          Math.max(1, Math.round(255 * strong)),
+          Math.max(1, Math.round(255 * weak)),
           duration,
         );
       } else if (output.dual) {
@@ -211,6 +213,68 @@ export class BumpFeedback {
       strong: 0.08 + 0.37 * force,
       weak: 0.18 + 0.47 * force,
       duration: Math.round(26 + force * 39),
+    };
+  }
+}
+
+// Estimate the normal hover tone through the frame oscillator, low-pass and
+// sample averaging in frameResponse. Use nominal settings so imbalance, wear
+// and loose mounts still come through. This is a haptic noise gate in rad/s.
+function hoverFloor(s, step) {
+  const hz = s.hoverSpin, ratio = hz / s.f.res, angle = Math.PI * hz * step;
+  const gain = 1 / Math.hypot(1 - ratio ** 2, 0.3 * ratio);
+  const filtered = Math.abs(Math.sin(angle) / angle) / Math.hypot(1, hz / 155);
+  return Math.max(0.00006, 1.35 * 0.04 * (hz / s.maxSpin) ** 2 *
+    gain * filtered / Math.SQRT2);
+}
+
+// Read all solver ticks: sampling the signed frame signal just once per
+// screen refresh can miss vibration entirely. Use changes in local airflow
+// to distinguish buffeting from a steady headwind.
+export class MotionFeedback {
+  constructor(step) {
+    this.step = step;
+    this.window = Math.round(0.05 / step);
+    this.reset();
+  }
+  reset() {
+    this.count = this.energy = this.next = 0;
+    this.started = false;
+  }
+  sample(s) {
+    if (!s.powered || s.crashStopped) {
+      this.reset();
+      return null;
+    }
+    const wind = s.o.windOn && !s.weather.indoor;
+    if (!this.started) {
+      this.lastWind ??= s.wind.clone();
+      this.lastWind.copy(s.wind);
+      this.windOn = wind;
+      this.floor = hoverFloor(s, this.step);
+      this.started = true;
+    }
+    if (s.o.vibrationOn) this.energy += s.vibration * s.vibration;
+    if (++this.count < this.window) return null;
+    const rms = Math.sqrt(this.energy / this.count);
+    this.count = this.energy = 0;
+    const delta = wind && this.windOn ? s.wind.distanceTo(this.lastWind) : 0;
+    this.lastWind.copy(s.wind);
+    this.windOn = wind;
+    if (s.t < this.next) return null;
+    const frame = s.o.vibrationOn
+      ? Math.min(1, Math.max(0, (rms - this.floor) / (0.014 + this.floor)))
+      : 0;
+    const gust = Math.min(1, Math.max(0, (delta - 0.04) / 1.2));
+    if (!(frame > 0 || gust > 0)) return null;
+    const buzz = Math.sqrt(frame), buffeting = Math.sqrt(gust);
+    const level = Math.max(buzz, buffeting);
+    this.next = s.t + 0.21 - 0.13 * level;
+    return {
+      texture: true,
+      strong: 0.07 + 0.93 * Math.max(buffeting, 0.32 * buzz),
+      weak: 0.12 + 0.88 * Math.max(buzz, 0.35 * buffeting),
+      duration: Math.round(27 + 40 * level),
     };
   }
 }

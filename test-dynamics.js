@@ -172,3 +172,19 @@ test("Per-hub wind gradients act through local rotor flow and the no-wind switch
   assert(a.wind.distanceTo(a.hubWind) > 1e-5);
   assert.equal(b.wind.length() + b.hubWind.length(), 0);
 });
+
+test("A rebuilt wake sheds at 120 Hz immediately and disabling it clears prior crossflow", () => {
+  const field = new Wake(0.089);
+  const emitted = [];
+  for (let i=0;i<48;i++) {
+    field.start(15+i*dt);
+    if (field.shed) emitted.push(i);
+  }
+  assert.deepEqual(emitted,Array.from({length:12},(_,i)=>i*4));
+  const s=new Flight(factory(),new V(0,10,0),{speed:0,az:0});
+  s.wake.externalFlow.fill(.6);
+  s.retune({wakeOn:false});
+  assert.deepEqual([...s.wake.externalFlow],[0,0,0,0]);
+  s.retune({wakeOn:true});
+  assert.equal(s.wake.write,0);
+});

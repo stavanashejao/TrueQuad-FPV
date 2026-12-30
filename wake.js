@@ -23,6 +23,10 @@ export class Wake {
         t: -Infinity,
         vi: 0,
         source: 0,
+        evaluated: NaN,
+        distance: 0,
+        radius2: 0,
+        spread: 0,
       }),
     );
     this.externalFlow = new Float64Array(4);
@@ -33,7 +37,12 @@ export class Wake {
   }
   start(t) {
     this.shed = t + 1e-9 >= this.next;
-    if (this.shed) this.next += period;
+    if (this.shed) {
+      // A wake created during a mid-flight retune starts at the current
+      // time. Never catch up missed emissions at the 480 Hz solver rate.
+      if (t - this.next >= period) this.next = t;
+      this.next += period;
+    }
   }
   emit(i, p, up, wind, t, vi) {
     if (!this.shed) return;
@@ -42,6 +51,7 @@ export class Wake {
     seg.dir.copy(up);
     seg.wind.copy(wind);
     seg.t = t;
+    seg.evaluated = NaN;
     seg.vi = vi;
     seg.source = i;
   }
@@ -55,23 +65,34 @@ export class Wake {
     for (const seg of this.samples) {
       const age = t - seg.t;
       if (age > history || age < period * 1.5 || seg.vi < 0.08) continue;
-      const travel = age * seg.vi;
-      // Self-induced speed at emission, smooth spread, decay and entrainment
-      // downstream. Width and entrainment are empirical parameters.
-      const distance = travel * (1 + 0.22 * (1 - Math.exp(-travel / (4 * d))));
-      const radius = 0.53 * d + 0.13 * distance;
-      const x = p.x - seg.p.x - seg.wind.x * age + distance * seg.dir.x;
+      // A packet convects once per tick, regardless of which hub encounters
+      // it. Keep hub coordinates and summation order unchanged for replay.
+      if (seg.evaluated !== t) {
+        const travel = age * seg.vi;
+        const ratio = travel / (4 * d);
+        seg.distance = travel * (1 + 0.22 * (1 - Math.exp(-ratio)));
+        const radius = 0.53 * d + 0.13 * seg.distance;
+        seg.radius2 = radius * radius;
+        seg.spread = (1 + ratio) ** 2;
+        seg.evaluated = t;
+      }
+      const distance = seg.distance;
       const y = p.y - seg.p.y - seg.wind.y * age + distance * seg.dir.y;
+      // A packet already beyond the outer kernel vertically cannot
+      // contribute, even if it is centered exactly beneath this hub.
+      if (y * y > 12 * seg.radius2) continue;
+      const x = p.x - seg.p.x - seg.wind.x * age + distance * seg.dir.x;
       const z = p.z - seg.p.z - seg.wind.z * age + distance * seg.dir.z;
-      const r2 = (x * x + y * y + z * z) / (radius * radius);
+      const norm2 = x * x + y * y + z * z;
+      const r2 = norm2 / seg.radius2;
       if (cross && seg.source !== i && r2 < 12) {
         // The assigned circulation is a proxy using the induced speed and
         // distance shed per packet. Axial projection omits radial velocity.
         const zeta = x * seg.dir.x + y * seg.dir.y + z * seg.dir.z;
         const radial = Math.sqrt(
-          Math.max(0, x * x + y * y + z * z - zeta * zeta),
+          Math.max(0, norm2 - zeta * zeta),
         );
-        const gamma = (seg.vi * seg.vi * period) / (1 + travel / (4 * d)) ** 2;
+        const gamma = (seg.vi * seg.vi * period) / seg.spread;
         air +=
           ringAxial(radial, zeta, 0.5 * d, gamma, 0.15 * d) * seg.dir.dot(up);
       }
@@ -80,7 +101,7 @@ export class Wake {
       const overlap =
         (Math.exp(-r2) * alignment * period * seg.vi) /
         d /
-        (1 + travel / (4 * d)) ** 2;
+        seg.spread;
       if (seg.source === i) own += overlap;
       else if (cross) other += overlap;
     }

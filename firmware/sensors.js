@@ -106,7 +106,7 @@ export function attitude(ex, s, e) {
 export function instruments(ex, s, dt) {
   const { c, f } = ex;
   if (f !== "ap") return;
-  const { p, origin, v, t } = s;
+  const { p, origin, t } = s;
   const alt = p.y - origin.y;
   const z = ex.nav;
   if (t >= z.nextBaro) {

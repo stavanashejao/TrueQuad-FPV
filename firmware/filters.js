@@ -1,7 +1,6 @@
 // Reduced digital filters. INAV Kalman and predictor recurrences adapted from
 // iNavFlight/inav 9.0.1 flight/{kalman,smith_predictor}.c (GPL-3.0-or-later).
 import { low, section } from "../tuning/controller.js";
-import { clamp } from "../tuning/profile.js";
 const rad = Math.PI / 180;
 export function predictor(h, ms, gain, hz) {
   const ring = new Float64Array(1 + Math.floor((ms * 0.001) / h)),

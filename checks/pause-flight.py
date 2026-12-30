@@ -60,6 +60,37 @@ def check(browser, fw, key, value):
         assert page.locator("#popup").evaluate(
             "e => e.scrollHeight <= e.clientHeight+1 && e.scrollWidth <= e.clientWidth+1"
         ), (fw, width)
+    if fw == "bf":
+        action("moreTools")
+        action("flightFeedback")
+        assert page.locator("#padRumble").is_disabled()
+        page.evaluate("""() => {
+            window.testPulses = []
+            window.apexControllers = {1: {
+              id: "Test pad", index: 1, connected: true, mapping: "standard",
+              axes: [0,0,0,0], buttons: Array(16).fill(0),
+              vibrationActuator: {playEffect: (_,p) => {testPulses.push(p); return "complete"}}
+            }}
+        }""")
+        page.wait_for_function("!document.querySelector('#padRumble').disabled")
+        for width, height in [(360, 770), (568, 320), (800, 360)]:
+            page.set_viewport_size({"width": width, "height": height})
+            assert page.locator("#popup").evaluate("e => e.scrollWidth <= e.clientWidth+1")
+        page.locator("#motionIntensity").fill("50")
+        page.locator("#padRumble").fill("75")
+        page.locator("#testRumble").tap()
+        page.wait_for_function("testPulses.length === 1")
+        assert abs(page.evaluate("testPulses[0].strongMagnitude") - .60) < 1e-6
+        action("close")
+        assert line.inner_text() == paused
+        action("moreTools")
+        action("flightFeedback")
+        assert page.locator("#motionIntensity").input_value() == "50"
+        assert page.locator("#padRumble").input_value() == "75"
+        page.evaluate("window.apexControllers = {}")
+        page.wait_for_function("document.querySelector('#padRumble').disabled")
+        action("close")
+        assert line.inner_text() == paused
     for save in (True, False):
         page.locator('[data-act="pidTune"]').tap()
         if fw == "bf":

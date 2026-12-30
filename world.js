@@ -81,7 +81,7 @@ export const tasks = [
 export function rng(n) {
   return () => (n = (Math.imul(1664525, n) + 1013904223) >>> 0) / 4294967296;
 }
-const { abs, sin, cos, min, max, exp, hypot, floor } = Math;
+const { abs, sin, min, max, hypot, floor } = Math;
 function hash(x, y) {
   let n = Math.imul(x, 456793) + Math.imul(y, 192839);
   n = Math.imul(n ^ (n >>> 13), 1274126177);

@@ -766,7 +766,7 @@ export function laboratory(
         return;
       }
       const [
-        title,
+        ,
         ,
         id,
         field,

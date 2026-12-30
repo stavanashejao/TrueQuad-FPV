@@ -88,7 +88,11 @@ export function aero(distance, top, side, diam, descent, vi, across, up = 1) {
 }
 
 export class Flight {
-  constructor(opt, pos, weather) {
+  constructor(opt, pos, weather = {}) {
+    // Partial practice presets may omit altitude or wind. Preserve the live
+    // weather object when supplied in full.
+    if (weather.alt == null || weather.az == null || weather.speed == null)
+      weather = { ...weather, alt: weather.alt ?? 0, az: weather.az ?? 0, speed: weather.speed ?? 0 };
     this.powered = true;
     opt = validated({ ...factory(), ...opt }, frames.length);
     this.origin = pos.clone();
@@ -291,7 +295,8 @@ export class Flight {
       return;
     }
     if (o.charge !== previous.charge) this.energy = o.charge / 100;
-    if (this.d !== next.d || this.arm !== next.arm) this.wake = next.wake;
+    if (this.d !== next.d || this.arm !== next.arm || o.wakeOn !== previous.wakeOn)
+      this.wake = next.wake;
     if (o.latency !== previous.latency) {
       this.gyroDelay = next.gyroDelay.map(() => this.sensor.slice());
       this.accQueue = next.accQueue.map(() => this.acc.slice());

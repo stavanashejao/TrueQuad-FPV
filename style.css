@@ -1436,6 +1436,51 @@ summary::-webkit-details-marker {
 #padStatus {
   color: #ffb586;
 }
+dialog.vibrationSettings {
+  width: min(96vw, 680px);
+}
+dialog.vibrationSettings .panelHead button {
+  background: var(--hot);
+  color: #101820;
+  border-radius: 50%;
+}
+.feedbackPanel .padRumble .btn {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 8px 12px;
+  min-height: 40px;
+}
+.feedbackPanel .padRumble span {
+  flex-basis: 94px;
+}
+.vibrationSettings .body {
+  padding: 12px 16px;
+}
+.feedbackPanel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: 10px;
+  margin: 4px 0 12px;
+}
+.feedbackPanel .padRumble {
+  margin: 0;
+}
+.feedbackPanel > :first-child {
+  grid-column: 1 / -1;
+}
+.feedbackPanel .together {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  gap: 8px;
+  min-height: 44px;
+}
+.feedbackPanel input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--hot);
+}
 .padRumble {
   margin: 12px 0 20px;
   padding: 14px;
@@ -1445,6 +1490,27 @@ summary::-webkit-details-marker {
 }
 .padRumble .range {
   margin: 0 0 8px;
+}
+.feedbackPanel .range input {
+  height: 32px;
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  dialog.vibrationSettings { max-height: 96dvh; }
+  .vibrationSettings .body { padding: 6px 10px; }
+  .vibrationSettings .panelHead { padding: 6px 12px; }
+  .vibrationSettings .panelHead h2 { font-size: 25px; }
+  .feedbackPanel {
+    margin: 0;
+    gap: 6px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  }
+  .feedbackPanel .padRumble .btn { font-size: 13px; padding: 5px 8px; }
+  .feedbackPanel .range input { height: 28px; margin: 2px 0; }
+  .feedbackPanel .padRumble { padding: 8px 10px; }
+  .feedbackPanel .padRumble .range { margin: 0; }
+  .feedbackPanel .together { min-height: 36px; }
+  .feedbackPanel .padRumble > div { gap: 4px 9px; font-size: 12px; }
+  .feedbackPanel .padRumble span { flex-basis: 95px; }
 }
 .padRumble > div {
   display: flex;

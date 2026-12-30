@@ -277,3 +277,122 @@ test("Small bumps and foliage pulse, stronger wash and damage produce stronger c
   const wear = (loss) => flightCue(4, { kind: "impact", speed: 4, loss });
   assert(wear(0.1).strong < wear(0.8).strong);
 });
+
+test("Flight haptics follow the fixed-step wind and frame signals independently of wake and refresh", async () => {
+  const { rig } = await import("./checks/flight-study.js");
+  const { MotionFeedback } = await import("./rumble.js");
+  function fly(options, hz = 60, frame = 1) {
+    const s = rig({ frame: "frame-" + frame }, { wakeOn:false, ...options }, "bf", options.eddy ? 5 : 0);
+    const motion = new MotionFeedback(1/480), cues = [];
+    for (let i = 0; i < hz; i++) {
+      for (let j = 0; j < 480/hz; j++) {
+        s.step({});
+        const cue = motion.sample(s);
+        if (cue && s.t > 0.18) cues.push([s.tick, cue]);
+      }
+    }
+    return cues;
+  }
+  for (let i = 0; i < 7; i++)
+    assert.deepEqual(fly({},60,i), [], "calm hover after spin-up, frame "+i);
+  const air = {eddy: 85, vibrationOn:false};
+  const gusts = fly(air);
+  assert(gusts.length >= 3 && gusts.length <= 9);
+  assert(gusts.every(([,c])=>c.texture && c.strong > c.weak && c.strong <= 1));
+  assert.deepEqual(gusts,fly(air,120));
+  assert.deepEqual(fly({...air,windOn:false}),[]);
+  const buzz = fly({imbalance:80,windOn:false});
+  assert(buzz.length > 1 && buzz.every(([,c]) => c.weak > c.strong));
+  assert.deepEqual(buzz,fly({imbalance:80,windOn:false},30));
+  assert.deepEqual(fly({imbalance:80,vibrationOn:false}),[]);
+  const severe = fly({loose:90});
+  assert(severe.length > buzz.length && severe[0][1].weak > buzz[0][1].weak);
+});
+
+test("Steady wind, changing the weather on pause and a stopped quad do not generate haptic spikes", async () => {
+  const { MotionFeedback } = await import("./rumble.js");
+  const s = new Flight(factory(), new T.Vector3(0, 10, 0), { speed: 4, az: 0 });
+  const motion = new MotionFeedback(1 / 480);
+  const window = (x, buzz = 0) => {
+    s.wind.set(x,0,0);
+    let last;
+    for (let i=0;i<24;i++) {
+      s.t+=1/480;
+      s.vibration = (i%2 ? -1:1)*buzz;
+      last = motion.sample(s);
+    }
+    return last;
+  };
+  assert.equal(window(15),null);
+  assert.equal(window(15),null);
+  motion.reset();
+  assert.equal(window(-25),null);
+  assert(window(-22).strong > .9);
+  s.powered = false;
+  assert.equal(window(15,.1),null);
+  s.powered = true;
+  assert(window(15,.1).weak > .9);
+  s.crashStopped = true;
+  assert.equal(window(4,.1),null);
+});
+
+test("A sharp vibration cannot interrupt even a light collision and low native strengths remain playable", async () => {
+  const r = new Rumble(), p = {...pad(), rumbleMotors:2}, out=[];
+  globalThis.ApexInput = {
+    rumble(...args) {out.push(args);return true},
+    stopRumble(){}
+  };
+  try {
+    const texture={texture:true, strong:1, weak:0.01, duration:55};
+    assert(await r.play(p,80,flightCue(.1),1));
+    assert.equal(await r.play(p,100,texture,22),false);
+    assert(await r.play(p,5,texture,200));
+    assert.deepEqual(out[1],[p.index,13,1,55]);
+    assert.equal(out.length,2);
+    r.stop();
+  } finally {
+    delete globalThis.ApexInput;
+  }
+});
+
+test("Pause vibration settings follow hot plugs, keep live input, and mute flight texture separately", async () => {
+  const {feedbackMarkup,bindFeedback} = await import("./controller.js");
+  const dom=new JSDOM("<main>"+feedbackMarkup()+"</main>",{url:"https://example.test"});
+  globalThis.localStorage = dom.window.localStorage;
+  const calls=[];
+  const p={...pad(),vibrationActuator:{playEffect:(_,cue)=>{calls.push(cue);return "complete"}}};
+  const doc=dom.window.document,el=(id)=>doc.getElementById(id);
+  const set=(id,value)=>{
+    el(id).value=String(value);
+    el(id).dispatchEvent(new dom.window.Event("input"));
+  };
+  try {
+    const c=new Controller();
+    const refresh=bindFeedback(doc,c);
+    assert(el("padRumble").disabled);
+    c.poll([p]);
+    refresh();
+    assert(!el("testRumble").disabled);
+    p.axes[2]=1;
+    set("padRumble",65);
+    set("motionIntensity",40);
+    assert.equal(c.poll([p]).data.roll,1);
+    assert(await c.vibrate({strong:.5,weak:1,duration:30,texture:true}));
+    assert.equal(calls[0].weakMagnitude,.26);
+    const saved=new Controller();
+    saved.poll([p]);
+    assert.equal(saved.motionStrength,40);
+    assert.equal(saved.profile.rumble,65);
+    set("motionIntensity",0);
+    assert(!await c.vibrate({strong:1,weak:1,duration:30,texture:true}));
+    assert(await c.vibrate(flightCue(8)));
+    assert.equal(calls.length,2);
+    c.poll([]);
+    refresh();
+    assert(el("testRumble").disabled);
+    assert.match(el("rumbleStatus").textContent,/Connect/);
+  } finally {
+    delete globalThis.localStorage;
+    dom.window.close();
+  }
+});

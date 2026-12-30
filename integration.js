@@ -903,6 +903,15 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     assert.equal(pulses.length, 2);
     assert(pulses[1].duration >= 26 && pulses[1].duration <= 65, "Acceleration tap envelope");
     assert(pulses[1].strongMagnitude < pulses[0].strongMagnitude);
+    // A loose mount produces a fine buzz even indoors with propwash off.
+    g.pause();
+    g.configure({ loose: 90, vibrationOn: true, wakeOn: false });
+    g.resume();
+    advance(16);
+    assert(pulses.slice(2).some(p => p.weakMagnitude > 0.9 &&
+      p.strongMagnitude < 0.5 && p.duration <= 67), "Frame vibration reaches the gamepad");
+    g.pause();
+    g.configure({ loose: 0, vibrationOn: true, wakeOn: true });
     const impacts = pulses.length;
     function drop(speed) {
       s.q.identity();
@@ -934,6 +943,8 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     assert.equal(stops, beforeCrash); // The results screen lets the crash finish.
     g.dispose();
     assert.equal(stops, beforeCrash + 1);
+    for (const id of ["cam","pause","videoWarning","restart","snap","scope"])
+      assert.equal(document.getElementById(id).onclick, null, id+" released");
     globalThis.apexControllers = {};
     console.log("Haptic flight sequence passed");
   } else g.dispose();
