@@ -84,7 +84,19 @@ const click = (q) => {
 };
 assert(document.querySelector("#shop"));
 assert(document.querySelector('[data-step="next"]').disabled);
+assert.equal(document.querySelector("#shop .modelSlot").childElementCount,0);
+assert(document.querySelectorAll(".skuGrid img").length>=15);
 click('[data-step="pick-frame-1"]');
+assert.equal(document.querySelectorAll("#shop .staticKit img").length,1);
+assert.equal(document.querySelector("#shop .staticKit img").getAttribute("src"),"/parts/frame-1.png");
+click('[data-step="group-Stack"]');
+click('[data-step="stack-0"]');
+assert.equal(document.querySelectorAll("#shop .staticKit img").length,3);
+click('[data-step="group-Airframe"]');
+click('[data-step="pick-frame-4-1"]');
+assert.equal(document.querySelectorAll("#shop .staticKit img").length,1);
+click('[data-step="pick-frame-1"]');
+assert.equal(document.querySelectorAll("#shop .staticKit img").length,3);
 click('[data-step="group-Powertrain"]');
 click('[data-step="category-pack"]');
 click('[data-step="chem-Li-ion"]');
@@ -111,13 +123,23 @@ function editSystem(key,x){
 const inavGain = document.querySelector('[data-gain="mc_p_roll"]');
 inavGain.value = "67";
 inavGain.dispatchEvent(new window.Event("input", { bubbles: true }));
-click('[data-step="Virtual systems"]');editSystem("osd_units",2);
+function checkFeatureTabs(){
+ assert(!document.querySelector("#gpsSetup,#editOSD"));
+ click('[data-step="GPS"]');
+ assert(document.querySelector("#gpsSetup")&&!document.querySelector("#editOSD"));
+ click('[data-step="OSD"]');
+ assert(document.querySelector("#editOSD")&&!document.querySelector("#gpsSetup"));
+}
+checkFeatureTabs();
+click('[data-hud="objective"]');
+editSystem("osd_units",2);
 click('[data-step="save"]');
 assert.equal(
   JSON.parse(localStorage.getItem("apex.build")).altTune.values.mc_p_roll,
   67,
 );
 assert.equal(JSON.parse(localStorage.getItem("apex.build")).extensions.inav.osd_units,2);
+assert.equal(JSON.parse(localStorage.getItem("apex.build")).osd.hud.objective,false);
 // Existing FC stays programmed through cosmetic buys.
 assert(!document.querySelector("dialog").open);
 click('[data-act="nav:4"]');
@@ -150,6 +172,7 @@ function selectFirmware(family) {
 }
 selectFirmware("ap");
 assert(document.querySelector("#altSettings.ap"));
+checkFeatureTabs();
 for (const tab of ["Acro", "Filters", "Extended Tuning"])
   click(`#altSettings nav [data-step="${tab}"]`);
 click('[data-step="Virtual systems"]');editSystem("VTX_BAND",4);editSystem("VTX_CHANNEL",7);
@@ -172,6 +195,10 @@ selectFirmware("bf");
 assert(document.querySelector("#bfSave"));
 assert(!document.querySelector("#resetSlot"));
 assert.equal(document.querySelectorAll("#restoreTune").length,1);
+assert(!document.querySelector("#gpsSetup,#editOSD"));
+click('[data-page="gps"]');
+assert(document.querySelector("#gpsSetup")&&!document.querySelector("#editOSD"));
+click('[data-page="osd"]');
 click("#editOSD");
 click("[data-on=gpsFix]");
 click("#applyOSD");
@@ -179,7 +206,7 @@ for (const { dataset: { page } } of document.querySelectorAll(".bfShell aside [d
   click(`.bfShell aside [data-page="${page}"]`);
   assert(document.querySelector(`.bfShell aside [data-page="${page === "cli" ? "catalog" : page}"][aria-pressed="true"]`), page);
 }
-click('[data-page="systems"]');editSystem("overlay",1);editSystem("osd_crosshairs_pos",3111);
+click('[data-page="osd"]');editSystem("overlay",1);editSystem("osd_crosshairs_pos",3111);
 click("#bfSave");
 assert.equal(JSON.parse(localStorage.getItem("apex.build")).extensions.bf.osd_crosshairs_pos,3111);
 assert.equal(JSON.parse(localStorage.getItem("apex.build")).osd.bf.gpsFix[0],1);
@@ -514,6 +541,10 @@ const { enterGame } = await import("./game.js");
 let callback = null,
   now = performance.now(),
   draws = 0;
+// Resume, feedback throttling and simulated animation frames need the same
+// clock. Host load must not change the duration of the first resumed frame.
+const originalClock = Object.getOwnPropertyDescriptor(performance, "now");
+Object.defineProperty(performance, "now", { configurable: true, value: () => now });
 Object.assign(globalThis, {
   innerWidth: 844,
   innerHeight: 390,
@@ -573,7 +604,6 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     },
     rendererForTest: spy,
   });
-  now = performance.now();
   const advance = (n) => {
     for (let i = 0; i < n && callback; i++) {
       now += 1000 / 60;
@@ -698,6 +728,19 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   } else document.getElementById("pause").click();
   assert(paused && callback === null);
   const pausedState = g.info();
+  if (venue === 2) {
+    assert.equal(pausedState.graphOpen,true);
+    const hidden = {objective:false,acroButton:false,cam:false,scope:false,plotPanel:false,returnHome:false,homeStatus:false};
+    g.configure({osd:{hud:hidden}});
+    assert.equal(g.info().graphOpen,false);
+    for (const key of ["objective","acroButton","cam","scope","returnHome"])
+      assert(document.getElementById(key).classList.contains("hudOff"),key);
+    assert(!document.getElementById("levelButton").classList.contains("hudOff"));
+    g.configure({osd:{hud:{plotPanel:true}}});
+    assert.equal(g.info().graphOpen,true);
+    assert(!document.getElementById("cam").classList.contains("hudOff"));
+    assert.equal(g.info().time,pausedState.time);
+  }
   const original = pausedState.sim.p.clone();
   const tune = pausedState.sim.tune,
     attitude = pausedState.sim.q.clone();
@@ -823,8 +866,16 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     g.practiceFault("cancel");
     g.resume();
     advance(3);
-    assert.equal(pulses.length, 1);
     const s = g.info().sim;
+    assert.equal(s.pending, null);
+    assert.equal(s.incidents[0].kind, "cancel");
+    assert.equal(s.motorDamage[2], 0);
+    // Repair changes thrust. The fixed clock captures one brief acceleration
+    // tap, distinct from a fault shudder (110 ms or longer).
+    assert.equal(pulses.length, 2);
+    assert(pulses[1].duration >= 26 && pulses[1].duration <= 65, "Acceleration tap envelope");
+    assert(pulses[1].strongMagnitude < pulses[0].strongMagnitude);
+    const impacts = pulses.length;
     function drop(speed) {
       s.q.identity();
       s.w.set(0, 0, 0);
@@ -836,21 +887,21 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     g.configure({ damageOn: false });
     g.resume();
     drop(1.8);
-    assert.equal(pulses.length, 2);
+    assert.equal(pulses.length, impacts + 1);
     g.pause();
     g.configure({ damageOn: true });
     g.resume();
     drop(8);
     assert.equal(s.incidents[0].kind, "impact");
-    assert.equal(pulses.length, 3); // One combined impact and damage pulse.
+    assert.equal(pulses.length, impacts + 2); // One combined impact and damage pulse.
     const beforeCrash = stops;
     drop(23);
     assert(done);
-    assert.equal(pulses.length, 4);
-    assert.equal(pulses[3].type, "dual-rumble");
+    assert.equal(pulses.length, impacts + 3);
+    assert.equal(pulses[impacts + 2].type, "dual-rumble");
     assert(
-      pulses[3].strongMagnitude > pulses[2].strongMagnitude &&
-        pulses[2].strongMagnitude > pulses[1].strongMagnitude,
+      pulses[impacts + 2].strongMagnitude > pulses[impacts + 1].strongMagnitude &&
+        pulses[impacts + 1].strongMagnitude > pulses[impacts].strongMagnitude,
     );
     assert.equal(stops, beforeCrash); // The results screen lets the crash finish.
     g.dispose();
@@ -864,3 +915,6 @@ console.log(
   "All game modes advanced under touch and keyboard input, camera toggle, pause, resume and exit. Render spy calls",
   draws,
 );
+
+if (originalClock) Object.defineProperty(performance, "now", originalClock);
+else delete performance.now;

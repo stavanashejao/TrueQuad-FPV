@@ -1,5 +1,6 @@
 import * as T from "three";
-import { displayCraft, displayPose, release } from "../menu-quad.js";
+import { assembly, partModel, stackModel } from "./models.js";
+import { release } from "../menu-quad.js";
 import { frames } from "../physics.js";
 
 // One world unit = 100 mm. Use one orthographic window for the whole
@@ -46,7 +47,8 @@ export function turntable() {
     zoom = 1,
     benchZoom = 1,
     expanded = false,
-    commonScale = false;
+    commonScale = false,
+    component = false;
   const orientation = new T.Quaternion(),
     spin = new T.Quaternion();
   const pointers = new Map();
@@ -63,12 +65,17 @@ export function turntable() {
       height = Math.round(h * scale);
     if (canvas.width !== width || canvas.height !== height)
       renderer.setSize(width, height, false);
-    const pixelsPerMM = (Math.min(w, h) * zoom) / windowMM;
+    // The initial oblique view fits wider than it is tall. Allow room for
+    // the component and the ruler in compact landscape viewports.
+    const pixelsPerMM =
+      (Math.min(w, h * (commonScale || component ? 1 : 1.19)) * zoom) /
+      windowMM;
     const x = w / (200 * pixelsPerMM),
       y = h / (200 * pixelsPerMM);
     Object.assign(camera, { left: -x, right: x, top: y, bottom: -y });
     camera.position.z = 12;
-    const length = zoom > 3 ? 25 : zoom > 1.3 ? 50 : 100;
+    const length = zoom > 6 ? 10 : zoom > 3 ? 25 : zoom > 1.3 ? 50 : 100;
+    ruler.hidden = component;
     ruler.style.width = length * pixelsPerMM + "px";
     ruler.textContent = length + " mm";
     canvas.dataset.mm = String(1 / pixelsPerMM);
@@ -91,7 +98,7 @@ export function turntable() {
   }
   function magnify(ratio) {
     commonScale = false;
-    zoom = T.MathUtils.clamp(zoom * ratio, 0.7, 12);
+    zoom = T.MathUtils.clamp(zoom * ratio, 0.7, Math.max(12, fitZoom * 3));
     paint();
   }
   canvas.onpointerdown = (e) => {
@@ -150,25 +157,52 @@ export function turntable() {
   observer.observe(canvas);
   canvas.addEventListener("webglcontextrestored", paint);
   return {
-    mount(el, hw, wear, mode) {
+    mount(el, hw, wear, mode, installed, inspect = null) {
       cancelAnimationFrame(animation);
-      const key = JSON.stringify([Object.values(hw.p).map((x) => x.id), wear]);
+      const key = JSON.stringify([
+        Object.values(hw.p).map((x) => x.id),
+        wear,
+        [...installed],
+        inspect?.id,
+      ]);
+      canvas.dataset.installed = [...installed].join(" ");
+      canvas.dataset.part = inspect?.id ?? "";
+      const wasComponent = component;
+      component = !!inspect;
       if (key !== lastKey) {
         if (object) release(object);
         const f = { ...frames[hw.base], ...hw.frame };
-        object = displayCraft(f, {
-          ...hw.settings,
-          wear,
-          quality: 0,
-          diameter: 100,
-          span: 100,
-        });
-        displayPose(object, 0, 0, 0, false);
-        object.scale.setScalar(shopScale(f));
-        object.position.y = 0;
-        fitZoom = (0.94 * windowMM) / (f.span + f.diam * 25.4);
-        if (canvas.dataset.frame !== hw.p.frame.id)
+        const next = inspect
+          ? inspect.k === "stack"
+            ? stackModel(inspect.index, hw.base)
+            : partModel(inspect)
+          : assembly(hw, installed, wear);
+        object = new T.Group();
+        object.add(next);
+        object.userData.lights = next.userData.lights;
+        const bounds = new T.Box3().setFromObject(next, true);
+        next.position.sub(bounds.getCenter(new T.Vector3()));
+        object.scale.setScalar(0.01);
+        const radius = bounds.getBoundingSphere(new T.Sphere()).radius;
+        const beforeFit = fitZoom;
+        fitZoom =
+          (0.95 * windowMM) /
+          (component
+            ? radius * 1.95
+            : f.span +
+              (installed.has("prop") || f.duct
+                ? f.diam * 25.4 + 6
+                : hw.base === 3
+                  ? 11
+                  : 30));
+        if (
+          component ||
+          wasComponent ||
+          canvas.dataset.frame !== hw.p.frame.id
+        ) {
+          if (component || wasComponent) commonScale = false;
           benchZoom = zoom = commonScale ? 1 : fitZoom;
+        } else if (!commonScale) zoom *= fitZoom / beforeFit;
         scene.add(object);
         canvas.dataset.frame = hw.p.frame.id;
         lastKey = key;
@@ -201,6 +235,7 @@ export function turntable() {
         scaleButton.setAttribute("aria-pressed", String(commonScale));
         scaleButton.textContent = commonScale ? "Fit" : "Scale";
       };
+      scaleButton.hidden = component;
       syncScale();
       scaleButton.onclick = () => {
         commonScale = !commonScale;
@@ -208,7 +243,7 @@ export function turntable() {
         syncScale();
         paint();
       };
-      object.userData.lights?.(0, 0);
+      object.userData.lights?.(mode, 0);
       if (
         mode &&
         object.userData.lights &&

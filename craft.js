@@ -113,6 +113,13 @@ export function craft(c) {
       const depth = tiny ? 0.069 : compact ? 0.08 : 0.113;
       const damaged = fracture && idx === 0;
       box(x / 2, -0.075, z / 2, carbonWidth, depth, length, carbon, angle);
+      if(spec.design===1){
+        wire(x*.24,-.04,z*.23,x*.85,-.04,z*.85,.036,accent);
+        wire(x*.3,-.065,-z*.16,x*.92,-.065,z*.92,.033,carbon);
+      } else if(spec.design===2){
+        wire(x*.1,-.005,z*.05,x,-.005,z,.056,metal);
+        if(j===1)wire(x,-.07,z,x,-.07,-z,.028,accent);
+      }
       if (damaged) {
         for (let j = 0; j < 3; j++)
           box(

@@ -84,6 +84,18 @@ def check(browser, fw, key, value):
         assert line.inner_text() == paused
         saved = build()
         assert (saved["bf"] if fw == "bf" else saved["altTune"]["values"])[key] == value
+    page.locator('[data-act="pidTune"]').tap()
+    click('[data-page="osd"]' if fw == "bf" else '[data-step="OSD"]')
+    page.locator('.hudOptions summary').tap()
+    for key_hud in ("objective", "plotPanel", "setpointTrace", "acroButton"):
+        click(f'[data-hud="{key_hud}"]')
+    click("#bfSave" if fw == "bf" else '[data-step="save"]')
+    assert line.inner_text() == paused
+    assert page.locator("#objective").is_hidden()
+    assert page.locator("#acroButton").is_hidden()
+    assert page.locator("#levelButton").is_visible()
+    assert page.locator("#liveGraph").is_visible()
+    assert build()["osd"]["hud"]["setpointTrace"] is False
     action("sticks")
     action("controlMode:2")
     action("response:0")

@@ -1,0 +1,425 @@
+.featureTools {
+  display: flex;
+  margin: 8px 0 14px;
+}
+.featureTools button {
+  background: #ff792e;
+  color: #101b25;
+  border-radius: 8px;
+  font-weight: 750;
+  min-height: 42px;
+  padding: 8px 16px;
+}
+#play {
+  --side: max(
+    1.6vw,
+    8px,
+    env(safe-area-inset-left),
+    env(safe-area-inset-right)
+  );
+  --top: max(8px, env(safe-area-inset-top));
+  --strip: 52px;
+  --second: calc(var(--top) + var(--strip) + 6px);
+  --pad: clamp(98px, min(22vw, 35vh), 200px);
+  --floor: max(9vh, 28px, env(safe-area-inset-bottom));
+  --glass: linear-gradient(115deg, #081622ed, #0c1e2fd9);
+}
+#play .bar {
+  inset: var(--top) var(--side) auto;
+  height: var(--strip);
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 0.8vw, 12px);
+  border-radius: 16px;
+  padding: 5px;
+  border: 1px solid #ccefff36;
+  background: var(--glass);
+  box-shadow: 0 4px 16px #04142533;
+}
+#play .bar > button {
+  position: static;
+  width: calc(var(--strip) - 12px);
+  height: calc(var(--strip) - 12px);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: #aacfe51c;
+  border: 1px solid #c6dfff28;
+}
+#play .bar #snap {
+  background: var(--hot);
+}
+#play .bar:has(#snap:not([hidden])) #restart {
+  display: none;
+}
+#play .bar #scope[aria-pressed="true"] {
+  border-color: var(--hot);
+}
+#play .bar .target,
+#play .bar .readings {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  line-height: 1.23;
+  padding: 0 3px;
+  font-size: clamp(11px, 1.24vw, 15px);
+  white-space: nowrap;
+}
+#play .bar .target {
+  flex: 1;
+}
+#play .bar .target > *,
+#play .readings span,
+#play #homeStatus {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#play .bar .target small {
+  color: #c5d9e9;
+  font-size: 0.91em;
+}
+#play .bar .readings {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 19vw;
+  align-items: stretch;
+  text-align: right;
+}
+#play #link {
+  color: #85f3c7;
+}
+#play .bar #flightModes {
+  position: static;
+  background: #04111ea6;
+  padding: 2px;
+  border-radius: 11px;
+  border-color: #aacfe53d;
+}
+#play #flightModes button {
+  width: auto;
+  height: auto;
+  min-height: calc(var(--strip) - 18px);
+  min-width: 0;
+  padding: 0 clamp(8px, 1.4vw, 21px);
+  font-size: clamp(12px, 1.2vw, 15px);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+#play #flightModes button[aria-pressed="false"] {
+  background: transparent;
+}
+#play .hud #returnHome {
+  left: var(--side);
+  top: var(--second);
+  min-height: 36px;
+  max-width: 24vw;
+}
+#play #stats {
+  bottom: max(10px, env(safe-area-inset-bottom));
+  gap: 2px 12px;
+  background: var(--glass);
+  padding: 6px 14px;
+  border-radius: 14px;
+  border: 1px solid #ccefff36;
+  max-width: 46vw;
+  width: max-content;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#play #stats strong {
+  font-size: clamp(20px, 3.8vh, 30px);
+  line-height: 1.1;
+  color: white;
+}
+#play #stats > div {
+  color: #bdd5e6;
+  white-space: nowrap;
+}
+#play #stats .minor {
+  font-size: clamp(10px, 1.35vh, 12px);
+  color: #ffbc91;
+  letter-spacing: 0.04em;
+}
+#play .stick {
+  width: var(--pad);
+  bottom: var(--floor);
+}
+#play #centerSteer {
+  bottom: calc(var(--floor) + var(--pad) + 7px);
+  right: 6%;
+  min-height: 34px;
+}
+#play #centerSteer.leftReset {
+  right: auto;
+  left: 6%;
+}
+#play #plotPanel {
+  position: absolute;
+  top: var(--second);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(46vw, 560px);
+  display: grid;
+  grid-template-columns: min(17vw, 88px) 1fr;
+  grid-template-rows: auto 1fr;
+  background: #081825ee;
+  border-radius: 10px;
+  overflow: hidden;
+  z-index: 2;
+}
+#play #plotPanel:has(#liveGraph[hidden]) {
+  display: none;
+}
+#play #plotPanel > * {
+  position: static;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+}
+#play #plotPanel #liveGraph {
+  grid-area: 1/2/3/3;
+  height: 100%;
+  max-height: 23vh;
+}
+#play #plotPanel #legend {
+  max-height: calc(23vh - 28px);
+  overflow: auto;
+}
+#play #firmwareOSD {
+  inset: 0;
+  font: 700 clamp(11px, 1.46vw, 18px)/1.2 monospace;
+}
+#play #firmwareOSD span {
+  inset: 0 auto auto 0;
+  padding: 2px 4px;
+  background: #06132199;
+  border-radius: 4px;
+  max-width: 96%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#play #firmwareOSD .alarm {
+  background: #361805df;
+  color: #ffca72;
+}
+#play #firmwareOSD .instrument {
+  background: none;
+  padding: 0;
+}
+#play #firmwareOSD .frame {
+  border: 1px solid #fffd;
+}
+#play #marker {
+  font: 700 12px/16px monospace;
+  padding: 4px 6px;
+}
+#play .hud #hint,
+#play .hud #toast,
+#play #frameRate,
+#play #flightRadio,
+#play .hud #videoWarning {
+  inset: 0 auto auto 0;
+  position: absolute;
+  transform: none;
+  width: max-content;
+  max-width: 48vw;
+}
+#play .hud #hint,
+#play .hud #toast {
+  font-size: clamp(11px, 1.4vw, 14px);
+  padding: 6px 10px;
+  background: #071726df;
+  line-height: 1.3;
+}
+@media (max-width: 600px) {
+  #play {
+    --strip: 46px;
+  }
+  #play .bar {
+    gap: 3px;
+  }
+  #play .bar #flightModes {
+    position: absolute;
+    top: calc(100% + 7px);
+    right: 0;
+    background: #081825ea;
+  }
+  #play #flightModes button {
+    padding: 0 8px;
+    min-height: 32px;
+    font-size: 11px;
+  }
+  #play .hud #returnHome {
+    max-width: calc(100% - 184px);
+    gap: 3px;
+  }
+  #play .bar .target,
+  #play .bar .readings {
+    font-size: 10px;
+    padding: 0 1px;
+  }
+  #play #plotPanel {
+    top: calc(var(--second) + 44px);
+    width: min(88vw, 75vh);
+  }
+}
+@media (orientation: portrait) {
+  #play {
+    --pad: min(32vw, 200px);
+    --floor: max(14vh, 96px, env(safe-area-inset-bottom));
+  }
+  #play #stats {
+    max-width: 95vw;
+  }
+  #play #stats .minor {
+    white-space: normal;
+  }
+  #play .stick span {
+    font-size: 9px;
+  }
+  #play .hud #hint,
+  #play .hud #toast {
+    max-width: 85vw;
+  }
+}
+@media (max-height: 410px) {
+  #play {
+    --strip: 46px;
+    --top: max(5px, env(safe-area-inset-top));
+  }
+  #play #stats {
+    padding: 4px 8px;
+  }
+}
+#play #plotPanel {
+  height: min(22vh, 170px);
+}
+#play #plotPanel #liveGraph {
+  min-height: 0;
+}
+#play #frameRate:empty,
+#play #hint:empty,
+#play #toast:empty {
+  display: none;
+}
+.osdCanvas [data-row] {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+@media (max-width: 600px) and (orientation: landscape) {
+  #play #plotPanel {
+    height: max(32px, calc(50vh - var(--second) - 54px));
+  }
+  #play #plotPanel #legend {
+    max-height: max(0px, calc(50vh - var(--second) - 82px));
+  }
+}
+#play .bar button {
+  backdrop-filter: none;
+}
+#play #plotPanel {
+  grid-template-columns: 86px 1fr;
+}
+#play #liveSelect {
+  font-size: 10px;
+}
+#play .hudOff,
+#play #stats:empty,
+#play.noStickLabels .stick span {
+  display: none !important;
+}
+#play .bar:has(.target.hudOff) {
+  justify-content: space-between;
+}
+#play #plotPanel:has(#liveSelect.hudOff) #legend {
+  grid-row: 1/3;
+}
+#play #plotPanel:has(#liveSelect.hudOff):has(#legend.hudOff) #liveGraph {
+  grid-column: 1/3;
+}
+.hudOptions {
+  background: #122334;
+  color: #e7f1f8;
+  padding: 10px 13px;
+  border: 1px solid #405263;
+  border-radius: 10px;
+  margin: 6px 0 16px;
+  line-height: 1.4;
+  text-align: left;
+}
+.hudOptions summary {
+  cursor: pointer;
+  font-weight: 750;
+  font-size: 15px;
+  padding: 4px;
+}
+.hudOptions .hudActions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.hudOptions .hudActions button {
+  background: #31475c;
+  color: white;
+  border-radius: 8px;
+  padding: 7px 12px;
+  min-height: 36px;
+}
+.hudOptions h4 {
+  color: #ffab75;
+  margin: 10px 0 3px;
+  font-size: 13px;
+}
+.hudOptions p {
+  color: #b9cadb;
+  font-size: 12px;
+}
+.hudGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(168px, 100%), 1fr));
+  gap: 4px;
+}
+#altSettings .hudGrid label,
+.hudOptions .hudGrid label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #203448;
+  padding: 7px;
+  min-height: 40px;
+  font-size: 12px;
+  border-radius: 6px;
+  color: #f2f7fa;
+}
+#altSettings .hudGrid input,
+.hudOptions .hudGrid input {
+  accent-color: #ff8435;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  flex: none;
+  margin: 0;
+}
+#play .hud #returnHome.readOnly {
+  pointer-events: none;
+  padding: 6px 10px;
+  min-height: 29px;
+  color: #c5e9e3;
+}
+#play .bar:has(#snap.hudOff) #restart:not(.hudOff) {
+  display: grid;
+}
+#play:has(#liveGraph:not([hidden]))
+  #frameRate:not(.hudOff):not([hidden]):not(:empty) {
+  display: block;
+  visibility: visible;
+}

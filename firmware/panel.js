@@ -25,6 +25,7 @@ const titles = {
 const tips = {
   Flight:
     "Acro uses manual throttle. Reversible drive uses a centre dead band. Launch practice uses the trigger threshold. Copter spool and trainer are optional.",
+  GPS: "Simulate receiver timing, noise and signal loss. Use GPS fix & launch settings to set launch requirements.",
   Sensors:
     "Sensor offsets affect measurements. GPS and barometer faults appear in the flight instruments. Calibration and range limits use a synthetic sensor.",
   Power:
@@ -130,17 +131,38 @@ export function panelFor(f, config) {
     );
   }
   const groups = [...new Set(Object.keys(fields).map(group))].sort();
-  function markup(which = groups) {
+  function markup(which) {
     const c = active();
+    const show = (name) => {
+      const tab = name.startsWith("Screen ") ? "OSD" : name;
+      if (!which) return true;
+      return which === "other"
+        ? !["GPS", "OSD"].includes(tab)
+        : which.includes(tab);
+    };
+    const switchTabs = {
+      overlay: "OSD",
+      pwm: "OSD",
+      video: "Video",
+      pit: "Video",
+      strip: "LED strip",
+      meter: "Power",
+      prior: "Power",
+      wind: "Wind",
+    };
+    const switches = Object.keys(gates[f]).filter((k) =>
+      show(switchTabs[k] ?? "Flight"),
+    );
+    const sections = groups.filter(show);
+    if (!sections.length && !switches.length) return "";
     return (
       '<section class="extPanel"><p>Virtual systems · educational models · game presets and limits</p>' +
-      "<details open><summary>Simulator switches</summary>" +
-      Object.keys(gates[f])
-        .map((k) => field(k, c))
-        .join("") +
-      "</details>" +
-      groups
-        .filter((g) => which.includes(g))
+      (switches.length
+        ? "<details open><summary>Simulator switches</summary>" +
+          switches.map((k) => field(k, c)).join("") +
+          "</details>"
+        : "") +
+      sections
         .map(
           (g) =>
             "<details><summary>" +

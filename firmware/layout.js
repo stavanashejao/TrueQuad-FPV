@@ -1,3 +1,5 @@
+import {cleanHud} from "./hud.js";
+import { place, reserve } from "./placement.js";
 // The editor writes Betaflight's profile bit mask and Copter screen fields
 // directly. INAV placement and extra instruments use simulator coordinates.
 import {
@@ -144,6 +146,7 @@ export const types = {
 const limit = (n, max) => Math.max(0, Math.min(max, Math.round(n)));
 export function cleanLayout(raw) {
   const out = {};
+  if(raw?.hud) out.hud=cleanHud(raw.hud);
   for (const f of Object.keys(types)) {
     if (!raw?.[f]) continue;
     const data = (out[f] = {});
@@ -340,7 +343,15 @@ export function editOSD(config, apply) {
   const el = document.createElement("dialog");
   el.className = "layoutEditor";
   document.body.append(el);
-  el.addEventListener("close", () => el.remove(), { once: true });
+  let observer;
+  el.addEventListener(
+    "close",
+    () => {
+      observer?.disconnect();
+      el.remove();
+    },
+    { once: true },
+  );
   let model = layout(config),
     chosen = null,
     query = "";
@@ -356,7 +367,7 @@ export function editOSD(config, apply) {
     <div class="osdWorkspace"><section><input id="findOSD" type="search" placeholder="Find an instrument" aria-label="Search OSD">
     <div class="osdRows"></div></section>
     <section><div class="osdCanvas" aria-label="Instrument positions"></div><div class="osdMove"></div>
-    <small>${!model.active ? "Screen inactive. Check the PWM ranges in Virtual systems." : "Drag a label or tap to position. Apply, then save the tune."}</small></section></div>`;
+    <small>${!model.active ? "Screen inactive. Check the PWM ranges in OSD." : "Drag a label or tap to position. Apply, then save the tune."}</small></section></div>`;
     const get = (id) => el.querySelector("#" + id);
     get("cancelOSD").onclick = () => el.close();
     get("applyOSD").onclick = () => {
@@ -394,10 +405,42 @@ export function editOSD(config, apply) {
         .filter((r) => r.on || chosen === r)
         .map(
           (r) =>
-            `<span data-row="${r.id}" style="left:${r.x}%;top:${r.y}%;transform:translate(${r.x < 28 ? 0 : r.x > 72 ? -100 : -50}%,-50%)" class="${chosen === r ? "selected" : ""}">${r.title}</span>`,
+            `<span data-row="${r.id}" class="${chosen === r ? "selected" : ""}">${r.title}</span>`,
         )
         .join("");
+      positionLabels();
       move.innerHTML = `<strong>${chosen.title}</strong>${["x", "y"].map((v) => `<label>${v.toUpperCase()} <input type="number" min="0" max="100" aria-label="OSD ${v}" value="${Math.round(chosen[v])}" data-move="${v}">%</label>`).join("")}`;
+    }
+    function positionLabels() {
+      if (drag || !canvas.clientWidth) return;
+      const area = {
+        left: 0,
+        top: 0,
+        right: canvas.clientWidth,
+        bottom: canvas.clientHeight,
+      };
+      const used = [];
+      const labels = Array.from(canvas.children, (node) => ({
+        node,
+        row: rows.find((r) => r.id === node.dataset.row),
+        w: node.offsetWidth,
+        h: node.offsetHeight,
+      }));
+      labels.sort(
+        (a, b) => Number(b.row === chosen) - Number(a.row === chosen),
+      );
+      for (const { node, row, w, h } of labels) {
+        const x =
+          (row.x * area.right) / 100 -
+          w * (row.x < 28 ? 0 : row.x > 72 ? 1 : 0.5);
+        const y = (row.y * area.bottom) / 100 - h / 2;
+        const box = place(area, used, x, y, w, h);
+        node.hidden = !box;
+        if (!box) continue;
+        reserve(used, box);
+        node.style.left = box.left + "px";
+        node.style.top = box.top + "px";
+      }
     }
     get("findOSD").value = query;
     get("findOSD").oninput = (e) => {
@@ -466,12 +509,18 @@ export function editOSD(config, apply) {
       const row = rows.find((r) => r.id === e.target.dataset.row);
       if (row) chosen = row;
       const [x, y] = point(e);
+      const label = row && e.target.getBoundingClientRect();
+      const bounds = canvas.getBoundingClientRect();
       drag = {
         id: e.pointerId,
         x,
         y,
-        dx: row ? row.x - x : 0,
-        dy: row ? row.y - y : 0,
+        dx: row
+          ? (100 * (label.left + label.width / 2 - e.clientX)) / bounds.width
+          : 0,
+        dy: row
+          ? (100 * (label.top + label.height / 2 - e.clientY)) / bounds.height
+          : 0,
         original: row,
       };
       canvas.setPointerCapture(e.pointerId);
@@ -481,6 +530,7 @@ export function editOSD(config, apply) {
       if (e.pointerId !== drag?.id) return;
       const [x, y] = point(e);
       const label = canvas.querySelector('[data-row="' + chosen.id + '"]');
+      label.style.transform = "translate(-50%,-50%)";
       label.style.left = limit(x + drag.dx, 100) + "%";
       label.style.top = limit(y + drag.dy, 100) + "%";
     };
@@ -502,7 +552,14 @@ export function editOSD(config, apply) {
       }
     };
     render();
+    observer?.disconnect();
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(() => {
+        if (!drag) render();
+      });
+      observer.observe(canvas);
+    }
   }
-  draw();
   el.showModal();
+  draw();
 }

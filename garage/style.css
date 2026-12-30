@@ -1000,3 +1000,62 @@ dialog.workshop:has(#shop) {width:min(1136px,96vw);border:1px solid #405267;back
  #altSettings .shopTabs button {min-height:34px}
  #altSettings output:empty {display:none}
 }
+/* Product views are rendered from the workshop geometry, with no per-card WebGL. */
+#shop .skuGrid{grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));align-items:stretch}
+#shop .skuGrid .sku{display:flex;align-items:stretch;flex-direction:column;position:relative;overflow:hidden;padding:0 10px 9px;gap:4px;text-align:left}
+#shop .skuGrid .sku strong{font-size:13px;font-weight:700;line-height:1.24}
+#shop .skuGrid .sku span{font-size:11px;color:#c2d0de;line-height:1.28}
+#shop .skuGrid .sku small,#shop .skuGrid .sku b{font-size:11px;margin-top:auto;color:#9ce4d7;font-weight:650}
+#shop .skuGrid .sku .partPhoto{margin:0 -10px 4px;position:relative;aspect-ratio:1.55;background:radial-gradient(ellipse at 47% 47%,#adbdcc,#617689 88%);overflow:hidden;display:grid;place-items:center}
+#shop .partPhoto img{display:block;position:absolute;inset:0;height:100%;width:100%;object-fit:contain;filter:drop-shadow(0 5px 3px #07152255);transition:transform .18s}
+#shop .partPhoto em{position:absolute;right:6px;top:6px;background:#ff7829;color:#151e27;font:bold 14px/22px sans-serif;width:22px;text-align:center;border-radius:50%}
+#shop .noPart{font:400 44px sans-serif;color:#344659}
+#shop .skuGrid .sku[aria-pressed=true]{border-color:#ff9040;box-shadow:inset 0 0 0 1px #ff9040}
+#shop .skuGrid .sku[aria-pressed=true] .partPhoto{background:radial-gradient(ellipse at 50% 45%,#ffe3b8,#bd8867)}
+#shop .pendingSlots{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:thin}
+#shop .pendingSlots button{font-size:11px;min-height:30px;padding:6px 9px;color:#bcece7;border:1px dashed #456873;border-radius:7px;white-space:nowrap}
+#shop .emptyBench .modelSlot {flex:1}
+#shop .staticKit{width:100%;height:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;overflow:auto}
+#shop .staticKit img{width:24%;height:22%;object-fit:contain}
+#shop .staticKit img:first-child {width:100%;height:62%}
+#shop .staticKit img:only-child{height:100%}
+#shop button:disabled{opacity:.48}
+#shop .shopTabs,#shop .shopSub{scrollbar-width:thin}
+@media (max-width:900px){
+ #shop .skuGrid{grid-template-columns:repeat(auto-fill,minmax(min(120px,100%),1fr));gap:7px}
+ #shop .skuGrid .sku strong{font-size:12px}
+}
+@media (max-height:540px) and (orientation:landscape){
+ #shop .skuGrid{grid-template-columns:repeat(auto-fill,minmax(min(110px,100%),1fr))}
+ #shop .skuGrid .sku span{font-size:10px}
+ #shop .shopBody>p{font-size:11px;margin:4px 0 7px}
+ #shop .shopSub button{padding:4px 7px;min-height:31px}
+ #shop .skuGrid .sku .partPhoto{aspect-ratio:1.85}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ #shop .sku:hover .partPhoto img{transform:scale(1.08)}
+}
+#shop .pendingSlots {margin:12px 0}
+#shop .modelBar button[data-step]{min-height:35px;padding:5px 8px;font-size:12px}
+@media(max-height:540px) and (orientation:landscape) {
+ dialog.workshop:has(#shop) {width:98vw;max-height:98dvh}
+ dialog.workshop:has(#shop) .panelHead{padding:3px 11px;min-height:32px}
+ #shop {height:calc(98dvh - 52px);max-height:calc(98dvh - 52px)}
+ #shop .shopBody:has(.skuGrid)>p,#shop .modelBar small {display:none}
+ #shop .shopTabs,#shop .shopSub{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ #shop .shopSub button,#shop .shopTabs button{white-space:nowrap;flex-shrink:0}
+ #shop .shopSub{margin-top:4px;margin-bottom:5px}
+ #shop .shopSub.chemistry {padding-bottom:4px}
+ #shop footer {padding:4px 11px}
+ #shop .modelBar button,#shop .modelBar button[data-step]{padding:4px;min-height:31px}
+ #shop .modelBar .resetModel{min-width:28px}
+ #shop .previewRig:not(.inspect){min-height:72px}
+ #shop .skuGrid .sku {padding-bottom:6px}
+}
+@media(max-width:665px) and (orientation:landscape){
+ #shop .shopGrid {grid-template-columns:39% minmax(0,1fr)}
+ #shop .modelBar button,#shop .modelBar button[data-step]{font-size:10px}
+ #shop .buildSummary .shopStats {flex:1}
+ #shop .buildSummary .shopStats div:nth-child(2){display:none}
+ #shop .buildSummary .shopStats {grid-template-columns:1fr}
+}

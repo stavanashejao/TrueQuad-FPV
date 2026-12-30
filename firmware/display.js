@@ -1,3 +1,4 @@
+import { arrange } from "./placement.js";
 import { clamp } from "../tuning/profile.js";
 import { registry, unpack } from "./registry.js";
 const deg = 180 / Math.PI,
@@ -642,37 +643,30 @@ function nativeDisplay(s) {
   return rows;
 }
 export function paint(root, s) {
-  const rows = display(s);
+  const rows = display(s).filter((r) => r.w || r.text.trim());
   const reticle = rows.some(
     (r) =>
       r.key === "aim" || r.key === "crosshairs" || r.key.endsWith("_CRSSHAIR"),
   );
   root.classList.toggle("hasReticle", reticle);
   while (root.children.length > rows.length) root.lastElementChild.remove();
-  rows.forEach(({ x, y, text, angle, alarm, w, h }, i) => {
+  rows.forEach(({ key, text, alarm, w, h }, i) => {
     const node =
       root.children[i] ??
       root.appendChild(root.ownerDocument.createElement("span"));
     if (node.textContent !== text) node.textContent = text;
-    node.className = alarm ? "alarm" : "";
-    node.style.cssText =
-      "left:" +
-      clamp(x, 0.005, 0.995) * 100 +
-      "%;top:" +
-      clamp(y, 0.04, 0.96) * 100 +
-      "%;transform:translate(" +
-      (w ? 0 : x > 0.72 ? -100 : x < 0.28 ? 0 : -50) +
-      "%,-50%) rotate(" +
-      angle +
-      "deg);" +
-      (w
-        ? "width:" +
-          100 * w +
-          "%;height:" +
-          100 * h +
-          "%;border:1px solid white"
-        : "");
+    const style = w
+      ? "frame instrument"
+      : alarm
+        ? "alarm"
+        : /^ah$|horizon|ladder|crosshair|^aim$|CRSSHAIR/i.test(key)
+          ? "instrument"
+          : "";
+    if (node.className !== style) node.className = style;
+    node.style.width = w ? 100 * w + "%" : "";
+    node.style.height = w ? 100 * h + "%" : "";
   });
+  arrange(root, rows);
 }
 
 // Additional instruments use the same sampled state as flight, never

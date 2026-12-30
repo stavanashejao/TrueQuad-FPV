@@ -15,12 +15,17 @@ const palette = [
   ["#ff853d", "#fec64d", "#ef89aa", "#ebe8ff"],
 ];
 const round = (v) => (Math.abs(v) > 1000 ? v.toFixed(0) : v.toFixed(2));
-export function graph(canvas, runs, key, index, width = 1) {
+export function graph(canvas, runs, key, index, width = 1, traces = null) {
   const c = canvas.getContext("2d"),
     w = canvas.width,
     h = canvas.height;
   const isFFT = key === "spectrum";
-  const [label, base, keys] = channels[key];
+  const [, base, allKeys] = channels[key];
+  const keys = traces ? allKeys.filter((k, i) => traces[i]) : allKeys;
+  if (!keys.length) {
+    c.clearRect(0, 0, w, h);
+    return "";
+  }
   const units = key === "pid" && runs[0][index]?.firmware ? "% cmd" : base;
   const n = runs[0].length,
     span = Math.max(2, Math.round(n * width)),
@@ -70,7 +75,7 @@ export function graph(canvas, runs, key, index, width = 1) {
   data.forEach((arr, j) => {
     c.setLineDash(j ? [9, 4] : []);
     keys.forEach((k, i) => {
-      const col = palette[j][i];
+      const col = palette[j][allKeys.indexOf(k)];
       c.strokeStyle = col;
       c.lineWidth = 2.7;
       c.beginPath();

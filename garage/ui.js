@@ -1,3 +1,4 @@
+import { bindHud } from "../firmware/hud.js";
 import {
   sections,
   groups,
@@ -18,7 +19,7 @@ import {
 import { bindCoach, coachMarkup } from "../intelligence/flight-coach.js";
 import { gpsEditor } from "../navigation.js";
 import { editOSD } from "../firmware/layout.js";
-import { firmwareMenu } from "../tuning/chooser.js";
+import { firmwareMenu, featureTools } from "../tuning/chooser.js";
 import {
   controller,
   restoreTune,
@@ -36,29 +37,25 @@ import names from "./names.json" with { type: "json" };
 const button = (key, text, selected = false, cls = "") =>
   `<button type="button" class="${cls}" data-step="${key}" aria-pressed="${selected}">${text}</button>`;
 const money = (x) => x.toLocaleString("en-US") + " cr";
-function paint(c) {
-  return "#" + c.toString(16).padStart(6, "0");
-}
-function drawing({ p, frame }) {
-  const a = frame.aspect,
-    z = Math.sqrt(2 - a ** 2),
-    arms = [];
-  const color = paint(frame.accent),
-    led = frame.led ? paint(frame.led) : "#3f5066";
-  for (const x of [-1, 1])
-    for (const y of [-1, 1]) {
-      const X = x * 62 * (a - frame.sweep * y),
-        Y = y * 62 * z;
-      const blades = Array.from(
-        { length: p.prop.blades },
-        (_, j) =>
-          `<path transform="rotate(${(j * 360) / p.prop.blades})" d="M0 0Q-17 -38 4 -52L11 -49Q13 -26 0 0" fill="${color}" stroke="#ffffff88" />`,
-      ).join("");
-      arms.push(
-        `<path d="M0 0L${X} ${Y}" stroke="#667589" stroke-width="17"/><path d="M0 0L${X} ${Y}" stroke="#202936" stroke-width="13"/><g transform="translate(${X} ${Y})"><circle r="55" fill="none" stroke="#7998ab" stroke-width="${[1, 3].includes(p.frame.base) ? 6 : 0}" opacity=".75"/><circle r="15" fill="#111821" stroke="${led}" stroke-width="3"/>${blades}<circle r="6" fill="#9eacb8" stroke="#10171e" stroke-width="3"/></g>`,
-      );
-    }
-  return `<svg class="drawing" viewBox="-132 -132 264 264" role="img" aria-label="Assembled quad from above"><g transform="rotate(12) scale(.94)">${arms.join("")}<rect x="-24" y="-53" width="48" height="109" rx="11" fill="#3e4854" stroke="#87949f"/><rect x="-19" y="-35" width="38" height="72" rx="6" fill="#11171f" stroke="#7a8b99"/><path d="M-22 -24H22M-22 24H22" stroke="${color}" stroke-width="9"/><path d="M-8 6L0 -8L8 6" fill="none" stroke="#f5faff" stroke-width="4"/><rect x="-11" y="-63" width="22" height="12" rx="3" fill="#68c8ef" stroke="#111" stroke-width="4"/>${p.gps.g ? '<rect x="-10" y="44" width="20" height="20" rx="3" fill="#f9d281"/>' : ""}</g></svg>`;
+const picture = (id) =>
+  id.endsWith("-off")
+    ? '<div class="noPart" aria-hidden="true">∅</div>'
+    : `<img src="/parts/${id}.png" decoding="async" alt="">`;
+const required = [
+  "frame",
+  "motor",
+  "prop",
+  "pack",
+  "fc",
+  "esc",
+  "vtx",
+  "camera",
+  "rx",
+  "radio",
+];
+const keys = Object.keys(sections);
+function card(id, name, detail, price, on) {
+  return `<div class="partPhoto">${picture(id)}${on ? "<em>✓</em>" : ""}</div><strong>${name}</strong><span>${detail}</span><small>${price}</small>`;
 }
 const notes = {
   Airframe: "Choose a frame to fit compatible sizes. Ducts require True X.",
@@ -130,6 +127,14 @@ export function garage({
         : user.parts || { frame: "frame-" + config.frame },
     ),
     picked = !!user.parts || !first;
+  // A compatible suggestion is not a fitted component. Only the review
+  // shortcut can fill the missing slots, and the receipt names those parts.
+  const known = () =>
+    user.parts?.frame === parts.frame || !!user.models?.[parts.frame];
+  const initialSlots = () => new Set(known() ? keys : picked ? ["frame"] : []);
+  let fittedSlots = initialSlots(),
+    inspect = null;
+  const drafts = new Map();
   let family, flashed, controlMode;
   resetFirmware();
   let message = "";
@@ -146,25 +151,78 @@ export function garage({
       ...Object.keys(groups),
       ...(user.parts ? ["Repairs"] : []),
     ];
+    const editing = phase === 0 && !repairing;
+    const slots = editing ? fittedSlots : new Set(keys);
+    const missing = required.filter((k) => !fittedSlots.has(k));
+    const grams = keys.reduce((n, k) => n + (slots.has(k) ? p[k].g : 0), 0);
+    const costNow = editing
+      ? cart.reduce((n, x) => n + (slots.has(x.k) ? x.price : 0), 0)
+      : cost;
     const currentItem = parts[category];
     const selected = byId.get(currentItem);
     const firstText = repairing
       ? "Repair bench"
-      : first && !picked
+      : !picked
         ? "Start with a frame"
         : "Build your quad";
-    const compatible = (k) => options(k, parts);
+    const compatible = (k) => {
+      const list = options(k, parts);
+      if (k === "frame")
+        list.sort(
+          (a, b) =>
+            frames[a.base].diam - frames[b.base].diam || a.design - b.design,
+        );
+      return list;
+    };
     const original = user.parts && hardware(user.parts);
     const stat = (name, value, unit, previous) => {
       const delta = Math.round((value - previous) * 10) / 10;
       return `<div><small>${name}</small><b>${value} ${unit}</b>${delta ? `<em>${delta > 0 ? "+" : ""}${delta}</em>` : ""}</div>`;
     };
-    const side = `<aside>
-      <div class="previewRig"><div class="modelSlot">${drawing(hw)}</div><i class="modelRuler" aria-hidden="true"></i>
-      <div class="inspectInfo">${p.frame.name} · ${frames[hw.base].span} mm wheelbase<small>Drag to rotate · Pinch to zoom</small></div>
-      <div class="modelBar"><button class="resetModel" title="Fit to view" aria-label="Fit to view">↺</button><button class="scaleModel" title="Toggle same scale across sizes">Scale</button><small>Drag to rotate</small><button class="expandModel">Inspect</button></div></div>
-      <div class="buildSummary"><h3>${p.frame.name}</h3><span>${p.frame.details} · ${frames[hw.base].span} mm</span>
-      <div class="shopStats">${stat("All-up", +hw.mass.toFixed(1), "g", original ? +original.mass.toFixed(1) : undefined)}${stat("Motor", p.motor.kv, "KV", original?.p.motor.kv)}${stat(p.pack.chemistry, p.pack.capacity, "mAh", original?.p.pack.capacity)}${stat("Cell resistance", p.pack.resistance, "mΩ", original?.p.pack.resistance)}</div></div></aside>`;
+    const item =
+      category === "stack"
+        ? (() => {
+            const index = compatible("fc").findIndex((x) => x.id === parts.fc);
+            if (
+              !slots.has("fc") ||
+              !slots.has("esc") ||
+              compatible("esc")[index]?.id !== parts.esc
+            )
+              return null;
+            return {
+              id: "stack-" + index,
+              k: "stack",
+              index,
+              name: stacks[index],
+            };
+          })()
+        : selected &&
+            slots.has(category) &&
+            !currentItem.endsWith("-off") &&
+            !["frame", "shape", "paint", "power"].includes(category)
+          ? selected
+          : null;
+    if (!editing || !item) inspect = null;
+    else if (inspect) inspect = item;
+    const label3D = inspect?.name || p.frame.name;
+    const side = !picked
+      ? `<aside class="emptyBench"><div class="modelSlot"></div><div class="buildSummary"><h3>Choose a frame</h3><span>Your build starts here</span></div></aside>`
+      : `<aside>
+      <div class="previewRig"><div class="modelSlot"><div class="staticKit">${picture(inspect?.id || p.frame.id)}${
+        inspect
+          ? ""
+          : keys
+              .filter(
+                (k) =>
+                  slots.has(k) && k !== "frame" && !p[k].id.endsWith("-off"),
+              )
+              .map((k) => picture(p[k].id))
+              .join("")
+      }</div></div><i class="modelRuler" aria-hidden="true"></i>
+      <div class="inspectInfo">${label3D}<small>Drag to rotate · Pinch to zoom</small></div>
+      <div class="modelBar"><button class="resetModel" title="Fit to view" aria-label="Fit to view">↺</button><button class="scaleModel" title="Toggle same scale across sizes">Scale</button>${item && editing ? button("inspect", inspect ? "Quad" : "Part", !!inspect) : "<small>Drag to rotate</small>"}<button class="expandModel">Inspect</button></div></div>
+      <div class="buildSummary"><h3>${label3D}</h3><span>${inspect ? inspect.details || "Stack" : p.frame.details + " · " + p.frame.span + " mm"}</span>
+      <div class="shopStats">${stat(inspect ? "Quad mass" : "Mass", +grams.toFixed(1), "g", original ? +original.mass.toFixed(1) : undefined)}${editing && missing.length ? stat("Build", required.length - missing.length, "/ " + required.length) : stat("Motor", p.motor.kv, "KV", original?.p.motor.kv)}${slots.has("pack") ? stat(p.pack.cells + "S " + p.pack.chemistry, p.pack.capacity, "mAh", original?.p.pack.capacity) + stat("Cell resistance", p.pack.resistance, "mΩ", original?.p.pack.resistance) : ""}</div></div></aside>`;
     let stage = "",
       next = "",
       back = "";
@@ -191,7 +249,7 @@ export function garage({
             .map(({ item, price, wear }) =>
               button(
                 "repair-" + item.id,
-                `<strong>${item.name}</strong><b>${money(price)}</b><span>${sections[item.k]} · ${Math.ceil(Math.max(...wear) * 100)}% damage</span><small>Repair ↗</small>`,
+                `<div class="partPhoto">${picture(item.id)}</div><strong>${item.name}</strong><b>${money(price)}</b><span>${sections[item.k]} · ${Math.ceil(Math.max(...wear) * 100)}% damage</span><small>Repair ↗</small>`,
                 false,
                 "sku worn",
               ),
@@ -203,8 +261,19 @@ export function garage({
             const pair = ["fc", "esc"].map((k) => compatible(k)[i]);
             return button(
               "stack-" + i,
-              `<strong>${s}</strong><b>${money(pair.reduce((a, x) => a + (user.owned.includes(x.id) ? 0 : x.price), 0))}</b><span>${pair[0].name} + ${pair[1].name}</span>`,
-              pair.every((x) => parts[x.k] === x.id),
+              card(
+                "stack-" + i,
+                s,
+                pair[0].name + " + " + pair[1].name,
+                money(
+                  pair.reduce(
+                    (a, x) => a + (user.owned.includes(x.id) ? 0 : x.price),
+                    0,
+                  ),
+                ),
+                pair.every((x) => slots.has(x.k) && parts[x.k] === x.id),
+              ),
+              pair.every((x) => slots.has(x.k) && parts[x.k] === x.id),
               "sku",
             );
           })
@@ -215,13 +284,22 @@ export function garage({
             (x) => category !== "pack" || x.chemistry === p.pack.chemistry,
           )
           .map((x) => {
-            const on = x === selected && (category !== "frame" || picked);
-            const swatch = x.color
-              ? `<i style="background:${paint(x.color)}"></i>`
-              : "";
+            const on = x === selected && slots.has(category);
+            const detail =
+              x.k === "frame" && !x.details.includes(x.cells + "S")
+                ? x.cells + "S · " + x.details
+                : x.details;
+            const price = user.owned.includes(x.id)
+              ? "Owned"
+              : x.price
+                ? money(x.price)
+                : "Free";
+            const summary = [x.g ? +x.g.toFixed(1) + " g" : "", price]
+              .filter(Boolean)
+              .join(" · ");
             return button(
               "pick-" + x.id,
-              `<strong>${swatch}${x.name}</strong><b>${user.owned.includes(x.id) ? "Owned" : x.price ? money(x.price) : "Free"}</b><span>${x.details}</span><small>${x.g ? +x.g.toFixed(1) + " g · " : ""}${on ? "✓ Fitted" : "Select"}</small>`,
+              card(x.id, x.name, detail, summary, on),
               on,
               "sku",
             );
@@ -237,15 +315,23 @@ export function garage({
           ? `<div class="shopSub chemistry">${["LiPo", "Li-ion"].map((k) => button("chem-" + k, k, p.pack.chemistry === k)).join("")}</div>`
           : "";
       stage = `<div class="shopTabs">${tabs}</div><div class="shopSub">${sub}</div>${packs}${effects}<p>${packs ? (p.pack.chemistry === "Li-ion" ? "Extra capacity, more voltage sag under load." : "Lower resistance for stronger throttle bursts.") : notes[group]}</p><div class="skuGrid">${cards}</div>`;
-      next = repairing ? (repair ? "Done" : "Back to parts") : "Review build →";
+      next = repairing
+        ? repair
+          ? "Done"
+          : "Back to parts"
+        : picked && missing.length
+          ? "Fill & review →"
+          : "Review build →";
+      if (editing && picked && missing.length)
+        stage += `<div class="pendingSlots">${missing.map((k) => button("category-" + k, "+ " + sections[k])).join("")}</div>`;
     } else if (phase === 1) {
-      stage = `<h3>Fitted parts</h3><p>${cart.length} new items. Tap a part to change it.</p><div class="receipt">${Object.entries(
+      stage = `<h3>Fitted parts</h3><p>${cart.length} new items. ${missing.length ? "Matched " + missing.length + " remaining slots. " : ""}Tap a part to change it.</p><div class="receipt">${Object.entries(
         p,
       )
         .map(([k, x]) =>
           button(
             "category-" + k,
-            `<small>${sections[k]}</small><span>${x.name}</span><b>${user.owned.includes(x.id) ? "Owned" : money(x.price)}</b>`,
+            `<small>${sections[k]}${missing.includes(k) ? " · Auto" : ""}</small><span>${x.name}</span><b>${user.owned.includes(x.id) ? "Owned" : money(x.price)}</b>`,
           ),
         )
         .join("")}</div>`;
@@ -274,7 +360,7 @@ export function garage({
     ][phase];
     panel(
       title,
-      `<section id="shop"><div class="shopHeader"><span>TRUEQUAD  /  WORKSHOP</span><b>${unlimited ? "∞ Unlimited credits" : money(user.credits)}</b></div><div class="shopGrid">${side}<div class="shopBody">${stage}</div></div><footer><div><b>${repairing ? damage.length + " damaged" : phase >= 2 ? "✓ Equipped" : money(cost)}</b><small>${unlimited ? "Free during development" : cost > user.credits ? "Over budget" : money(user.credits - cost) + " left"}</small></div>${back ? button("back", back) : ""}${button("next", next, false, "buy")}</footer><output role="status">${message || "Virtual parts and prices · Compatible options only"}</output></section>`,
+      `<section id="shop"><div class="shopHeader"><span>TRUEQUAD  /  WORKSHOP</span><b>${unlimited ? "∞ Unlimited credits" : money(user.credits)}</b></div><div class="shopGrid">${side}<div class="shopBody">${stage}</div></div><footer><div><b>${repairing ? damage.length + " damaged" : phase >= 2 ? "✓ Equipped" : money(costNow)}</b><small>${unlimited ? "Free during development" : cost > user.credits ? "Over budget" : money(user.credits - cost) + " left"}</small></div>${back ? button("back", back) : ""}${button("next", next, false, "buy")}</footer><output role="status">${message || "Virtual parts and prices · Compatible options only"}</output></section>`,
       () => {
         if (first) draw();
         else dispose();
@@ -285,9 +371,25 @@ export function garage({
       dialog = root.closest("dialog");
     dialog.classList.add("workshop");
     try {
-      if (preview === undefined) preview = turntable();
+      if (!picked) {
+        for (const n of root.querySelectorAll("[data-step]"))
+          if (
+            !n.dataset.step.startsWith("pick-frame-") &&
+            !["group-Airframe", "category-frame"].includes(n.dataset.step)
+          )
+            n.disabled = true;
+      }
+      if (picked && preview === undefined) preview = turntable();
       const wear = installedWear({ parts: fitted, wear: user.wear });
-      preview?.mount(root.querySelector(".previewRig"), hw, wear, ledMode);
+      if (picked)
+        preview?.mount(
+          root.querySelector(".previewRig"),
+          hw,
+          wear,
+          ledMode,
+          slots,
+          inspect,
+        );
     } catch (err) {
       console.warn("3D shop preview unavailable", err);
       dispose();
@@ -301,9 +403,14 @@ export function garage({
       const btn = e.target.closest("[data-step]");
       if (!btn) return;
       const scroll = root.querySelector(".shopBody").scrollTop;
+      const tabOffset = root.querySelector(".shopTabs")?.scrollLeft ?? 0;
+      const subOffset = root.querySelector(".shopSub")?.scrollLeft ?? 0;
       message = "";
       const [act, ...rest] = btn.dataset.step.split("-"),
         key = rest.join("-");
+      if (act === "inspect") inspect = inspect ? null : item;
+      else if (!["pick", "chem", "stack", "pattern"].includes(act))
+        inspect = null;
       if (act === "group") {
         phase = 0;
         group = key;
@@ -316,26 +423,36 @@ export function garage({
       }
       if (act === "pick") {
         const before = parts;
-        parts = fit(
-          category === "frame" && before.frame !== key
-            ? selection(key)
-            : { ...parts, [category]: key },
-        );
-        if (category === "frame") picked = true;
-        const also = Object.keys(parts).filter(
-          (k) => k !== category && before[k] !== parts[k],
-        );
-        if (also.length)
-          message = "Matched " + also.map((k) => sections[k]).join(", ");
+        if (category === "frame") {
+          if (picked) drafts.set(before.frame, { parts, slots: fittedSlots });
+          picked = true;
+          const old = drafts.get(key);
+          parts = old?.parts ?? fit(selection(key));
+          fittedSlots = old?.slots ?? initialSlots();
+        } else {
+          parts = fit({ ...parts, [category]: key });
+          fittedSlots.add(category);
+          if (category === "radio") inspect = byId.get(key);
+          const also = keys.filter(
+            (k) =>
+              k !== category && before[k] !== parts[k] && fittedSlots.has(k),
+          );
+          if (also.length)
+            message = "Matched " + also.map((k) => sections[k]).join(", ");
+        }
         if (before.fc !== parts.fc) flashed = false;
       }
-      if (act === "chem" && p.pack.chemistry !== key)
+
+      if (act === "chem" && p.pack.chemistry !== key) {
+        fittedSlots.add("pack");
         parts = fit({
           ...parts,
           pack: compatible("pack").find((x) => x.chemistry === key).id,
         });
+      }
       if (act === "pattern") ledMode = Number(key);
       if (act === "stack") {
+        fittedSlots.add("fc").add("esc");
         parts = fit({
           ...parts,
           fc: compatible("fc")[key].id,
@@ -404,8 +521,24 @@ export function garage({
         }
       }
       draw();
+      if (phase === 0) {
+        const tabs = document.querySelector("#shop .shopTabs"),
+          sub = document.querySelector("#shop .shopSub");
+        tabs.scrollLeft = tabOffset;
+        sub.scrollLeft = subOffset;
+        for (const row of [tabs, sub]) {
+          const active = row.querySelector('[aria-pressed="true"]');
+          if (active && row.scrollWidth > row.clientWidth)
+            row.scrollLeft =
+              active.offsetLeft -
+              row.offsetLeft -
+              (row.clientWidth - active.offsetWidth) / 2;
+        }
+      }
       if (
-        ["pick", "stack", "repair", "level", "acro", "fw"].includes(act) ||
+        ["pick", "inspect", "stack", "repair", "level", "acro", "fw"].includes(
+          act,
+        ) ||
         (act === "next" && phase === 2 && flashed)
       )
         document.querySelector("#shop .shopBody").scrollTop = scroll;
@@ -432,7 +565,7 @@ export function tuneAlternate({
     config.altTune.family,
     config.altTune.values,
   );
-  let draft = config;
+  let draft = { ...config };
   let ext = panelFor(family, draft);
   function manual() {
     draft = { ...draft, presetMode: "custom" };
@@ -447,6 +580,7 @@ export function tuneAlternate({
   const pages = ap
     ? ["Extended Tuning", "Acro", "Filters", "Full Parameter List"]
     : ["PID gains", "Rates & Expo", "Filters", "Settings"];
+  pages.splice(3, 0, "GPS", "OSD");
   pages.push("Virtual systems");
   function matrix() {
     const axes = ["Roll", "Pitch", "Yaw"];
@@ -467,38 +601,45 @@ export function tuneAlternate({
       )}</tbody></table><small>P corrects error, I accumulates it, D damps motion and CD responds to changes in the command.</small></fieldset>`;
   }
   function draw() {
-    const search = group === pages[3];
+    const search = group === pages[5];
     const items = Object.values(registry).filter((x) =>
       group === pages[0] ? !pages.includes(x.group) : x.group === group,
     );
     const groups = [...new Set(items.map((x) => x.group))];
     panel(
-      frames[config.frame].name + " · " + firmware[family],
-      `<section id="altSettings" class="${family}"><header>${firmwareMenu(family)}<button id="gpsSetup">GPS</button><button id="editOSD">OSD</button></header>${coachMarkup(draft, issue)}<nav class="shopTabs" aria-label="Firmware settings">${pages.map((k) => button(k, k, group === k)).join("")}</nav><main>${
-        group === pages[4]
-          ? ext.markup()
-          : search
-            ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><label>Simulated settings only<input id="editableOnly" type="checkbox"></label><div id="indexResults"></div>'
-            : (!ap && group === pages[0]
-                ? matrix() +
-                  `<label>Flight mode<select id="inavMode">${flightModes.map((name, i) => `<option value="${i}" ${selectedMode === i ? "selected" : ""}>${name}</option>`).join("")}</select></label>`
-                : "") +
-              groups
-                .filter((g) => ap || !["Roll", "Pitch", "Yaw"].includes(g))
-                .map(
-                  (g) =>
-                    `<fieldset><legend>${g}</legend>${items
-                      .filter((x) => x.group === g)
-                      .map((x) => numeric(x.k, values[x.k], x))
-                      .join("")}</fieldset>`,
-                )
-                .join("")
+      (byId.get(config.parts?.frame)?.name ?? frames[config.frame].name) +
+        " · " +
+        firmware[family],
+      `<section id="altSettings" class="${family}"><header>${firmwareMenu(family)}</header>${coachMarkup(draft, issue)}<nav class="shopTabs" aria-label="Firmware settings">${pages.map((k) => button(k, k, group === k)).join("")}</nav><main>${
+        group === "GPS" || group === "OSD"
+          ? featureTools(group, draft) + ext.markup([group])
+          : group === "Virtual systems"
+            ? ext.markup("other")
+            : search
+              ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><label>Simulated settings only<input id="editableOnly" type="checkbox"></label><div id="indexResults"></div>'
+              : (!ap && group === pages[0]
+                  ? matrix() +
+                    `<label>Flight mode<select id="inavMode">${flightModes.map((name, i) => `<option value="${i}" ${selectedMode === i ? "selected" : ""}>${name}</option>`).join("")}</select></label>`
+                  : "") +
+                groups
+                  .filter((g) => ap || !["Roll", "Pitch", "Yaw"].includes(g))
+                  .map(
+                    (g) =>
+                      `<fieldset><legend>${g}</legend>${items
+                        .filter((x) => x.group === g)
+                        .map((x) => numeric(x.k, values[x.k], x))
+                        .join("")}</fieldset>`,
+                  )
+                  .join("")
       }</main><footer><span id="presetState">${tuneLabel(draft)}</span>${button("restoreTune", "Reset tune")}${button("save", onboarding ? "Save & equip" : ap ? "Write Params" : "Save and Reboot", false, "buy")}</footer><output role="status">Virtual tune · ${Object.keys(registry).length + Object.keys(ext.fields).length - Number(ap)} approximated controls</output></section>`,
       back,
       true,
     );
     const root = document.getElementById("altSettings");
+    const activeTab = root.querySelector("nav [aria-pressed=true]");
+    activeTab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     root.closest("dialog").classList.add("workshop");
+    bindHud(root, draft);
     bindCoach(root, draft, issue);
     root.querySelector("#modelTune").onchange = (e) =>
       changeFirmware(e.target.value === "0" ? "basic" : e.target.value, {
@@ -507,14 +648,16 @@ export function tuneAlternate({
         altTune: alternate(family, values),
         extensions: ext.draft,
       });
-    root.querySelector("#gpsSetup").onclick = () =>
-      gpsEditor(draft, (navigation) => (draft = { ...draft, navigation }));
-    root.querySelector("#editOSD").onclick = () =>
-      editOSD({ ...draft, extensions: ext.draft }, (osd, extensions) => {
-        draft = { ...draft, osd, extensions };
-        ext = panelFor(family, draft);
-        draw();
-      });
+    if (group === "GPS")
+      root.querySelector("#gpsSetup").onclick = () =>
+        gpsEditor(draft, (navigation) => Object.assign(draft, { navigation }));
+    if (group === "OSD")
+      root.querySelector("#editOSD").onclick = () =>
+        editOSD({ ...draft, extensions: ext.draft }, (osd, extensions) => {
+          draft = { ...draft, osd, extensions };
+          ext = panelFor(family, draft);
+          draw();
+        });
     function filter() {
       const entries = editableOnly
         ? [

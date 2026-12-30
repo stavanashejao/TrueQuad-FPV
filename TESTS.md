@@ -275,3 +275,7 @@ Five seconds forward [ '-9.2', '17.1', '185.9' ]
 All game modes advanced under touch and keyboard input, camera toggle, pause, resume and exit. Render spy calls 1165
 Survey starts, map pins, elevation files, moving and saving passed on all three real areas.
 ```
+
+## Android 1.10 release checks
+
+The simulator suite passed 181 tests. The production integration run covered all six activities. Mobile Chromium emulation verified saving HUD changes during pause and resuming in Betaflight, INAV and ArduPilot. Each of the 212 PNG cards loaded and the GLB exports were checked by reimporting them. The 1.7 bridge simulation retained the saved quad after Pack 5. Verification also checked signatures, the 280 game files in the APK, and reconstruction from the 1.5–1.9 baselines and previous packs. These checks do not measure performance or installation on a physical Android device.

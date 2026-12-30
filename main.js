@@ -35,6 +35,7 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource-variable/inter";
 import "./style.css";
 import "./garage/style.css";
+import "./flight-hud.css";
 import { garage, tuneAlternate } from "./garage/ui.js";
 import { alternate, firmware } from "./garage/firmware.js";
 import { hardware } from "./garage/parts.js";
@@ -477,7 +478,7 @@ $("gear").innerHTML = icon(Settings, 22);
 $("pause").innerHTML = icon(Pause);
 $("scope").innerHTML = icon(Activity);
 $("updateGlyph").innerHTML = icon(Download);
-for (const el of document.querySelectorAll(".tools button, .bar button"))
+for (const el of document.querySelectorAll(".tools button, .bar > button"))
   el.title = el.getAttribute("aria-label") || "";
 $("cam").innerHTML = icon(SwitchCamera);
 $("restart").innerHTML = icon(RotateCcw);
@@ -516,7 +517,7 @@ function render() {
     icon(ChevronDown, 16) +
     '</button><button class="quad" data-act="' + (o.parts && quote(user, o.parts).damage.length ? "shop:1" : "nav:1") + '">' +
     icon(Drone, 21) +
-    frames[o.frame].name +
+    fittedFrame().name +
     " <small> / </small> " +
     (o.parts && quote(user, o.parts).damage.length
       ? '<strong class="wearAlert">Damaged</strong>'
@@ -786,7 +787,7 @@ function slider([key, name, unit, min, max, help]) {
 function experiment(index) {
   let view;
   try {
-    view = plot(index, o, frames[o.frame].name);
+    view = plot(index, o, fittedFrame().name);
   } catch (e) {
     panel(
       "Comparison unavailable",
@@ -853,7 +854,12 @@ function tuneEditor(start, returnTo) {
     render();
     back();
   }
-  const drafts = new Map([[tuneFamily(o),o]]);
+  // When tuning from pause, reflect the live graph button in the draft.
+  // Closing without saving leaves both the flight and saved defaults alone.
+  const initial = game ? {
+    ...o, osd: {...o.osd, hud:{...o.osd?.hud,plotPanel:game.info().graphOpen}}
+  } : o;
+  const drafts = new Map([[tuneFamily(o),initial]]);
   function open(config) {
     const previous=read(coachKey(config),null);
     const issue=game && tuneFamily(o)===tuneFamily(config) ? game.info().observation :
@@ -880,7 +886,7 @@ function tuneEditor(start, returnTo) {
     cancel: back,
     show(cancel) {
       panel(
-        frames[o.frame].name +
+        fittedFrame().name +
           " · " +
           (start === "pid" && config.bf
             ? "Betaflight"
@@ -911,7 +917,7 @@ function tuneEditor(start, returnTo) {
     },
   });
   }
-  open(o);
+  open(initial);
 }
 function modeChoices(action) {
   return choices(
@@ -1773,7 +1779,7 @@ async function launch() {
     '<div class="loader"></div><p>' +
       (venue ? ["", "Indoor gym", "Open field"][venue] : current().name) +
       " · " +
-      frames[o.frame].name +
+      fittedFrame().name +
       "</p><p>" +
       objective() +
       "</p>",
@@ -2106,6 +2112,10 @@ document.addEventListener("click", async (e) => {
     case "radioHud":
     case "hideSticks":
       game?.setDisplay({ [action]: n });
+      if(action==="hideSticks" && n===0 && o.osd?.hud){
+        o.osd={...o.osd,hud:{...o.osd.hud,throttle:true,steer:true,centerSteer:true}};
+        rememberTune();
+      }
       o[action] = n;
       put("apex.build", o);
       controlPanel();

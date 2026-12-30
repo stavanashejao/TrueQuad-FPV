@@ -1,3 +1,4 @@
+import {bindHud} from "../firmware/hud.js";
 import { flightMode } from "../flight-controls.js";
 import {
   createElement,
@@ -334,7 +335,7 @@ const clean = (s) =>
 import { bindCoach, coachMarkup } from "../intelligence/flight-coach.js";
 import { gpsEditor } from "../navigation.js";
 import { editOSD } from "../firmware/layout.js";
-import { firmwareMenu } from "./chooser.js";
+import { firmwareMenu, featureTools } from "./chooser.js";
 export function editor({
   changeFirmware,
   issue,
@@ -554,6 +555,7 @@ export function editor({
         .join("");
       const section = {
         osd: "OSD",
+        gps: "GPS",
         logging: "Logging",
         vtx: "Video",
         sensors: "Sensors",
@@ -566,7 +568,7 @@ export function editor({
       body =
         page === "systems"
           ? o.bf
-            ? ext.markup()
+            ? ext.markup("other")
             : "Select Betaflight to edit these systems."
           : (section && o.bf ? ext.markup([section]) : "") +
             (supported ? box("Simulated settings", supported) : "") +
@@ -653,7 +655,7 @@ export function editor({
       '<span id="presetState" role="status">' +
       tuneLabel(o) +
       "</span>" +
-      '<button id="restoreTune">Reset tune</button><button id="gpsSetup">GPS</button><button id="editOSD">OSD</button>' +
+      '<button id="restoreTune">Reset tune</button>' +
       (page === "pid" && o.bf
         ? '<label class="bfExpert"><input type="checkbox" id="bfExpert" ' +
           (expert ? "checked" : "") +
@@ -663,12 +665,14 @@ export function editor({
         : "") +
       "</div>" +
       coachMarkup(o, issue) +
+      featureTools(page,o) +
       body +
       '</div></div><div class="bfFoot"><output id="bfStatus" role="status"></output><button id="bfRefresh">' +
       t("refresh") +
       '</button><button id="bfSave">' +
       (onboarding ? "Save & equip" : t("save")) +
       "</button></div>";
+    bindHud(root,o);
     bindCoach(root, o, issue);
     if (page === "catalog") search();
     for (const d of root.querySelectorAll("details"))

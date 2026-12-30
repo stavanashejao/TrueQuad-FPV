@@ -1,6 +1,6 @@
 {
   "name": "truequad-fpv",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -8,6 +8,8 @@
     "build": "vite build && node cache.js",
     "test": "node --test test*.js",
     "verify": "npm test && npm run build && node integration.js",
+    "gallery": "python3 checks/gallery.py",
+    "release:verify": "npm run verify && npm run test:ota && npm run gallery",
     "check-source": "npm test && node integration.js --source",
     "ota:all": "node ota/all-builds.js",
     "test:ota": "node ota/test.js"

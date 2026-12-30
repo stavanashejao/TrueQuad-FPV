@@ -1,3 +1,4 @@
+import { frames } from "../airframe.js";
 // All items are fictional game parts. Dimensions are class examples, not a
 // wiring, fit, power or compatibility guide for physical equipment.
 export const sections = {
@@ -64,6 +65,9 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
     mount = small ? "25.5 AIO" : mini || base === 1 ? "20 × 20" : "30 × 30";
   const forBase = {
     base,
+    cells: c,
+    design: 0,
+    span: frames[base].span,
     motorSet: m * 4,
     propSet: [4.1, 2.2, 8.6, 0.3, 1.1, 3.6, 18][base] * 4,
     packMass: b,
@@ -96,7 +100,7 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
       current + " A · " + ["BLHeli_S", "AM32", "AM32 Pro"][j],
       80 + 38 * j,
       weight * (small ? 0.85 : 1.7) + j * 0.4,
-      mount + " · " + c + "S · per motor",
+      mount + " · " + (small ? "1–2S" : c + "S") + " · per motor",
       { base, current, esc: [3, 1.5, 0.7][j] },
     );
     const rpm = Math.round((kv * [1, 0.88, 1.13][j]) / 10) * 10;
@@ -112,7 +116,7 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
       110 + 42 * j,
       4 * m * [1, 0.93, 1.12][j],
       ["All-round", "Cruise", "Sprint"][j] + " · " + c + "S",
-      { base, kv: rpm, lag: [100, 112, 91][j] },
+      { base, cells: c, kv: rpm, lag: [100, 112, 91][j] },
     );
     const capacity = Math.round((mah * [1, 0.78, 1.35][j]) / 10) * 10;
     add(
@@ -122,7 +126,7 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
       60 + 24 * j,
       Math.round(b * [1, 0.82, 1.28][j]),
       ["LiPo · endurance", "LiPo · light", "LiPo · extended"][j],
-      { base, chemistry: "LiPo", capacity, resistance: [6, 8, 5][j] },
+      { base, cells: c, chemistry: "LiPo", capacity, resistance: [6, 8, 5][j] },
     );
   }
   // Synthetic energy-oriented pack, rated for less burst current than LiPo.
@@ -134,7 +138,7 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
     125,
     Math.round(b * 1.17),
     "Li-ion · long range",
-    { base, chemistry: "Li-ion", capacity, resistance: 14 },
+    { base, cells: c, chemistry: "Li-ion", capacity, resistance: 14 },
   );
   for (let j = 0; j < 4; j++) {
     const blades = [3, 2, 3, 4][j],
@@ -152,6 +156,61 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
     );
   }
 });
+// Alternate chassis use the same component mounts as their class.
+for (const [base, design, name, span, g, description] of [
+  [4, 1, "Reed 3″", 140, 23, "Toothpick · fork arms"],
+  [4, 2, "Swift 3″", 145, 29, "Toothpick · perimeter braces"],
+  [1, 1, "Orbit 3.5″", 151, 74, "Cinewhoop · open cage"],
+  [1, 2, "Nimbus 3.5″", 162, 94, "Cinewhoop · foam bumpers"],
+  [0, 1, "Talon 5″", 230, 148, "Freestyle · truss arms"],
+  [2, 1, "Meridian 7″", 328, 210, "Long range · twin rail"],
+  [2, 2, "Alpine 7″", 308, 181, "Long range · split deck"],
+  [6, 1, "Summit 10″", 446, 525, "Cruiser · lattice booms"],
+  [6, 2, "Orion 10″", 430, 460, "Cruiser · tube arms"],
+  [3, 1, "Pico 1.6″", 73, 6, "Tiny whoop · 1S"],
+]) {
+  const { motorSet, propSet, packMass, cells } = db.frame[base];
+  add(
+    "frame",
+    base + "-" + design,
+    name,
+    db.frame[base].price + design * 12,
+    g,
+    description,
+    {
+      base,
+      design,
+      span,
+      motorSet,
+      propSet,
+      packMass,
+      cells: base === 3 ? 1 : cells,
+    },
+  );
+}
+for (const [i, kv] of [20500, 19200, 22800].entries()) {
+  add(
+    "motor",
+    "3-micro-" + i,
+    ["1002", "0803", "1102"][i] + " · " + kv + " KV",
+    82 + i * 13,
+    [9, 8, 11][i],
+    "Micro · 1S",
+    { base: 3, cells: 1, kv, lag: [100, 112, 91][i] },
+  );
+}
+for (const [i, capacity] of [380, 300, 550, 650].entries()) {
+  const chemistry = i === 3 ? "Li-ion" : "LiPo";
+  add(
+    "pack",
+    "3-micro-" + i,
+    "1S · " + capacity + " mAh",
+    32 + i * 8,
+    [10, 8, 14, 17][i],
+    chemistry + " · micro",
+    { base: 3, cells: 1, capacity, chemistry, resistance: [9, 12, 7, 16][i] },
+  );
+}
 for (const [i, name] of ["True X", "Stretch X", "Wide X", "Deadcat"].entries())
   add(
     "shape",
@@ -273,7 +332,8 @@ export function options(k, parts) {
     vtx = byId.get(parts.vtx);
   return db[k].filter((x) => {
     if (k === "frame") return true;
-    if (x.base != null) return x.base === frame.base;
+    if (x.base != null)
+      return x.base === frame.base && (!x.cells || x.cells === frame.cells);
     if (k === "shape" && [1, 3].includes(frame.base)) return x.id === "shape-0";
     if (k === "vtx" && [3, 4].includes(frame.base)) return x.g <= 7;
     if (k === "camera" && frame.base === 3 && x.g > 4) return false;
@@ -309,7 +369,7 @@ export function hardware(raw) {
   const mass = Object.values(p).reduce((sum, x) => sum + x.g, 0);
   // Reference mass for the fitted frame with stock electronics. This is
   // independent of the payload carried on the current flight.
-  const reference = (stock[base] ??= resolve({ frame: p.frame.id }));
+  const reference = (stock[base] ??= resolve({ frame: "frame-" + base }));
   return {
     p,
     base,
@@ -322,6 +382,9 @@ export function hardware(raw) {
       p.gps.watts +
       p.buzzer.watts,
     frame: {
+      name: p.frame.name,
+      span: p.frame.span,
+      cells: p.pack.cells,
       mass,
       capacity: p.pack.capacity,
       prop: p.prop.g / 4,
@@ -332,6 +395,7 @@ export function hardware(raw) {
       gps: p.gps.g,
       base,
       visual: {
+        design: p.frame.design,
         video: p.vtx.type,
         motor: [1, 0.91, 1.09][+p.motor.id.at(-1)],
         lens: 0.81 + p.camera.fov * 0.001 + p.camera.g * 0.025,

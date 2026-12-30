@@ -1,3 +1,5 @@
+import {applyHud,visible} from "./firmware/hud.js";
+import { positionCue } from "./firmware/placement.js";
 import { backupView, blankFrame } from "./backup-view.js";
 import { FlightCoach, signature } from "./intelligence/flight-coach.js";
 import { skyMask, policy } from "./navigation.js";
@@ -160,18 +162,41 @@ export async function enterGame({
     scope = $("scope");
   const channelSelector = $("liveSelect"),
     liveLegend = $("legend");
+  const shortNames = {
+    tracking: "Tracking", motion: "Body rate", pid: "PID + FF", rpm: "RPM",
+    output: "Output", volts: "Voltage", thermal: "Heat", motorsHeat: "Motor °C",
+    wind: "Wind", inflow: "Inflow", torque: "Torque", damage: "Damage",
+    props: "Props", drives: "Wear", rotorLift: "Thrust", structure: "Frame",
+    weather: "Weather", ambient: "Air temp", cg: "Balance", pressure: "Pressure",
+    density: "Density", wake: "Wake", accelerometer: "Body acc", accel: "World acc",
+    imu: "IMU", force: "Forces", drift: "Travel", vibration: "Vibration", spectrum: "FFT",
+  };
   channelSelector.innerHTML = Object.entries(channels)
-    .map(([k, v]) => '<option value="' + k + '">' + v[0] + "</option>")
+    .map(([k, v]) => '<option value="' + k + '" title="' + v[0] + '">' + (shortNames[k] ?? v[0]) + "</option>")
     .join("");
-  channelSelector.hidden = live.hidden = liveLegend.hidden = true;
+  function setGraph(on) {
+    scope.setAttribute("aria-pressed", String(on));
+    channelSelector.hidden = live.hidden = liveLegend.hidden = !on;
+  }
   liveLegend.replaceChildren();
   live.getContext("2d")?.clearRect(0, 0, live.width, live.height);
-  scope.setAttribute("aria-pressed", "false");
+  setGraph(visible(o,"plotPanel"));
   scope.onclick = () => {
-    scope.setAttribute("aria-pressed", String(live.hidden));
-    channelSelector.hidden = live.hidden = liveLegend.hidden = !live.hidden;
-    returnButton.hidden = !home.installed || !live.hidden;
+    setGraph(live.hidden);
+    hud();
   };
+  function syncHud(){
+    applyHud($("play"),o);
+    fpsLabel.hidden=!o.meter;
+  }
+  let lastTap;
+  function skyTap(e){
+    if (!running || visible(o,"pause") || e.target.closest("button,select,#sticks,.bar,#plotPanel")) return;
+    if(lastTap && e.timeStamp-lastTap.timeStamp<400 && Math.hypot(lastTap.clientX-e.clientX,lastTap.clientY-e.clientY)<48){
+      lastTap=null;
+      pauseOpen();
+    }else lastTap=e;
+  }
   let graphTick = 0,
     contactTime = 0;
   const rings = mode === 1 ? buildGates(scene, markers) : [];
@@ -356,6 +381,7 @@ export async function enterGame({
   const info = () => ({
     time: sim.t,
     observation: coach.issue,
+    graphOpen: !live.hidden,
     firmwareLog,
     view: camMode,
     recorder,
@@ -476,6 +502,7 @@ export async function enterGame({
     returnButton.onclick = null;
     sticks.dispose();
     commit();
+    $("play").removeEventListener("pointerup",skyTap);
     window.removeEventListener("resize", fit);
     window.removeEventListener("keyup", kbd);
     window.removeEventListener("keydown", kbd);
@@ -945,7 +972,7 @@ export async function enterGame({
     }
     const x = clamp(0.5 * m.x, -0.41, 0.41) * innerWidth;
     const y = clamp(0.5 - 0.5 * m.y, 0.18, 0.78) * innerHeight;
-    marker.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) translate(-50%,-145%)`;
+    positionCue($("firmwareOSD"), marker, x, y);
     const label =
       (abs(m.x) > 0.83 ? (m.x > 0 ? "▶ " : "◀ ") : "◇ ") +
       Math.round(sight.distanceTo(blended.p)) +
@@ -998,9 +1025,8 @@ export async function enterGame({
     sim.rxQuality = signal(distance, 2.4, blocked);
     if (sim.ext)
       link(sim.ext, sim.rxQuality, Number.isFinite(gap) ? gap : 0.075);
-    paint($("firmwareOSD"), sim);
-    returnButton.hidden = !home.installed || !live.hidden;
-    returnButton.disabled = !active || !home.ready;
+    returnButton.hidden = !home.installed;
+    returnButton.disabled = !active || !home.ready || !visible(o,"returnHome");
     const gps = $("homeStatus");
     const status = home.label();
     if (gps.textContent !== status) gps.textContent = status;
@@ -1105,40 +1131,22 @@ export async function enterGame({
             (Number.isFinite(sim.hdop) ? " · HDOP " + sim.hdop.toFixed(1) : "")
           : "Ready  ·  " + weather.name;
     $("toast").hidden = t > toastTime || !toastTime;
-    $("stats").innerHTML =
-      "<div><strong>" +
-      Math.round(3.6 * sim.v.length()) +
-      "</strong> km/h</div><div><strong>" +
-      alt.toFixed(1) +
-      '</strong> m AGL</div><div class="minor">' +
-      (home.phase
-        ? "RTH"
-        : o.assist
-          ? "LEVEL"
-          : (o.aid === 1
-              ? "HORIZON "
-              : o.aid === 2 && o.bf
-                ? "TRAINER "
-                : "ACRO ") +
-            Math.round(100 * (active ? sim.throttle : sticks.idleThrottle)) +
-            "%") +
-      " · " +
-      sim.wind.length().toFixed(1) +
-      " m/s WIND" +
-      (sim.director
-        ? "<br>" +
-          clock(sim.director.hour) +
-          " · " +
-          fronts[sim.director.key][0]
-        : "") +
-      (Math.max(...sim.damage, ...sim.motorDamage) > 0.001
-        ? '<br><b style="color:#ffb775">PROP ' +
-          Math.round(100 * Math.max(...sim.damage)) +
-          "% · MOTOR " +
-          Math.round(100 * Math.max(...sim.motorDamage)) +
-          "% LOSS</b>"
-        : "") +
-      "</div>";
+    const flightStatus = [
+      visible(o,"mode") && (home.phase ? "RTH" : o.assist ? "LEVEL" :
+        (o.aid === 1 ? "HORIZON " : o.aid === 2 && o.bf ? "TRAINER " : "ACRO ") +
+        Math.round(100 * (active ? sim.throttle : sticks.idleThrottle)) + "%"),
+      visible(o,"wind") && sim.wind.length().toFixed(1)+" m/s WIND",
+    ].filter(Boolean).join(" · ");
+    const lines=[
+      flightStatus,
+      visible(o,"weather") && sim.director && clock(sim.director.hour)+" · "+fronts[sim.director.key][0],
+      visible(o,"damage") && Math.max(...sim.damage,...sim.motorDamage)>.001 &&
+        `<b style="color:#ffb775">PROP ${Math.round(100*Math.max(...sim.damage))}% · MOTOR ${Math.round(100*Math.max(...sim.motorDamage))}% LOSS</b>`,
+    ].filter(Boolean);
+    const stats=(visible(o,"speed")?`<div><strong>${Math.round(3.6*sim.v.length())}</strong> km/h</div>`:"")+
+      (visible(o,"altitude")?`<div><strong>${alt.toFixed(1)}</strong> m AGL</div>`:"")+
+      (lines.length?`<div class="minor">${lines.join("<br>")}</div>`:"");
+    if($("stats").innerHTML!==stats)$("stats").innerHTML=stats;
     $("sticks").hidden = !!o.hideSticks;
     $("hint").hidden = active || !!o.hideSticks || home.blocked;
     if (!active)
@@ -1161,6 +1169,8 @@ export async function enterGame({
       $("toast").textContent = "Ridge blocking video";
       $("toast").hidden = false;
     }
+    paint($("firmwareOSD"), sim);
+    if (!mapDraw) updateMarker();
   }
   let batteryAlert = false;
   let windRotation = 0,
@@ -1338,6 +1348,7 @@ export async function enterGame({
           channelSelector.value,
           arr.length - 1,
           1,
+          channelSelector.value==="tracking" ? [visible(o,"setpointTrace"),visible(o,"gyroTrace")] : null,
         );
         graphTick = now + 110;
       }
@@ -1379,6 +1390,7 @@ export async function enterGame({
   }
   function fit() {
     resize();
+    hud();
     draw();
   }
   resize();
@@ -1392,6 +1404,8 @@ export async function enterGame({
   $("cam").onclick = $("videoWarning").onclick = toggleView;
   $("snap").hidden = !!venue || (mode !== 3 && mode !== 0);
   $("snap").onclick = shoot;
+  syncHud();
+  $("play").addEventListener("pointerup",skyTap);
   $("restart").onclick = () => {
     if (running) {
       pause();
@@ -1439,6 +1453,9 @@ export async function enterGame({
     setDisplay(changes) {
       if (running || closing)
         throw new Error("Pause before changing graphics.");
+      if(changes.hideSticks===0&&o.osd?.hud){
+        o.osd={...o.osd,hud:{...o.osd.hud,throttle:true,steer:true,centerSteer:true}};
+      }
       const previous = o.quality,
         priorResolution = o.resolution;
       if (Number.isFinite(changes.blur))
@@ -1483,7 +1500,7 @@ export async function enterGame({
         resize();
       }
       pace.reset();
-      fpsLabel.hidden = !o.meter;
+      syncHud();
       if (o.meter) fpsLabel.textContent = "Measuring FPS";
       $("sticks").hidden = !!o.hideSticks;
       if (!o.radioHud) radioRoot.hidden = true;
@@ -1524,7 +1541,9 @@ export async function enterGame({
         scene.add(drone);
       }
 
+      if (options.osd && (options.osd.hud||!visible(sim.o,"scope"))) setGraph(visible(sim.o,"plotPanel"));
       o = sim.o;
+      syncHud();
       resolveDelay();
       paintMode();
       spins.fill(0);
