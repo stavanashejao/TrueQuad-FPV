@@ -1,13 +1,17 @@
-# TrueQuad FPV game content
+# TrueQuad FPV game updates
 
-Android 1.8 (build 9) · [Pack 1 source and licenses](https://github.com/stavanashejao/TrueQuad-FPV/tree/v1.9). Open **Game updates → Check for updates → Install changes → Restart game**. Install the 1.9 APK for native background preparation.
+The latest game content is [TrueQuad FPV 1.9](https://github.com/stavanashejao/TrueQuad-FPV/tree/v1.9). You can skip intermediate packs.
 
-Android 1.7 (build 8) · [Pack 3 source and licenses](https://github.com/stavanashejao/TrueQuad-FPV/tree/v1.8). Use **Game updates → Install changes → Restart game** for in-flight tuning, gentler controls and live mode switching.
+| Installed Android app | Latest content for this build |
+| --- | --- |
+| 1.5 | Pack 2 |
+| 1.6 | Pack 1 |
+| 1.7 | Pack 4 |
+| 1.8 | Pack 1 |
+| 1.9 | Bundled |
 
-Android 1.5 (build 6) uses the signed index and compressed blocks in this branch. Open **Settings → Game updates → Check for updates → Install changes → Restart game**.
+On older menus, open **Game updates → Check for updates → Install changes → Restart game**. Check in Settings if there is no update button on the main menu. On newer menus, tap the glowing download icon. Leave the game open until it finishes. The installed Android version stays the same.
 
-- [Get the signed APK and see the Flight parks](https://github.com/stavanashejao/TrueQuad-FPV#android-download)
-- [Pack 1 source and licenses](https://github.com/stavanashejao/TrueQuad-FPV/tree/bd04854a78776d4f808575208adfa182e532c38c)
-- [Installation, verification and recovery](https://github.com/stavanashejao/TrueQuad-FPV/blob/bd04854a78776d4f808575208adfa182e532c38c/ota/README.md)
+For Android 1.4 and earlier, or to get the new Android background downloader, [install the current APK over the existing app](https://github.com/stavanashejao/TrueQuad-FPV#android-download). Keep the installed game and its local saves.
 
-The simulator is for virtual recreational flight only.
+The app requests its own signed index and fetches only missing blocks. Pack numbers count changes to each Android build separately. [How updates work](https://github.com/stavanashejao/TrueQuad-FPV/blob/main/ota/README.md)
