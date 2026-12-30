@@ -1,0 +1,18 @@
+name: Publish verified Android 1.8
+on:
+  push:
+    branches: [android-1.8]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish signed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c TrueQuad-FPV-1.8-SHA256.txt
+          echo "cca916164b5fa96d6b92157b48cf3ec5df64ff31742883be55a28aff149b1501  TrueQuad-FPV-1.8.apk" | sha256sum -c -
+          gh release create v1.8 --target 74de24d9903022e4857f8847a5f955e893501ba5 --latest --title 'TrueQuad FPV 1.8 – Tune mid-flight' --notes-file NOTES.md TrueQuad-FPV-1.8.apk TrueQuad-FPV-1.8-source.zip TrueQuad-FPV-1.8-SHA256.txt
