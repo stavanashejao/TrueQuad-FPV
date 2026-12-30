@@ -521,8 +521,66 @@ for (let id = 0; id < 3; id++) {
       );
     }
   }
-  let g = scene.children.filter((c) => c.material?.isShaderMaterial);
-  assert.equal(g.length, 3);
+  const g=["Sky","Terrain","Water"].map(name=>scene.getObjectByName(name));
+  assert(g.every(m=>m?.material?.isShaderMaterial),"Outdoor background shaders");
+  assert(scene.getObjectByName("Wind particles"));
+  assert(scene.getObjectByName("Near contact"));
+  assert(scene.getObjectByName("Understory"));
+  // Inspect real scene state and pass selection without requiring GPU APIs.
+  // The companion browser run compiles and draws the production shaders.
+  const cam=new T.PerspectiveCamera(77,1.9,.04,9900);
+  const passes=[];
+  const mock={capabilities:{maxTextureSize:1024},setRenderTarget(t){this.t=t},render(s,c){
+    assert(!g[2].visible);
+    passes.push(c.isOrthographicCamera?"shadow":"reflection");
+  }};
+  const u=g[1].material.uniforms;
+  const rocks=scene.getObjectByName("Local rocks");
+  const here=route.launches[0].p;
+  const move=(x,z)=>{
+    cam.position.set(x,Math.max(0,land.ground(x,z))+6,z);
+    cam.lookAt(x,0,z-10);cam.updateMatrixWorld();
+    world.reflect(mock,cam,20,true);
+  };
+  world.display(0,1);
+  move(here.x,here.z);
+  assert.equal(passes.length,0);assert(rocks.count>0);
+  const initial=rocks.instanceMatrix.array.slice(0,rocks.count*16);
+  const footprint=world.stones.length;
+  move(-land.ground.half,land.ground.half);
+  assert(rocks.count<footprint);
+  move(here.x,here.z);
+  assert.deepEqual(rocks.instanceMatrix.array.slice(0,rocks.count*16),initial);
+  assert.equal(world.stones.length,footprint);
+  world.display(3,2);
+  move(0,0);assert.equal(passes[0],"shadow");assert.equal(u.texel.value,1/1024);
+  assert.equal(u.vibrance.value,1);
+  assert.equal(mock.t,null);
+  if(id===2){
+    move(1670,2280);
+    assert(passes.includes("reflection"));
+    assert.equal(g[2].material.uniforms.reflecting.value,1);
+    assert.equal(scene.overrideMaterial,null);
+    assert(g[2].visible);
+    const sim=new Flight(factory(),cam.position,worlds[id]);
+    const light=(hour,sun)=>{
+      sim.director={hour,sun,windX:21,windZ:1,rain:.64,mist:.42};
+      world.reflect(mock,cam,20,true,sim,.6);
+    };
+    const times=passes.length;
+    light(23,-.8);
+    assert.equal(u.nightSky.value,1);
+    assert.equal(u.cloudTravel.value.x,21);
+    assert.equal(u.rain.value,.64);
+    assert.equal(g[2].material.uniforms.reflecting.value,0);
+    assert.equal(passes.length,times+1);
+    light(23,-.8);assert.equal(passes.length,times+1);
+    light(9,.62);assert.equal(passes.length,times+2);
+    assert.equal(u.nightSky.value,0);
+    world.linearOutput(true);assert.equal(u.linearTarget.value,1);world.linearOutput(false);
+    world.reflect(mock,cam,21,true,sim,1);
+    assert.equal(g[2].material.uniforms.reflecting.value,1);
+  }
   for (let [i, m] of g.entries())
     if (process.env.SHADERS) {
       const vs =

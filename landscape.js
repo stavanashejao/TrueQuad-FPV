@@ -1,6 +1,14 @@
+import { groundDetails, airDetails } from "./parks/atmosphere.js";
+import {
+  graphics,
+  adaptiveDetail,
+  skyProbe,
+  contactMap,
+  contactDisc,
+} from "./parks/graphics.js";
 import { skyLighting } from "./weather-view.js";
-import {swellVertex} from "./parks/traffic.js";
-import { terrainPatches,terrainDetail } from "./terrain-mesh.js";
+import { swellVertex } from "./parks/traffic.js";
+import { terrainPatches, terrainDetail } from "./terrain-mesh.js";
 import * as T from "three";
 import { clamp } from "./physics.js";
 import { rng, worlds } from "./world.js";
@@ -38,21 +46,60 @@ function outcrops(scene, stones, shared) {
     vertexShader: groundVS,
     fragmentShader: groundFS,
   });
+  // Preserve the deterministic transform sequence, then group by location.
+  // One dynamic upload replaces drawing thousands of off-screen stones.
+  const cell = 190,
+    bins = new Map(),
+    last = new T.Vector3(Infinity, Infinity, Infinity);
+  for (const [x, y, z, r] of stones) {
+    m.position.set(x, y - r * 0.14, z);
+    m.scale.set((0.78 + rand() * 0.62) * r, (0.54 + rand() * 0.39) * r, r);
+    m.rotation.set(rand() * 0.67, rand() * 6.28, rand() - 0.5);
+    m.updateMatrix();
+    const col = Math.floor(x / cell),
+      row = Math.floor(z / cell),
+      key = row * 1000 + col;
+    if (!bins.has(key))
+      bins.set(key, {
+        x: (col + 0.5) * cell,
+        z: (row + 0.5) * cell,
+        matrices: [],
+      });
+    bins.get(key).matrices.push(...m.matrix.elements);
+  }
+  for (const b of bins.values()) b.matrices = new Float32Array(b.matrices);
   const rocks = new T.InstancedMesh(
     new T.IcosahedronGeometry(1, 0),
     material,
     stones.length,
   );
-  stones.forEach(([x, y, z, r], i) => {
-    m.position.set(x, y - r * 0.14, z);
-    m.scale.set((0.78 + rand() * 0.62) * r, (0.54 + rand() * 0.39) * r, r);
-    m.rotation.set(rand() * 0.67, rand() * 6.28, rand() - 0.5);
-    m.updateMatrix();
-    rocks.setMatrixAt(i, m.matrix);
-  });
+  rocks.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  rocks.name = "Local rocks";
+  rocks.count = 0;
   const group = new T.Group();
   group.add(rocks);
   scene.add(group);
+  let previous;
+  return (p, quality) => {
+    if (previous === quality && last.distanceToSquared(p) < 24 ** 2) return;
+    last.copy(p);
+    previous = quality;
+    const range = [240, 415, 680, 870][quality] + cell * 0.71 + 28;
+    let i = 0;
+    for (const b of bins.values()) {
+      if ((p.x - b.x) ** 2 + (p.z - b.z) ** 2 > range ** 2) continue;
+      rocks.instanceMatrix.array.set(b.matrices, i);
+      i += b.matrices.length;
+    }
+    rocks.count = i / 16;
+    if (i) {
+      const attr = rocks.instanceMatrix;
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0, i);
+      attr.needsUpdate = true;
+      rocks.computeBoundingSphere();
+    }
+  };
 }
 
 export async function landscape(
@@ -63,34 +110,64 @@ export async function landscape(
   course,
   light = id,
   grade = 1,
+  tier = graphics({ quality }),
 ) {
   const { N, coords, heights, ground } = land;
   const world = worlds[id],
     area = areas[id],
     loader = new T.TextureLoader();
-  const [sky, gravel, rock, sand, photo, horizon, wood, twig, mask, leafFloor] =
-    await Promise.all(
-      [
-        worlds[light === 3 ? 2 : light].sky,
-        world.ground,
-        world.rock,
-        "aerial_beach_01",
-        land.real ? "/land/area" + id : null,
-        land.real ? "/land/horizon" + id : null,
-        "fir_tree_01_bark_diff",
-        "fir_tree_01_twig_diff",
-        "fir_tree_01_twig_alpha",
-        id === 1 ? "red_sand" : "leafy_grass",
-      ].map(async (file) => {
-        if (!file) return null;
-        let tex = await loader.loadAsync(
+  const [
+    sky,
+    gravel,
+    rock,
+    sand,
+    photo,
+    horizon,
+    wood,
+    twig,
+    mask,
+    leafFloor,
+    rockSurface,
+    soilSurface,
+  ] = await Promise.all(
+    [
+      worlds[light === 3 ? 2 : light].sky,
+      world.ground,
+      world.rock,
+      "aerial_beach_01",
+      land.real ? "/land/area" + id : null,
+      land.real ? "/land/horizon" + id : null,
+      "fir_tree_01_bark_diff",
+      "fir_tree_01_twig_diff",
+      "fir_tree_01_twig_alpha",
+      id === 1 ? "red_sand" : "leafy_grass",
+      world.rock + "_surface",
+      world.ground + "_surface",
+    ].map(async (file) => {
+      if (!file) return null;
+      let tex;
+      try {
+        tex = await loader.loadAsync(
           (file.startsWith("/") ? file : "/terrain/" + file) + ".jpg",
         );
-        if (!file.startsWith("/")) tex.wrapS = tex.wrapT = T.RepeatWrapping;
-        tex.anisotropy = [1, 2, 4][quality];
-        return tex;
-      }),
-    );
+      } catch (err) {
+        console.warn("Fallback surface", file, err.message);
+        tex = new T.DataTexture(
+          new Uint8Array(
+            file.endsWith("_surface")
+              ? [128, 128, 191, 255]
+              : [118, 124, 123, 255],
+          ),
+          1,
+          1,
+        );
+        tex.needsUpdate = true;
+      }
+      if (!file.startsWith("/")) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      tex.anisotropy = [1, 2, 4, 6][quality];
+      return tex;
+    }),
+  );
   const sun = v(-0.58, [0.36, 0.254, 1.32, 0.85][light], -0.83).normalize();
   const fog = [0xc3ced6, 0xeec3a2, 0xb8d4eb, 0xb7c3c7][light];
   const seaFloor = new T.DataTexture(
@@ -103,9 +180,16 @@ export async function landscape(
   seaFloor.needsUpdate = true;
   const shared = {
     sky: { value: sky },
+    skyLight: { value: new T.Color() },
+    rockSurface: { value: rockSurface },
+    soilSurface: { value: soilSurface },
+    ambientMap: { value: null },
+    diameter: { value: 2 * ground.half },
+    detailLevel: { value: quality },
     lowLight: { value: 0 },
+    linearTarget: { value: 0 },
     vibrance: { value: [0, 0.65, 1][grade] ?? 0.65 },
-    fastShadow: { value: quality < 2 ? 1 : 0 },
+    fastShadow: { value: tier.shadow < 2 ? 1 : 0 },
     sun: { value: sun },
     offset: { value: [0.967, 0.958, 0.946, 0.946][light] },
     directC: {
@@ -128,6 +212,8 @@ export async function landscape(
     clock: { value: 0 },
     rain: { value: 0 },
     dynamicSky: { value: 0 },
+    cloudTravel: { value: new T.Vector2() },
+    nightSky: { value: 0 },
     skyTint: { value: v(1, 1, 1) },
     rotorFlow: { value: new T.Vector4() },
     breeze: { value: new T.Vector2(world.speed, 0) },
@@ -163,6 +249,7 @@ export async function landscape(
   );
   dome.frustumCulled = false;
   dome.renderOrder = -3;
+  dome.name = "Sky";
   scene.add(dome);
   let geo = new T.PlaneGeometry(1, 1, N, N);
   geo.rotateX(-Math.PI / 2);
@@ -175,10 +262,14 @@ export async function landscape(
     a.setXYZ(k, x, h, z);
     let horizon = 0;
     if (Math.abs(x) <= ground.half && Math.abs(z) <= ground.half)
-      for (let j = 9; j < 610; j *= Math.max(Math.abs(x),Math.abs(z))<1100?1.72:2.85) {
+      for (
+        let j = 9;
+        j < 610;
+        j *= Math.max(Math.abs(x), Math.abs(z)) < 1100 ? 1.72 : 2.85
+      ) {
         const u = x + j * sun.x,
           w = z + j * sun.z;
-        if (Math.max(Math.abs(u), Math.abs(w)) > ground.half+60) break;
+        if (Math.max(Math.abs(u), Math.abs(w)) > ground.half + 60) break;
         horizon = Math.max(
           horizon,
           clamp((ground(u, w) - h - j * sun.y) / (0.19 * j)),
@@ -197,11 +288,12 @@ export async function landscape(
       fragmentShader: groundFS,
     }),
   );
-  const levels=terrainDetail(terrain,N);
+  const levels = terrainDetail(terrain, N);
+  terrain.name = "Terrain";
   scene.add(terrain);
   const waterTarget = new T.WebGLRenderTarget(
-    quality === 2 ? 768 : 384,
-    quality === 2 ? 432 : 216,
+    tier.water === 2 ? 768 : 384,
+    tier.water === 2 ? 432 : 216,
   );
   const mirrorCam = new T.PerspectiveCamera(),
     mirrorVP = new T.Matrix4();
@@ -209,12 +301,21 @@ export async function landscape(
     speedXZ = new T.Vector2();
   // Dense local water rings follow the eye on a snapped grid. The outer
   // rings extend beyond every shoreline, including from the far corner.
-  const ocean = id===2;
-  const sea=new T.PlaneGeometry(2,2,ocean?144:1,ocean?144:1).rotateX(-Math.PI/2);
-  const vertices=sea.attributes.position;
-  const offset=a=>ocean?216*a+Math.sign(a)*12*Math.max(0,Math.abs(a)*72-48)**2:a*7300;
-  for(let j=0;j<vertices.count;j++)vertices.setXYZ(j,offset(vertices.getX(j)),0,offset(vertices.getZ(j)));
-  const origin=new T.Vector2();
+  const ocean = id === 2;
+  const sea = new T.PlaneGeometry(
+    2,
+    2,
+    ocean ? 144 : 1,
+    ocean ? 144 : 1,
+  ).rotateX(-Math.PI / 2);
+  const vertices = sea.attributes.position;
+  const offset = (a) =>
+    ocean
+      ? 216 * a + Math.sign(a) * 12 * Math.max(0, Math.abs(a) * 72 - 48) ** 2
+      : a * 7300;
+  for (let j = 0; j < vertices.count; j++)
+    vertices.setXYZ(j, offset(vertices.getX(j)), 0, offset(vertices.getZ(j)));
+  const origin = new T.Vector2();
   const water = new T.Mesh(
     sea,
     new T.ShaderMaterial({
@@ -222,21 +323,22 @@ export async function landscape(
         ...shared,
         gridSize: { value: N + 1 },
         seaFloor: { value: seaFloor },
-        origin:{value:origin},
+        origin: { value: origin },
         surf: { value: id === 2 ? 1 : 0 },
         wash: { value: wash },
         speedXZ: { value: speedXZ },
         noiseMap: { value: noiseTexture() },
         mirrorMap: { value: waterTarget.texture },
         mirrorVP: { value: mirrorVP },
-        reflecting: { value: quality > 0 ? 1 : 0 },
+        reflecting: { value: tier.water > 0 ? 1 : 0 },
         base: { value: colors(land.real ? area.water : world.water) },
       },
-      vertexShader:swellVertex,
+      vertexShader: swellVertex,
       fragmentShader: oceanFS,
     }),
   );
-  water.frustumCulled=false;
+  water.frustumCulled = false;
+  water.name = "Water";
   scene.add(water);
   scene.fog = new T.FogExp2(fog, light === 3 ? 0.0036 : 0.00082);
   const sunlight = new T.DirectionalLight(
@@ -246,6 +348,8 @@ export async function landscape(
   sunlight.position.copy(sun);
   const fill = new T.HemisphereLight(0xe0eeff, 0x977e63, 1.63);
   scene.add(sunlight, fill);
+  const probe = skyProbe(scene, light),
+    contact = contactDisc(scene, ground);
   const illuminate = skyLighting(scene, sunlight, fill, shared);
   const forest = vegetation(
     scene,
@@ -254,16 +358,63 @@ export async function landscape(
     course,
     photo,
     area.width,
-    quality,
+    tier.vegetation,
     shared,
   );
-  outcrops(scene, forest.stones, shared);
+  const rockBatches = outcrops(scene, forest.stones, shared);
+  const details = groundDetails(scene, id, ground),
+    particles = airDetails(scene, id, ground, shared);
+  const depthOnly = new T.MeshDepthMaterial();
+  depthOnly.colorWrite = false;
+  // Procedural trees use packed branch parameters as vertices. Their
+  // material has to perform that expansion in the sun pass too.
+  forest.group.traverse((node) => {
+    if (node.material) node.material.allowOverride = false;
+  });
+  const omit = [];
+  scene.traverse((node) => {
+    if (
+      node.name === "Cascade" ||
+      node.name === "Wind particles" ||
+      node.name === "Understory" ||
+      node.name === "Near contact"
+    )
+      omit.push(node);
+  });
+
   // Reuse one orthographic depth atlas including cutout foliage.
   // Update only when the sun direction changes appreciably.
-  let atlas;
+  let atlas,
+    mirrorReady = false,
+    choose = adaptiveDetail(tier);
+  const ferry = new T.Vector4(),
+    speedboat = new T.Vector4();
+  water.material.uniforms.ferry = { value: ferry };
+  water.material.uniforms.speedboat = { value: speedboat };
+  function boat(v, actor) {
+    if (actor) v.set(actor.position.x, actor.position.z, actor.cos, -actor.sin);
+    else v.set(0, 0, 0, 0);
+  }
+  function hideTransient() {
+    levels.coarse(true);
+    forest.fine.visible = false;
+    for (const m of omit) {
+      m.userData.savedVisible = m.visible;
+      m.visible = false;
+    }
+  }
+  function restoreTransient() {
+    levels.coarse(false);
+    forest.fine.visible = true;
+    for (const m of omit) m.visible = m.userData.savedVisible;
+  }
   const bakedSun = new T.Vector3();
   function bake(renderer) {
-    const size = quality === 2 ? 3072 : 1536;
+    const size = Math.min(
+      tier.shadow === 2 ? 3072 : 1536,
+      renderer.capabilities?.maxTextureSize || 3072,
+      renderer.capabilities?.maxRenderbufferSize || 3072,
+    );
     bakedSun.copy(sun);
     atlas ??= new T.WebGLRenderTarget(size, size, {
       depthTexture: new T.DepthTexture(size, size),
@@ -272,7 +423,14 @@ export async function landscape(
     atlas.depthTexture.magFilter = atlas.depthTexture.minFilter =
       T.LinearFilter;
     const extent = ground.half * Math.SQRT2 + 120;
-    const eye = new T.OrthographicCamera(-extent, extent, extent, -extent, 1, 12000);
+    const eye = new T.OrthographicCamera(
+      -extent,
+      extent,
+      extent,
+      -extent,
+      1,
+      12000,
+    );
     eye.position.copy(sun).multiplyScalar(5800);
     eye.lookAt(0, 0, 0);
     eye.updateMatrixWorld();
@@ -287,36 +445,85 @@ export async function landscape(
     renderer.setRenderTarget(atlas);
     // The shadow map spans the world. Camera-local detail has no place
     // in that cache and could imprint stale shadows after the camera moves.
-    forest.fine.visible = false;
+    hideTransient();
+    const transit = scene.children.filter(
+      (node) => node.name === "Moving transport" && node.visible,
+    );
+    for (const node of transit) node.visible = false;
+    const previous = scene.overrideMaterial;
+    scene.overrideMaterial = depthOnly;
     try {
       renderer.render(scene, eye);
     } finally {
-      forest.fine.visible = true;
+      scene.overrideMaterial = previous;
+      for (const node of transit) node.visible = true;
+      restoreTransient();
+      renderer.setRenderTarget(null);
+      dome.visible = water.visible = true;
     }
-    renderer.setRenderTarget(null);
     shared.shadeMap.value = atlas.depthTexture;
     shared.texel.value = 1 / size;
     dome.visible = water.visible = true;
   }
   return {
-    display(next, color) {
+    display(next, color, options = graphics({ quality: next })) {
       shared.vibrance.value = [0, 0.65, 1][color];
-      if (next === quality) return;
+      const former = tier;
+      tier = options;
+      choose = adaptiveDetail(tier);
+      shared.detailLevel.value = next;
+      if (former.vegetation !== tier.vegetation)
+        forest.setQuality(tier.vegetation);
+      for (const tex of [
+        sky,
+        gravel,
+        rock,
+        sand,
+        leafFloor,
+        wood,
+        rockSurface,
+        soilSurface,
+      ]) {
+        const value = [1, 2, 4, 6][next];
+        if (tex.anisotropy !== value) {
+          tex.anisotropy = value;
+          tex.needsUpdate = true;
+        }
+      }
+      if (
+        former.shadow === tier.shadow &&
+        former.water === tier.water &&
+        next === quality
+      )
+        return;
       quality = next;
-      shared.fastShadow.value = quality < 2 ? 1 : 0;
+      shared.fastShadow.value = tier.shadow < 2 ? 1 : 0;
       shared.shadeMap.value = null;
       shared.texel.value = 0;
       atlas?.dispose();
       atlas = null;
-      water.material.uniforms.reflecting.value = quality > 0 ? 1 : 0;
-      waterTarget.setSize(quality === 2 ? 768 : 384, quality === 2 ? 432 : 216);
-      forest.setQuality(quality);
+      water.material.uniforms.reflecting.value = tier.water > 0 ? 1 : 0;
+      mirrorReady = false;
+      waterTarget.setSize(
+        tier.water === 2 ? 768 : 384,
+        tier.water === 2 ? 432 : 216,
+      );
     },
+    linearOutput(on) {
+      shared.linearTarget.value = on ? 1 : 0;
+    },
+    detailCount: details.size,
     photo: photo?.image,
     clearLaunch: forest.clearLaunch,
     items: forest.items,
     stones: forest.stones,
     prepare(stuff) {
+      shared.ambientMap.value = contactMap(
+        ground.half,
+        { ...forest, ground },
+        stuff.boxes,
+      );
+      stuff.updateDistricts?.bindSurfaces(shared, groundVS, groundFS);
       if (stuff.cliffs) {
         stuff.cliffs.material.dispose();
         stuff.cliffs.material = new T.ShaderMaterial({
@@ -329,13 +536,30 @@ export async function landscape(
       }
     },
     dispose() {
+      depthOnly.dispose();
+      details.dispose();
       levels.dispose();
       forest.dispose();
       waterTarget.dispose();
       atlas?.dispose();
     },
-    reflect(renderer, cam, t, active, sim) {
+    reflect(renderer, cam, t, active, sim, scale = 1, actors) {
+      const current = choose(scale);
+      shared.detailLevel.value = current.quality;
+      shared.fastShadow.value = tier.shadow < 2 || current !== tier ? 1 : 0;
+      if (ocean) {
+        boat(ferry, actors?.[0]);
+        boat(speedboat, actors?.[1]);
+      }
       illuminate(sim?.director, sim?.o?.night);
+      const weather = sim?.director;
+      shared.cloudTravel.value.set(weather?.windX ?? 0, weather?.windZ ?? 0);
+      shared.nightSky.value = weather ? clamp(-weather.sun * 4) : 0;
+      const skySource = probe(sim?.director);
+      shared.skyLight.value
+        .copy(skySource.color)
+        .multiplyScalar(skySource.intensity);
+      contact(sim);
       shared.clock.value = t;
       if (sim) {
         shared.rotorFlow.value.set(
@@ -354,13 +578,21 @@ export async function landscape(
         );
         speedXZ.set(sim.v.x, sim.v.z);
       }
-      if(ocean)origin.set(Math.round(cam.position.x/3)*3,Math.round(cam.position.z/3)*3);
-      const wet=levels.update(cam,quality);
+      if (ocean)
+        origin.set(
+          Math.round(cam.position.x / 3) * 3,
+          Math.round(cam.position.z / 3) * 3,
+        );
+      const wet = levels.update(cam, current.quality, current.water);
       // Refresh the depth atlas at intervals as the sun moves.
-      if (quality && (!atlas || bakedSun.dot(sun) < 0.995)) bake(renderer);
-      forest.update(cam);
-      const reflections = wet && quality > 0 && sim?.o?.reflections !== 0;
-      water.material.uniforms.reflecting.value = reflections ? 1 : 0;
+      details.update(cam.position, current);
+      particles(sim, current);
+      forest.update(cam, current.vegetation);
+      rockBatches(cam.position, current.quality);
+      if (tier.shadow && (!atlas || bakedSun.dot(sun) < 0.995)) bake(renderer);
+      const reflections = wet && current.water > 0;
+      water.material.uniforms.reflecting.value =
+        reflections && mirrorReady ? 1 : 0;
       if (!reflections || !active) return;
       // The mirrored layer is a cache, including its own view/projection.
       // Avoid the pass when the entire viewing cone is above the water.
@@ -388,15 +620,17 @@ export async function landscape(
       renderer.setRenderTarget(waterTarget);
       // Reflections only need the base forest. The additional near-camera
       // branches and streamed grass would otherwise be submitted twice.
-      forest.fine.visible = false;
+      hideTransient();
       try {
         renderer.render(scene, mirrorCam);
+        mirrorReady = true;
+        water.material.uniforms.reflecting.value = 1;
       } finally {
-        forest.fine.visible = true;
+        restoreTransient();
+        renderer.setRenderTarget(null);
+        shared.vibrance.value = amount;
+        water.visible = true;
       }
-      renderer.setRenderTarget(null);
-      shared.vibrance.value = amount;
-      water.visible = true;
     },
   };
 }

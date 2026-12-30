@@ -32,7 +32,8 @@ const index = (p) => Number(p.id.split("-").at(-1)) || 0;
 const up = new T.Vector3(0, 1, 0);
 function shopMaterial(color) {
   const shiny = [alloy, chrome, copper, gold, edge].includes(color);
-  return new T.MeshStandardMaterial({
+  return new T.MeshPhysicalMaterial({
+    clearcoat:shiny?.75:color===carbon?.5:.19,clearcoatRoughness:shiny?.17:.38,
     color,
     metalness: shiny ? 0.58 : 0.15,
     roughness: shiny ? 0.27 : 0.53,

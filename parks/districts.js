@@ -1,4 +1,5 @@
 import * as T from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { parks, slug } from "./catalog.js";
 
 // Keep the classic four sights and three passes intact, including their
@@ -52,8 +53,37 @@ export function districts(scene, id, boxes, path) {
     m = new T.Matrix4(),
     color = new T.Color(),
     cube = new T.BoxGeometry();
+  const rockCube = new RoundedBoxGeometry(1, 1, 1, 2, 0.145);
+  const verts = rockCube.attributes.position;
+  for (let i = 0; i < verts.count; i++) {
+    const x = verts.getX(i),
+      y = verts.getY(i),
+      z = verts.getZ(i);
+    const irregularity =
+      1 + 0.075 * Math.sin(x * 15 + y * 9 + z * 3) * Math.cos(z * 9 - y * 15);
+    verts.setXYZ(i, x * irregularity, y * irregularity, z * irregularity);
+  }
+  rockCube.computeVertexNormals();
   const stone = [0x727b80, 0xad5935, 0x5b8086][id],
     steel = 0x364655;
+  let asphalt;
+  if (id === 1) {
+    const field = park.districts.find((p) => p.name === "Dust Bowl Circuit");
+    const g = new T.RingGeometry(0.926, 1.074, 128, 1)
+      .rotateX(-Math.PI / 2)
+      .scale(68, 1, 43);
+    asphalt = new T.MeshStandardMaterial({
+      roughness: 0.93,
+      metalness: 0.03,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const road = new T.Mesh(g, asphalt);
+    road.name = "Dust Bowl tyre marks";
+    road.position.set(field.x, field.y + 0.012, field.z);
+    scene.add(road);
+  }
   const batches = [],
     solid = new T.MeshStandardMaterial({ roughness: 0.8 }),
     lamp = new T.MeshBasicMaterial({ color: 0xffdd89 });
@@ -98,7 +128,7 @@ export function districts(scene, id, boxes, path) {
     function arch(u, r, h, d, material) {
       for (const side of [-1, 1]) {
         block(u + side * (r + 0.65), h / 2, 0, 1.3, h, 2 * d, material);
-        for (let k = 0; k < 3; k++)
+        for (let k = 0; !natural && k < 3; k++)
           trim(
             u + side * (r + 0.65),
             h * (0.14 + 0.33 * k),
@@ -108,7 +138,7 @@ export function districts(scene, id, boxes, path) {
             0.09,
             paint,
           );
-        light(u + side * r, h - 0.36, d + 0.04, 0.65, 0.26);
+        if (!natural) light(u + side * r, h - 0.36, d + 0.04, 0.65, 0.26);
       }
       block(u, h + 0.56, 0, 2 * r + 2.6, 1.12, 2 * d, material);
     }
@@ -121,37 +151,73 @@ export function districts(scene, id, boxes, path) {
           11 +
           9 * Math.sin(index * 0.6 + j * 1.41) ** 2 +
           (style === "spire" ? j * 8 : 0);
-        block(20 + (j % 2) * 5, h * 0.5, -27 + j * 10, 7 + (j % 3), h, 9, rock);
+        const east = style === "falls" && j < 2 ? 49 : 20 + (j % 2) * 5;
+        block(east, h * 0.5, -27 + j * 10, 7 + (j % 3), h, 9, rock);
         block(-29, h * 0.36, -28 + j * 10, 10, h * 0.72, 8, rock);
-        trim(
-          20 + (j % 2) * 5,
-          h + 0.15,
-          -27 + j * 10,
-          7.1 + (j % 3),
-          0.32,
-          9.1,
-          id === 0 ? 0xe1f6ff : 0xd58e62,
-        );
+        if (id === 0 && y > 310)
+          trim(
+            20 + (j % 2) * 5,
+            h + 0.15,
+            -27 + j * 10,
+            7.1 + (j % 3),
+            0.32,
+            9.1,
+            id === 0 ? 0xe1f6ff : 0xd58e62,
+          );
       }
       if (style === "cave" || style === "slot") {
         for (const offset of [-22, 22]) {
           block(-1, rise + 4, offset, 40, 5, 16, rock);
           block(14, 0.5 * rise, offset, 4, rise + 4, 16, rock);
-          light(-6, rise + 1.45, offset + 8, 7, 0.3);
+          for (let i = -2; i <= 2; i++) {
+            const height = 1.5 + 5 * Math.sin(i * 17 + offset) ** 2;
+            block(
+              i * 7.8,
+              rise + 6 + height * 0.5,
+              offset + Math.cos(17 * i),
+              9.4,
+              height,
+              13,
+              rock,
+            );
+          }
+          if (id === 2) {
+            for (const side of [-1, 1])
+              block(side * 18, -2, offset, 6, 9, 18, rock);
+          }
         }
       }
       if (style === "falls") {
-        block(27, 34, -33, 21, 68, 12, rock);
-        for (let i = 0; i < 10; i++)
-          trim(
-            18 + i * 2,
-            33,
-            -26 + (i % 2),
-            2.2,
-            66,
-            1,
-            i % 2 ? 0xb4ecf2 : 0x94d5e7,
+        // Nested shelves behind the lip and a broken amphitheatre of rock.
+        block(27, 34, -42, 24, 68, 30, rock);
+        for (let j = 0; j < 17; j++) {
+          const side = j % 2 === 0 ? 1 : -1;
+          const run = Math.floor(j / 2);
+          const h =
+            48 + 22 * Math.cos(run * 0.53 + side) + Math.sin(18 * j) * 8;
+          block(
+            27 + side * (17 + run * 6),
+            h * 0.5,
+            -43 + Math.sin(j * 4) * 6,
+            13,
+            h,
+            28,
+            rock,
           );
+          block(
+            27 + side * (18 + run * 6),
+            h * 0.28,
+            -34 + Math.cos(run) * 6,
+            12,
+            h * 0.56,
+            16,
+            rock,
+          );
+        }
+        for (let j = 0; j < 11; j++) {
+          const h = 42 + 32 * Math.sin(j * 1.1) ** 2;
+          block(26 + (j - 5) * 12, h * 0.5, -68, 22, h, 34, rock);
+        }
       }
     } else if (factory) {
       const n =
@@ -248,19 +314,121 @@ export function districts(scene, id, boxes, path) {
     }
     batches.push({
       x,
+      natural,
       z,
       main: batch(parts, solid),
-      trim: batch(detail, solid),
-      glow: batch(lights, lamp),
+      detail,
+      lights,
+      trim: null,
+      glow: null,
     });
   }
-  return (camera, quality, hour) => {
+  const update = (camera, quality, hour) => {
+    let budget = 2;
+    function stream(b, key, items, material, d, limit) {
+      if (!items.length) return;
+      if (d > (limit + 65) ** 2) {
+        const old = b[key];
+        if (old) {
+          scene.remove(old);
+          old.dispose();
+          b[key] = null;
+        }
+      } else if (d < limit ** 2 && !b[key] && (budget > 0 || d < 85 ** 2)) {
+        b[key] = batch(items, material);
+        budget--;
+      }
+    }
     lamp.color.setHex(hour < 6 || hour >= 18 ? 0xffc65c : 0xffedbf);
     for (const b of batches) {
       const d = (camera.x - b.x) ** 2 + (camera.z - b.z) ** 2;
-      b.main.visible = d < [750, 1300, 2200][quality] ** 2;
-      b.trim.visible = d < [140, 265, 430][quality] ** 2;
-      b.glow.visible = d < [215, 380, 670][quality] ** 2;
+      if (b.natural)
+        b.main.geometry =
+          d < [110, 220, 350, 500][quality] ** 2 ? rockCube : cube;
+      b.main.visible = d < [750, 1300, 2200, 2800][quality] ** 2;
+      stream(b, "trim", b.detail, solid, d, [140, 265, 430, 600][quality]);
+      stream(b, "glow", b.lights, lamp, d, [215, 380, 670, 820][quality]);
     }
   };
+  update.bindSurfaces = (shared, vs, fs) => {
+    const natural = new T.ShaderMaterial({
+      uniforms: shared,
+      defines: { INSTANCED_ROCK: 1, STONE_ONLY: 1 },
+      vertexShader: vs,
+      fragmentShader: fs,
+    });
+    for (const b of batches) if (b.natural) b.main.material = natural;
+    if (asphalt) {
+      asphalt.onBeforeCompile = (shader) => {
+        shader.uniforms.wetness = shared.rain;
+        shader.uniforms.grit = shared.soilSurface;
+        shader.vertexShader =
+          "varying vec2 road;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nroad=position.xz;",
+          );
+        shader.fragmentShader =
+          "uniform float wetness;uniform sampler2D grit;varying vec2 road;\n" +
+          shader.fragmentShader
+            .replace(
+              "#include <color_fragment>",
+              `
+          #include <color_fragment>
+          vec2 n=texture2D(grit,road*.13).rb;
+          float t=(length(road/vec2(68.,43.))-1.)*52.;
+          float tyre=1.-smoothstep(.12,.28,abs(abs(t)-.94)+.09*n.x);
+          float crack=1.-smoothstep(.016,.09,abs(sin(road.x*.7+sin(road.y*.5)+n.x*.55)));
+          float film=wetness*smoothstep(.46,.75,n.y+.11*tyre);
+          diffuseColor.rgb*=vec3(.16,.121,.095)*(.72+.43*n.x-.28*tyre-.35*crack-.23*film);
+          diffuseColor.rgb+=vec3(.53,.4,.23)*(1.-smoothstep(.04,.1,abs(abs(t)-3.35)));
+        `,
+            )
+            .replace(
+              "#include <roughnessmap_fragment>",
+              "#include <roughnessmap_fragment>\nroughnessFactor=mix(.68+.29*n.y,.115,film);",
+            );
+      };
+    }
+    solid.map = shared.rock.value;
+    solid.normalMap = shared.rockSurface.value;
+    solid.normalScale.set(0.19, 0.19);
+    solid.roughness = 0.99;
+    solid.metalness = 0.08;
+    solid.color.setRGB(1.7, 1.7, 1.7);
+    solid.onBeforeCompile = (shader) => {
+      shader.uniforms.wetness = shared.rain;
+      shader.uniforms.packedSurface = shared.rockSurface;
+      shader.fragmentShader =
+        "uniform float wetness;uniform sampler2D packedSurface;\n" +
+        shader.fragmentShader
+          .replace(
+            "#include <roughnessmap_fragment>",
+            `
+          #include <roughnessmap_fragment>
+          vec3 finish=texture2D(packedSurface,vMapUv).rgb;
+          roughnessFactor=mix(.28+.66*finish.b,.18,wetness*smoothstep(.28,.64,finish.x));
+        `,
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            `
+          vec2 tilt=(finish.xy-.5)*.35;
+          normal=normalize(tbn*vec3(tilt,sqrt(max(.01,1.-dot(tilt,tilt)))));
+        `,
+          )
+          .replace(
+            "#include <metalnessmap_fragment>",
+            `
+         #include <metalnessmap_fragment>
+         metalnessFactor=mix(.025,.48,smoothstep(.0,.045,diffuseColor.b-diffuseColor.r));
+        `,
+          );
+    };
+  };
+  update.dispose = () => {
+    lamp.dispose();
+    rockCube.dispose();
+  };
+  return update;
 }

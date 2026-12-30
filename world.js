@@ -53,7 +53,7 @@ export const tasks = [
   [
     "Free Flight",
     "Compass",
-    "Discover four landmarks within 45 m. Open the map to find three optional gaps. Fly all the way through each opening.",
+    "Discover four landmarks within 45 m. Use the map to find gaps, then fly through both faces of an opening.",
   ],
   [
     "Time Trial",

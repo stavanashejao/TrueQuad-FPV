@@ -3,9 +3,18 @@ import learnedDetail from "./intelligence/detail.json" with { type: "json" };
 // Keep the sky, reflected lighting, terrain and water in that same space.
 export const lightingGLSL = `
 uniform vec3 sun, fogC, directC, ambientC;
-uniform float mist, clock, rain, dynamicSky;
+uniform float mist, clock, rain, dynamicSky, detailLevel;
 uniform vec3 skyTint;
-uniform float vibrance, fastShadow,lowLight;
+uniform float nightSky;
+uniform vec2 cloudTravel;
+// Two broad wind-advected bands shared by sky and land. No additional
+// textures or per-frame cloud meshes. Same clock as the weather director.
+float cloudLayer(vec2 p){
+ vec2 a=(p-cloudTravel)*.005;
+ float density=sin(a.x+sin(a.y*1.6))*.28+sin(a.y*2.3-a.x)*.14+sin(a.x*3.4+a.y*2.1)*.09;
+ return smoothstep(.32,.85,.32+density+.52*rain+.23*mist);
+}
+uniform float vibrance, fastShadow,lowLight,linearTarget;
 // Display-space vibrance with restrained highlights. Good separation at
 // speed without a full-screen offscreen filter or recoloring the HUD.
 vec3 finishColor(vec3 c){
@@ -16,13 +25,17 @@ vec3 finishColor(vec3 c){
  float amount=vibrance*(1.-.6*smoothstep(.25,.85,range))*(1.-.44*lowLight);
  vec3 vivid=c+(c-vec3(y))*(.54*amount);
  vivid+=(vivid-.37)*(.105*amount)+.021*amount;
- return clamp(vivid,0.,1.);
+ vivid=clamp(vivid,0.,1.);
+ // Only the main offscreen lens pass expects linear light. The mirror
+ // texture and the canvas receive display-referred terrain and foliage.
+ if(linearTarget>.5)return mix(vivid/12.92,pow((vivid+.055)/1.055,vec3(2.4)),step(vec3(.04045),vivid));
+ return vivid;
 }
 uniform vec2 breeze;
 uniform highp sampler2DShadow shadeMap;
 uniform mat4 shadowVP;
 uniform float texel;
-float sunlight(vec3 world){
+float visibilityAt(vec3 world,bool simple){
  if(texel<=0.)return 1.;
  vec3 q=(shadowVP*vec4(world,1.)).xyz*.5+.5;
  float edge=max(abs(q.x-.5),abs(q.y-.5));
@@ -31,7 +44,7 @@ float sunlight(vec3 world){
  // avoiding steps from nearest-depth samples on a low pass.
  float visibility=0.;
  float bias=.00036+texel*.41;
- if(fastShadow>.5){
+ if(simple){
   float sampleDepth=texture(shadeMap,vec3(q.xy,q.z-bias));
   return mix(sampleDepth,1.,smoothstep(.45,.495,edge));
  }
@@ -41,14 +54,25 @@ float sunlight(vec3 world){
  }
  return mix(visibility/9.,1.,smoothstep(.45,.495,edge));
 }
+float sunlight(vec3 world){return visibilityAt(world,fastShadow>.5);}
 vec3 air(vec3 color,vec3 pos){
  vec3 delta=pos-cameraPosition;
  float d=length(delta);
  float glow=pow(max(dot(normalize(delta),sun),0.),6.);
  float low=exp(-max(0.,pos.y+abs(cameraPosition.y))*.002);
+ // Integrate a low fog layer along the eye ray. A second lobe
+ // accounts for forward scattering around the solar direction.
+ float bank=exp(-abs(pos.y-74.)*.009)*(.64+.28*sin(pos.x*.008+pos.z*.004-clock*.055));
+ float haze=(.1+.9*mist)*bank*(1.-exp(-d*.0015));
  float thickness=.00023+.00018*low+.00015*glow+mist*(.0013+.0028*low);
  vec3 tint=mix(fogC,vec3(1.,.846,.645),.46*glow*(1.-mist)*mix(1.,directC.r,dynamicSky));
- return finishColor(mix(color,tint,1.-exp(-d*thickness)));
+ float shafts=0.;
+ if(detailLevel>1.5 && texel>0. && glow>.3 && d<170.){
+   vec3 span=delta*min(1.,68./max(.1,d));
+   shafts=(visibilityAt(cameraPosition+span*.23,true)+visibilityAt(cameraPosition+span*.56,true)+visibilityAt(cameraPosition+span*.88,true))*.033;
+ }
+ tint+=directC*(.09*glow+.21*haze);
+ return finishColor(mix(color,tint,1.-exp(-d*thickness-.68*haze))+directC*shafts*glow*(1.-exp(-d*.034)));
 }`;
 export const skySource = `
 uniform sampler2D sky;
@@ -58,8 +82,27 @@ vec3 panorama(vec3 dir){
  vec2 dx=dFdx(uv),dy=dFdy(uv);
  dx.x-=round(dx.x);dy.x-=round(dy.x);
  vec3 col=textureGrad(sky,uv,dx,dy).rgb;
+ if(dynamicSky>.5){
+  float cloud=cloudLayer(cameraPosition.xz+dir.xz*540./max(.09,dir.y));
+  float rim=pow(max(dot(dir,sun),0.),12.);
+  col=mix(col,vec3(.84,.85,.89)+vec3(.21,.12,.04)*rim-.28*rain,cloud*(.35+.58*rain));
+  if(nightSky>0.){
+    vec2 st=uv*vec2(860.,430.);
+    vec2 cell=floor(st);
+    vec3 key=fract(cell.xyx*vec3(.1031,.103,.0973));
+    key+=dot(key,key.yzx+33.33);
+    float star=step(.985,fract((key.x+key.y)*key.z));
+    star*=1.-smoothstep(.08,.39,length(fract(st)-.5));
+    vec3 moon=normalize(vec3(-sun.x,.53,-sun.z));
+    float disc=smoothstep(.99984,.99993,dot(moon,dir));
+    col=mix(col,vec3(.065,.11,.25)+(star*1.1+disc*1.8)*(1.-cloud)*(1.-rain),nightSky);
+  }
+ }
  col+=vec3(1.,.74,.42)*(.09*pow(max(dot(sun,dir),0.),55.)+.09*pow(max(dot(sun,dir),0.),2100.));
- return mix(col*skyTint,fogC,clamp(.8*mist+.49*exp(-max(0.,dir.y)*12.),0.,1.));
+ float arc=pow(1.-max(0.,dir.y),5.);
+ float glow=pow(max(0.,dot(dir,sun)),5.);
+ vec3 horizon=mix(fogC,vec3(1.,.55,.28),glow*.64*(1.-smoothstep(.09,.55,sun.y))*directC.r);
+ return mix(col*skyTint,horizon,clamp(.8*mist+.54*arc,0.,1.));
 }`;
 export const groundVS = `
 varying vec3 pos,n;
@@ -83,7 +126,9 @@ export const groundFS =
 varying vec3 pos,n;
 varying float shade;
 uniform sampler2D gravel,rock,sand,aerial,horizon,leafFloor;
-uniform float extent;
+uniform sampler2D rockSurface,soilSurface,ambientMap;
+uniform float extent,diameter;
+uniform vec3 skyLight;
 uniform int biome;
 
 vec3 crag(vec3 p,vec3 w){
@@ -98,16 +143,53 @@ vec3 bumped(vec3 normal,vec3 p,float height){
  return normalize(normal*max(abs(det),1e-9)-grad);
 }
 void main(){
- if(pos.y<-.05)discard;
+ if(pos.y<-.68)discard;
  float d=length(pos-cameraPosition);
  vec3 N=normalize(n);
  vec3 w=pow(abs(N),vec3(5.));
  w/=dot(w,vec3(1.));
  vec2 uv=pos.xz;
  float patchiness=texture2D(gravel,uv/91.).r-.45;
+ // Coarse filtered normal and colour samples beyond the near material
+ // zone. Explicit mip levels keep texture derivatives stable across LODs.
+ float transition=mix(360.,1040.,detailLevel/3.);
+ float coarseBlend=smoothstep(transition*.73,transition,d);
+ vec3 distant=vec3(0.);
+ if(extent==0.&&coarseBlend>0.){
+    vec3 stoneFar=textureLod(rock,vec2(pos.x+.36*pos.z,pos.y+.38*pos.z)*.008,3.).rgb;
+    float noise=patchiness*.19;
+    vec3 grassFar=textureLod(gravel,uv/38.,4.).rgb;
+    if(biome==1){grassFar*=vec3(1.42,1.42,1.37);stoneFar*=vec3(1.06,.87,.78);}
+    else grassFar*=vec3(.65,.87,.85)*(.91+patchiness*.8);
+    vec3 colour=stoneFar;
+    #if !defined(STONE_ONLY)
+    colour=mix(colour,grassFar,smoothstep(.64,.92,N.y+noise));
+    colour=mix(colour,textureLod(sand,uv/8.3,6.).rgb,1.-smoothstep(.1,biome==2?6.:2.1,pos.y+noise*10.));
+    if(biome==0)colour=mix(colour,vec3(.84,.867,.92),smoothstep(294.,412.,pos.y+patchiness*166.+(N.y-.55)*212.));
+    #endif
+    vec2 slopes=textureLod(rockSurface,uv/18.,5.).rg-.5;
+    vec3 farNormal=normalize(N+.25*vec3(slopes.x,0.,slopes.y));
+    float light=visibilityAt(pos+1.15*farNormal,true)*max(0.,dot(farNormal,sun));
+    if(dynamicSky>.5)light*=1.-.24*cloudLayer(pos.xz+sun.xz*(540.-pos.y)/max(.09,sun.y));
+    colour*=skyLight*.16+ambientC*(.94+.26*max(N.y,0.))+directC*(light+.07);
+    distant=colour*(1.-.15*rain);
+    if(coarseBlend>=1.){
+      gl_FragColor=vec4(air(distant,pos),1.);
+      return;
+    }
+ }
  vec3 fine=crag(pos*.247,w);
+ // Packed tangent normal XY and perceptual roughness. Tri-planar normal
+ // perturbations use the same projections as the cliff colour textures.
+ vec3 slopeXY=texture2D(rockSurface,pos.xy*.247).rgb;
+ vec3 slopeZY=texture2D(rockSurface,pos.zy*.247).rgb;
+ vec3 slopeXZ=texture2D(rockSurface,pos.xz*.247).rgb;
+ vec3 soil=texture2D(soilSurface,pos.xz/18.).rgb;
+ vec3 rr=vec3(slopeZY.b,slopeXZ.b,slopeXY.b);
+ vec3 slope=vec3(0.,slopeZY.yx-.5)*w.x+vec3(slopeXZ.x-.5,0.,slopeXZ.y-.5)*w.y+vec3(slopeXY.xy-.5,0.)*w.z;
+ if(detailLevel<.5)slope*=.44;
  // Reconstruct limited high-frequency luminance from adjacent mip levels.
- if(fastShadow<.5){
+ if(fastShadow<.5&&d<43.){
    vec3 p=pos*.247;
    vec3 low=texture2D(rock,p.yz,1.5).rgb*w.x+texture2D(rock,p.xy,1.5).rgb*w.z+texture2D(rock,p.xz,1.5).rgb*w.y;
    float band=dot(fine-low,vec3(.299,.587,.114));
@@ -173,28 +255,60 @@ void main(){
   albedo=mix(albedo,vec3(.84,.867,.92)+grit*.18,snow*(extent>0.?.53:1.));
  }
 #endif
+ float nearMap=1.-smoothstep(18.,155.,d);
+ vec3 gradient=mix(slope,vec3(soil.x-.5,0.,soil.y-.5),meadow);
+ N=normalize(N+(gradient-N*dot(gradient,N))*mix(.38,1.18,nearMap));
  N=bumped(N,pos,detail*.086);
+ float rough=clamp(mix(dot(rr,w),soil.b,meadow),.22,.94);
+ float pooling=smoothstep(.22,.8,.5+patchiness*2.8+soil.r-.5+grit)*smoothstep(.25,.99,N.y);
+ float moisture=rain*(.34+.66*pooling);
+ rough=mix(rough,.15,moisture);
+ float moss=(1.-meadow)*smoothstep(.22,.72,N.y)*smoothstep(.42,.66,field.g+patchiness+.09*rain);
+ if(biome!=1 && pos.y<310.)albedo=mix(albedo,vec3(.19,.32,.135),moss*.74);
+ float ao=1.;
+ #if !defined(STONE_ONLY)
+ ao-=.34*texture2D(ambientMap,uv/diameter+.5).r;
+ #endif
  float lit=min(mix(shade,1.,dynamicSky),mix(1.,sunlight(pos+N*1.15),.68));
  float cliff=1.-smoothstep(.09,.47,N.y);
+ if(dynamicSky>.5)lit*=1.-.24*cloudLayer(pos.xz+sun.xz*(540.-pos.y)/max(.09,sun.y));
  float direct=mix(max(dot(N,sun),0.),.27+.38*largeRock.r,.51*cliff)*lit;
- vec3 light=ambientC*(.74+.26*max(N.y,0.))+directC*(direct+.07);
+ vec3 light=skyLight*.16+ambientC*(.94+.26*max(N.y,0.))+directC*(direct+.07);
  // Warm slopes, cool skylight and a rain-dependent specular lobe.
  light*=mix(vec3(1.),mix(vec3(.86,.99,1.10),vec3(1.095,1.024,.925),direct),vibrance);
  vec3 eye=normalize(cameraPosition-pos);
- float wetGlint=pow(max(0.,dot(reflect(-sun,N),eye)),16.)*rain*lit;
- float shadow=mix(.84,1.,lit);
+ float wetGlint=pow(max(0.,dot(reflect(-sun,N),eye)),mix(104.,4.,rough*rough))*(.18+moisture*.82)*lit;
+ float grazing=pow(1.-clamp(dot(N,eye),0.,1.),4.);
+ float shadow=mix(.93,1.,lit);
  float wet=mix(.61,1.,smoothstep(.2,1.52,pos.y+grit));
- gl_FragColor=vec4(air(albedo*light*shadow*wet*(1.-rain*.19)*(1.+detail*.55)+directC*wetGlint*.25,pos),1.);
+ vec3 c=albedo*light*shadow*wet*ao*(1.-.25*moisture)*(1.+detail*.55)+directC*wetGlint*(.44-.35*rough);
+ c=mix(c,skyTint*vec3(.44,.6,.76),moisture*grazing*.56);
+ if(extent==0.)c=mix(c,distant,coarseBlend);
+ gl_FragColor=vec4(air(c,pos),1.);
 }`;
 export const oceanFS =
   lightingGLSL +
   skySource +
   `
 uniform vec3 base;
-uniform sampler2D mirrorMap,seaFloor,noiseMap;
+uniform sampler2D mirrorMap,seaFloor,noiseMap,sand;
 uniform mat4 mirrorVP;
 uniform float reflecting,surf,gridSize;
-uniform vec4 wash;
+uniform vec4 wash,ferry,speedboat;
+// Wake centre and forward direction come from the moving deck schedule.
+// A hull contact band and a pair of divergent crests share the foam map.
+vec2 hullWater(vec2 x,vec4 vessel,float halfBeam,float halfLength,float noise){
+ vec2 dp=x-vessel.xy;
+ if(dot(vessel.zw,vessel.zw)<.5||dot(dp,dp)>22500.)return vec2(0.);
+ float along=dot(dp,vessel.zw),lateral=abs(dot(dp,vec2(-vessel.w,vessel.z)));
+ float aft=halfLength-along;
+ float hull=1.-smoothstep(.92,1.42,max(abs(along)/halfLength,lateral/halfBeam));
+ float tail=smoothstep(-1.,halfLength,aft)*(1.-smoothstep(halfLength*2.,halfLength*2.+64.,aft));
+ float r=lateral-halfBeam-.23*max(0.,aft-halfLength);
+ float crest=1.-smoothstep(.1,1.+.04*max(0.,aft),abs(r+noise*1.3));
+ float trail=1.-smoothstep(0.,halfBeam+.14*abs(aft),lateral);
+ return vec2(hull,tail*(.62*crest+.41*trail)*(.77+noise));
+}
 uniform vec2 speedXZ;
 varying vec3 pos;
 float bed(vec2 uv){
@@ -212,9 +326,10 @@ void main(){
  vec3 ray=normalize(pos-cameraPosition);
  float d=length(cameraPosition-pos);
  vec2 x=pos.xz;
- float depth=max(0.,-bed(x));
+ float depth=max(0.,pos.y-bed(x));
  float wind=clamp(length(breeze)*.136,0.,1.);
- vec2 u=normalize(vec2(.48,.11)+breeze);
+ vec2 axis=vec2(.48,.11)+breeze;
+ vec2 u=dot(axis,axis)>.000001?normalize(axis):vec2(1.,0.);
  vec2 q=mat2(u.x,-u.y,u.y,u.x)*x;
  vec2 s=q-vec2(.53,.11)*clock*(.32+wind);
  vec2 large=texture2D(noiseMap,s*vec2(.024,.046)).rg-.5;
@@ -223,11 +338,16 @@ void main(){
  ripples=mat2(u.x,u.y,-u.y,u.x)*ripples;
  float chop=(.043+.105*wind+.074*surf+.055*rain)*mix(1.,.52,smoothstep(15.,540.,d));
  vec2 slope=ripples*chop;
+ float fade=surf*clamp((max(abs(x.x),abs(x.y))-1150.)/350.,0.,1.);
+ slope-=fade*(.29*vec2(.032,.082)*cos(dot(vec2(.032,.082),x)-clock*.93)+.13*vec2(.12,-.05)*cos(dot(vec2(.12,-.05),x)-clock*1.22));
  vec2 away=x-wash.xy+speedXZ*.042;
  float radius=length(away);
  float agitation=wash.z*exp(-radius*1.14);
  slope+=normalize(away+.0001)*agitation*(sin(radius*28.-clock*19.)*.19+small.r*.27);
  float foamNoise=texture2D(noiseMap,x*.010-clock*.004).b;
+ vec2 trail=vec2(0.);
+ if(surf>.5 && d<520.)trail=(hullWater(x,ferry,6.5,19.5,small.r)+hullWater(x,speedboat,1.3,3.5,small.r))*(1.-smoothstep(360.,520.,d));
+ slope+=trail.y*small*.22;
  float swell=sin(depth*5.4+clock*1.85+large.x*3.+foamNoise);
  float shore=1.-smoothstep(.04,.56+surf*1.26,depth+foamNoise*.27+surf*large.r*.29);
  slope+=shore*swell*.05;
@@ -247,10 +367,13 @@ void main(){
  vec3 shallow=mix(base,base.r>base.g*.89?vec3(.53,.47,.31):vec3(.18,.72,.67),.65);
  vec3 bedColor=mix(shallow,base,1.-exp(-depth*.35));
  vec3 sea=bedColor*skyTint*(.68+.32*light)*(1.+large.x*.16);
+ vec3 substrate=texture2D(sand,x/8.3+slope*.2).rgb*skyTint*vec3(.66,.78,.82);
+ sea=mix(sea,substrate,exp(-depth*.94)*(.54+.21*light));
  vec3 reflectedSky=env*(.92+.12*large.r);
  vec3 color=mix(sea,reflectedSky,.11+.82*fresnel);
  color+=light*directC*(.17*pow(glint,47.)+1.92*pow(glint,1240.))*(1.-mist);
  float foam=smoothstep(.39,.95,foamNoise+.31*swell+.19*shore)*shore*(1.-smoothstep(120.,710.,d));
- color=mix(color,skyTint*vec3(.87,.925,.92)*(.7+.28*light),min(1.,foam*(.31+surf*.71)+agitation*.24));
+ color*=1.-.36*trail.x;
+ color=mix(color,skyTint*vec3(.87,.925,.92)*(.7+.28*light),min(1.,foam*(.31+surf*.71)+agitation*.24+trail.y));
  gl_FragColor=vec4(air(color,pos),1.);
 }`;

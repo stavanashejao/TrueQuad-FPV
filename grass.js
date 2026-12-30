@@ -135,11 +135,16 @@ uniform vec4 rotorFlow;
   let lastX,
     lastZ,
     complete = false;
-  const update = (p) => {
+  const update = (p,level=quality) => {
+    const drawRadius=[12,22,32][level];
+    if(mat.uniforms.range.value!==drawRadius){
+      mat.uniforms.range.value=drawRadius;
+      complete=false;
+    }
     const x = Math.floor(p.x / span),
       z = Math.floor(p.z / span);
     const height = Math.abs(p.y - ground(p.x, p.z));
-    mesh.visible = height < range * 1.8;
+    mesh.visible = height < drawRadius * 1.8;
     if (height > range * 3 || (x === lastX && z === lastZ && complete)) return;
     lastX = x;
     lastZ = z;
@@ -147,6 +152,7 @@ uniform vec4 rotorFlow;
     let remaining = mesh.visible ? 24 : 10;
     let count = 0;
     for (const off of offsets) {
+      if(off.distance>drawRadius)break;
       const tx = x + off.i,
         tz = z + off.j;
       const slot = mod(tx) * width + mod(tz);

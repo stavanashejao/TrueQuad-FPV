@@ -223,8 +223,11 @@ export function landmarks(scene, id, ground, course) {
   if (id === 0) {
     const { x, z } = a;
     box(x, 29, z, 310, 2, 9, 0x5a6063);
-    for (let i = -15; i <= 15; i++)
-      box(x + i * 10, 30.02, z, 4, 0.03, 0.19, white, false);
+    for(const side of [-1,1]){
+      box(x,30.043,z+side*.76,307,.085,.11,0x898985,false);
+      box(x,30.021,z+side*3.25,307,.03,.11,white,false);
+    }
+    for(let i=-100;i<=100;i++)box(x+i*1.51,30.02,z,.2,.04,2.46,0x574436,false);
     for (let sign of [-1, 1]) {
       const xx = x + sign * 50;
       for (let side of [-1, 1]) {

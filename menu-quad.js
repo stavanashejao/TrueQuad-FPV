@@ -109,6 +109,7 @@ export function release(quad) {
 }
 
 import { resolve } from "./firmware/registry.js";
+import {finishPass} from "./parks/graphics.js";
 export function menuQuad(button) {
   if (!globalThis.WebGL2RenderingContext) return;
   const canvas = button.querySelector("canvas");
@@ -124,6 +125,7 @@ export function menuQuad(button) {
     alpha: true,
     antialias: true,
   });
+  const lens=finishPass(renderer);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(24, 1.6, 0.1, 30);
   camera.position.z = 9;
@@ -243,7 +245,7 @@ export function menuQuad(button) {
     const motion = !reduced.matches;
     if (
       !dirty &&
-      (!motion || now - last < [1000 / 24, 1000 / 30, 1000 / 60][o.quality] - 1)
+      (!motion || now - last < [1000 / 24, 1000 / 30, 1000 / 60,1000/60][o.quality] - 1)
     )
       return;
     if (dirty) {
@@ -256,7 +258,7 @@ export function menuQuad(button) {
       );
       const ratio = Math.min(
         window.devicePixelRatio || 1,
-        [1, 1.6, 2][o.quality],
+        [1, 1.6, 2,2.25][o.quality],
         1024 / button.clientWidth,
       );
       const width = Math.round(button.clientWidth * ratio),
@@ -289,6 +291,7 @@ export function menuQuad(button) {
       false,
     );
     quad.rotation.x += tilt;
-    renderer.render(scene, camera);
+    if(o.quality>=2&&o.effects!==0)lens.draw(scene,camera,8.8);
+    else {lens.dispose();renderer.render(scene, camera);}
   };
 }

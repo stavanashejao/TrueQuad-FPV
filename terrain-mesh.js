@@ -81,39 +81,138 @@ export function distanceGeometry(fine, n, step = 6) {
   coarse.setIndex(new T.BufferAttribute(new Uint32Array(index), 1));
   return coarse;
 }
+// Only retain GPU index buffers for the current neighbourhood. Elevations
+// and normals stay authoritative on both sides of streaming boundaries.
 export function terrainDetail(root, n) {
-  const levels = [root, ...root.children].map((mesh) => ({
-    mesh,
-    fine: mesh.geometry,
-    far: distanceGeometry(mesh.geometry, n),
-  }));
+  const levels = [root, ...root.children].map((mesh) => {
+    const g = mesh.geometry,
+      box = g.boundingBox;
+    const first = g.index.array[0],
+      left = first % (n + 1),
+      top = Math.floor(first / (n + 1));
+    const w = Math.min(72, n - left),
+      h = Math.min(72, n - top);
+    const shore = [];
+    if (box.min.y <= 0.68) {
+      const pos = g.attributes.position;
+      for (let z = 0; z < h; z += 12)
+        for (let x = 0; x < w; x += 12) {
+          let wet = false;
+          const mx = Math.min(x + 12, w),
+            mz = Math.min(z + 12, h);
+          for (let v = z; v <= mz && !wet; v++)
+            for (let u = x; u <= mx; u++) {
+              if (pos.getY(first + v * (n + 1) + u) <= 0.68) {
+                wet = true;
+                break;
+              }
+            }
+          if (!wet) continue;
+          const i = first + z * (n + 1) + x,
+            j = first + mz * (n + 1) + mx;
+          shore.push(
+            new T.Box3(
+              new T.Vector3(pos.getX(i), -0.68, pos.getZ(i)),
+              new T.Vector3(pos.getX(j), 0.68, pos.getZ(j)),
+            ),
+          );
+        }
+    }
+    const far = distanceGeometry(g, n);
+    mesh.geometry = far;
+    return { mesh, first, w, h, far, shore, fine: null };
+  });
   const projection = new T.Matrix4(),
     view = new T.Frustum(),
     near = new T.Vector3();
+  const pool = [],
+    pending = [];
+  let allocated = 0;
+  function assign(tile) {
+    const { far, first, w, h, mesh } = tile;
+    let g = pool.pop();
+    if (!g) {
+      if (allocated >= 36) return;
+      allocated++;
+      g = new T.BufferGeometry();
+      for (const [key, attribute] of Object.entries(far.attributes))
+        g.setAttribute(key, attribute);
+      g.setIndex(
+        new T.BufferAttribute(new Uint32Array(72 * 72 * 6), 1).setUsage(
+          T.DynamicDrawUsage,
+        ),
+      );
+    }
+    g.boundingBox = far.boundingBox;
+    g.boundingSphere = far.boundingSphere;
+    const dst = g.index.array;
+    let i = 0;
+    for (let z = 0; z < h; z++)
+      for (let x = 0; x < w; x++) {
+        const a = first + z * (n + 1) + x,
+          b = a + n + 1;
+        dst[i++] = a;
+        dst[i++] = b;
+        dst[i++] = a + 1;
+        dst[i++] = b;
+        dst[i++] = b + 1;
+        dst[i++] = a + 1;
+      }
+    g.index.clearUpdateRanges();
+    g.index.addUpdateRange(0, i);
+    g.index.needsUpdate = true;
+    g.setDrawRange(0, i);
+    tile.fine = mesh.geometry = g;
+  }
+  const distance = (box) => box.clampPoint(eye, near).distanceToSquared(eye);
+  let eye;
+  const order = (a, b) => a.dist - b.dist;
   return {
-    update(cam, quality) {
+    update(cam, quality, water = 1) {
+      eye = cam.position;
       projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       view.setFromProjectionMatrix(projection);
+      const range = [225, 375, 540, 720][quality];
+      const shoreLimit = water === 2 ? 590 ** 2 : 340 ** 2;
       let wet = false;
-      const threshold = [295, 470, 720][quality];
-      for (const { mesh, fine, far } of levels) {
-        const box = fine.boundingBox;
-        const dist = box
-          .clampPoint(cam.position, near)
-          .distanceToSquared(cam.position);
-        mesh.geometry =
-          dist > (threshold + (mesh.geometry === fine ? 70 : 0)) ** 2
-            ? far
-            : fine;
-        if (!wet && box.min.y <= 0 && view.intersectsBox(box)) wet = true;
+      pending.length = 0;
+      for (const tile of levels) {
+        const { mesh, far, fine, shore } = tile;
+        tile.dist = distance(far.boundingBox);
+        if (fine && tile.dist > (range + 70) ** 2) {
+          pool.push(fine);
+          tile.fine = null;
+          mesh.geometry = far;
+        } else if (!fine && tile.dist < range ** 2) pending.push(tile);
+        if (!wet && water && tile.dist <= shoreLimit)
+          for (const rect of shore) {
+            if (distance(rect) <= shoreLimit && view.intersectsBox(rect)) {
+              wet = true;
+              break;
+            }
+          }
       }
+      pending.sort(order);
+      for (
+        let i = 0;
+        i < pending.length && (i < 2 || pending[i].dist < 75 ** 2);
+        i++
+      )
+        assign(pending[i]);
       return wet;
     },
+    coarse(on) {
+      for (const tile of levels)
+        if (tile.fine) tile.mesh.geometry = on ? tile.far : tile.fine;
+    },
+    allocated: () => allocated,
     dispose() {
-      for (const { mesh, fine, far } of levels) {
-        mesh.geometry = fine;
-        far.dispose();
+      for (const tile of levels) {
+        tile.mesh.geometry = tile.far;
+        tile.fine?.dispose();
       }
+      for (const g of pool) g.dispose();
+      pool.length = 0;
     },
   };
 }

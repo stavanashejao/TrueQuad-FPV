@@ -77,6 +77,12 @@ export function heightsFor(id, coords, original, noise) {
           // Deep-water transport corridor along the south-east shore.
           if (x > 1100 && z > 2250) y -= 45 * smooth((z - 2250) / 200);
         }
+        // Geometry displacement is baked into the canonical outer height
+        // field, so the rendered relief also affects contact and flight.
+        const ridge =
+          1 - Math.abs(2 * noise(0.026 * x + 0.029 * z, 0.051 * z) - 1);
+        const erosion = (ridge - 0.48) * (id === 1 ? 8 : 14) + 5 * (a - 0.5);
+        y += smooth((y - 25) / 105) * erosion;
         h += (y - h) * t;
         for (const p of nearby) {
           const dx = Math.abs(x - p.x),
@@ -85,7 +91,25 @@ export function heightsFor(id, coords, original, noise) {
           const dist = Math.hypot(dx, dz);
           const flat = p.style === "meadow" ? 117 : 95;
           const w = 1 - smooth((dist - flat) / (id === 2 ? 60 : 111));
-          h += (p.y - h) * w * smooth((r - 1116) / 40);
+          // Keep the pad dry. A winding inlet reaches the first arch
+          // and opens into the sea at the north end of Sea Organ Caves.
+          let target = p.y;
+          if (id === 2 && p.style === "cave") {
+            const along = z - p.z,
+              side = x - p.x;
+            const channel = Math.abs(side + 3 * Math.sin(along * 0.083));
+            const inlet =
+              (1 - smooth((channel - 7) / 14)) *
+              (1 - smooth((along - 16) / 18));
+            target -= inlet * 8;
+            if (along < 0) target -= smooth((-along - 42) / 44) * 12;
+            target +=
+              9 *
+              smooth((channel - 32) / 46) *
+              (1 - smooth((along - 12) / 31)) *
+              n;
+          }
+          h += (target - h) * w * smooth((r - 1116) / 40);
         }
       }
       heights[j * side + i] = h;

@@ -51,6 +51,7 @@ export const factory = () => ({
   assist: true,
 
   quality: 1,
+  shadows: 0, foliage: 0, effects: 1,
   resolution: 0,
   reflections: 1,
   ledMode: 0,

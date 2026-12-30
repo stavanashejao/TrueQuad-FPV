@@ -271,5 +271,7 @@ void main(){
  float rim=max(0.,dot(normalize(world-cameraPosition),sun));
  float scatter=(1.-bark)*(.35+.65*tips)*rim*rim*(1.-mist);
  lit+=directC*vec3(.52,.46,.16)*scatter;
- gl_FragColor=vec4(air(c*lit,world),1.);
+ float rough=mix(.48,.82,clamp(bark,0.,1.))-.22*rain;
+ float gloss=pow(max(0.,dot(normalize(cameraPosition-world),reflect(-sun,N))),mix(80.,6.,rough));
+ gl_FragColor=vec4(air(c*lit*(1.-.12*rain)+directC*gloss*rain*(1.-rough)*.34,world),1.);
 }`;

@@ -734,7 +734,8 @@ export function craft(c) {
     drone.add(glow);
   }
   for (let [col, geo] of parts) {
-    let mat = new T.MeshStandardMaterial({
+    let mat = new T.MeshPhysicalMaterial({
+      clearcoat:col===lit?0:col===signature?.68:.24,clearcoatRoughness:.28,
       color: col === lit ? led : col,
       metalness: 0.32,
       roughness: 0.48,

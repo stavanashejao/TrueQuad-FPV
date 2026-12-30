@@ -140,10 +140,13 @@ export function drawPose(canvas, d, i, rows, index) {
       c.stroke();
     }
   }
+  c.save();
+  if(rows)c.filter="blur(1.1px)";
   for (let j = -8; j <= 8; j++) {
     line(new V(j, -1, -9), new V(j, -1, 9), "#21313f", 1);
     line(new V(-9, -1, j), new V(9, -1, j), "#21313f", 1);
   }
+  c.restore();
   const origin = new V();
   for (let x of [-1, 1])
     for (let z of [-1, 1]) {

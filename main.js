@@ -254,6 +254,7 @@ function loaner(frame) {
   }
   for (const key of [
     "quality",
+    "shadows","foliage","effects",
     "resolution",
     "reflections",
     "refresh",
@@ -317,6 +318,7 @@ function parkedBuild() {
       navigation:parked.navigation,
       ledMode: parked.ledMode,
       resolution: o.resolution,
+      shadows:o.shadows, foliage:o.foliage, effects:o.effects,
       reflections: o.reflections,
       blur: o.blur,
       quality,
@@ -1242,9 +1244,10 @@ function soundPanel(back = settings) {
 function displayChoices() {
   return (
     choices("Graphics", "quality", [
-      ["Eco", "No reflections"],
-      ["Balanced", "Mobile"],
+      ["Low", "Eco"],
+      ["Medium", "Balanced"],
       ["High", "Fine detail"],
+      ["Ultra", "Max detail"],
     ]) +
     choices("Frame rate · display dependent", "refresh", [
       ["Auto", "Up to 120"],
@@ -1257,7 +1260,10 @@ function displayChoices() {
       ["80%"],
       ["65%"],
     ]) +
-    choices("Water reflections", "reflections", [["Off"], ["Auto"]]) +
+    choices("Shadows","shadows",[["Auto"],["Baked"],["Soft"],["Fine"]])+
+    choices("Vegetation","foliage",[["Auto"],["Low"],["Medium"],["High"]])+
+    choices("Water reflections", "reflections", [["Sky"], ["Auto"],["Low"],["High"]]) +
+    choices("Ambient particles & camera effects","effects",[["Off"],["On"]])+
     "<h4>FPV picture</h4>" +
     slider([
       "blur",
@@ -1273,13 +1279,22 @@ function displayChoices() {
   );
 }
 function flightDisplay() {
+  const perf=game?.info().performance;
   panel(
     "Graphics & FPS",
+    (perf?`<section id="renderReport"><h4>Flight sample · ${perf.draws} draws</h4><div class="numbers">
+        <div><small>FPS · 1% low</small><b>${perf.fps} · ${perf.low1}</b></div>
+        <div><small>P95 · P99 ms</small><b>${perf.p95} · ${perf.p99}</b></div>
+        <div><small>Peak ms · stalls &gt;100</small><b>${perf.peakMs} · ${perf.stalls}</b></div>
+        <div><small>Poll to submit P95</small><b>${perf.poll95} ms</b></div></div>
+        <p>Peak ${perf.calls} calls · ${Math.ceil(perf.triangles/1000)}k triangles · ${perf.tiles} detail tiles · ${perf.textures} textures · ${perf.geometries} geometries
+        ${perf.jsHeap?' · JS heap '+Math.round(perf.jsHeap/1048576)+' MB':''}</p></section>`:"")+
     displayChoices() +
-      "<p>Auto follows your display up to 120 Hz. Eco disables water reflections.</p>" +
+      "<p>Auto follows your display up to 120 Hz. Low uses sky reflections. Auto detail follows the graphics preset.</p>" +
       btn("Done", "close", "primary"),
     backToHub,
   );
+  if(perf)$("renderReport").dataset.frames=JSON.stringify(perf);
 }
 const updateButton = $("menuUpdates");
 function showUpdateState(value) {
@@ -1618,7 +1633,7 @@ function openPause(s, retry = false, disconnected = false) {
           Monitor,
           "Graphics",
           "flightDisplay",
-          ["Eco", "Balanced", "High"][o.quality],
+          ["Low", "Medium", "High","Ultra"][o.quality],
         ),
         shortcut(Gamepad2, "Gamepad", "controller"),
         shortcut(Volume2, "Sound", "flightMix"),
@@ -2168,6 +2183,9 @@ document.addEventListener("click", async (e) => {
       dialog.scrollTop = oldScroll;
       break;
     case "resolution":
+    case "shadows":
+    case "foliage":
+    case "effects":
     case "reflections":
     case "night":
     case "refresh":

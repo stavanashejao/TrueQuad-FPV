@@ -2815,3 +2815,7 @@ dialog.gpsEditor {max-width:450px;padding:18px}
 .mapList .btn {display:block;text-align:left}
 .mapList .btn[hidden] {display:none}
 .mapList small { display:block; padding-top:4px; color:#b9d0dc }
+.choices:has([data-act^="quality:"]) .choice,.choices:has([data-act^="refresh:"]) .choice {padding:9px 4px;min-width:0}
+@media(max-width:510px){
+  .choices:has([data-act^="quality:"]),.choices:has([data-act^="refresh:"]),.choices:has([data-act^="foliage:"]),.choices:has([data-act^="shadows:"]),.choices:has([data-act^="reflections:"]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}

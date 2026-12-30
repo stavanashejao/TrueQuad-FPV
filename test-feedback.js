@@ -390,7 +390,7 @@ test("Pause vibration settings follow hot plugs, keep live input, and mute fligh
     c.poll([]);
     refresh();
     assert(el("testRumble").disabled);
-    assert.match(el("rumbleStatus").textContent,/Connect/);
+    assert.match(el("rumbleStatus").textContent,/Pair a pad/);
   } finally {
     delete globalThis.localStorage;
     dom.window.close();

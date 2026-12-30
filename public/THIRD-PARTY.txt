@@ -259,6 +259,13 @@ SOFTWARE.
 
 === Poly Haven ===
 Photographic terrain textures and skies, CC0 1.0
+Three HDR skies integrated to nine spherical harmonic coefficients each
+by checks/bake-park-light.mjs. Kloppenheim 06 Pure Sky, Qwantani Sunset
+Pure Sky and Kloofendal 48d Partly Cloudy Pure Sky by Greg Zaal and Jarod Guest.
+OpenGL normals and roughness packed into RGB textures at 512 x 512.
+Aerial Grass Rock by Rob Tuytel. Red Sand by Rohit Seervi.
+Cliff Side by James Ray Cock, Jenelle van Heerden and Dario Barresi.
+Rock Face 03 by Dario Barresi and Rico Cilliers.
 https://polyhaven.com/license
 https://polyhaven.com/a/aerial_beach_01
 https://polyhaven.com/a/aerial_grass_rock

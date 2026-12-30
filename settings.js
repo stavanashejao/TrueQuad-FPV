@@ -630,7 +630,7 @@ export function validated(o, n) {
   if (![0, 1, 2, 3].includes(result.refresh)) result.refresh = 0;
   for (const [k, def] of Object.entries({
     response: 1,
-    quality: 1,
+
     resolution: 0,
     night: 1,
     color: 1,
@@ -639,7 +639,9 @@ export function validated(o, n) {
     if (k in result && ![0, 1, 2].includes(result[k])) result[k] = def;
   }
   if (![0, 1, 2, 3].includes(result.ledMode)) result.ledMode = 0;
-  for (const k of ["meter", "radioHud", "hideSticks", "reflections"])
+  for(const [k,def] of Object.entries({quality:1,reflections:1,shadows:0,foliage:0}))
+    if(![0,1,2,3].includes(result[k]))result[k]=def;
+  for (const k of ["meter", "radioHud", "hideSticks","effects"])
     if (k in result) result[k] = +!!result[k];
   delete result.latch;
   return result;

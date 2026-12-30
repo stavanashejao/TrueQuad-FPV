@@ -95,7 +95,11 @@ export function vegetation(
     trunks.set(a * 1024 + b, [x, z]);
     return true;
   }
-  const clear = [...course.sites, ...course.launches.slice(0,4), ...course.gaps.slice(0,3)];
+  const clear = [
+    ...course.sites,
+    ...course.launches.slice(0, 4),
+    ...course.gaps.slice(0, 3),
+  ];
   for (let i = 0; i < (land.real && id !== 1 ? 103000 : 66000); i++) {
     const x = (random() - 0.5) * 2230,
       z = (random() - 0.5) * 2230,
@@ -148,17 +152,64 @@ export function vegetation(
       if (clearTrunk(x, z)) items.push([x, y - 0.43, z, h]);
     }
   }
-  if(!land.real){
-    const outer=rng(2256+id);
-    for(let j=0;j<1700;j++){
-      const a=(outer()*2-1)*ground.half, b=(outer()*2-1)*ground.half;
-      if(Math.max(Math.abs(a),Math.abs(b))<1165)continue;
-      for(let k=0;k<11;k++){
-        const x=a+outer()*86-43, z=b+outer()*86-43, y=ground(x,z);
-        if(y<1||y>455||Math.abs(ground(x+2,z)-y)>2.5)continue;
-        if(course.destinations.some(p=>Math.abs(p.x-x)<105&&Math.abs(p.z-z)<105))continue;
-        if(id===1||outer()<.28)shrubs.push([x,y-.11,z,.42+outer()*1.3]);
-        else if(clearTrunk(x,z))items.push([x,y-.43,z,4+outer()**2*17]);
+  if (!land.real) {
+    const edge = rng(573 + id);
+    // Frame the outer landmarks without filling the flight line or pads.
+    for (const d of course.destinations) {
+      if (
+        ![
+          "falls",
+          "forest",
+          "ridge",
+          "village",
+          "camp",
+          "lake",
+          "cave",
+          "arch",
+          "mill",
+        ].includes(d.style)
+      )
+        continue;
+      for (let j = 0; j < 90; j++) {
+        const angle = edge() * Math.PI * 2,
+          r = 58 + edge() * 35;
+        const x = d.x + Math.cos(angle) * r,
+          z = d.z + Math.sin(angle) * r;
+        if (
+          Math.abs(x - d.x) < 32 ||
+          Math.abs(z - d.z) < 20 ||
+          (d.style === "falls" && z < d.z)
+        )
+          continue;
+        const y = ground(x, z);
+        if (y < 0.6 || y > 375 || Math.abs(ground(x + 2, z) - y) > 1.9)
+          continue;
+        if (id === 1 || edge() < 0.4)
+          shrubs.push([x, y - 0.06, z, 0.37 + edge() * 1.42]);
+        else if (clearTrunk(x, z))
+          items.push([x, y - 0.3, z, 3.6 + edge() * 9.1]);
+      }
+    }
+    const outer = rng(2256 + id);
+    for (let j = 0; j < 1700; j++) {
+      const a = (outer() * 2 - 1) * ground.half,
+        b = (outer() * 2 - 1) * ground.half;
+      if (Math.max(Math.abs(a), Math.abs(b)) < 1165) continue;
+      for (let k = 0; k < 11; k++) {
+        const x = a + outer() * 86 - 43,
+          z = b + outer() * 86 - 43,
+          y = ground(x, z);
+        if (y < 1 || y > 455 || Math.abs(ground(x + 2, z) - y) > 2.5) continue;
+        if (
+          course.destinations.some(
+            (p) => Math.abs(p.x - x) < 105 && Math.abs(p.z - z) < 105,
+          )
+        )
+          continue;
+        if (id === 1 || outer() < 0.28)
+          shrubs.push([x, y - 0.11, z, 0.42 + outer() * 1.3]);
+        else if (clearTrunk(x, z))
+          items.push([x, y - 0.43, z, 4 + outer() ** 2 * 17]);
       }
     }
   }
@@ -168,7 +219,7 @@ export function vegetation(
   group.add(fine);
   let mat;
   function cover(x, z) {
-    if (mat && (x-mat.x)**2+(z-mat.z)**2 < 1.35**2) return 0;
+    if (mat && (x - mat.x) ** 2 + (z - mat.z) ** 2 < 1.35 ** 2) return 0;
     if (id === 1) return 0.075;
     if (!pixels) return 0.75;
     const j =
@@ -262,10 +313,13 @@ export function vegetation(
     stones,
     group,
     fine,
-    clearLaunch(site) { mat = site; },
+    clearLaunch(site) {
+      mat = site;
+    },
     setQuality(next) {
       // Keep trunk placement and collision data identical. Only resize
       // camera-local grass and change the reach of the existing meshes.
+      quality = next;
       groundPlants.dispose();
       groundPlants = grass(fine, id, ground, next, uniforms, cover);
       cutoff = visibility[next];
@@ -273,9 +327,15 @@ export function vegetation(
       for (const batch of detail) batch.boundingSphere.radius = reach;
       lastFov = undefined;
     },
-    update(camera) {
+    update(camera, level = quality) {
+      if (reach !== ranges[level]) {
+        cutoff = visibility[level];
+        reach = local.reach.value = ranges[level];
+        for (const batch of detail) batch.boundingSphere.radius = reach;
+        lastFov = undefined;
+      }
       const p = camera.position;
-      groundPlants(p);
+      groundPlants(p, level);
       const moved = last.distanceToSquared(p) >= 16;
       // The extra angular margin covers 5 degrees of rotation between
       // selections. Keep the selection current even for a stationary orbit.

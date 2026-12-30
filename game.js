@@ -32,6 +32,8 @@ import { link, paint } from "./firmware/display.js";
 import { Flight, signal, clamp, rad, dt } from "./physics.js";
 import { landscape } from "./landscape.js";
 import { landmarks, collisionGrid } from "./landmarks.js";
+import {FrameLog} from "./parks/metrics.js";
+import {graphics,finishPass} from "./parks/graphics.js";
 import {traffic,swell,deckDwell} from "./parks/traffic.js";
 import {raceLine,crossed,gateNormal} from "./parks/race.js";
 import {loadPark} from "./parks/load.js";
@@ -131,15 +133,19 @@ export async function enterGame({
   const sights = [...path.sites, ...gaps,...extra], guides=[...path.sites,...extra];
   const flock = training || parkOptions.wildlife===false ? null : wildlife(scene, id, land, path);
   const { sites, pad, markers } = path;
+  let tier=graphics(o);
+  const lens=renderer?finishPass(renderer):null;
+  let photographing=false;
   const world =
     training?.world ||
-    (await landscape(scene, id, land, o.quality, path, light, o.color));
+    (await landscape(scene, id, land, o.quality, path, light, o.color,tier));
   const stuff = training?.stuff || landmarks(scene, id, land.ground, path);
   const fleet=(!venue&&mode===0&&parkOptions.traffic!==false)?traffic(scene,id,path):null;
   world.prepare?.(stuff);
   const recorder = new Recorder(),
     pace = new Pacer(o.refresh);
   requestRate(o.refresh);
+  const timings=new FrameLog();
   let lastScale = 1;
   let inputSampleAt = NaN;
   let sampleToSubmit = NaN;
@@ -283,7 +289,7 @@ export async function enterGame({
     touching = false;
   const rain = precipitation(
     scene,
-    o.quality,
+    Math.min(2,o.quality),
     matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
   let radius = sim.arm * 1.58;
@@ -368,8 +374,8 @@ export async function enterGame({
       [1, 0.8, 0.65][o.resolution ?? 0] *
       min(
         window.devicePixelRatio || 1,
-        [0.8, 1.25, 1.8][o.quality],
-        sqrt([540000, 1200000, 2100000][o.quality] / (x * y)),
+        tier.dpr,
+        sqrt(tier.pixels / (x * y)),
       );
     // Set dimensions and DPR in one operation to avoid allocating two framebuffers.
     if (mapDraw) {
@@ -394,6 +400,7 @@ export async function enterGame({
   }
   const info = () => ({
     time: sim.t,
+    performance:o.meter?timings.report():null,
     observation: coach.issue,
     graphOpen: !live.hidden,
     firmwareLog,
@@ -479,6 +486,7 @@ export async function enterGame({
   };
   paintMode();
   function pause() {
+    timings.last=null;
     motionFeedback.reset();
     if (!closing) controller.stopFeedback();
     running = false;
@@ -529,6 +537,8 @@ export async function enterGame({
     window.removeEventListener("keydown", kbd);
     window.removeEventListener("blur", pauseOpen);
     document.removeEventListener("visibilitychange", hidden);
+    lens?.dispose();
+    stuff.updateDistricts?.dispose();
     world.dispose();
     $("viewport").style.filter = "";
     live.hidden = true;
@@ -685,7 +695,7 @@ export async function enterGame({
   function shoot() {
     if (!running || venue || (mode !== 0 && mode !== 3)) return;
     if (mode === 0) {
-      draw();
+      photographing=true;draw();photographing=false;
       photograph(weather.name + " · " + sim.t.toFixed(1) + " s");
       credit(0, "Photo saved to session gallery");
       return;
@@ -705,7 +715,7 @@ export async function enterGame({
       return;
     }
     const photoName = sites[step].name;
-    draw();
+    photographing=true;draw();photographing=false;
     photograph(photoName);
     $("play").animate(
       [{ filter: "brightness(3)" }, { filter: "brightness(1)" }],
@@ -1268,7 +1278,7 @@ export async function enterGame({
       );
   }
   function renderWorld(now) {
-    fleet?.draw(sim.t+skyTime);
+    fleet?.draw(sim.t+skyTime,cam.position,tier.effects&&tier.quality>0,sim.wind);
     flock?.(sim.t + skyTime, sim);
     stuff.update?.(sim);
     stuff.updateDistricts?.(cam.position,o.quality,sim.director?.hour??(light===3?23:14));
@@ -1289,12 +1299,16 @@ export async function enterGame({
       renderer,
       cam,
       sim.t + skyTime,
-      pace.reflection(now, o.quality),
-      sim,
+      pace.reflection(now,tier.water),
+      sim,photographing?1:pace.scale,fleet?.actors,
     );
     drone.visible = !active || camMode === 1;
-    rain(sim.director, sim.wind, o.quality);
-    renderer.render(scene, cam);
+    rain(tier.effects&&!(id===0&&sim.p.y>310&&!venue&&o.quality>0)?sim.director:null, sim.wind, Math.min(o.quality,2));
+    if(!venue&&tier.post&&(pace.scale>.72||photographing)){
+      const focus=photographing?Math.min(90,Math.max(4,target()?.distanceTo(cam.position)||20)):0;
+      world.linearOutput?.(true);
+      try{lens.draw(scene,cam,focus)}finally{world.linearOutput?.(false)}
+    }else renderer.render(scene, cam);
     if (o.meter && Number.isFinite(inputSampleAt))
       sampleToSubmit = performance.now() - inputSampleAt;
   }
@@ -1393,7 +1407,13 @@ export async function enterGame({
           lastScale = pace.scale;
           resize();
         }
-        draw(now);
+        const measure=o.meter&&active&&!mapDraw;
+        const before=measure?performance.now():0;
+        const info=measure?renderer?.info:null;
+        const auto=info?.autoReset;
+        if(info){info.autoReset=false;info.reset()}
+        try{draw(now)}finally{if(info)info.autoReset=auto}
+        if(measure&&!mapDraw)timings.add(now,performance.now()-before,sampleToSubmit,info,world.detailCount?.());
         lastIdleFrame = now;
       }
       if (now > uiTime || firstFrame) {
@@ -1533,7 +1553,7 @@ export async function enterGame({
       if (Number.isFinite(changes.blur))
         o.blur = Math.max(0, Math.min(100, changes.blur));
       for (const key of [
-        "quality",
+        "quality", "effects","shadows","foliage",
         "resolution",
         "reflections",
         "refresh",
@@ -1548,10 +1568,10 @@ export async function enterGame({
           Number.isInteger(value) &&
           value >= 0 &&
           value <=
-            (key === "refresh"?3:key === "hideSticks" ||
+            (["quality","refresh","shadows","foliage","reflections"].includes(key)?3:key === "hideSticks" ||
             key === "meter" ||
             key === "radioHud" ||
-            key === "reflections"
+            key === "effects"
               ? 1
               : 2)
         )
@@ -1563,9 +1583,10 @@ export async function enterGame({
         blur: o.blur,
         night: o.night,
       });
+      tier=graphics(o);
+      if(!tier.post)lens?.dispose();
       if (pace.mode !== o.refresh) {
         pace.mode = o.refresh;
-        pace.reset();
         requestRate(o.refresh);
       }
       if (previous !== o.quality || o.resolution !== priorResolution) {
@@ -1574,12 +1595,13 @@ export async function enterGame({
       }
       pace.reset();
       syncHud();
+      timings.reset();
       if (o.meter) fpsLabel.textContent = "Measuring FPS";
       $("sticks").hidden = !!o.hideSticks;
       if (!o.radioHud) radioRoot.hidden = true;
       filter = training ? grade(o.color) : "";
       oldCamera = -1;
-      world.display?.(o.quality, o.color);
+      world.display?.(o.quality, o.color,tier);
       uiTime = 0;
       draw();
     },

@@ -1,3 +1,4 @@
+import { finishPass } from "../parks/graphics.js";
 import { fitting } from "./motion.js";
 import { reflectAssembly } from "./optics.js";
 import * as T from "three";
@@ -30,6 +31,7 @@ export function turntable() {
     alpha: true,
     antialias: true,
   });
+  const lens = finishPass(renderer);
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
   scene.add(new T.HemisphereLight(0xe6f3ff, 0x7986a5, 1.9));
@@ -85,7 +87,8 @@ export function turntable() {
     canvas.dataset.zoom = zoom.toFixed(2);
     camera.updateProjectionMatrix();
     object.quaternion.copy(orientation);
-    renderer.render(scene, camera);
+    if ((component || expanded) && zoom > 2) lens.draw(scene, camera, -12);
+    else renderer.render(scene, camera);
   }
   function reset() {
     orientation.setFromEuler(new T.Euler(0.675, -0.53, -0.035, "ZXY"));
@@ -256,7 +259,8 @@ export function turntable() {
       installation = null;
       delete canvas.dataset.fitting;
       const key = JSON.stringify([
-        Object.values(hw.p).map((x) => x.id),hw.build.cfg,
+        Object.values(hw.p).map((x) => x.id),
+        hw.build.cfg,
         wear,
         [...installed],
         inspect?.id,
@@ -290,7 +294,7 @@ export function turntable() {
               : radius * 1.95
             : f.span +
               (installed.has("prop") || f.duct
-                ? Math.max(f.diam,f.clearance??0) * 25.4 + 6
+                ? Math.max(f.diam, f.clearance ?? 0) * 25.4 + 6
                 : hw.base === 3
                   ? 11
                   : 30));
@@ -373,7 +377,9 @@ export function turntable() {
             }
             if (mode)
               object.userData.lights?.(mode, reduced.matches ? 0 : now / 1000);
-            renderer.render(scene, camera);
+            if ((component || expanded) && zoom > 2)
+              lens.draw(scene, camera, -12);
+            else renderer.render(scene, camera);
           }
           if (
             !reduced.matches &&
@@ -389,6 +395,7 @@ export function turntable() {
       cancelAnimationFrame(animation);
       cancelAnimationFrame(job);
       installation?.settle();
+      lens.dispose();
       capture.dispose();
       thumbnails.clear();
       observer.disconnect();
