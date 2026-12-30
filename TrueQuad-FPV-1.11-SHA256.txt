@@ -1,2 +1,0 @@
-93ec7d069042f9a65c48569a26cf94153e393f5749cca3afbf04c148fb08f14e  TrueQuad-FPV-1.11.apk
-8d5a412b97567375159ef0f850cb00d2dc19d7e4eb0739bf5eb5bbc41cbbe356  TrueQuad-FPV-1.11-source.zip
