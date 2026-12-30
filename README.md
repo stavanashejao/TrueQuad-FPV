@@ -1,6 +1,6 @@
 # TrueQuad FPV game content
 
-Android 1.7 (build 8) · [Pack 1 source and licenses](https://github.com/stavanashejao/TrueQuad-FPV/tree/android-1.7-pack-1). Open **Game updates → Check for updates → Install changes → Restart game** for the orange drone menu icon.
+Android 1.7 (build 8) · [Pack 2 source and licenses](https://github.com/stavanashejao/TrueQuad-FPV/tree/android-1.7-pack-2). Open **Game updates → Check for updates → Install changes → Restart game** once for the orange drone icon and automatic checks.
 
 Android 1.5 (build 6) uses the signed index and compressed blocks in this branch. Open **Settings → Game updates → Check for updates → Install changes → Restart game**.
 
