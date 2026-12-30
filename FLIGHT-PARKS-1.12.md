@@ -1,6 +1,6 @@
 # TrueQuad FPV 1.12 · park flight test
 
-**Android test build 13.** The signed APK is for local testing. The public APK, production branch and update channel stay on 1.11. Keep the current installation if you rely on stable saves. The test app shares its application ID and certificate. Android normally blocks installation of a lower version code over a higher one. Use a second device to keep your main installation separate. Uninstalling can delete local progress.
+**Historical test of Android build 13.** This report describes the 1.12 test APK before public release. [Get the current version and signed updates](README.md#android-download). Keep the current installation if you rely on stable saves. The test app shares its application ID and certificate. Android normally blocks installation of a lower version code over a higher one. Use a second device to keep your main installation separate. Uninstalling can delete local progress.
 
 ## Pick your line
 

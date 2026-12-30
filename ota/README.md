@@ -1,18 +1,21 @@
 # Signed game updates
 
-## Current game content · TrueQuad FPV 1.11
+## Current game content · TrueQuad FPV 1.13.1
 
-You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 6** and **1.8 Pack 3** contain identical game files. The installed Android version stays the same.
+You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 7** and **1.8 Pack 4** contain identical game files. The installed Android version stays the same.
 
 | Installed APK | Build | Current game content | Bytes from a fresh installation |
 | --- | --- | --- | ---: |
-| 1.5 | 6 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 12,063,583 |
-| 1.6 | 7 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 12,011,392 |
-| 1.7 | 8 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 11,724,839 |
-| 1.8 | 9 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 11,715,782 |
-| 1.9 | 10 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 11,706,865 |
-| 1.10 | 11 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/11.idx) | 11,715,783 |
-| 1.11 | 12 | Bundled | 0 |
+| 1.5 | 6 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 15,817,751 |
+| 1.6 | 7 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 15,769,511 |
+| 1.7 | 8 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 15,482,958 |
+| 1.8 | 9 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 15,478,460 |
+| 1.9 | 10 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 15,484,141 |
+| 1.10 | 11 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/11.idx) | 15,478,461 |
+| 1.11 | 12 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/12.idx) | 4,308,210 |
+| 1.12 | 13 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/13.idx) | 3,744,482 |
+| 1.13 | 14 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/14.idx) | 366,108 |
+| 1.13.1 | 15 | Bundled | 0 |
 
 Transfer sizes include compressed blocks and the signed index, before HTTPS overhead. Previous packs can reduce the download. The in-game size on older versions is measured before compression. Index links are for inspection only.
 
@@ -20,11 +23,11 @@ Transfer sizes include compressed blocks and the signed index, before HTTPS over
 
 1. From the original 1.7 menu, tap **Game updates → Check for updates**. Look in **Settings** on 1.5 or 1.6. Android 1.7 Pack 2 and later game content checks automatically on launch or return to the app.
 2. If offered, tap **Install changes**, let it finish, then **Restart game**. On a newer menu tap the glowing download icon and keep the app open while it updates. GitHub may temporarily serve a previous index. If the game still reports the old pack, try again after a few minutes.
-3. Look for **Shop → Airframe → Construction** in the 1.11 content. Installing the [new APK](../README.md#android-download) is optional for 1.5–1.10 game updates. Install it over the existing app for Android-specific improvements. Versions 1.4 and earlier have no OTA client.
+3. Check **Settings → Sound** for **Thrust Vector** and **Blue Hour**. Install the [latest APK](../README.md#android-download) over the existing app for Android-specific improvements, including display mode selection on versions before 1.12. Versions 1.4 and earlier require the APK.
 
 ### What the app can update
 
-Android 1.9 and later check GitHub on open and on return. It downloads changed blocks in the background while open and verifies them before enabling **Install update**. Tapping the icon activates prepared content and restarts the app. Prepared updates also work offline. Older Android wrappers wait for a tap to download and install. A game pack cannot replace the Android updater, permissions, launcher or other native code.
+On 1.9 and later, the app checks GitHub on open and on return. It downloads changed blocks in the background while open and verifies them before enabling **Install update**. Tapping the icon activates prepared content and restarts the app. Prepared updates also work offline. Older Android wrappers wait for a tap to download and install. A game pack cannot replace the Android updater, permissions, launcher or other native code.
 
 No account, diagnostics, flight data or controller state is sent. GitHub receives normal connection information, including the IP address. Offline play does not depend on a successful check. If a trial fails before its menu acknowledges startup, fully close the app and reopen it to restore the last confirmed content. A crash after confirmation cannot trigger this recovery. Keep game saves backward compatible.
 

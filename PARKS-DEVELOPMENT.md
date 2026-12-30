@@ -1,6 +1,6 @@
 # TrueQuad FPV · Flight park development notes
 
-These changes follow signed test build 1.12, commit fe88f4a. The original APK and public update channels do not include them. No firmware or hardware interaction has been added. The simulation still advances at 480 fixed steps per simulated second.
+These changes follow signed test build 1.12, commit fe88f4a. The 1.13.1 APK and signed game updates include these changes. No firmware or hardware interaction has been added. The simulation still advances at 480 fixed steps per simulated second.
 
 ## Where to fly
 

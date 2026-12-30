@@ -1,5 +1,11 @@
 # Verification and validation status
 
+## TrueQuad FPV 1.13.1
+
+- 350 automated tests passed with no skips. Production integration covered all six modes, the three parks, controls, telemetry and pause. [Park tests and limitations](PARKS-DEVELOPMENT.md) include the software renderer timings.
+- Chromium decoded all 16 music, ambience and sound effect files offline. The audio tests covered five tracks, mute, stereo direction and a motors-only replay export. [Flight audio](FLIGHT-AUDIO-1.13.md) documents the measurements and synthetic sources.
+- APK signatures, alignment and 424 packaged game files passed verification. The update verifier reconstructed all 424 files from 28 starting states across nine APKs. No physical Android frame rate, thermal, Bluetooth audio or installation measurements are available.
+
 ## TrueQuad FPV 1.11
 
 - **Simulation and menus** · 201 Node tests passed. Production integration covered all three parks, six flight modes, a simulated Android update bridge, touch and keyboard controls, haptic event generation, pause and resume, the tuning panels and lab recordings.

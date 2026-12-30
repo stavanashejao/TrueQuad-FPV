@@ -37,11 +37,11 @@ Run `python3 checks/film-audio.py clip.webm` after building, with ffmpeg and ffp
 
 The 20-second comparison places Midge 1.6″, Halo 3.5″, Vortex 5″ and Atlas 10″ five seconds apart. Each starts at the same virtual location and receives the same lift, descent and roll commands. The only audible bus is Motors. The synthetic models differ in mass, propeller diameter, ducting and shaft speed. These are listening examples from the game, with no real-aircraft acoustic calibration.
 
-## 1.13.1 staged update
+## 1.13.1 Android update
 
-The APK uses version code 15 and the established signing certificate. Its 424 game files matched the production build. The public update feed remains on hold for phone testing. The package includes these changes already. Android 1.4 and earlier do not have the updater. Versions before 1.12 need an APK upgrade to receive the native display scheduling changes.
+The APK uses version code 15 and the established signing certificate. Its 424 game files matched the production build. The package includes these changes already. Android 1.4 and earlier do not have the updater. Versions before 1.12 need an APK upgrade to receive the native display scheduling changes.
 
-| APK | Staged pack | Starting states tested | Bytes from original APK | Bytes from latest prior pack |
+| APK | Game pack | Starting states tested | Bytes from original APK | Bytes from latest prior pack |
 | --- | ---: | ---: | ---: | ---: |
 | 1.5 | 5 | 5 | 15,817,751 | 4,373,827 |
 | 1.6 | 4 | 4 | 15,769,511 | 4,373,419 |
@@ -53,6 +53,6 @@ The APK uses version code 15 and the established signing certificate. Its 424 ga
 | 1.12 | 1 | 1 | 3,744,482 | — |
 | 1.13 | 1 | 1 | 366,108 | — |
 
-Every tested state reconstructed the same 424 assets using the local Android update verifier. Transfer counts include compressed blocks and the signed index and exclude HTTP overhead. The paths include test APKs 1.12 and 1.13. Earlier unreleased staging packs were never sent to devices. A public release still requires verification against the live distribution URLs.
+Every tested state reconstructed the same 424 assets using the local Android update verifier. Transfer counts include compressed blocks and the signed index and exclude HTTP overhead. The paths include test APKs 1.12 and 1.13. Earlier unreleased staging packs were never sent to devices.
 
-The test APK is 41,516,587 bytes. Its SHA-256 is `2fb5ac472f124a19972c9e28bb29f6b8b4fba6915661aee03634934c64d42bc9`.
+The signed APK is 41,516,587 bytes. Its SHA-256 is `2fb5ac472f124a19972c9e28bb29f6b8b4fba6915661aee03634934c64d42bc9`.
