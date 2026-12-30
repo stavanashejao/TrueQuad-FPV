@@ -1,7 +1,7 @@
-name: Publish verified Android 1.9
+name: Publish verified Android 1.10
 on:
   push:
-    branches: [android-1.9]
+    branches: [android-1.10]
 permissions:
   contents: write
 jobs:
@@ -13,6 +13,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum -c TrueQuad-FPV-1.9-SHA256.txt
-          echo "a99fedfcea671b9eecd56dedea0a416f700650133c3501e8a91ad6c6fb47512a  TrueQuad-FPV-1.9.apk" | sha256sum -c -
-          gh release create v1.9 --target b2255fa47e9e7cc773e67fc99d9d9d16e8a4225d --latest --title 'TrueQuad FPV 1.9 – From the launch mat' --notes-file NOTES.md TrueQuad-FPV-1.9.apk TrueQuad-FPV-1.9-source.zip TrueQuad-FPV-1.9-SHA256.txt
+          sha256sum -c TrueQuad-FPV-1.10-SHA256.txt
+          echo "008b1a2d8cbf2723f43201fcb8f64571883fffbcb8246a7108aee8e9a99779ae  TrueQuad-FPV-1.10.apk" | sha256sum -c -
+          gh release create v1.10 --target 4c3e8cb5f30badd26a49f668ad767101db2483bd --latest --title 'TrueQuad FPV 1.10 – Build your quad, choose your HUD' --notes-file NOTES.md TrueQuad-FPV-1.10.apk TrueQuad-FPV-1.10-source.zip TrueQuad-FPV-1.10-SHA256.txt

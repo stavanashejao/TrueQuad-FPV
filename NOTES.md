@@ -1,16 +1,11 @@
 **Build it. Tune it. Fly it.**
 
-Pick a 3-inch toothpick, then fly the same turn on a 10-inch cruiser. Feel how the bigger quad carries speed, how a crosswind moves it, and what changes when you swap the battery.
+Start with an empty bench, pick a bare frame and watch your quad come together. Inspect a flight controller, fit a stack or compare batteries. Choose from 17 frames and 32 packs, with 212 rendered catalog cards.
 
-- **Launch from the mat.** Choose an M8 or M10 receiver, watch satellites appear and decide whether to wait for a fix. Buildings and trees can interrupt reception. Fit a compass to unlock its OSD tape.
-- **Make the view yours.** Drag instruments into place. Try a custom tune, fly a line and check the local coach for signs of overshoot, wobble or propwash. One Reset tune action restores the fitted preset.
-- **Get back in the air.** Compare LiPo and Li-ion packs, tap Damaged to open Repairs and tap a worn part to replace it. Repairs keep your virtual firmware.
-- **Fly three vivid parks.** Alpine Valley, Red Canyon and Pacific Coast are the outdoor lineup. The new menu has distant birds, a moving Start Flight highlight and a pulsing update icon. Reduced motion is supported.
+**Make the goggles your own.** Open Tune → OSD → Flight HUD from the menu or a paused flight. Switch 37 display options individually, including Acro, Level, Horizon, the return button and the tracking traces. Double-tap open sky to pause if the button is hidden.
 
-**Android 1.8 pilots** can get the game content through **Game updates → Check for updates → Install changes → Restart game**. Signed Pack 1 transfers about 533 KiB before network overhead. The installed Android version stays at 1.8.
+[See the ten-scene game tour](https://github.com/stavanashejao/TrueQuad-FPV/blob/v1.10/docs/views/tour.gif) · [Workshop guide](https://github.com/stavanashejao/TrueQuad-FPV/blob/v1.10/garage/WORKSHOP.md)
 
-**Install TrueQuad-FPV-1.9.apk over the existing app** for the new Android updater. Future signed changes download while the app is open. Tap the glowing icon to install and restart. Requires Android 8 or newer, GLES 3 and a recent WebView.
+Install the signed APK over your existing installation to retain saves. Android 1.5–1.9 can receive the same game content through Game updates. On Android 1.7 look for Pack 5. Android 1.4 and older need the APK. Older updaters retain their original installation steps.
 
-[Read the flight study and limitations](https://github.com/stavanashejao/TrueQuad-FPV/blob/v1.9/PRESETS.md) · [Verification](https://github.com/stavanashejao/TrueQuad-FPV/blob/v1.9/TESTS.md)
-
-175 automated tests passed. Mobile Chromium and the 1.8 updater were exercised. Physical Android testing remains open. All models are educational simulations. Keep tunes inside the game.
+Requires Android 8 or later and a recent WebView. Interactive 3D requires WebGL 2. The models are illustrative and all tuning stays inside the simulator. Tested with automated simulations and mobile browser emulation. Physical Android testing is still needed.
