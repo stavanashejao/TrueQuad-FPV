@@ -12,9 +12,9 @@ Here, you can afford to find out.
 
 **TrueQuad FPV** is a free, open-source first-person view drone simulator for Android and the web. You choose the parts, tune the flight controller, and fly the quad you just built. When something feels wrong, you can pause, read the flight data, and find out why.
 
-[![Android 1.8 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.8/TrueQuad-FPV-1.8.apk?label=Android%201.8%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.8/TrueQuad-FPV-1.8.apk)
+[![Android 1.9 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.9/TrueQuad-FPV-1.9.apk?label=Android%201.9%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.9/TrueQuad-FPV-1.9.apk)
 
-**[Download Android 1.8](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.8/TrueQuad-FPV-1.8.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
+**[Download Android 1.9](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.9/TrueQuad-FPV-1.9.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
 
 ## Flight parks
 
@@ -27,7 +27,7 @@ Here, you can afford to find out.
 | [![Red Canyon menu at sunset with Time Trial selected](docs/views/red-canyon.jpg)](docs/views/red-canyon.jpg) | [![Pacific Coast menu at midday with Water Rush selected](docs/views/pacific-coast.jpg)](docs/views/pacific-coast.jpg) |
 | Fly through ten gates in order. The timer starts on your first stick input. | Skim 350 m over the water below 5 m while keeping your speed above 18 km/h. |
 
-These screenshots show the **Flight parks** selection menu from the Android 1.7 Pack 2 game files. Each fictional park offers six modes, including Photo Run, Freestyle and Precision Landing. For terrain based on geographic data, choose [Real places](#flying-the-landscapes).
+The 1.9 menu takes you straight to three Flight Parks. Choose from six activities in each park, including Photo Run, Freestyle and Precision Landing. Watch for small flocks crossing the sky. Your device’s reduced motion setting stills the preview and menu animations.
 
 ## Why does the same turn feel different on two quads?
 
@@ -50,45 +50,45 @@ We compare the math with [repeatable flight trials](FLIGHT-STUDY.md) and [public
 
 **2. Give it a tune.** Choose a virtual **Betaflight**, **INAV**, or **ArduPilot Copter** controller. Open **Tune** and try a roll. Rates change what your thumb asks for. PID gains, feedforward, and filtering change how the quad follows that request. Open **Plot** to see both traces. The [coverage table](VIRTUAL-SYSTEMS.md) explains which of the 1,297 editable controls affect flight, instruments, or other simulated systems.
 
-**3. Fly your own way.** Start in Level with touch controls or a [Bluetooth gamepad](#bluetooth-gamepad). Switch to Acro when you’re ready to manage the attitude yourself. Chase a gate time in Red Canyon, skim Pacific Coast, or explore [landscapes built from real elevation data](#flying-the-landscapes).
+**3. Fly your own way.** Start in Level with touch controls or a [Bluetooth gamepad](#bluetooth-gamepad). Switch to Acro when you’re ready to manage the attitude yourself. Chase a gate time in Red Canyon, skim Pacific Coast, or thread the gaps in [Alpine Valley](#flying-the-landscapes).
 
-**4. Crash. Inspect. Repair.** A brush with a branch can nick a blade. A harder hit can damage a motor or frame. Open **Pause → More → Damage & repairs**, inspect the four corners, then use **Shop → Repairs** to replace worn parts. Fly the same line again. Did the vibration disappear?
+**4. Crash. Inspect. Repair.** A brush with a branch can nick a blade. A harder hit can damage a motor or frame. Tap **Damaged** next to your quad on the main menu. Tap a worn part in Repairs to replace it, then try the same line. Did the vibration disappear?
 
 **5. Test your theory.** In **Hangar → Physics Lab**, fly two virtual setups side by side through the same inputs and disturbances. Change one thing. Compare the traces. The tuning coach suggests what to look for and leaves the decision to you.
 
 TrueQuad uses educational controller models. It cannot flash or control an aircraft. Keep experimental tunes in the simulator.
 
-### GPS and Return to Home in Android 1.7
+### Your first takeoff
 
-![Digital FPV at the Alpine Valley launch point, with GPS distance, speed, and the RTH control visible](docs/views/gps-home.jpg)
+![The quad on the mat in Alpine Valley with a pilot, GPS acquisition and a custom compass position](docs/views/launch.png)
 
-Fit **Shop → Control → GPS** and start an outdoor flight. The arrow points toward your launch point, and the distance is measured horizontally. The dual-band option adds ground speed. Look for the green home marker on the map.
+Choose an M8 or M10 under **Shop → Control → GPS**. The quad starts on a circular mat with your pilot standing behind it. Watch satellites appear. **Tune → GPS** can require a fix before launch. The default allows immediate flight. Open sky helps, buildings and trees can cost you reception. A compass-equipped module unlocks the compass tape in **Tune → OSD**. Drag it into place, apply and save.
 
-Tap **RTH**, press **G** or **D-pad up**, or select **Return to Home** in Pause. The quad climbs, returns, and holds at its original launch altitude, even above water. Move a stick or tap **Cancel** to take over. Watch for trees and structures. The game samples terrain height along the route and does not plan around obstacles. Wind, low battery, damage, or poor tuning can prevent a successful return.
+Tap **RTH**, press **G** or **D-pad up**, or select **Return to Home** in Pause. With a good fix, the quad climbs, returns and descends toward launch height. Watch for trees and structures. Move a stick or tap **Cancel** to take over. Loss of fix interrupts the assist.
 
 This is a game assist shared by the three controller models. It uses virtual coordinates only. Indoor practice and builds without a GPS have no return assist.
 
 ## Android download
 
-**[Download TrueQuad-FPV-1.8.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.8/TrueQuad-FPV-1.8.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.8) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.8/TrueQuad-FPV-1.8-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.8/TrueQuad-FPV-1.8-source.zip)
+**[Download TrueQuad-FPV-1.9.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.9/TrueQuad-FPV-1.9.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.9) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.9/TrueQuad-FPV-1.9-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.9/TrueQuad-FPV-1.9-source.zip)
 
-**New in Android 1.8** · Tap **Pause → Tune** to adjust your fitted Betaflight, INAV or ArduPilot simulation, save and resume the same flight. Switch Acro, Level and Horizon in flight. Balanced softens small inputs by default. Choose Soft or Direct in Sticks & modes.
+**New in Android 1.9** · Build a light toothpick or a 10-inch cruiser. Compare LiPo and Li-ion under load, watch your quad acquire satellites on the mat and fly the same line on two tunes. Save a custom tune to get coaching on wobble, overshoot and propwash. See the [flight experiments and GPS references](PRESETS.md).
 
 ![The in-flight pause menu](docs/views/flight-pause.jpg)
 
-**Already on Android 1.7?** Get the same game changes through signed **OTA Pack 3**. Tap **Game updates → Check for updates → Install changes → Restart game**. Your Android version stays at 1.7. The 1.8 APK includes this content.
+**Already on Android 1.8?** Open **Game updates → Check for updates → Install changes → Restart game** for signed **Pack 1**. This delivers the 1.9 game content and leaves the installed Android version at 1.8. Older versions need the APK for this release.
 
-After that, opening or returning to the game checks GitHub for signed content. When a new pack is ready, **Update Available** appears on **Game updates**, as illustrated below. Tap to review the size and choose whether to install. The same button shows progress and when to restart.
+**Android 1.9** checks for future signed packs when you open or return to the game. The app downloads changes in the background while open. When the icon pulses, tap **Install update** to apply and restart. Install the APK for the new Android updater itself.
 
-![Game updates button with status in the main menu](docs/views/menu-updates.jpg)
+![The pulsing install control shown with a simulated ready update](docs/views/update-ready.png)
 
 Use Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView with WebGL 2 support. The APK is signed with the project's test certificate. Device performance and controller vibration vary.
 
 1. **Install or update.** Open the APK in Downloads. Choose **Install** or **Update**. If Android asks, allow this installer to open the APK and disable that permission afterward. Keep your existing installation to retain local progress. Version 1.4 and earlier need this APK once to get the updater.
 2. **Build your first quad.** The workshop opens on a fresh install. Choose **Halo 3.5″ → Review build → Buy & equip**. Select **Betaflight → Flash virtually**, choose **Level** and tap **Equip & finish**. Returning pilots can open **Shop**.
-3. **Fly.** Choose **Fly → Flight parks → Alpine Valley → Free Flight → Start Flight**. Move a stick to begin. For a simpler practice area, try **Hangar → Open field**.
+3. **Fly.** Pick **Alpine Valley → Free Flight → Start Flight**. Lift off from the mat with the left stick. For a simpler practice area try **Hangar → Open field**.
 
-Play offline after installation. The [update check](ota/README.md) contacts GitHub automatically from Pack 2 onward. Downloads require your approval. Microphone access is optional for voice commands. If an update fails before the menu loads, close the app fully and reopen it. You can also choose **Restore bundled version** in **Game updates**.
+Play offline after installation. The [update check](ota/README.md) contacts GitHub automatically on launch. In 1.9, installing a prepared update requires a tap. Microphone access is optional for voice commands. If an update fails before the menu loads, close the app fully and reopen it. You can also choose **Restore bundled version** in **Game updates**.
 
 <details>
 <summary>Earlier Android releases and screenshots</summary>
@@ -155,19 +155,21 @@ npm ci
 npm run dev
 ```
 
-Open the local address Vite prints, usually [http://localhost:5173](http://localhost:5173). On first launch choose **Halo 3.5″** in the workshop. Tap **Review build → Buy & equip**. Select **Betaflight → Flash virtually**, choose **Level**, then tap **Equip & finish**. Use **Tune** next to **Shop** when you want to adjust the controller. Then try **Real places → Oeschinen Lake → Start Flight**. If performance is limited, select **Eco** in Settings. Progress and settings stay on the device. To run the automated source checks, use `npm run check-source`.
+Open the local address Vite prints, usually [http://localhost:5173](http://localhost:5173). On first launch choose **Halo 3.5″** in the workshop. Tap **Review build → Buy & equip**. Select **Betaflight → Flash virtually**, choose **Level**, then tap **Equip & finish**. Use **Tune** next to **Shop** when you want to adjust the controller. Then try **Alpine Valley → Start Flight**. If performance is limited, select **Eco** in Settings. Progress and settings stay on the device. To run the automated source checks, use `npm run check-source`.
 
 ## Inspect the quad
 
-Equip your build in **Shop** or pick a free practice quad in **Hangar**, then return to **Fly**. Drag the hovering 3D quad to rotate it, or focus it and use the left and right arrow keys. Tap the quad to speed up the propellers. The pause button next to Sound freezes the menu animation and saves your preference locally. With reduced motion enabled, the preview stays still until you rotate it.
+Equip your build in **Shop** or pick a free practice quad in **Hangar**, then return to **Fly**. Drag the hovering 3D quad to rotate it, or focus it and use the left and right arrow keys. Tap the quad to speed up the propellers. With reduced motion enabled, the preview stays still until you rotate it.
 
-The four props use the selected blade count and spin in opposing pairs at a deliberately slow display speed. The preview uses the same base geometry as the chase camera. The shop shows wheelbase and propeller size at a common scale. The expanded inspector fits each quad to the screen and updates the ruler. The menu is framed for detail. Flight uses the simulated shaft speeds. The menu stops rendering the quad during flight and while a dialog is open.
+The four props use the selected blade count and spin in opposing pairs at a deliberately slow display speed. The preview uses the same base geometry as the chase camera. The shop fits the quad to the available area. Switch to Scale to compare actual relative sizes. The menu is framed for detail. Flight uses the simulated shaft speeds. The menu stops rendering the quad during flight and while a dialog is open.
 
-[See the Halo 3.5″ menu](docs/views/menu.jpg)
+[See the Halo 3.5″ menu](docs/views/alpine-valley.jpg)
 
-## In development · next Android build
+## What changed in Android 1.9
 
-- **Tune** opens the selected model and shows its name. Saves are local. Each loaner has its own settings. The shop remembers the last equipped parts for each owned frame and the tune for each flight controller. A newly purchased controller still needs setup.
+- **Tune** opens the selected model. The first checkout offers virtual firmware setup. Repairs keep the controller settings. Use the firmware selector in Tune to change family later. Each loaner keeps its own settings. The shop remembers parts by frame and saved settings by controller.
+- **Quad preset** follows the fitted build until you edit the tune. **Reset tune** restores the active preset. Save to keep it. **Tune → OSD** lets you [move the instruments](docs/views/drag-osd.png).
+- **Shop** offers 195 choices, including four GPS modules and both LiPo and Li-ion packs. Hardware affects the simulated mass, inertia, drag, power or equipment. Cosmetic finishes stay cosmetic.
 - **Sticks & modes** has separate visibility controls for the two touch sticks and the gamepad display. Pause stays accessible when the sticks are hidden.
 - **Pause → Camera** shows the fitted video delay. Auto uses the transmitter profile, from 3–4 ms for analog to 8–27 ms for the digital options. These are game assumptions. Select Manual for 0–150 ms. Swapping transmitters restores Auto. Chase view bypasses FPV delay.
 - **Gamepad** lets you map individual direction buttons, throttle, yaw, direct mode selection, immediate reset and flip recovery. Assignments are optional. Each button has one action. Hold a direction to steer. The current stick release rules still apply. Flip recovery is a game assist for a nearly stationary, inverted quad on the ground. It keeps wear and battery state. A crash disarm requires a restart.
@@ -186,7 +188,7 @@ The redesigned [pause menu](docs/views/flight-pause.jpg) is available in Android
 | ArduPilot Copter | Extended Tuning | Write Params |
 | TrueQuad loaner | Virtual settings | Save |
 
-These controls only affect the simulation. Even **Save and Reboot** preserves your flight. A different firmware family requires a different virtual setup in the workshop.
+These controls only affect the simulation. Even **Save and Reboot** preserves your flight. To switch families, open **Tune** from the main menu.
 
 | Pause shortcut | What to try |
 | --- | --- |
@@ -249,15 +251,10 @@ Use Node 24, Java 21, zip, the Android 36 platform, Android Build Tools 36.0.0 a
 
 ## Flying the landscapes
 
-![Oeschinen Lake seen from the simulator, with the HUD hidden](docs/views/oeschinen.jpg)
+**Alpine Valley, Red Canyon and Pacific Coast** each span a 2.2 km square flight area. The three ground-launched parks are the entire outdoor collection in 1.9.
+Tap the light and wind display below the map title. Choose a light preset and, in Free Flight, one of four launch areas. Use **Pause → Map**, **M** or the mapped controller button to set a sight or a custom pin. The pin is a visual guide. Use the shutter, **F** or the photo button to save a view to the session gallery. Visit **Pilot Log** to save individual pictures before reloading.
 
-*Oeschinen Lake, Switzerland. In-engine view using ©swisstopo and Copernicus terrain data. [Map sources and credits](public/THIRD-PARTY.txt)*
-
-Choose **Real places** for Oeschinen Lake in Switzerland, Colorado Bend in Utah or Ecola Coast in Oregon. The other collection, **Flight parks**, has the three original courses. Each outdoor map has a 2.2 km square flight area.
-
-Tap the light and wind display below the map title. Choose a light preset and, in Free Flight, one of four starting views. Use **Pause → Map**, **M** or the mapped controller button to set a sight or a custom pin. The pin is a visual guide. Use the shutter, **F** or the photo button to save a view to the session gallery. Visit **Pilot Log** to save individual pictures before reloading.
-
-In a park, fly all the way through a lettered gap in either direction to earn 120 XP. Passing close to a landmark and flying through a gap are separate achievements. Real places have eight discoveries apiece and support Photo Run. Timed challenges retain their fixed park starts.
+In a park, fly all the way through a lettered gap in either direction to earn 120 XP. Passing close to a landmark and flying through a gap are separate achievements. Timed challenges retain their fixed park starts.
 
 See [Landscape sources and limitations](LANDSCAPES.md) for mapping methods, vegetation, graphics profiles and caveats.
 
@@ -292,7 +289,7 @@ If the selected controller disconnects during flight, the game pauses. A reconne
 
 ### Flight vibration
 
-In the next build, open **Settings → Gamepad** or **Pause → Gamepad**. Select your controller and tap **Test vibration**. Strength defaults to 100% for new controller profiles and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
+Open **Settings → Gamepad** or **Pause → Gamepad**. Select your controller and tap **Test vibration**. Strength defaults to 100% for new controller profiles and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
 
 Phone strength starts at 90% in **Settings → Vibration**. Existing saved levels are preserved. The selected controller takes priority when its driver reports a usable actuator. Check **Vibrate phone and gamepad together** to enable both outputs. A muted controller still takes priority. If its driver reports an actuator but drops the request, use the dual setting to keep phone feedback.
 

@@ -79,7 +79,7 @@ function screenProbe(f, k, v) {
     });
   }
   settings[k] = v;
-  const s = flight(f, settings),
+  const s = flight(f, settings, {parts:{frame:"frame-1",gps:"gps-2"}}),
     ex = s.ext;
   s.step({ throttle: 0.55, roll: 0.31 });
   s.v.set(3, 5, 1);

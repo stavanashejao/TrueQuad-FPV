@@ -41,7 +41,6 @@ def check(browser, fw, key, value):
     for step in ["pick-frame-1", "next", "next", "fw-" + fw, "next", "next"]:
         click(f'[data-step="{step}"]')
     page.locator("#popup").wait_for(state="hidden")
-    action("collection:0")
     action("nav:1")
     action("practice:2")
     page.locator("#play").wait_for()

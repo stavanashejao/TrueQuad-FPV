@@ -19,6 +19,7 @@
   <body style="margin: 0; background: #101419; color: white">
     <div id="menu">
       <div id="cover"></div>
+      <canvas id="flock" aria-hidden="true"></canvas>
       <div class="shade"></div>
       <header>
         <div class="logo" aria-label="TrueQuad FPV – Real Physics Drone Simulator">
@@ -31,7 +32,6 @@
             <span id="updateGlyph" aria-hidden="true"></span>
             <strong id="menuUpdateState" aria-live="polite"></strong>
           </button>
-          <button id="menuMotion" hidden aria-label="Pause menu animation"></button>
           <button aria-label="Sound" id="sound"></button
           ><button id="gear" aria-label="Settings"></button>
         </div>
@@ -40,10 +40,9 @@
         <canvas aria-hidden="true"></canvas>
       </button>
       <div id="place"></div>
-      <small id="credit"></small>
       <section id="launch">
         <div class="locations">
-          <div class="kicker" id="mapLabel"></div>
+          <div class="kicker" id="mapLabel">Flight parks</div>
           <div id="cards"></div>
         </div>
         <div class="start">
@@ -97,7 +96,6 @@
           </button>
           <div class="stick" id="steer"><b></b><span>PITCH / ROLL</span></div>
         </div>
-        <small id="sourceCredit"></small>
         <div id="stats"></div>
         <div id="hint"></div>
       </div>

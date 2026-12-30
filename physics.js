@@ -27,131 +27,18 @@ import { initial, validated } from "./settings.js";
 import { Wake, inducedSpeed } from "./wake.js";
 import {
   integrateAttitude,
-  principalInertia,
   frameResponse,
 } from "./dynamics.js";
 const damping = [1.45, 1.15, 1.45];
 import { Vector3 as V, Quaternion as Q, Euler } from "three";
-import { curves, evaluate } from "./propellers.js";
+import { airframe, frames } from "./airframe.js";
+export { frames };
+import { evaluate } from "./propellers.js";
 export const g = 9.80665,
   dt = 1 / 480,
   rad = Math.PI / 180,
   clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const sq = (x) => x * x;
-export const frames = [
-  {
-    name: "Vortex 5″",
-    class: "Freestyle",
-    mass: 590,
-    span: 222,
-    diam: 5,
-    pitch: 4,
-    prop: 4.1,
-    rpm: 23600,
-    lag: 19,
-    duct: false,
-    cells: 6,
-    capacity: 1300,
-    drag: 0.015,
-    res: 195,
-  },
-  {
-    name: "Halo 3.5″",
-    class: "Cinewhoop",
-    mass: 315,
-    span: 155,
-    diam: 3.5,
-    pitch: 2.5,
-    prop: 2.2,
-    rpm: 37400,
-    lag: 25,
-    duct: true,
-    cells: 4,
-    capacity: 950,
-    drag: 0.022,
-    res: 172,
-  },
-  {
-    name: "Kestrel 7″",
-    class: "Long range",
-    mass: 880,
-    span: 315,
-    diam: 7,
-    pitch: 4,
-    prop: 8.6,
-    rpm: 18500,
-    lag: 36,
-    duct: false,
-    cells: 6,
-    capacity: 2500,
-    drag: 0.022,
-    res: 126,
-  },
-  {
-    name: "Midge 1.6″",
-    class: "Tiny whoop",
-    mass: 42,
-    span: 75,
-    diam: 1.6,
-    pitch: 1.2,
-    prop: 0.3,
-    rpm: 51500,
-    lag: 15,
-    duct: true,
-    cells: 2,
-    capacity: 450,
-    drag: 0.0045,
-    res: 214,
-  },
-  {
-    name: "Quill 3″",
-    class: "Toothpick",
-    mass: 116,
-    span: 135,
-    diam: 3,
-    pitch: 2.1,
-    prop: 1.1,
-    rpm: 36000,
-    lag: 17,
-    duct: false,
-    cells: 3,
-    capacity: 550,
-    drag: 0.006,
-    res: 178,
-  },
-  {
-    name: "TrueQuad 5″",
-    class: "Recreational race",
-    mass: 465,
-    span: 210,
-    diam: 5,
-    pitch: 4,
-    prop: 3.6,
-    rpm: 24700,
-    lag: 15,
-    duct: false,
-    cells: 6,
-    capacity: 1150,
-    drag: 0.011,
-    res: 205,
-  },
-  {
-    name: "Atlas 10″",
-    class: "Large cruiser",
-    mass: 1880,
-    span: 418,
-    diam: 10,
-    pitch: 5,
-    prop: 18,
-    rpm: 13800,
-    lag: 40,
-    duct: false,
-    cells: 6,
-    capacity: 6000,
-    drag: 0.037,
-    res: 98,
-  },
-];
 export const factory = () => ({
   ...initial,
   frame: 0,
@@ -235,11 +122,8 @@ export class Flight {
     this.outputs = new Float64Array(4);
     const hw = opt.parts ? hardware(opt.parts) : null;
     this.hw = hw?.base === opt.frame ? hw : null;
-    this.f = this.hw
-      ? { ...frames[opt.frame], ...hw.frame }
-      : frames[opt.frame];
+    Object.assign(this, airframe(opt, this.hw));
     if (this.hw) {
-      this.f.rpm = hw.p.motor.kv * 4.2 * this.f.cells * 0.76;
       setWear(this);
       prepareLedger(this);
       this.onLoss = (k, i, loss) => logImpact(this, k, i, loss);
@@ -265,37 +149,10 @@ export class Flight {
     this.seed = (opt.seed ?? 6215) >>> 0;
     this.energy = opt.charge / 100;
     this.volts = 4.2 * f.cells;
-    this.mass = (f.mass * opt.weight) / 1e5;
-    this.d = (f.diam * 0.0254 * opt.diameter) / 100;
-    this.arm = (f.span * 0.001 * opt.span) / 100 / Math.sqrt(8);
-    const aspect = f.aspect ?? 1;
-    this.armZ = this.arm * Math.sqrt(2 - aspect ** 2);
-    this.armX = zdir.map((z) => this.arm * (aspect - z * (f.sweep || 0)));
     if (this.d >= 2 * Math.min(...this.armX, this.armZ))
       throw new RangeError(
         "These prop disks intersect. Reduce diameter or increase the wheelbase.",
       );
-    this.cgZ = -0.001 * (0.29 * opt.batteryShift + 0.09 * opt.cameraShift);
-    this.J = principalInertia(this.mass, this.arm, opt.spread / 100);
-    if (this.hw) {
-      const factor = this.mass * ((this.arm * opt.spread) / 100) ** 2;
-      const dx = factor * 0.68 * (aspect ** 2 + (f.sweep || 0) ** 2 - 1);
-      const dz = factor * 0.82 * ((this.armZ / this.arm) ** 2 - 1);
-      this.J[0] += dz;
-      this.J[1] += dx + dz;
-      this.J[2] += dx;
-    }
-    this.controlJ = principalInertia(
-      f.mass * 0.001,
-      (f.span * 0.001) / Math.sqrt(8),
-    );
-    const shifted =
-      this.mass *
-      (0.29 * sq(opt.batteryShift * 0.001) +
-        0.09 * sq(opt.cameraShift * 0.001) -
-        sq(this.cgZ));
-    this.J[0] += shifted;
-    this.J[1] += shifted;
     this.wake = new Wake(this.d, (opt.seed ?? 6215) ^ 0x6b246e);
     this.analog = 0;
     this.airState = atmosphere(
@@ -305,48 +162,19 @@ export class Flight {
       opt.pressure,
     );
     this.rho = this.airState.rho;
-    this.curve = curves[[0, 1, 2, 1, 1, 0, 2][opt.frame]];
-    this.ct =
-      this.curve.ct[0] *
-      (1 + 0.003 * (opt.pitch - 100)) *
-      (f.duct && opt.guardOn ? 1.035 : 1) *
-      (1 + 0.12 * (opt.blades - 3)) *
-      opt.profile *
-      0.01;
-    this.cp =
-      this.curve.cp[0] *
-      (1 + 0.006 * (opt.pitch - 100)) *
-      (1 + 0.17 * (opt.blades - 3)) *
-      sq(opt.profile * 0.01);
-    this.dragArea = (f.drag * opt.area) / 100;
-    this.kv = ((f.rpm / (4.2 * f.cells * 0.76)) * opt.kv) / 100;
-    this.maxSpin =
-      ((this.kv * f.cells * 4.2 * 0.76) / 60) * (1 - 0.002 * (opt.pitch - 100));
-    this.propInertia =
-      (((f.prop * 0.001 * opt.propMass) / 100) * this.d ** 2) / 12;
-    this.propInertia += f.mass * 0.000015 * sq(this.d * 0.055);
-    this.tau =
-      ((f.lag * 0.001 * opt.lag) / 100) *
-      (0.55 + (0.45 * opt.propMass) / 100) *
-      (0.7 + (0.3 * opt.pitch) / 100);
-    // One craft's measured response is opt-in and never used for a custom build.
-    this.bend = 0;
-    if (opt.vxDrive && !this.hw && opt.frame === 1) {
-      this.bend = 0.422332904;
-      this.maxSpin *= 2598.61059 / (f.rpm / (4.2 * f.cells));
-      this.tau *= 38.0387238 / f.lag;
-    }
     this.rps = new Float64Array(4).fill(
       Math.sqrt((this.mass * g) / 4 / thrust(this.rho, 1, this.d, this.ct)),
     );
     this.hoverSpin = this.rps[0];
     // The rotor-drag constant stays fixed when payload mass changes.
+    const referenceMass = this.hw?.referenceMass ?? f.mass;
+    const referenceDiameter = f.diam * .0254;
     const referenceSpin = Math.sqrt(
-      (f.mass * 0.001 * g) / 4 / thrust(1.225, 1, this.d, this.curve.ct[0]),
+      (referenceMass * 0.001 * g) / 4 / thrust(1.225, 1, referenceDiameter, this.curve.ct[0]),
     );
     this.rotorDrag =
-      (f.mass * 0.001 * 0.25 * (f.duct && opt.guardOn ? 0.275 : 0.21)) /
-      referenceSpin;
+      (referenceMass * 0.001 * 0.25 * (f.duct && opt.guardOn ? 0.275 : 0.21)) /
+      referenceSpin * (this.d / referenceDiameter) ** 3 * (opt.blades / 3);
     this.mix = new Float64Array(4);
     this.trim = this.hoverSpin / this.maxSpin;
     this.rotorPhase = new Float64Array(4);
@@ -426,7 +254,7 @@ export class Flight {
       !controlsChanged(previous, o) &&
       Object.keys({ ...previous, ...o }).every(
         (k) =>
-          ["extensions", "banks", "expert"].includes(k) ||
+          ["extensions", "banks", "expert", "osd"].includes(k) ||
           previous[k] === o[k] ||
           JSON.stringify(previous[k]) === JSON.stringify(o[k]),
       )
@@ -557,6 +385,7 @@ export class Flight {
     windField(this, floor, wall, wallX, wallZ);
     const received = this.receiver.read(input, t, o),
       rc = ex ? ex.receive(this, received) : received;
+    this.sticks = rc;
     if (ex) ex.rc = rc;
     const tune = this.tune,
       bf = o.bf;

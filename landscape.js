@@ -301,6 +301,7 @@ export async function landscape(
       forest.setQuality(quality);
     },
     photo: photo?.image,
+    clearLaunch: forest.clearLaunch,
     items: forest.items,
     stones: forest.stones,
     prepare(stuff) {

@@ -1,9 +1,11 @@
-// Game coordinates only, X east, -Z north, Y up. Home is the airborne
-// spawn (often over water). Never use phone position or hardware protocols.
+// Local game coordinates only. X east, -Z north, Y up.
+import { Receiver, skyMask, policy } from "./navigation.js";
 const clamp = (x, max) => Math.max(-max, Math.min(max, x));
 const arrows = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
 export class HomeFlight {
-  constructor(sim, ground) {
+  constructor(sim, ground, mask = skyMask(ground), hot = false) {
+    this.rx = new Receiver(mask, hot);
+    this.zero = null;
     this.sim = sim;
     this.ground = ground;
     this.phase = "";
@@ -16,45 +18,76 @@ export class HomeFlight {
     return !!this.sim.hw?.p.gps.g;
   }
   get dual() {
-    return this.sim.hw?.p.gps.id === "gps-2";
+    return this.sim.hw?.p.gps.hz === 10;
+  }
+  get ready() {
+    const s = this.sim,
+      p = policy(s.o);
+    return (
+      !!this.fix &&
+      this.rx.sats >= p.min &&
+      (s.o.altTune?.family !== "ap" || this.rx.hdop <= p.hdop / 100)
+    );
+  }
+  get blocked() {
+    return this.installed && policy(this.sim.o).require && !this.ready;
   }
   sample() {
-    const { p, origin, v, t, weather, ext } = this.sim;
-    const ap = ext?.f === "ap";
-    if (!this.installed || weather.indoor || (ap && !ext.nav.fix)) {
+    const { p, origin, v, t, ext, powertrain } = this.sim;
+    const now = t + powertrain.idleTime;
+    this.rx.sample(this.sim, now);
+    this.sim.satCount = this.rx.sats;
+    this.sim.hdop = this.rx.hdop;
+    const ap = ext?.f === "ap",
+      fix = ap ? ext.nav.fix : null;
+    if (!this.rx.locked || (ap && !fix)) {
       this.fix = null;
-      this.next = t;
+      this.next = now;
+      this.sim.homeFix = null;
       return;
     }
-    if (t < this.next && this.fix) return;
-    this.next = t + (this.dual ? 0.1 : 0.2);
-    const fix = ap
-      ? ext.nav.fix
-      : {
-          east: p.x - origin.x,
-          north: origin.z - p.z,
-          height: p.y - origin.y,
-          ve: v.x,
-          vn: -v.z,
-          up: v.y,
-        };
-    this.fix = {
-      ...fix,
-      distance: Math.hypot(fix.east, fix.north),
-      speed: Math.hypot(fix.ve, fix.vn),
+    if (now + 1e-9 < this.next && this.fix) return;
+    this.next = now + 1 / this.sim.hw.p.gps.hz;
+    const pos = fix ?? {
+      east: p.x - origin.x,
+      north: origin.z - p.z,
+      height: p.y - origin.y,
+      ve: v.x,
+      vn: -v.z,
+      up: v.y,
     };
+    // Slowly varying correlated position error. Relative position cancels
+    // common offset at the mat. Multipath is only a proxy.
+    const sigma = (this.dual ? 0.45 : 0.65) * Math.min(5, this.rx.hdop);
+    const biasX = sigma * Math.sin(now * 0.13),
+      biasZ = sigma * Math.cos(now * 0.17);
+    this.zero ??= [biasX, biasZ];
+    const east = pos.east + biasX - this.zero[0],
+      north = pos.north + biasZ - this.zero[1];
+    this.fix = {
+      ...pos,
+      east,
+      north,
+      distance: Math.hypot(east, north),
+      speed: Math.hypot(pos.ve, pos.vn),
+    };
+    this.sim.homeFix = this.fix;
   }
   label() {
     const f = this.fix;
     if (!this.installed) return "Fit GPS in Shop → Control";
-    if (!f) return this.sim.weather.indoor ? "GPS · Indoors" : "GPS · No fix";
+    if (!f)
+      return this.sim.weather.indoor
+        ? "GPS · Indoors"
+        : "SAT " + this.rx.sats + " · No fix";
+    if (!this.ready) return "SAT " + this.rx.sats + " · Weak fix";
     const angle = Math.atan2(-f.east, -f.north) + this.sim.heading.y;
     const arrow =
       f.distance < 1
         ? "●"
         : arrows[(Math.round((angle * 4) / Math.PI) + 16) % 8];
     return (
-      (this.phase || "GPS") +
+      (this.phase || "SAT " + this.rx.sats) +
       "  " +
       arrow +
       " " +
@@ -65,7 +98,7 @@ export class HomeFlight {
   }
   start() {
     this.sample();
-    if (!this.fix || this.sim.crashStopped || !this.sim.powered) return false;
+    if (!this.ready || this.sim.crashStopped || !this.sim.powered) return false;
     const { origin, p } = this.sim;
     // Sample the game heightfield once per request. Does not predict trees
     // or buildings. Keep normal impacts and battery drain during the return.
@@ -104,7 +137,7 @@ export class HomeFlight {
     const { t, p, origin, v, heading, crashStopped, powered } = this.sim;
     if (!this.phase) return;
     if (
-      !this.fix ||
+      !this.ready ||
       crashStopped ||
       !powered ||
       (t > this.until && this.phase !== "Home")

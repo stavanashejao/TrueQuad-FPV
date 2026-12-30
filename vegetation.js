@@ -152,7 +152,9 @@ export function vegetation(
   scene.add(group);
   const fine = new T.Group();
   group.add(fine);
+  let mat;
   function cover(x, z) {
+    if (mat && (x-mat.x)**2+(z-mat.z)**2 < 1.35**2) return 0;
     if (id === 1) return 0.075;
     if (!pixels) return 0.75;
     const j =
@@ -246,6 +248,7 @@ export function vegetation(
     stones,
     group,
     fine,
+    clearLaunch(site) { mat = site; },
     setQuality(next) {
       // Keep trunk placement and collision data identical. Only resize
       // camera-local grass and change the reach of the existing meshes.

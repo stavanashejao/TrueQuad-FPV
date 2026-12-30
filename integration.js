@@ -1,10 +1,11 @@
-import { areas, surveyPath } from "./survey.js";
 import { JSDOM } from "jsdom";
 import { createCanvas } from "@napi-rs/canvas";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { landscape } from "./landscape.js";
+import {launchSite} from "./launch.js";
+import {skyMask} from "./navigation.js";
 import { landmarks, collisionGrid } from "./landmarks.js";
 import { makeLand, course, worlds } from "./world.js";
 import { craft } from "./craft.js";
@@ -84,6 +85,11 @@ const click = (q) => {
 assert(document.querySelector("#shop"));
 assert(document.querySelector('[data-step="next"]').disabled);
 click('[data-step="pick-frame-1"]');
+click('[data-step="group-Powertrain"]');
+click('[data-step="category-pack"]');
+click('[data-step="chem-Li-ion"]');
+assert(document.querySelector('[data-step="pick-pack-1-3"][aria-pressed=true]'));
+click('[data-step="chem-LiPo"]');
 click('[data-step="group-Video"]');
 click('[data-step="pick-vtx-4"]');
 click('[data-step="next"]');
@@ -134,11 +140,15 @@ click('[data-step="group-Stack"]');
 click('[data-step="stack-1"]');
 click('[data-step="next"]');
 click('[data-step="next"]');
-assert(JSON.parse(localStorage.getItem("apex.garage")).pending);
-click('[data-step="fw-ap"]');
-click('[data-step="next"]');
+assert(!JSON.parse(localStorage.getItem("apex.garage")).pending);
 click('[data-step="next"]');
 click('[data-act="nav:5"]');
+function selectFirmware(family) {
+  const select = document.querySelector("#modelTune");
+  select.value = family;
+  select.dispatchEvent(new window.Event("change", { bubbles:true }));
+}
+selectFirmware("ap");
 assert(document.querySelector("#altSettings.ap"));
 for (const tab of ["Acro", "Filters", "Extended Tuning"])
   click(`#altSettings nav [data-step="${tab}"]`);
@@ -155,11 +165,16 @@ click('[data-step="group-Stack"]');
 click('[data-step="stack-2"]');
 click('[data-step="next"]');
 click('[data-step="next"]');
-click('[data-step="fw-bf"]');
-click('[data-step="next"]');
+assert(!JSON.parse(localStorage.getItem("apex.garage")).pending);
 click('[data-step="next"]');
 click('[data-act="nav:5"]');
+selectFirmware("bf");
 assert(document.querySelector("#bfSave"));
+assert(!document.querySelector("#resetSlot"));
+assert.equal(document.querySelectorAll("#restoreTune").length,1);
+click("#editOSD");
+click("[data-on=gpsFix]");
+click("#applyOSD");
 for (const { dataset: { page } } of document.querySelectorAll(".bfShell aside [data-page]")) {
   click(`.bfShell aside [data-page="${page}"]`);
   assert(document.querySelector(`.bfShell aside [data-page="${page === "cli" ? "catalog" : page}"][aria-pressed="true"]`), page);
@@ -167,6 +182,7 @@ for (const { dataset: { page } } of document.querySelectorAll(".bfShell aside [d
 click('[data-page="systems"]');editSystem("overlay",1);editSystem("osd_crosshairs_pos",3111);
 click("#bfSave");
 assert.equal(JSON.parse(localStorage.getItem("apex.build")).extensions.bf.osd_crosshairs_pos,3111);
+assert.equal(JSON.parse(localStorage.getItem("apex.build")).osd.bf.gpsFix[0],1);
 click('[data-act="nav:4"]');
 click('[data-step="group-Stack"]');
 click('[data-step="stack-0"]');
@@ -219,7 +235,7 @@ for (let i = 0; i < 3; i++) {
   click('[data-act="loc:' + i + '"]');
   assert.equal(
     document.querySelector("h1").textContent,
-    areas[i].name.replace(" ", ""),
+    worlds[i].name.replace(" ", ""),
   );
   click('[data-act="trip"]');
   click('[data-act="weather:0"]');
@@ -238,14 +254,8 @@ for (let i = 0; i < 3; i++) {
   click('[data-act="close"]');
   assert(document.querySelector(".conditions").textContent.includes("mist"));
 }
-click('[data-act="collection:0"]');
-for (let i = 0; i < 3; i++) {
-  click('[data-act="loc:' + i + '"]');
-  assert.equal(
-    document.querySelector("h1").textContent,
-    worlds[i].name.replace(" ", ""),
-  );
-}
+assert(!document.querySelector('[data-act^="collection:"],#menuMotion'));
+assert.equal(document.querySelector('#mapLabel').textContent,"Flight parks");
 for (let i = 1; i < 4; i++) {
   click('[data-act="nav:' + i + '"]');
   assert(document.querySelector("dialog").open);
@@ -307,6 +317,11 @@ for (let i = 1; i < 4; i++) {
     click("#bfRefresh");
     click('[data-page="pid"]');
     assert.equal(document.querySelector('[data-bf="p_roll"]').value, "51");
+    click("#restoreTune");
+    assert.equal(document.querySelector("#presetState").textContent,"Quad preset");
+    assert.notEqual(document.querySelector('[data-bf="p_roll"]').value,"51");
+    assert.equal(JSON.parse(localStorage.getItem("apex.build")).bf.p_roll,51);
+    click("#bfRefresh");
     choose("#modelTune", 0);
     click("#bfSave");
     click('[data-act="nav:1"]');
@@ -418,6 +433,12 @@ for (let id = 0; id < 3; id++) {
   let structures = landmarks(scene, id, land.ground, route);
   world.prepare(structures);
   const collision = collisionGrid(structures.boxes, world, land, route.pad);
+  const sky = skyMask(land.ground, structures.boxes, world.items);
+  for(const spot of route.launches) {
+    const mat = launchSite(spot.p, land.ground, collision, spot.heading||0);
+    assert(mat.y>0 && mat.y - land.ground(mat.x,mat.z)<.2);
+    assert(sky(mat,0,16).length >= 8, "Open sky at "+worlds[id].name+" start");
+  }
   if (id === 0) {
     // Pick a point inside a generated pine, away from solid wood and the ground.
     for (const tree of world.items) {
@@ -561,6 +582,20 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   };
   advance(2);
   assert.equal(g.info().time, 0);
+  const matY=g.info().sim.p.y;
+  assert(g.info().sim.rps.every(n=>n===0));
+  if(venue===2) {
+    assert(!g.info().gpsReady);
+    const sim = g.info().sim;
+    sim.o.navigation={basic:{min:6,require:true}};
+    window.dispatchEvent(new window.KeyboardEvent("keydown",{code:"KeyE"}));
+    advance(12);
+    window.dispatchEvent(new window.KeyboardEvent("keyup",{code:"KeyE"}));
+    assert.equal(sim.t,0,"Cold start gate holds on the mat");
+
+    g.info().sim.powertrain.idleTime=25;
+    advance(10);
+  }
   if (!g.info().view) {
     assert.equal(document.getElementById("play").dataset.videoView, run >= 5 ? "digital" : "analog");
     assert.match(document.getElementById("link").textContent, /VTX 100%/);
@@ -579,7 +614,7 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   stick.onpointerdown({ clientX: 75, clientY: 28, pointerId: 3 });
   advance(45);
   stick.onpointerup({ pointerId: 3 });
-  assert(g.info().sim.p.y > (venue ? 4 : 19));
+  assert(g.info().sim.p.y > matY+.35,"Lift off "+run+" "+g.info().sim.p.y+" "+matY);
   if (mode === 1)
     assert(
       document.getElementById("marker").style.transform.includes("translate3d"),
@@ -828,52 +863,4 @@ assert.equal(saved, 8);
 console.log(
   "All game modes advanced under touch and keyboard input, camera toggle, pause, resume and exit. Render spy calls",
   draws,
-);
-
-// Run each aerial landscape with the same loop and asset paths as a flight.
-globalThis.fetch = async (url) => {
-  assert.match(url, /^\/land\/area[012]\.bin$/);
-  return new Response(fs.readFileSync((source ? "public" : "dist") + url));
-};
-let scenicSaves = 0;
-for (let id = 0; id < 3; id++) {
-  const g = await enterGame({
-    o: { ...factory(), quality: id, sound: false },
-    id,
-    mode: 0,
-    real: true,
-    launchIndex: id + 1,
-    light: 3,
-    save() {
-      scenicSaves++;
-    },
-    finish(message) {
-      throw Error(message);
-    },
-    log() {},
-    openPause() {},
-    rendererForTest: spy,
-  });
-  now = performance.now();
-  callback((now += 17));
-  const a = g.info().atlas;
-  assert.equal(a.sights.length, 8);
-  assert.equal(a.sim.weather.alt, areas[id].alt);
-  const pin = a.sights[2].p.clone();
-  pin.x += 38;
-  g.mark(pin);
-  assert(g.info().atlas.waypoint.equals(pin));
-  g.mark(0);
-  assert.equal(g.info().atlas.waypoint, null);
-  const start = a.sim.p.clone();
-  window.dispatchEvent(new window.KeyboardEvent("keydown", { code: "KeyE" }));
-  for (let j = 0; j < 21; j++) callback((now += 17));
-  assert(a.sim.p.y > start.y);
-  window.dispatchEvent(new window.KeyboardEvent("keyup", { code: "KeyE" }));
-  g.pause();
-  g.dispose();
-}
-assert.equal(scenicSaves, 3);
-console.log(
-  "Survey starts, map pins, elevation files, moving and saving passed on all three real areas.",
 );

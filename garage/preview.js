@@ -45,7 +45,8 @@ export function turntable() {
     fitZoom = 1,
     zoom = 1,
     benchZoom = 1,
-    expanded = false;
+    expanded = false,
+    commonScale = false;
   const orientation = new T.Quaternion(),
     spin = new T.Quaternion();
   const pointers = new Map();
@@ -78,7 +79,8 @@ export function turntable() {
   }
   function reset() {
     orientation.setFromEuler(new T.Euler(0.675, -0.53, -0.035, "ZXY"));
-    zoom = expanded ? fitZoom : 1;
+    commonScale = false;
+    zoom = fitZoom;
     paint();
   }
   reset();
@@ -88,6 +90,7 @@ export function turntable() {
     paint();
   }
   function magnify(ratio) {
+    commonScale = false;
     zoom = T.MathUtils.clamp(zoom * ratio, 0.7, 12);
     paint();
   }
@@ -164,7 +167,8 @@ export function turntable() {
         object.scale.setScalar(shopScale(f));
         object.position.y = 0;
         fitZoom = (0.94 * windowMM) / (f.span + f.diam * 25.4);
-        if (expanded) zoom = fitZoom;
+        if (canvas.dataset.frame !== hw.p.frame.id)
+          benchZoom = zoom = commonScale ? 1 : fitZoom;
         scene.add(object);
         canvas.dataset.frame = hw.p.frame.id;
         lastKey = key;
@@ -180,7 +184,7 @@ export function turntable() {
         paint();
       }
       toggle.onclick = () => {
-        if (expanded) zoom = benchZoom;
+        if (expanded) zoom = commonScale ? 1 : benchZoom;
         else {
           benchZoom = zoom;
           zoom = fitZoom;
@@ -188,7 +192,22 @@ export function turntable() {
         expanded = !expanded;
         resize();
       };
-      el.querySelector(".resetModel").onclick = reset;
+      el.querySelector(".resetModel").onclick = () => {
+        reset();
+        syncScale();
+      };
+      const scaleButton = el.querySelector(".scaleModel");
+      const syncScale = () => {
+        scaleButton.setAttribute("aria-pressed", String(commonScale));
+        scaleButton.textContent = commonScale ? "Fit" : "Scale";
+      };
+      syncScale();
+      scaleButton.onclick = () => {
+        commonScale = !commonScale;
+        zoom = commonScale ? 1 : fitZoom;
+        syncScale();
+        paint();
+      };
       object.userData.lights?.(0, 0);
       if (
         mode &&

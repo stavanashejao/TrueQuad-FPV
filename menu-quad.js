@@ -107,23 +107,13 @@ export function menuQuad(button) {
   fill.position.set(3, -1, 3);
   scene.add(new T.HemisphereLight(0xdceeff, 0x8897a8, 1.8), key, rim, fill);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const controls = document.getElementById("menuMotion");
   const menu = button.parentElement;
-  let paused = false;
-  try {
-    paused = localStorage.getItem("apex.menuStill") === "1";
-  } catch {}
   function syncMotion() {
-    controls.hidden = reduced.matches;
-    const label = paused ? "Play menu animation" : "Pause menu animation";
-    controls.title = label;
-    controls.setAttribute("aria-label", label);
-    controls.classList.toggle("still", paused);
     button.title =
-      reduced.matches || paused
+      reduced.matches
         ? "Drag or tap to rotate"
         : "Drag to rotate · Tap to spin up";
-    menu.classList.toggle("still", reduced.matches || paused);
+    menu.classList.toggle("still", reduced.matches);
     refresh();
   }
   let quad,
@@ -148,13 +138,6 @@ export function menuQuad(button) {
   window.addEventListener("resize", refresh);
   canvas.addEventListener("webglcontextrestored", refresh);
   reduced.addEventListener("change", syncMotion);
-  controls.onclick = () => {
-    paused = !paused;
-    try {
-      localStorage.setItem("apex.menuStill", paused ? "1" : "0");
-    } catch {}
-    syncMotion();
-  };
   syncMotion();
   button.hidden = false;
   button.onpointerdown = (e) => {
@@ -181,7 +164,7 @@ export function menuQuad(button) {
   };
   button.onclick = (e) => {
     if (e.detail && moved) return;
-    if (reduced.matches || paused) target += Math.PI / 4;
+    if (reduced.matches) target += Math.PI / 4;
     else boost = 1;
     refresh();
   };
@@ -221,7 +204,7 @@ export function menuQuad(button) {
       orbit = target = tilt = 0;
       dirty = true;
     }
-    const motion = !reduced.matches && !paused;
+    const motion = !reduced.matches;
     if (
       !dirty &&
       (!motion || now - last < [1000 / 24, 1000 / 30, 1000 / 60][o.quality] - 1)

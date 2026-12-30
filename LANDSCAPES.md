@@ -1,6 +1,10 @@
 # Landscapes and rendering
 
-**Real places** contains three reconstructions with real elevations and aerial photography. The locations cover 2.2 × 2.2 km each, with additional scenery past the flight boundary. The game uses illustrative conditions and virtual starting views. It does not identify legal takeoff sites, current weather, safe routes or airspace permissions.
+Version 1.9 ships Flight Parks only. Keep future courses vibrant, with color separation between routes and obstacles, depth from atmospheric lighting and open ground for takeoff.
+
+## Archived survey data
+
+The source archive retains fixtures in `archive/` outside the game. The retired **Real places** collection contained three reconstructions with real elevations and aerial photography. The locations cover 2.2 × 2.2 km each, with additional scenery past the flight boundary. The game uses illustrative conditions and virtual starting views. It does not identify legal takeoff sites, current weather, safe routes or airspace permissions.
 
 | Area | Approximate geographic center | Height source | Ground photography |
 |---|---|---|---|

@@ -24,6 +24,14 @@ import {
 } from "lucide";
 import "@fontsource-variable/open-sans";
 import "./editor.css";
+import {
+  automatic,
+  quadPreset,
+  restoreTune,
+  tuneLabel,
+  tuneKey,
+  tuningExtension,
+} from "./presets.js";
 import { controls, fields, switches } from "../settings.js";
 import {
   current,
@@ -174,12 +182,16 @@ const localRow = (o, [key, name, unit, , min, max, desc]) =>
   max +
   '" aria-label="' +
   key +
+  '" step="' +
+  (["esc", "processing", "latency"].includes(key) ? "0.1" : "1") +
   '" data-local="' +
   key +
   '" value="' +
   o[key] +
   '"></label><input type="range" aria-label="' +
   esc(name) +
+  '" step="' +
+  (["esc", "processing", "latency"].includes(key) ? "0.1" : "1") +
   '" data-local="' +
   key +
   '" min="' +
@@ -319,7 +331,13 @@ const clean = (s) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+import { bindCoach, coachMarkup } from "../intelligence/flight-coach.js";
+import { gpsEditor } from "../navigation.js";
+import { editOSD } from "../firmware/layout.js";
+import { firmwareMenu } from "./chooser.js";
 export function editor({
+  changeFirmware,
+  issue,
   config,
   start,
   show,
@@ -341,17 +359,25 @@ export function editor({
     msg = "",
     area = "";
   let ext;
-  function reset() {
-    ext = panelFor("bf", config);
-    o = { ...config, bf: profile(config.bf) };
+  function reset(source = config) {
+    ext = panelFor("bf", source);
+    o = { ...source, bf: profile(source.bf) };
     ver = o.bf?.v ?? current;
     banks = Object.fromEntries(
       Object.keys(versions).map((v) => [v, slots(o.banks, v)]),
     );
     if (o.bf) writeBank(banks, o.bf);
+    else if (!o.banks) banks = restoreTune(o, "bf").banks;
     c = selected(banks, ver);
     if (o.bf) syncSlot();
-    expert = config.expert !== false;
+    expert = source.expert !== false;
+  }
+  function manual() {
+    o.presetMode = "custom";
+    get("presetState").textContent = tuneLabel(o);
+  }
+  function draft() {
+    return { ...o, banks, expert, extensions: ext.draft };
   }
   function syncSlot() {
     const bank = banks[ver],
@@ -368,6 +394,7 @@ export function editor({
   }
   function extensionInput(e) {
     if (!o.bf || !ext.change(e)) return false;
+    if (tuningExtension(e.dataset.option)) manual();
     const bank = banks[ver],
       d = ext.draft.bf;
     if (e.dataset.option === "auto_profile_cell_count")
@@ -464,12 +491,7 @@ export function editor({
       '"></label>' +
       (page === "filter"
         ? ""
-        : '<button id="copySlot">' +
-          t("Copy" + name) +
-          "</button>" +
-          (rate
-            ? ""
-            : '<button id="resetSlot">' + t("ResetPidProfile") + "</button>")) +
+        : '<button id="copySlot">' + t("Copy" + name) + "</button>") +
       (page === "pid"
         ? '<button id="showAll">' +
           t(showAll ? "HideUnusedPids" : "ShowAllPids") +
@@ -506,22 +528,7 @@ export function editor({
         )
       : new Set();
     const bfPage = ["pid", "receiver", "catalog"].includes(pageName());
-    const model = list(
-      "modelTune",
-      "Controller",
-      [
-        [
-          0,
-          o.altTune
-            ? o.altTune.family === "ap"
-              ? "ArduPilot"
-              : "INAV"
-            : "TrueQuad",
-        ],
-        ...Object.keys(versions).map((v) => [v, "Betaflight " + v]),
-      ],
-      o.bf ? ver : 0,
-    );
+    const model = firmwareMenu(o.bf ? "bf" : (o.altTune?.family ?? "basic"));
     let body = "";
     if (page === "controller") body = controller(o);
     if (page === "quad") body = quad(o);
@@ -570,7 +577,19 @@ export function editor({
               box(heading, entries.join("")),
             ).join("");
     }
-    if (bfPage) {
+    if (page === "pid" && !o.bf && !o.altTune) {
+      body =
+        '<div class="bfLine"><button id="activate">Use Betaflight ' +
+        ver +
+        "</button></div>" +
+        box(
+          "TrueQuad · PID & rates",
+          fields
+            .filter(([k]) => basicKeys.includes(k))
+            .map((row) => localRow(o, row))
+            .join(""),
+        );
+    } else if (bfPage) {
       const view =
         page === "catalog"
           ? '<div class="bfLine"><input id="query" type="search" aria-label="Search settings" placeholder="Name, CLI identifier or group" value="' +
@@ -630,8 +649,12 @@ export function editor({
       '</aside><div id="bfBody"><div class="bfTitle">' +
       sectionTitle() +
       '</div><div class="bfLine">' +
-      (onboarding ? "" : model) +
-      (page === "pid"
+      (onboarding || start !== "pid" ? "" : model) +
+      '<span id="presetState" role="status">' +
+      tuneLabel(o) +
+      "</span>" +
+      '<button id="restoreTune">Reset tune</button><button id="gpsSetup">GPS</button><button id="editOSD">OSD</button>' +
+      (page === "pid" && o.bf
         ? '<label class="bfExpert"><input type="checkbox" id="bfExpert" ' +
           (expert ? "checked" : "") +
           ">" +
@@ -639,12 +662,14 @@ export function editor({
           "</label>"
         : "") +
       "</div>" +
+      coachMarkup(o, issue) +
       body +
       '</div></div><div class="bfFoot"><output id="bfStatus" role="status"></output><button id="bfRefresh">' +
       t("refresh") +
       '</button><button id="bfSave">' +
       (onboarding ? "Save & equip" : t("save")) +
       "</button></div>";
+    bindCoach(root, o, issue);
     if (page === "catalog") search();
     for (const d of root.querySelectorAll("details"))
       if (closed.has(d.querySelector("summary").textContent)) d.open = false;
@@ -675,7 +700,10 @@ export function editor({
     previews(root, c);
   }
   function edit(k, value) {
-    c = profile(update(c, k, value));
+    const next = profile(update(c, k, value));
+    if (tuneKey("bf", k) && JSON.stringify(c) !== JSON.stringify(next))
+      manual();
+    c = next;
     use();
     for (const node of root.querySelectorAll("[data-bf]")) {
       const key = node.dataset.bf;
@@ -692,14 +720,40 @@ export function editor({
   }
   function local(el) {
     const key = el.dataset.local;
-    if (el.type === "checkbox") {
-      o[key] = el.checked;
-      return;
+    if (el.type !== "checkbox" && el.value === "") return;
+    const value =
+      el.type === "checkbox"
+        ? el.checked
+        : Math.max(+el.min, Math.min(+el.max, +el.value));
+    if (o[key] === value) return;
+    if (basicKeys.includes(key)) manual();
+    o[key] = value;
+    if (automatic(o) && page === "quad") {
+      reset(restoreTune(draft()));
     }
-    if (el.value === "") return;
-    o[key] = Math.max(+el.min, Math.min(+el.max, Math.round(+el.value)));
-    for (const node of root.querySelectorAll('[data-local="' + key + '"]'))
-      if (node !== el) node.value = o[key];
+    for (const node of root.querySelectorAll("[data-local]")) {
+      if (node !== el && node.type !== "checkbox")
+        node.value = o[node.dataset.local];
+    }
+  }
+  function changeController(enable) {
+    use();
+    o.bf = enable ? c : null;
+    if (enable) {
+      // A loaner can have a previously edited Betaflight bank.
+      const defaults = quadPreset(o, "bf");
+      const custom = Object.keys(c).some(
+        (k) =>
+          tuneKey("bf", k) &&
+          JSON.stringify(c[k]) !== JSON.stringify(defaults[k]),
+      );
+      o.presetMode = custom ? "custom" : "bf";
+      syncSlot();
+    } else {
+      o.presetMode =
+        config.presetMode === "custom" && !config.bf ? "custom" : undefined;
+      if (!o.altTune && !o.presetMode) reset(restoreTune(draft()));
+    }
   }
   function mount() {
     root = show(cancel);
@@ -768,14 +822,15 @@ export function editor({
         area = e.value;
         offset = 0;
       } else if (id === "modelTune") {
-        use();
-        ver = e.value === "0" ? ver : e.value;
-        c = selected(banks, ver);
-        o.bf = e.value === "0" ? null : c;
+        const family = e.value === "0" ? "basic" : e.value;
+        if (changeFirmware && start === "pid")
+          return changeFirmware(family, draft());
+        changeController(family === "bf");
         offset = 0;
       } else if (id === "slot") {
         use();
         banks[ver][scope()] = +e.value;
+        manual();
         syncSlot();
         c = selected(banks, ver);
         use();
@@ -814,12 +869,22 @@ export function editor({
         else row.insertAdjacentHTML("afterend", help(c, el.dataset.help));
         return;
       }
+      if (id === "gpsSetup")
+        return gpsEditor(o, (navigation) => (o.navigation = navigation));
+      if (id === "editOSD") {
+        editOSD(draft(), (osd, extensions) => {
+          o.osd = osd;
+          ext = panelFor("bf", { extensions });
+          render(true);
+        });
+        return;
+      }
       if (id === "bfSave") {
         for (const n of root.querySelectorAll(".extField input"))
           if (!n.reportValidity()) return;
         use();
         try {
-          save({ ...o, banks, expert, extensions: ext.draft });
+          save(draft());
         } catch (err) {
           get("bfStatus").textContent = err.message;
         }
@@ -831,7 +896,11 @@ export function editor({
         render();
         return;
       }
-      if (id === "activate") o.bf = c;
+      if (id === "activate") changeController(true);
+      if (id === "restoreTune") {
+        reset(restoreTune(draft()));
+        msg = "Preset restored · Save to keep";
+      }
       if (id === "copySlot") {
         get("copyTo").hidden = !get("copyTo").hidden;
         return;
@@ -843,15 +912,6 @@ export function editor({
         b.names[s][dst] = b.names[s][b[s]];
         if (s === "PID") b.cellProfiles[dst] = b.cellProfiles[b.PID];
         msg = "Copied to slot " + (dst + 1) + " · Save to keep";
-      }
-      if (id === "resetSlot") {
-        const defaults = slots(null, ver);
-        b.data[s][b[s]] = defaults.data[s][0];
-        b.names[s][b[s]] = "";
-        if (s === "PID") b.cellProfiles[b.PID] = 0;
-        syncSlot();
-        c = selected(banks, ver);
-        use();
       }
       if (id === "prev" || id === "next") {
         offset += id === "prev" ? -24 : 24;

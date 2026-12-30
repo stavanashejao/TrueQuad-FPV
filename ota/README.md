@@ -1,6 +1,10 @@
 # Signed game updates
 
-## Next Android build · source only
+## Android 1.9 and 1.8 Pack 1
+
+[Install Android 1.9](../README.md#android-download) for the new Android download worker. On **1.8** use **Game updates → Check for updates → Install changes → Restart game** for [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx). Build 9 receives the game files only. The 64 compressed blocks and 8,595-byte signed index total 545,675 bytes before transport overhead. SHA-256 of the index is `e58542497380f67a9c9d3593970abab380fc57dc66834023b569b8513d027137`. The 1.7 and 1.5 feeds retain their previous versions.
+
+### How Android 1.9 updates
 
 Opening or returning to the app checks GitHub. The Android worker fetches missing blocks while the app is running. It verifies the signed index, blocks and assembled files, then saves a prepared snapshot. Closing the app during download can interrupt it. Verified blocks are reused on the next check.
 

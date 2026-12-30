@@ -900,3 +900,103 @@ dialog.workshop {
 .inavGains small {
   margin-top: 6px;
 }
+
+/* Workshop bench and parts browser */
+dialog.workshop:has(#shop) {width:min(1136px,96vw);border:1px solid #405267;background:#101923;}
+#shop .shopGrid {grid-template-columns:42% minmax(0,1fr);flex:1;}
+#shop {height:min(750px,calc(95dvh - 65px));}
+#shop aside {padding:14px 18px;min-height:0;border-right:1px solid #344455;background:
+ radial-gradient(ellipse at 50% 37%,#57778b63,transparent 67%),
+ linear-gradient(#141f2900,#0c1621aa),
+ repeating-linear-gradient(90deg,#96d4ff0e 0 1px,transparent 1px 24px),
+ repeating-linear-gradient(#96d4ff0e 0 1px,transparent 1px 24px),#142230;}
+#shop .previewRig:not(.inspect) {display:flex;flex-direction:column;flex:1;min-height:100px;}
+#shop .previewRig:not(.inspect) .modelSlot {height:0;flex:1;min-height:0;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+#shop .buildSummary {padding-top:10px;width:100%}
+#shop .shopStats {gap:1px;overflow:hidden;border-radius:10px;background:#263849;border:1px solid #263849;font-variant-numeric:tabular-nums}
+#shop .shopStats div {padding:9px 12px;background:#101b26}
+#shop .shopStats small {font-size:10px;text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px}
+#shop .shopStats em {font:11px monospace;color:#7bf3da;margin-left:.45em}
+#shop .modelBar button {background:#172532dd;color:#d7eef7;border:1px solid #415b71}
+#shop .modelBar button:hover {border-color:#72dce9}
+#shop .shopHeader {padding:9px 20px;border-block:1px solid #263545;background:#0d151e}
+#shop .shopTabs {gap:2px;border-bottom:1px solid #324254}
+#shop .shopTabs button {border-color:transparent;color:#acbed0;padding:9px}
+#shop .shopTabs button[aria-pressed=true] {color:#ffa364;border-color:var(--hot);background:#ff7c1510}
+#shop .shopSub button {border-color:#34475c;border-radius:24px;background:#182432}
+#shop .shopSub button[aria-pressed=true] {background:#bdebe5;color:#0b2227}
+#shop .sku {border-radius:12px;background:linear-gradient(130deg,#1c2a39,#162230);border:1px solid #324355;padding:14px;gap:8px}
+#shop .sku[aria-pressed=true] {background:linear-gradient(135deg,#42291d,#292321);border-color:#ff974f;box-shadow:inset 3px 0 #ff832d}
+#shop .sku:hover {border-color:#8bb3c6}
+#shop .sku.worn small {color:#ffab70;font-size:14px}
+#shop .chemistry {border-bottom:1px solid #314456;padding-bottom:10px}
+#shop .chemistry button[aria-pressed=true] {background:#ff974f;color:#191c22}
+#altSettings .firmwareChoice {border:0;color:white;justify-content:flex-start}
+#altSettings .firmwareChoice select {width:auto;margin:0}
+@media(max-width:900px) {
+ #shop .shopBody {padding:10px}
+ #shop .sku {padding:10px;grid-template-columns:minmax(0,1fr);gap:5px}
+ #shop .shopTabs button {padding:6px}
+ #shop aside {padding:8px}
+ #shop .shopStats div {padding:6px}
+}
+@media(max-height:540px) and (orientation:landscape) {
+ #shop .shopGrid {grid-template-columns:37% minmax(0,1fr)}
+ #shop .shopHeader,#shop .buildSummary span,#shop .shopStats div:nth-child(n+3), #shop footer small {display:none}
+ #shop .buildSummary {display:flex;gap:6px;padding-top:3px;align-items:center}
+ #shop .buildSummary h3 {font-size:16px;flex:1}
+ #shop .buildSummary .shopStats {margin:0;flex:2}
+ #shop .shopStats div {padding:3px}
+ #shop .shopStats small {font-size:8px;margin-bottom:0}
+ #shop aside {padding:4px 8px}
+ #shop .shopBody {padding:5px 10px}
+ #shop .shopTabs button {font-size:11px;min-height:33px}
+ #shop output {padding-bottom:3px}
+}
+@media(max-width:640px) and (orientation:portrait) {
+ #shop aside {height:min(28dvh,250px);padding:6px;gap:8px}
+ #shop .previewRig:not(.inspect) {flex:1.3;height:100%}
+ #shop .buildSummary {flex:1;min-width:0;padding:0}
+ #shop .buildSummary h3 {font-size:20px}
+ #shop .shopStats {grid-template-columns:1fr}
+ #shop .shopStats div {display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding:5px}
+ #shop .shopStats small {font-size:9px;margin:0 auto 0 0;letter-spacing:0}
+ #shop .shopStats div:last-child {display:none}
+ #shop .shopHeader {padding:5px 9px;letter-spacing:.5px}
+ #shop .shopHeader b {font-size:12px}
+ #shop .shopTabs button {flex:1;padding:5px}
+ #shop .modelBar button {padding:4px}
+}
+
+/* The menu navigation is absolutely positioned over the landscape.
+   Firmware tabs instead need to reserve their own row above the inputs. */
+#altSettings .shopTabs {
+  position: static;
+  transform: none;
+  height: auto;
+  min-height: 38px;
+  flex: none;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  gap: 2px;
+}
+#altSettings .shopTabs button {height:auto;min-height:38px}
+#altSettings header {flex:none;min-height:42px;padding:3px 10px}
+#altSettings header label {padding:0;flex:1}
+#altSettings .firmwareChoice select {min-width:0;max-width:55vw;flex-shrink:1}
+#altSettings footer {flex:none;gap:6px}
+#altSettings .flightCoach {flex:0 0 auto}
+@media(max-width:500px) {
+ #altSettings footer {flex-wrap:wrap}
+ #altSettings footer button {font-size:12px;padding:6px 8px}
+ #altSettings footer span {font-size:11px}
+}
+@media(max-height:480px) {
+ #altSettings header{padding:3px 10px}
+ #altSettings .shopTabs {min-height:34px}
+ #altSettings .shopTabs button {min-height:34px}
+ #altSettings output:empty {display:none}
+}

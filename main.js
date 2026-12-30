@@ -16,7 +16,8 @@ import {
   overview,
 } from "./scenario-panel.js";
 import { curves, layouts, layoutDescription } from "./sticks.js";
-import { areas, lighting } from "./survey.js";
+import { lighting } from "./survey.js";
+import { skyFlock } from "./flock.js";
 import { openings } from "./routes.js";
 import { laboratory } from "./lab.js";
 import { validated } from "./settings.js";
@@ -99,6 +100,8 @@ import {
 } from "lucide";
 import { worlds, tasks } from "./world";
 import { editor } from "./tuning/editor.js";
+import { coachKey,signature } from "./intelligence/flight-coach.js";
+import { controller as tuneFamily, restoreTune, syncTune } from "./tuning/presets.js";
 import { basicKeys, profile } from "./tuning/profile.js";
 import { frames, factory } from "./physics";
 import {
@@ -223,6 +226,7 @@ if (o.parts && user.parts) {
 }
 o.bf = profile(o.bf);
 o.altTune = o.bf ? null : alternate(o.altTune?.family, o.altTune?.values);
+o = syncTune(o);
 // Keep a parked tune through practice flights and lab experiments. Treat
 // storage as untrusted and accept only the matching build and typed settings.
 // Loaner profiles are independent from the pilot's purchased controllers.
@@ -261,7 +265,7 @@ function loaner(frame) {
     "throttleCenter",
   ])
     next[key] = o[key];
-  return validated({ ...next, frame }, frames.length);
+  return syncTune(validated({ ...next, frame }, frames.length));
 }
 function parkedBuild() {
   if (o.parts || !user.parts) return null;
@@ -292,7 +296,7 @@ function parkedBuild() {
     color,
     view,
   } = o;
-  return validated(
+  return syncTune(validated(
     {
       ...defaults,
       ...fields,
@@ -303,6 +307,8 @@ function parkedBuild() {
       altTune,
       aid: parked.aid,
       extensions: parked.extensions,
+      osd: parked.osd,
+      navigation:parked.navigation,
       ledMode: parked.ledMode,
       resolution: o.resolution,
       reflections: o.reflections,
@@ -317,10 +323,11 @@ function parkedBuild() {
       color,
       view,
       banks: snapshot(parked).banks,
+      presetMode: parked.presetMode,
       autoVideo: parked.autoVideo,
     },
     frames.length,
-  );
+  ));
 }
 let custom = o.parts ? hardware(o.parts) : null;
 function shop(repair = false) {
@@ -335,6 +342,7 @@ function shop(repair = false) {
     repair,
     save(next, config, stay = false) {
       const options = validated(config, frames.length);
+      if (options.parts) next.tunes[options.parts.fc] = snapshot(options);
       // Write both records before dismissing onboarding. A failed local save
       // should not charge credits or discard the draft.
       const old = localStorage.getItem("apex.build");
@@ -366,21 +374,15 @@ function shop(repair = false) {
 function fittedFrame() {
   return custom ? { ...frames[o.frame], ...custom.frame } : frames[o.frame];
 }
-let venue = 0,
-  parkTasks = false;
-let real = !!read("apex.places", true) && [0, 3].includes(mode);
+let venue = 0;
 let light = id,
   launchIndex = 0;
-const current = () => (real ? areas[id] : worlds[id]);
+const current = () => worlds[id];
 function objective(i = mode) {
-  if (real && !venue && i === 0)
-    return "Explore eight sights. Approach within 45 m to discover each one. Tap Map in Pause to place a pin anywhere.";
   return tasks[i][2];
 }
 function trip() {
-  const starts = real
-    ? areas[id].spots.map((s) => s[0])
-    : ["Original start", ...openings[id]];
+  const starts = ["Original start", ...openings[id]];
   const label = (name, act, chosen) =>
     btn(
       icon(chosen ? Check : MapPin, 18) + name,
@@ -389,17 +391,8 @@ function trip() {
     );
   panel(
     current().name,
-    '<div class="tripPhoto" style="background-image:url(/' +
-      (real ? "land/area" + id + ".jpg" : "art/worlds.png") +
-      ");" +
-      (real
-        ? ""
-        : "background-size:100% 300%;background-position:50% " +
-          id * 50 +
-          "%") +
-      '"><span>' +
-      (real ? areas[id].credit : "Fictional flight park") +
-      "</span></div>" +
+    '<div class="tripPhoto" style="background-image:url(/art/worlds.png);background-size:100% 300%;background-position:50% ' +
+      id * 50 + '%"><span>Flight park</span></div>' +
       weatherButton(0) +
       (conditions.mode !== "off"
         ? "<p>Choosing a static sky below turns off the director.</p>"
@@ -418,18 +411,7 @@ function trip() {
             .join("") +
           "</div>"
         : "<p>Challenges use a fixed start. Choose Free Flight for more launch points.</p>") +
-      "<p>" +
-      (real
-        ? "Aerial photography and measured elevations form the landscape. Trees, weather and water are simulated. Explore eight sights or take a photo from any viewpoint."
-        : "Fly through the three marked gaps to earn 120 XP for each one. Enter from either direction and clear the entire opening.") +
-      "</p>" +
-      (real
-        ? "<details><summary>Map credits</summary><p>" +
-          (id === 0
-            ? "©swisstopo · SWISSIMAGE and swissALTI3D. Distant relief produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved."
-            : "USDA and USGS The National Map orthoimagery. USGS 3D Elevation Program.") +
-          "</p></details>"
-        : "") +
+      "<p>Fly through the three marked gaps to earn 120 XP for each one. Enter from either direction and clear the entire opening.</p>" +
       btn("Done", "close", "primary"),
     render,
   );
@@ -463,7 +445,7 @@ function openLab(log = null, compare = false) {
         },
     (next) => {
       parkBuild();
-      o = { ...next, bf: null, banks: undefined };
+      o = { ...next, bf: null, banks: undefined, presetMode: "custom" };
       close();
       hangar();
     },
@@ -492,7 +474,6 @@ $("tabs").innerHTML = nav
 
 $("fly").innerHTML = icon(Play, 23) + "Start Flight" + icon(ChevronsRight, 26);
 $("gear").innerHTML = icon(Settings, 22);
-$("menuMotion").innerHTML = icon(Pause, 20) + icon(Play, 19);
 $("pause").innerHTML = icon(Pause);
 $("scope").innerHTML = icon(Activity);
 $("updateGlyph").innerHTML = icon(Download);
@@ -511,15 +492,6 @@ function render() {
     o.sound ? "Mute sound" : "Enable sound",
   );
   $("sound").setAttribute("aria-pressed", String(!!o.sound));
-  put("apex.places", real);
-  $("mapLabel").innerHTML =
-    btn("Real places", "collection:1", real ? "chosen" : "other") +
-    btn("Flight parks", "collection:0", !real ? "chosen" : "other");
-  $("menu").classList.toggle("survey", real);
-  $("cover").style.backgroundImage = real
-    ? "url(/art/scenic" + id + ".jpg)"
-    : "";
-  $("credit").textContent = real ? areas[id].credit : "";
   $("sound").innerHTML = icon(o.sound ? Volume2 : VolumeX, 22);
   $("cover").style.filter = grade(o.color);
   $("cover").className = ["alpine", "canyon", "coast"][id];
@@ -542,7 +514,7 @@ function render() {
     ).toFixed(1) +
     " m/s</span>" +
     icon(ChevronDown, 16) +
-    '</button><button class="quad" data-act="nav:1">' +
+    '</button><button class="quad" data-act="' + (o.parts && quote(user, o.parts).damage.length ? "shop:1" : "nav:1") + '">' +
     icon(Drone, 21) +
     frames[o.frame].name +
     " <small> / </small> " +
@@ -551,7 +523,7 @@ function render() {
       : flightModes[flightMode(o)]) +
     icon(ChevronRight, 16) +
     "</button>";
-  $("cards").innerHTML = (real ? areas : worlds)
+  $("cards").innerHTML = worlds
     .map(
       (x, i) =>
         '<button title="' +
@@ -562,7 +534,6 @@ function render() {
         i +
         '" style="--row:' +
         i +
-        (real ? ";background-image:url(/art/scenic" + i + ".jpg)" : "") +
         '"><span class="num">' +
         pad(i + 1) +
         "</span>" +
@@ -867,21 +838,34 @@ function stickOptions(inSettings = false) {
     help
   );
 }
+function rememberTune() {
+  if (o.parts) {
+    user.tunes[o.parts.fc] = snapshot(o);
+    put("apex.garage", user);
+  } else parkBuild();
+}
 function tuneEditor(start, returnTo) {
   const back = returnTo || (game ? backToHub : hangar);
   function applyTune(next) {
     game?.configure(next);
     o = next;
-    if (o.parts) {
-      user.tunes[o.parts.fc] = snapshot(o);
-      put("apex.garage", user);
-    } else parkBuild();
+    rememberTune();
     render();
     back();
   }
-  if (o.altTune && start === "pid") {
+  const drafts = new Map([[tuneFamily(o),o]]);
+  function open(config) {
+    const previous=read(coachKey(config),null);
+    const issue=game && tuneFamily(o)===tuneFamily(config) ? game.info().observation :
+      previous?.signature===signature(config) ? previous.issue : null;
+    const changeFirmware = (family,draft) => {
+      if (!["basic","bf","inav","ap"].includes(family))return;
+      drafts.set(tuneFamily(config),draft);
+      open(drafts.get(family) ?? restoreTune(config,family));
+    };
+  if (config.altTune && start === "pid") {
     tuneAlternate({
-      config: o,
+      config, changeFirmware,issue,
       panel,
       back,
       save(next) {
@@ -891,14 +875,14 @@ function tuneEditor(start, returnTo) {
     return;
   }
   editor({
-    config: o,
+    config, changeFirmware,issue,
     start,
     cancel: back,
     show(cancel) {
       panel(
         frames[o.frame].name +
           " · " +
-          (start === "pid" && o.bf
+          (start === "pid" && config.bf
             ? "Betaflight"
             : start === "quad"
               ? "Quad & physics"
@@ -926,6 +910,8 @@ function tuneEditor(start, returnTo) {
       applyTune(next);
     },
   });
+  }
+  open(o);
 }
 function modeChoices(action) {
   return choices(
@@ -1079,7 +1065,7 @@ function hangar() {
         )
         .join("") +
       '<p>Illustrative models. Sliders use game values only. No aircraft connection or real tuning profiles.</p><div class="choices">' +
-      btn("Restore defaults", "defaults") +
+      btn("Reset quad tune", "defaults") +
       btn("Done", "close", "primary") +
       "</div>",
     render,
@@ -1087,7 +1073,6 @@ function hangar() {
   );
 }
 function selectMode(challenges = false) {
-  parkTasks = challenges;
   panel(
     challenges ? "Challenges" : "Activity",
     "<h4>" +
@@ -1096,9 +1081,8 @@ function selectMode(challenges = false) {
       tasks
         .map(([name, k, desc], i) => {
           if (challenges && !i) return "";
-          if (real && !challenges && ![0, 3].includes(i)) return "";
           let won =
-              stats.wins[(real && !challenges ? "real-" : "") + id + "-" + i],
+              stats.wins[id + "-" + i],
             status = won
               ? i === 1
                 ? " · Best " + stats.best[id].toFixed(1) + " s"
@@ -1110,7 +1094,7 @@ function selectMode(challenges = false) {
               name +
               status +
               "<small>" +
-              (real && !challenges ? objective(i) : desc) +
+              desc +
               "</small></span>" +
               icon(mode === i ? Check : ChevronRight, 18),
             "task:" + i,
@@ -1118,13 +1102,7 @@ function selectMode(challenges = false) {
           );
         })
         .join("") +
-      (real
-        ? challenges
-          ? "<p>These five challenges use the " +
-            worlds[id].name +
-            " flight park.</p>"
-          : btn("More challenges in " + worlds[id].name, "challenges")
-        : "<p>Each completed challenge awards 150 XP. Repeat activities and beat your time on each map.</p>"),
+      "<p>Each completed challenge awards 150 XP. Repeat activities and beat your time on each map.</p>",
   );
 }
 function gamepadSettings(back = settings) {
@@ -1455,19 +1433,6 @@ function pilot() {
             "</small></div>",
         )
         .join("") +
-      "<h4>Real places</h4>" +
-      areas
-        .map(
-          (area, i) =>
-            '<div class="record"><b>' +
-            area.name +
-            "</b><small>" +
-            area.points.filter(([s]) => stats.visits.includes(s)).length +
-            "/8 discoveries" +
-            (stats.wins["real-" + i + "-3"] ? " · Photo run ✓" : "") +
-            "</small></div>",
-        )
-        .join("") +
       gallery() +
       "<p>Records are saved on this device. Photos last until you reload. Tap a photo to save it.</p>",
   );
@@ -1499,6 +1464,7 @@ import {
 } from "./firmware/records.js";
 function save(s) {
   saveRecords(o, s.sim, s.firmwareLog);
+  if(o.presetMode==="custom")put(coachKey(o),s.observation ? {signature:signature(o),issue:s.observation}:null);
   put("apex.build", o);
   user = settle(user, s);
   put("apex.garage", user);
@@ -1506,7 +1472,7 @@ function save(s) {
     o.wear = installedWear(user);
     put("apex.build", o);
   }
-  let key = (real && !venue ? "real-" : "") + id + "-" + mode;
+  let key = id + "-" + mode;
   stats.passes = [...new Set([...(stats.passes || []), ...s.passes])];
   stats.xp += s.score;
   stats.time += s.time;
@@ -1561,7 +1527,7 @@ function openAtlas() {
     '<div id="atlas"></div><p>Orange shows your position and heading. A green house marks GPS home when available. ' +
       (mode === 0
         ? "Tap a sight or any open spot to place a guide pin. " +
-          (real ? areas[id].credit : "Letters mark fly-through gaps.")
+          "Letters mark fly-through gaps."
         : "") +
       "</p>" +
       data.sights
@@ -1828,7 +1794,6 @@ async function launch() {
       },
       openAtlas,
       venue,
-      real,
       light,
       conditions,
       launchIndex,
@@ -1893,8 +1858,19 @@ dialog.onclick = (e) => {
 };
 document.addEventListener("input", (e) => {
   const k = e.target.dataset.key;
-  if (!k) return;
+  if (!k || e.target.closest(".extField")) return;
+  if (basicKeys.includes(k) && o[k] !== +e.target.value) o.presetMode = "custom";
   o[k] = +e.target.value;
+  if (dialog.querySelector('[data-act="defaults"]') && !basicKeys.includes(k)) {
+    o = syncTune(o);
+    for (const key of basicKeys) {
+      const control = dialog.querySelector('[data-key="' + key + '"]');
+      if (!control || +control.value === o[key]) continue;
+      control.value = o[key];
+      const label = control.previousElementSibling;
+      label.textContent = label.textContent.replace(/-?\d+/, o[key]);
+    }
+  }
   if (game && k === "blur") game.setDisplay({ blur: o.blur });
   let out = e.target.previousElementSibling;
   out.textContent = out.textContent.replace(/-?\d+/, o[k]);
@@ -1965,12 +1941,6 @@ document.addEventListener("click", async (e) => {
       launchIndex = n;
       trip();
       break;
-    case "collection":
-      real = !!n;
-      launchIndex = 0;
-      mode = 0;
-      render();
-      break;
     case "challenges":
       selectMode(true);
       break;
@@ -1981,10 +1951,7 @@ document.addEventListener("click", async (e) => {
       render();
       break;
     case "task":
-      if (![0, 3].includes(n) || parkTasks) {
-        real = false;
-        launchIndex = 0;
-      }
+      if (![0,3].includes(n)) launchIndex = 0;
       mode = n;
       if (mode === 4) Object.assign(o, modeSettings(0));
       close();
@@ -2084,10 +2051,10 @@ document.addEventListener("click", async (e) => {
       break;
     }
     case "defaults":
-      parkBuild();
-      o = factory();
-      hangar();
+      o = restoreTune(o);
+      rememberTune();
       render();
+      hangar();
       break;
     case "frame":
       if (!frames[n]) break;
@@ -2222,7 +2189,9 @@ document.addEventListener("visibilitychange", () => {
 let preview,
   initPreview = true;
 // One consumer at a time preserves button edges in flight and calibration.
+const flock = skyFlock($("flock"));
 function menuPad(now) {
+  flock(now, !game && !busy && !document.hidden && !dialog.open);
   // The optional preview must never break menu input on limited WebViews.
   try {
     if (initPreview) {
@@ -2238,7 +2207,7 @@ function menuPad(now) {
   } catch (error) {
     console.warn("Quad preview unavailable", error);
     preview = null;
-    $("menuQuad").hidden = $("menuMotion").hidden = true;
+    $("menuQuad").hidden = true;
   }
   if (!document.hidden && !busy && !$("padConfig") && (!game || dialog.open)) {
     const { actions } = controller.poll();

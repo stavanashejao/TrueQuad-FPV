@@ -114,7 +114,8 @@ test("Checkout before setup, optional tuning on existing FC, permanent per-contr
     ...fresh,
     fc: "fc-1-1",
   });
-  assert(second.next.pending);
+  assert(!second.next.pending);
+  assert.equal(second.equipped.altTune.family,"inav");
   second.next.pending = false;
   const third = purchase(
     account(JSON.parse(JSON.stringify(second.next))),
@@ -124,7 +125,10 @@ test("Checkout before setup, optional tuning on existing FC, permanent per-contr
   assert(!third.next.pending);
   assert.equal(third.equipped.altTune.values.mc_p_roll, 64);
   third.next.wear[fresh.fc] = [0.3, 0.3, 0.3, 0.3];
-  assert(needsSetup(third.next, fresh, [fresh.fc]));
+  assert(!needsSetup(third.next, fresh, [fresh.fc]));
+  const fixed = purchase(third.next, third.equipped, fresh, [fresh.fc]);
+  assert(!fixed.next.pending);
+  assert.equal(fixed.equipped.altTune.values.mc_p_roll,64);
   assert(!needsSetup(third.next, fresh, [fresh.prop]));
 });
 test("Shop geometry matches simulated motor spacing and propeller sweep at one scale", () => {

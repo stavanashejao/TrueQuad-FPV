@@ -1,6 +1,18 @@
 import { fit, byId, hardware } from "./parts.js";
 import { alternate } from "./firmware.js";
-import { profile, current, slots, versions } from "../tuning/profile.js";
+import {
+  syncTune,
+  automatic,
+  controller,
+  restoreTune,
+} from "../tuning/presets.js";
+import {
+  profile,
+  current,
+  slots,
+  versions,
+  basicKeys,
+} from "../tuning/profile.js";
 import { initial } from "../settings.js";
 import { refreshProps } from "../damage.js";
 // Development economy. Preserve the existing wallet while testing.
@@ -14,16 +26,31 @@ const losses = () => [0, 0, 0, 0];
 const safeArray = (a) => losses().map((_, i) => clip(a?.[i]));
 // Tuning travels with an owned FC. Never apply arbitrary stored keys to
 // the simulation, and never replace a parked controller with a loaner tune.
+import { navigation } from "../navigation.js";
+import { cleanLayout } from "../firmware/layout.js";
 import { clean } from "../firmware/registry.js";
-export function snapshot(o) {
+export function snapshot(o = {}) {
   const bf = profile(o?.bf);
+  const altTune = bf ? null : alternate(o?.altTune?.family, o?.altTune?.values);
+  const normalized = { ...o, bf, altTune };
   return {
     bf,
+    presetMode: automatic(normalized) ? controller(normalized) : "custom",
+    ...(!bf && !altTune
+      ? Object.fromEntries(
+          basicKeys.map((k) => [
+            k,
+            Number.isFinite(o?.[k]) ? o[k] : initial[k],
+          ]),
+        )
+      : {}),
     ...(typeof o?.assist === "boolean"
       ? { assist: o.assist, aid: [1, 2].includes(o.aid) ? o.aid : 0 }
       : {}),
+    navigation: navigation(o?.navigation),
+    osd: cleanLayout(o?.osd),
     extensions: clean(o?.extensions),
-    altTune: bf ? null : alternate(o?.altTune?.family, o?.altTune?.values),
+    altTune,
     banks: o?.banks
       ? Object.fromEntries(
           Object.keys(versions).map((v) => [v, slots(o.banks, v)]),
@@ -31,17 +58,13 @@ export function snapshot(o) {
       : undefined,
   };
 }
-export function needsSetup(user, parts, repairs = []) {
-  return (
-    !user.parts ||
-    !user.owned.includes(parts.fc) ||
-    (repairs.includes(parts.fc) && !!user.wear[parts.fc]?.some(Boolean))
-  );
+export function needsSetup(user) {
+  return !user.parts || user.pending;
 }
 export function purchase(user, config, parts, repairs = []) {
   const next = checkout(user, parts, repairs),
     previous = user.parts;
-  const pending = needsSetup(user, next.parts, repairs);
+  const pending = needsSetup(user);
   if (previous && config.parts?.fc === previous.fc)
     next.tunes[previous.fc] = snapshot(config);
   if (previous) next.models[previous.frame] = fit(previous);
@@ -62,15 +85,37 @@ export function purchase(user, config, parts, repairs = []) {
     delete next.tunes[fc];
     Object.assign(equipped, {
       bf: profile({ v: current }),
+      presetMode: "bf",
       extensions: {},
+      osd: {},
+      navigation: {},
       altTune: null,
       banks: undefined,
     });
-  } else if (fc !== config.parts?.fc && next.tunes[fc]) {
-    Object.assign(equipped, next.tunes[fc]);
+  } else if (fc !== config.parts?.fc) {
+    // A replacement starts on the last simulator family, with its own tune.
+    const family = config.parts ? controller(config) : "bf";
+    Object.assign(
+      equipped,
+      next.tunes[fc] ??
+        restoreTune(
+          {
+            ...equipped,
+            bf: null,
+            altTune: null,
+            extensions: {},
+            osd: {},
+            navigation: {},
+            banks: undefined,
+          },
+          family,
+        ),
+    );
   }
   next.pending = pending;
-  return { next, equipped };
+  const fitted = syncTune(equipped);
+  next.tunes[fc] = snapshot(fitted);
+  return { next, equipped: fitted };
 }
 export function account(raw) {
   const ids = Array.isArray(raw?.owned)

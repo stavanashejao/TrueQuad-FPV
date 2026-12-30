@@ -69,10 +69,12 @@ function readings(s) {
   const { c, f, nav, radio } = s.ext,
     ap = f === "ap",
     bf = f === "bf",
-    fix = nav.fix;
-  const gps = ap ? !!fix : true;
-  const north = ap ? (fix?.north ?? 0) : s.origin.z - s.p.z,
-    east = ap ? (fix?.east ?? 0) : s.p.x - s.origin.x;
+    fix = s.homeFix !== undefined ? s.homeFix : nav.fix;
+  const gps = s.homeFix !== undefined || ap ? !!fix : true;
+  const north =
+      ap || s.homeFix !== undefined ? (fix?.north ?? 0) : s.origin.z - s.p.z,
+    east =
+      ap || s.homeFix !== undefined ? (fix?.east ?? 0) : s.p.x - s.origin.x;
   const distance = Math.hypot(east, north),
     heading = (360 - s.heading.y * deg) % 360;
   const unit = ap ? c.OSD_UNITS : c.osd_units;
@@ -182,7 +184,7 @@ function readings(s) {
     status,
   };
 }
-export function display(s) {
+function nativeDisplay(s) {
   const ex = s.ext;
   if (!ex?.c.overlay) return [];
   const { c, f } = ex,
@@ -376,7 +378,7 @@ export function display(s) {
       gps_lon: lon,
       gps_speed: speedText,
       home_dir: arrow,
-      home_dist: round(distance) + distUnit,
+      home_dist: gps ? round(distance) + distUnit : "NO FIX",
       link_quality: "LQ " + percent(quality),
       log_status: ex.recording ? "REC" : "OFF",
       mah_drawn: round(mah) + "mAh",
@@ -531,7 +533,7 @@ export function display(s) {
       "dist",
       x,
       0.63,
-      digits(distance, c.osd_decimals_distance) + distUnit,
+      gps ? digits(distance, c.osd_decimals_distance) + distUnit : "NO FIX",
       c.osd_dist_alarm && distance > c.osd_dist_alarm,
     );
     put("speed", 1 - x, 0.55, speedText);
@@ -567,7 +569,7 @@ export function display(s) {
           false,
           tiltAngle,
         );
-    if (c.osd_hud_homepoint) {
+    if (c.osd_hud_homepoint && gps) {
       const rel = ((home + 180) % 360) - 180;
       put(
         "home",
@@ -655,9 +657,9 @@ export function paint(root, s) {
     node.className = alarm ? "alarm" : "";
     node.style.cssText =
       "left:" +
-      x * 100 +
+      clamp(x, 0.005, 0.995) * 100 +
       "%;top:" +
-      y * 100 +
+      clamp(y, 0.04, 0.96) * 100 +
       "%;transform:translate(" +
       (w ? 0 : x > 0.72 ? -100 : x < 0.28 ? 0 : -50) +
       "%,-50%) rotate(" +
@@ -671,4 +673,245 @@ export function paint(root, s) {
           "%;border:1px solid white"
         : "");
   });
+}
+
+// Additional instruments use the same sampled state as flight, never
+// generated values for missing sensors.
+function extraReading(key, s) {
+  const fix = s.homeFix,
+    angle = s.heading.y * deg,
+    rc = s.sticks ?? {},
+    ex = s.ext;
+  const bearing = (x, z) => (Math.atan2(x, z) * deg + 360) % 360;
+  const hdg = (((360 - angle) % 360) + 360) % 360;
+  const temp = (n) => round(n) + "°C";
+  const stick = (x, y) =>
+    "(" + round((x ?? 0) * 100) + ", " + round((y ?? 0) * 100) + ")";
+  const i = Number(key.at(-1)) - 1;
+  if (key.startsWith("rpm"))
+    return "M" + (i + 1) + " " + round(s.rps[i] * 60) + "rpm";
+  if (key.startsWith("motor") && Number.isInteger(i))
+    return "M" + (i + 1) + " " + percent(100 * s.outputs[i]);
+  if (key.startsWith("heat"))
+    return "M" + (i + 1) + " " + temp(s.powertrain.temp[i]);
+  switch (key) {
+    case "satellites":
+      return "SAT " + (s.satCount ?? 0);
+    case "hdop":
+      return "HDOP " + (Number.isFinite(s.hdop) ? s.hdop.toFixed(2) : "—");
+    case "gpsAltitude":
+      return fix ? "GPS " + fix.height.toFixed(1) + "m" : "NO FIX";
+    case "gpsSpeed":
+      return fix ? "GPS " + fix.speed.toFixed(1) + "m/s" : "NO FIX";
+    case "poiDistance":
+      return !fix || !s.pin
+        ? "PIN —"
+        : "PIN " + round(s.pin.distanceTo(s.p)) + "m";
+    case "poiHeight":
+      return !fix || !s.pin
+        ? "PIN —"
+        : "PIN ALT " + round(s.pin.y - s.origin.y) + "m";
+    case "poiDirection":
+      return !fix || !s.pin
+        ? "PIN —"
+        : direction(bearing(s.pin.x - s.p.x, s.p.z - s.pin.z) - hdg) + " PIN";
+    case "poiETA": {
+      if (!fix || !s.pin) return "ETA —";
+      const dx = s.pin.x - s.p.x,
+        dn = s.p.z - s.pin.z,
+        closing = dx * fix.ve + dn * fix.vn;
+      return closing > 0
+        ? "ETA " + clock(Math.min(35999, (dx * dx + dn * dn) / closing))
+        : "ETA —";
+    }
+    case "rxInputs":
+      return (
+        "RC " +
+        [rc.roll, rc.pitch, rc.throttle ?? rc.lift, rc.yaw]
+          .map((x) => round(100 * (x ?? 0)))
+          .join(" ")
+      );
+    case "vtxDelay":
+      return (s.displayDelay ?? s.o.video) + "ms";
+    case "txDistance":
+      return "VTX " + round(s.p.distanceTo(s.origin)) + "m";
+    case "vtxWarning":
+      return s.powertrain.videoScale < 1
+        ? "VTX HOT"
+        : s.videoPct < 30
+          ? "VIDEO LOW"
+          : "VTX OK";
+    case "packOpen":
+      return s.powertrain.open.toFixed(2) + "V OCV";
+    case "ready":
+      return s.crashStopped
+        ? "STOPPED"
+        : !s.powered
+          ? "OFF"
+          : s.tick
+            ? "FLYING"
+            : "READY";
+    case "inverted":
+      return s.up.y < 0 ? "▼ INVERTED" : "▲";
+    case "gpsFix":
+      return !s.hw?.p.gps.g ? "GPS OFF" : fix ? "GPS FIX" : "NO FIX";
+    case "homeVector":
+      return !fix
+        ? "NO FIX"
+        : (fix.distance < 1
+            ? "●"
+            : direction(bearing(-fix.east, -fix.north) - hdg)) +
+            " HOME " +
+            round(fix.distance) +
+            "m";
+    case "gpsNE":
+      return fix
+        ? "N " + fix.north.toFixed(1) + " E " + fix.east.toFixed(1) + "m"
+        : "NO FIX";
+    case "course":
+      return fix && fix.speed > 0.2
+        ? "COG " + (round(bearing(fix.ve, fix.vn)) % 360) + "°"
+        : "COG —";
+    case "compassTape": {
+      const ticks = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      const j = round(hdg / 45);
+      return (
+        ticks[(j + 7) % 8] +
+        " · " +
+        ticks[j % 8] +
+        " " +
+        (round(hdg) % 360) +
+        "° · " +
+        ticks[(j + 1) % 8]
+      );
+    }
+    case "linkDb":
+      return round(ex?.dbm ?? -120 + 90 * (s.rxQuality ?? 1)) + "dBm";
+    case "linkQuality":
+      return "LQ " + percent(ex?.link ?? (s.rxQuality ?? 1) * 100);
+    case "videoLink":
+      return "VTX " + (s.videoPct == null ? "—" : percent(s.videoPct));
+    case "stickL":
+      return "L " + stick(rc.yaw, rc.throttle ?? rc.lift);
+    case "stickR":
+      return "R " + stick(rc.roll, rc.pitch);
+    case "flightMode":
+      return s.o.assist ? "LEVEL" : s.o.aid === 1 ? "HORIZON" : "ACRO";
+    case "speedAir":
+      return "AIR " + s.air.length().toFixed(1) + "m/s";
+    case "windVector":
+      return (
+        direction(bearing(s.wind.x, -s.wind.z) - hdg) +
+        " " +
+        s.wind.length().toFixed(1) +
+        "m/s"
+      );
+    case "altitudeAGL":
+      return s.groundHeight == null
+        ? "AGL —"
+        : "AGL " + Math.max(0, s.p.y - s.groundHeight).toFixed(1) + "m";
+    case "sinkRate":
+      return s.v.y.toFixed(1) + "m/s";
+    case "airTemp":
+      return "AIR " + temp(s.airState.T - 273.15);
+    case "tilt":
+      return (
+        "P " +
+        round(s.heading.x * deg) +
+        "° R " +
+        round(-s.heading.z * deg) +
+        "°"
+      );
+    case "yawRate":
+      return "Y " + round(-s.sensor[1] * deg) + "°/s";
+    case "rollRate":
+      return "R " + round(-s.sensor[2] * deg) + "°/s";
+    case "pitchRate":
+      return "P " + round(-s.sensor[0] * deg) + "°/s";
+    case "gLoad":
+      return (Math.hypot(...s.acc) / 9.80665).toFixed(1) + "g";
+    case "battery":
+      return s.volts.toFixed(2) + "V";
+    case "cellV":
+      return (s.volts / s.f.cells).toFixed(2) + "V/cell";
+    case "remaining":
+      return "BAT " + percent(s.energy * 100);
+    case "packTemp":
+      return "BAT " + temp(s.powertrain.pack);
+    case "currentA":
+      return s.amps.toFixed(1) + "A";
+    case "watts":
+      return round(s.volts * s.amps) + "W";
+    case "used":
+      return round(s.meter.used) + "mAh";
+    case "motorTemp":
+      return "MOT " + temp(Math.max(...s.powertrain.temp));
+    case "escTemp":
+      return "ESC " + temp(s.powertrain.esc);
+    case "vtxTemp":
+      return "VTX " + temp(s.powertrain.vtx);
+    case "vtxMw":
+      return round(s.powertrain.rf * 1000) + "mW";
+    case "damage":
+      return "PROP " + percent(Math.max(...s.propWear) * 100);
+    case "wash":
+      return "WAKE " + percent((s.fx?.wash ?? 0) * 100);
+    case "elapsed":
+      return clock(s.t);
+    case "mass":
+      return round(s.mass * 1000) + "g";
+    case "powerLimit":
+      return s.powertrain.limited
+        ? "PACK LIMIT"
+        : s.clipped
+          ? "MIX LIMIT"
+          : "MIX OK";
+    default:
+      return null;
+  }
+}
+export function display(s) {
+  const family = s.ext?.f ?? "basic";
+  const layout = s.o.osd?.[family];
+  if (!(s.ext ? s.ext.c.overlay : layout?.overlay)) return [];
+  const rows = nativeDisplay(s);
+  if (!s.hw?.p.gps.compass) {
+    for (let i = rows.length - 1; i >= 0; i--)
+      if (
+        /^(compass_bar|nheading|OSD[1-4]_(COMPASS|HEADING))$/.test(rows[i].key)
+      )
+        rows.splice(i, 1);
+  }
+  if (!layout) return rows;
+  if (family === "inav") {
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const r = rows[i],
+        key = r.key.startsWith("ladder") ? "ladder" : r.key;
+      const pos = layout[key];
+      if (!pos) continue;
+      if (!pos[0]) {
+        rows.splice(i, 1);
+        continue;
+      }
+      const dynamic = ["home", "horizon", "ladder"].includes(key);
+      r.x = pos[1] / 100 + (key === "home" ? r.x - 0.5 : 0);
+      r.y = pos[2] / 100 + (dynamic ? r.y - 0.5 : 0);
+    }
+  }
+  for (const key in layout) {
+    if (key === "compassTape" && !s.hw?.p.gps.compass) continue;
+    const entry = layout[key];
+    if (!entry?.[0]) continue;
+    const text = extraReading(key, s);
+    if (text !== null)
+      rows.push({
+        key,
+        x: entry[1] / 100,
+        y: entry[2] / 100,
+        text,
+        angle: 0,
+        alarm: key === "powerLimit" && text !== "MIX OK",
+      });
+  }
+  return rows;
 }

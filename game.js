@@ -1,4 +1,8 @@
 import { backupView, blankFrame } from "./backup-view.js";
+import { FlightCoach, signature } from "./intelligence/flight-coach.js";
+import { skyMask, policy } from "./navigation.js";
+import { gpsPacket } from "./firmware/sensors.js";
+import { launchSite, launchScene } from "./launch.js";
 import { HomeFlight } from "./home.js";
 import { canStart } from "./firmware/flight.js";
 import { PoseBuffer, cameraSettings, videoDelay } from "./flight-camera.js";
@@ -11,7 +15,6 @@ import {
   stickLayout,
 } from "./flight-controls.js";
 import { attachSticks } from "./sticks.js";
-import { areas, loadSurvey, surveyPath } from "./survey.js";
 import { enterPass } from "./routes.js";
 import { wildlife } from "./wildlife.js";
 import { windField } from "./air.js";
@@ -40,6 +43,8 @@ const axis = V(0, 1, 0),
   axisX = V(1, 0, 0),
   TAU = PI * 2;
 let renderer;
+// A warm restart is scoped to the same map and virtual GPS in this session.
+const recentFix = new Map();
 function buildGates(scene, route) {
   let rings = [];
   route.forEach((p, i) => {
@@ -76,7 +81,6 @@ export async function enterGame({
   openPause,
   openAtlas,
   venue = 0,
-  real = false,
   launchIndex = 0,
   light = id,
   conditions,
@@ -102,14 +106,9 @@ export async function enterGame({
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(77, 1, 0.038, 5900);
   const training = venue ? practice(scene, venue === 1) : null;
-  real = real && !training;
-  const weather =
-      training?.weather ||
-      (real ? { ...worlds[id], ...areas[id] } : worlds[id]),
-    land = training?.land || makeLand(id, real ? await loadSurvey(id) : null),
-    path =
-      training?.path ||
-      (real ? surveyPath(id, land.ground) : course(id, land.ground));
+  const weather = training?.weather || worlds[id],
+    land = training?.land || makeLand(id),
+    path = training?.path || course(id, land.ground);
   const startOption = mode === 0 ? path.launches?.[launchIndex] : null;
   if (startOption) path.start = startOption.p;
   const gaps = mode === 0 ? path.gaps || [] : [],
@@ -117,17 +116,11 @@ export async function enterGame({
     passStates = new Int8Array(gaps.length);
   const sights = [...path.sites, ...gaps];
   const flock = training ? null : wildlife(scene, id, land, path);
-  const credits = $("sourceCredit");
-  credits.textContent = real ? areas[id].credit : "";
-  const { start, sites, pad, markers } = path;
+  const { sites, pad, markers } = path;
   const world =
     training?.world ||
     (await landscape(scene, id, land, o.quality, path, light, o.color));
-  const stuff =
-    training?.stuff ||
-    (real
-      ? { boxes: [], blades: [] }
-      : landmarks(scene, id, land.ground, path));
+  const stuff = training?.stuff || landmarks(scene, id, land.ground, path);
   world.prepare?.(stuff);
   const recorder = new Recorder(),
     pace = new Pacer(o.refresh);
@@ -181,10 +174,44 @@ export async function enterGame({
   };
   let graphTick = 0,
     contactTime = 0;
-  const detect = collisionGrid(stuff.boxes, world, land, pad);
   const rings = mode === 1 ? buildGates(scene, markers) : [];
+  const detectMap = collisionGrid(stuff.boxes, world, land, pad);
+  const site = launchSite(
+    path.start,
+    land.ground,
+    detectMap,
+    startOption?.heading ?? 0,
+    weather.indoor,
+  );
+  const start = V(site.x, site.y, site.z);
   const sim = new Flight(o, start, weather);
-  const home = new HomeFlight(sim, land.ground);
+  sim.p.y = sim.origin.y = start.y += sim.d * 0.52;
+  sim.rps.fill(0);
+  sim.outputs.fill(0);
+  sim.powertrain.speeds.fill(0);
+  sim.motor = sim.throttle = sim.power = 0;
+  sim.thrust.fill(0);
+  sim.powertrain.rotorPower.fill(0);
+  sim.powertrain.update(sim, 0, 0);
+  world.clearLaunch?.(site);
+  const launch = launchScene(scene, site, sim.hw);
+  const detect = (p, r) => {
+    const result = detectMap(p, r);
+    if (Math.hypot(p.x - site.x, p.z - site.z) < 0.57)
+      result.floor = Math.max(result.floor, site.y);
+    return result;
+  };
+  const fixKey = [id, venue, sim.hw?.p.gps.id].join("-");
+  const home = new HomeFlight(
+    sim,
+    land.ground,
+    sim.hw?.p.gps.g
+      ? skyMask(land.ground, stuff.boxes, world.items)
+      : undefined,
+    performance.now() - (recentFix.get(fixKey) ?? -Infinity) < 60000,
+  );
+  let lifted = false;
+  let coach = new FlightCoach();
   const returnButton = $("returnHome");
   function toggleHome() {
     if (closing) return;
@@ -266,7 +293,7 @@ export async function enterGame({
     lastPosition = start.clone(),
     uiTime = 0;
   let pin =
-      !real && mode === 0 && startOption && launchIndex
+      mode === 0 && startOption && launchIndex
         ? sites.length + launchIndex - 1
         : -1,
     waypoint = null,
@@ -322,12 +349,13 @@ export async function enterGame({
   function projection() {
     const x = innerWidth,
       y = innerHeight;
-    cam.fov = o.fov;
+    cam.fov = active ? o.fov : 56;
     cam.aspect = x / y;
     cam.updateProjectionMatrix();
   }
   const info = () => ({
     time: sim.t,
+    observation: coach.issue,
     firmwareLog,
     view: camMode,
     recorder,
@@ -342,7 +370,7 @@ export async function enterGame({
     passes: [...achieved],
     returning: home.phase,
     gpsStatus: home.label(),
-    gpsReady: active && !!home.fix,
+    gpsReady: active && home.ready,
     atlas: {
       home: home.fix ? sim.origin : null,
       land,
@@ -365,6 +393,7 @@ export async function enterGame({
   }
   function commit(win = false) {
     if (committed || !active) return;
+    if (home.ready) recentFix.set(fixKey, performance.now());
     committed = true;
     save({ ...info(), win, discoveries: [...found] });
   }
@@ -487,8 +516,8 @@ export async function enterGame({
     const mix = active ? clamp(acc / dt, 0, 1) : 1;
     const { p, q } = blended;
     history.sample(p, q, mix, camMode ? 0 : o.video);
-    drone.visible = camMode === 1;
-    if (camMode) {
+    drone.visible = !active || camMode === 1;
+    if (!active || camMode) {
       drone.position.copy(p);
       drone.quaternion.copy(q).multiply(turn);
       rotorPose(drone, sim);
@@ -556,6 +585,16 @@ export async function enterGame({
       look.y += 0.054;
       cam.lookAt(look);
     }
+    // Frame the pilot and equipment from the front on the ready screen.
+    // The pilot switches to the selected flight camera on takeoff.
+    if (!active) {
+      const eye = launch.pilot.position;
+      dir
+        .set(camMode ? 0.8 : -1.42, 1.28, -1.85)
+        .applyAxisAngle(axis, site.heading);
+      cam.position.copy(start).add(dir);
+      cam.lookAt(look.copy(start).lerp(eye, 0.43).addScaledVector(axis, 0.59));
+    }
     cam.updateMatrixWorld();
   }
   function toggleView() {
@@ -585,23 +624,7 @@ export async function enterGame({
   }
   function photograph(name) {
     effect("shutter");
-    let film = mapDraw ? backup : screen;
-    if (real) {
-      const output = document.createElement("canvas");
-      output.width = film.width;
-      output.height = film.height;
-      const ctx = output.getContext("2d");
-      ctx.drawImage(film, 0, 0);
-      ctx.font = "12px sans-serif";
-      ctx.textAlign = "right";
-      const label = areas[id].name + "  ·  " + areas[id].credit;
-      ctx.fillStyle = "rgba(5,12,17,.68)";
-      const width = ctx.measureText(label).width + 18;
-      ctx.fillRect(output.width - width, output.height - 22, width, 22);
-      ctx.fillStyle = "#fff";
-      ctx.fillText(label, output.width - 9, output.height - 7);
-      film = output;
-    }
+    const film = mapDraw ? backup : screen;
     film.toBlob(
       (blob) => {
         if (blob) log(blob, name);
@@ -774,6 +797,7 @@ export async function enterGame({
       effect("impact", Math.min(0.24, brush / 35));
     }
     const contactRadius = sim.d * 0.52;
+    if (!lifted && height > contactRadius + 0.14) lifted = true;
     if (pointInfo.hit || (height < contactRadius && pointInfo.floor >= 0)) {
       const impact = contact(
         sim,
@@ -795,9 +819,9 @@ export async function enterGame({
       if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
         credit(0, "Impact · " + impact.toFixed(1) + " m/s");
       if (impact > 16) return end("Severe impact");
-      if (!pointInfo.hit && sim.ext?.landing(impact, sim))
+      if (lifted && !pointInfo.hit && sim.ext?.landing(impact, sim))
         return end("Landing disarm");
-      if (!pointInfo.hit && speed < 2.5 && sim.up.y > 0.88) {
+      if (lifted && !pointInfo.hit && speed < 2.5 && sim.up.y > 0.88) {
         if (!home.phase && mode === 5 && pointInfo.padDist < 3)
           return end("Precision landing", true);
         contactTime += elapsed;
@@ -966,15 +990,17 @@ export async function enterGame({
       videoQuality += (received - videoQuality) * -Math.expm1(-gap / recovery);
     videoSampleAt = videoTime;
     signalPct = Math.round(100 * videoQuality);
+    sim.homeFix = home.fix;
+    sim.groundHeight = sim.p.y - alt;
+    sim.pin = waypoint || (pin >= 0 ? sights[pin]?.p : null);
+    sim.displayDelay = camMode ? 0 : o.video;
+    sim.videoPct = signalPct;
+    sim.rxQuality = signal(distance, 2.4, blocked);
     if (sim.ext)
-      link(
-        sim.ext,
-        signal(distance, 2.4, blocked),
-        Number.isFinite(gap) ? gap : 0.075,
-      );
+      link(sim.ext, sim.rxQuality, Number.isFinite(gap) ? gap : 0.075);
     paint($("firmwareOSD"), sim);
     returnButton.hidden = !home.installed || !live.hidden;
-    returnButton.disabled = !active || !home.fix;
+    returnButton.disabled = !active || !home.ready;
     const gps = $("homeStatus");
     const status = home.label();
     if (gps.textContent !== status) gps.textContent = status;
@@ -1068,7 +1094,16 @@ export async function enterGame({
                 .join(" · "),
           "Land under 2.5 m/s",
         ][mode]
-      : "Ready  ·  " + weather.name;
+      : home.blocked && weather.indoor
+        ? "Indoor · Allow without fix in Tune → GPS"
+        : home.blocked
+          ? "Waiting for GPS · " +
+            sim.satCount +
+            "/" +
+            policy(o).min +
+            " sats" +
+            (Number.isFinite(sim.hdop) ? " · HDOP " + sim.hdop.toFixed(1) : "")
+          : "Ready  ·  " + weather.name;
     $("toast").hidden = t > toastTime || !toastTime;
     $("stats").innerHTML =
       "<div><strong>" +
@@ -1105,11 +1140,11 @@ export async function enterGame({
         : "") +
       "</div>";
     $("sticks").hidden = !!o.hideSticks;
-    $("hint").hidden = active || !!o.hideSticks;
+    $("hint").hidden = active || !!o.hideSticks || home.blocked;
     if (!active)
       $("hint").textContent = matchMedia("(pointer:coarse)").matches
         ? o.assist
-          ? "Move either stick to start"
+          ? "Raise throttle to lift off"
           : o.throttleCenter === 1
             ? "Center = 0% · Push up for power"
             : [
@@ -1183,7 +1218,7 @@ export async function enterGame({
       pace.reflection(now, o.quality),
       sim,
     );
-    drone.visible = camMode === 1;
+    drone.visible = !active || camMode === 1;
     rain(sim.director, sim.wind, o.quality);
     renderer.render(scene, cam);
     if (o.meter && Number.isFinite(inputSampleAt))
@@ -1199,6 +1234,7 @@ export async function enterGame({
     if (!running || !input) return;
     if (
       !active &&
+      !home.blocked &&
       (abs((input.throttle ?? sticks.idleThrottle) - sticks.idleThrottle) >
         0.002 ||
         [input.pitch, input.roll, input.yaw, input.lift].some(
@@ -1211,6 +1247,7 @@ export async function enterGame({
         return;
       }
       active = true;
+      projection();
       effect("start");
       previous = -1;
       uiTime = 0;
@@ -1225,6 +1262,8 @@ export async function enterGame({
             ? weather.speed * o.wind * 0.01 * (sim.director?.speed ?? 1)
             : 0;
         sim.powertrain.idle(sim, 0.05, cooling);
+        if (sim.ext?.f === "ap") gpsPacket(sim.ext, sim);
+        home.sample();
         sim.meter.update(sim, 0.05);
         firmwareLog.push(sim, false);
         idleSeconds -= 0.05;
@@ -1255,6 +1294,7 @@ export async function enterGame({
         }
         check(info, dt);
         recorder.push(sim);
+        coach.observe(sim);
         if (sim.ext && !closing) {
           collect(sim);
           firmwareLog.push(sim, true);
@@ -1470,6 +1510,7 @@ export async function enterGame({
       if (running || closing)
         throw new Error("Pause before changing the quad.");
       sim.retune(options);
+      if (signature(o) !== signature(sim.o)) coach = new FlightCoach();
       home.next = 0;
       home.sample();
       if (home.phase && !home.fix) home.stop();

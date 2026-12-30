@@ -2024,8 +2024,16 @@ dialog.labPanel {
     left: 75%;
   }
   #place .quad {
-    display: none;
+    display: inline-flex;
+    min-height: 34px;
+    font-size: 11px;
+    margin-left: 5px;
+    gap: 5px;
+    padding: 5px 8px;
   }
+  #place .quad svg {display:none}
+  #place .quad small {margin:0}
+  #place .conditions {gap:5px;padding-inline:6px;font-size:11px}
 }
 @media (orientation: portrait) and (max-height: 700px) {
   #menuQuad {
@@ -2051,10 +2059,6 @@ dialog.labPanel {
   }
 }
 
-#menuMotion:not(.still) svg:last-child,
-#menuMotion.still svg:first-child {
-  display: none;
-}
 @media (max-width: 715px) and (orientation: landscape) {
   #menu nav {
     gap: 2vw;
@@ -2654,3 +2658,85 @@ dialog.pauseHub {
 }
 .stickPanel .choices .choice {font-size:14px}
 .stickPanel .choices .choice small {font-size:11px}
+
+dialog.layoutEditor { width:min(920px,96vw);max-height:96dvh;overflow:auto;padding:0;background:#101a24;color:white;border:1px solid #425569;border-radius:14px;z-index:30;font:14px Inter,sans-serif; }
+.layoutEditor header, .osdMove {display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;}
+.layoutEditor header {background:#192a39}
+.layoutEditor header b,.osdMove strong {margin-right:auto}
+.layoutEditor button,.layoutEditor select,.layoutEditor input {padding:7px;background:#223344;color:white;border:1px solid #456079;min-height:34px;border-radius:6px;font:inherit}
+.layoutEditor input[type=checkbox] {width:19px;min-height:19px;vertical-align:middle;accent-color:#ff8435;flex:none}
+.layoutEditor #applyOSD {background:#ff8435;color:#111;font-weight:700}
+.osdWorkspace {display:grid;grid-template-columns:32% 1fr;padding:12px;gap:16px;}
+.osdWorkspace section {min-width:0;}
+.osdWorkspace section:first-child{display:flex;flex-direction:column;gap:4px;}
+.osdRows {height:min(51dvh,442px);overflow:auto;scrollbar-width:thin;}
+.osdRows div {display:flex;align-items:center;gap:6px;border-bottom:1px solid #ffffff14}
+.osdRows button {text-align:left;flex:1;border:0;background:none;min-height:40px;}
+.osdRows div.selected,.osdCanvas span.selected {background:#a64a10;z-index:1}
+.osdCanvas {position:relative;overflow:hidden;border-radius:8px;aspect-ratio:16/9;background:repeating-linear-gradient(90deg,#fff1 0 1px,transparent 1px 10%),repeating-linear-gradient(#fff1 0 1px,transparent 1px 10%),linear-gradient(#125881,#86b5cc 49.8%,#7d8a78 50%,#244236);cursor:crosshair;}
+.osdCanvas span {pointer-events:none;position:absolute;border:none;padding:2px;min-height:14px;font:bold 10px monospace;white-space:nowrap;background:#07142199}
+.osdMove input {width:55px}
+.osdWorkspace small {color:#b2cad9}
+#altSettings header {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#altSettings #editOSD {color:white;background:#172332;border:1px solid #9ca9b6;padding:8px;border-radius:6px}
+@media(orientation:portrait) and (max-width:650px) {
+ .osdWorkspace {display:flex;flex-direction:column-reverse}
+ .osdRows {height:29dvh}
+ .osdMove {padding:6px 0;gap:5px;font-size:12px}
+}
+@media(max-height:480px) and (orientation:landscape) {
+ .osdCanvas {aspect-ratio:auto;height:40dvh}
+ .osdWorkspace {padding:6px;gap:8px}
+ .osdMove,.layoutEditor header {padding:5px}
+ .osdRows {height:56dvh}
+}
+#popup details.flightCoach {display:block;background:#102734;color:#dbf6ff;border:1px solid #306572;padding:6px 12px;margin:4px 10px;border-radius:8px;font:13px/1.45 Inter,sans-serif;max-height:33dvh;overflow:auto;flex:none}
+#popup .flightCoach summary {font-weight:700;cursor:pointer;color:#8be3dc;padding:4px}
+#popup .flightCoach p {margin:4px 0;color:#f0f6ff}
+#altSettings #gpsSetup {color:white;background:#172332;border:1px solid #9ca9b6;padding:8px;border-radius:6px}
+dialog.gpsEditor {max-width:450px;padding:18px}
+.gpsEditor label,.gpsEditor footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0}
+.gpsEditor p {line-height:1.5;color:#b1c4d3}
+.gpsEditor h3 {margin-top:0}
+.gpsEditor input {width:6em}
+.osdCanvas {touch-action:none}
+.osdCanvas span {pointer-events:auto;cursor:grab;user-select:none;touch-action:none}
+.osdCanvas span:active {cursor:grabbing}
+
+#flock {
+  position:absolute;
+  z-index:-1;
+  top:0;
+  width:100%;
+  height:40%;
+  pointer-events:none;
+}
+#fly {position:relative; overflow:hidden; isolation:isolate}
+@media (prefers-reduced-motion:no-preference) {
+  #fly::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    background: linear-gradient(110deg,transparent 34%, #fff4 47%,#fff6 50%,transparent 64%);
+    animation: sunGlint 4.6s ease-in-out infinite;
+    pointer-events:none;
+  }
+  #fly svg:last-child { animation: forwardCue 2.3s ease-in-out infinite }
+  #menuUpdates:is([data-state=available],[data-state=ready],[data-state=staged]) {
+    animation: updateBeacon 1.8s ease-in-out infinite;
+  }
+  body:has(dialog[open]) #fly::before, body:has(dialog[open]) :is(#fly svg,#menuUpdates) {animation-play-state:paused}
+}
+@keyframes updateBeacon {
+  0%,100% {box-shadow:0 0 0 0 #ff802c5e,0 0 8px #ff812f40}
+  55% {box-shadow:0 0 0 7px #ff802c00,0 0 22px #ff812fba}
+}
+@keyframes sunGlint {
+  0%,65% {transform:translateX(-95%)}
+  94%,100% {transform:translateX(95%)}
+}
+@keyframes forwardCue {
+  0%,50%,100% {transform:translateX(0)}
+  65%,90% {transform:translateX(5px)}
+  78% {transform:translateX(1px)}
+}

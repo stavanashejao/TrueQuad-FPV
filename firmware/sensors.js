@@ -123,6 +123,13 @@ export function instruments(ex, s, dt) {
       if (!c.SIM_BARO_FREEZE) z.alt = packet[1];
     }
   }
+  gpsPacket(ex, s);
+}
+export function gpsPacket(ex, s) {
+  const { c, nav: z } = ex;
+  const { p, origin, v } = s,
+    t = s.t + s.powertrain.idleTime,
+    alt = p.y - origin.y;
   z.sats = c.SIM_GPS_DISABLE || t < c.SIM_GPS_LOCKTIME ? 0 : c.SIM_GPS_NUMSATS;
   z.lock = z.sats >= 4;
   if (t >= z.next && z.lock) {

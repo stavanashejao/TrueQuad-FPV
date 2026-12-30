@@ -62,7 +62,12 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
   const small = base === 3,
     mini = base === 4,
     mount = small ? "25.5 AIO" : mini || base === 1 ? "20 × 20" : "30 × 30";
-  const forBase = { base };
+  const forBase = {
+    base,
+    motorSet: m * 4,
+    propSet: [4.1, 2.2, 8.6, 0.3, 1.1, 3.6, 18][base] * 4,
+    packMass: b,
+  };
   add(
     "frame",
     base,
@@ -117,13 +122,24 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
       60 + 24 * j,
       Math.round(b * [1, 0.82, 1.28][j]),
       ["LiPo · endurance", "LiPo · light", "LiPo · extended"][j],
-      { base, capacity, resistance: [6, 8, 5][j] },
+      { base, chemistry: "LiPo", capacity, resistance: [6, 8, 5][j] },
     );
   }
+  // Synthetic energy-oriented pack, rated for less burst current than LiPo.
+  const capacity = Math.round((mah * 1.45) / 10) * 10;
+  add(
+    "pack",
+    base + "-3",
+    c + "S · " + capacity + " mAh",
+    125,
+    Math.round(b * 1.17),
+    "Li-ion · long range",
+    { base, chemistry: "Li-ion", capacity, resistance: 14 },
+  );
   for (let j = 0; j < 4; j++) {
     const blades = [3, 2, 3, 4][j],
       pitch = Math.round(p * [1, 0.84, 1.17, 0.92][j] * 10) / 10,
-      grams = [4.1, 2.2, 8.6, 0.3, 1.1, 3.6, 18][base] * 4;
+      grams = forBase.propSet;
     add(
       "prop",
       base + "-" + j,
@@ -214,10 +230,18 @@ for (const [i, link] of [
 }
 for (const k of ["gps", "led", "buzzer"])
   add(k, "off", "None", 0, 0, "No extra load", { watts: 0, color: 0 });
-add("gps", 1, "M10 nano", 56, 3, "Home arrow, distance & RTH", { watts: 0.25 });
-add("gps", 2, "M10 dual-band", 88, 11, "Home arrow, distance, speed & RTH", {
-  watts: 0.62,
-});
+import { receivers } from "../navigation.js";
+receivers.forEach(([name, g, price, watts, generation, compass, hz], i) =>
+  add(
+    "gps",
+    i + 1,
+    name,
+    price,
+    g,
+    hz + " Hz · " + (compass ? "Magnetometer" : "No compass"),
+    { watts, generation, compass, hz },
+  ),
+);
 add("buzzer", 1, "Piezo", 12, 1, "Low battery reminder", { watts: 0.03 });
 add("buzzer", 2, "Finder V2 class", 48, 5, "Battery and impact alerts", {
   watts: 0.08,
@@ -278,13 +302,18 @@ export function resolve(raw) {
     Object.entries(fit(raw)).map(([k, id]) => [k, byId.get(id)]),
   );
 }
+const stock = [];
 export function hardware(raw) {
   const p = resolve(raw);
   const base = p.frame.base;
   const mass = Object.values(p).reduce((sum, x) => sum + x.g, 0);
+  // Reference mass for the fitted frame with stock electronics. This is
+  // independent of the payload carried on the current flight.
+  const reference = (stock[base] ??= resolve({ frame: p.frame.id }));
   return {
     p,
     base,
+    referenceMass: Object.values(reference).reduce((sum, x) => sum + x.g, 0),
     mass,
     watts:
       p.vtx.watts +
@@ -307,7 +336,7 @@ export function hardware(raw) {
         motor: [1, 0.91, 1.09][+p.motor.id.at(-1)],
         lens: 0.81 + p.camera.fov * 0.001 + p.camera.g * 0.025,
         dual: p.rx.id === "rx-1" || p.vtx.id === "vtx-3",
-        pack: [1, 0.9, 1.16][+p.pack.id.at(-1)],
+        pack: [1, 0.9, 1.16, 1.12][+p.pack.id.at(-1)],
         pitch: p.prop.pitch * 0.01,
         buzzer: p.buzzer.g,
         fc: +p.fc.id.at(-1),

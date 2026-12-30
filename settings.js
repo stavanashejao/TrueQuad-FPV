@@ -606,8 +606,12 @@ export const initial = Object.fromEntries([
   ...Object.keys(switches).map((k) => [k, true]),
 ]);
 import { clean } from "./firmware/registry.js";
+import { navigation } from "./navigation.js";
+import { cleanLayout } from "./firmware/layout.js";
 export function validated(o, n) {
   const result = { ...initial, ...o };
+  if(o.navigation)result.navigation=navigation(o.navigation);
+  if(o.osd)result.osd=cleanLayout(o.osd);
   if (o.extensions) result.extensions = clean(o.extensions);
   for (const [key, , , def, min, max] of fields) {
     const v = result[key];

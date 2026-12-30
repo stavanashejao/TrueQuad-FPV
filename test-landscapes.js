@@ -7,7 +7,7 @@ import { areas, surveyGrid, surveyPath } from "./survey.js";
 import { skeleton } from "./botany.js";
 import { terrainPatches } from "./terrain-mesh.js";
 import { enterPass } from "./routes.js";
-const files = (id) => fs.readFileSync("public/land/area" + id + ".bin");
+const files = (id) => fs.readFileSync("archive/land/area" + id + ".bin");
 test("All three survey grids decode, align with the vertices and support 24 unique sights", () => {
   const names = new Set();
   for (let id = 0; id < 3; id++) {
@@ -36,7 +36,7 @@ test("All three survey grids decode, align with the vertices and support 24 uniq
     assert(areas[id].width > HALF * 2);
     for (let { name } of sites) names.add(name);
     for (let path of ["area", "horizon"])
-      assert(fs.statSync("public/land/" + path + id + ".jpg").size > 230000);
+      assert(fs.statSync("archive/land/" + path + id + ".jpg").size > 230000);
   }
   assert.equal(names.size, 24);
   assert.throws(() => surveyGrid(0, new Uint16Array(20), 505), /Incomplete/);
@@ -106,7 +106,7 @@ test("Gap rewards require passing through two faces without exiting sideways or 
 test("Photo joins stay within 25% of the map's own average pixel contrast", async () => {
   const { loadImage, createCanvas } = await import("@napi-rs/canvas");
   for (let id = 0; id < 3; id++) {
-    const im = await loadImage("public/land/area" + id + ".jpg");
+    const im = await loadImage("archive/land/area" + id + ".jpg");
     assert.equal(im.width, 2048);
     assert.equal(im.height, 2048);
     const ctx = createCanvas(2048, 2048).getContext("2d");

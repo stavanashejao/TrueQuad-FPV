@@ -1,11 +1,20 @@
 # Verification and validation status
 
-## Model memory, controls and background downloads · source only
+## Android 1.9 and Android 1.8 Pack 1
+
+- All 175 Node tests passed. Production integration exercised six game modes, two practice venues, twelve park starts, GPS gating, lift-off, pause, thermal video effects and control feedback.
+- Mobile Chromium exercised firmware-specific pause and resume, draft isolation, persistence, GPS setup, moving a compass instrument and the reduced-motion menu. The ready update state used a simulated native bridge.
+- [588 paired response comparisons and 28 class trials](PRESETS.md) cover the seven frames and four virtual controllers. They are repeatability checks on synthetic models.
+- Android 1.9 uses versionCode 10. The APK passed ZIP integrity, alignment, v2 and v3 signature verification. Its signer matches 1.8. All 68 game assets match the web build.
+- The 1.8 release APK matched its published SHA-256. Using its embedded index and its version of Updates.java, signed Pack 1 reconstructed all 68 files byte for byte. The updater test suite covered interrupted downloads, offline preparation, integrity and rollback.
+- Physical Android installation, gamepad vibration, sustained frame pacing and real-world flight accuracy remain unverified.
+
+## Earlier development checks
 
 - 159 Node tests passed. Production web integration passed, including switching loaners, retaining the tuned gain, opening the selected model in the shop, and a simulated Android bridge with no update dialog.
 - Mobile Chromium passed all three firmware cases with touch stick visibility, manual video delay, restore to Auto, cancelled drafts and resume.
 - Android Java sources compiled against API 36. The OTA tests passed including verification of prepared content after an offline relaunch, installation, interruption, rollback and rejection of invalid data.
-- No APK or OTA was released for these changes. Physical phone vibration, Bluetooth response and Android activity recreation remain unverified.
+- The preceding source checks were run before 1.9 packaging.
 
 ## In-flight tuning and control changes · Android 1.8 and 1.7 Pack 3
 

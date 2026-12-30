@@ -526,3 +526,19 @@ dialog.tunePanel:not([open]) {
     display: none;
   }
 }
+#tuneEditor #presetState,
+#altSettings #presetState {
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#tuneEditor #presetState { color: var(--accent); }
+#tuneEditor #restoreTune { padding-inline: 12px; }
+@media (max-width: 480px) {
+  #altSettings footer {
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  #altSettings footer button { padding: 8px; font-size: 12px; }
+}

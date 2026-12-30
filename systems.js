@@ -146,12 +146,14 @@ export class Power {
     this.videoWatts = video;
     this.rf = rf;
     this.resistance = resistance;
-    this.open = Math.max(
-      0.1,
-      (s.ext?.c.SIM_BATT_VOLTAGE
-        ? s.ext.c.SIM_BATT_VOLTAGE * ((3.45 + 0.75 * s.energy) / 4.2)
-        : f.cells * (3.45 + 0.75 * s.energy)) - this.polar,
-    );
+    // Synthetic open-circuit voltage curves. Sag and polarization are
+    // applied separately by the shared load solver.
+    const cell = parts?.pack.chemistry === "Li-ion"
+      ? 3.05 + 0.65 * Math.sqrt(clip(s.energy, 0, 1)) + 0.5 * s.energy ** 3
+      : 3.45 + 0.75 * s.energy;
+    this.open = Math.max(0.1, (s.ext?.c.SIM_BATT_VOLTAGE
+      ? s.ext.c.SIM_BATT_VOLTAGE * (cell / 4.2)
+      : f.cells * cell) - this.polar);
   }
   // Solve U*(Uoc-U)=R*P(U) on the high-voltage branch. Frozen PID
   // commands, rotor inflow and previous state are shared by all trials.

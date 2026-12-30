@@ -1,0 +1,212 @@
+import { principalInertia } from "./dynamics.js";
+import { curves } from "./propellers.js";
+import { zs as zdir } from "./damage.js";
+const sq = (x) => x * x;
+export const frames = [
+  {
+    name: "Vortex 5″",
+    class: "Freestyle",
+    mass: 590,
+    span: 222,
+    diam: 5,
+    pitch: 4,
+    prop: 4.1,
+    rpm: 23600,
+    lag: 19,
+    duct: false,
+    cells: 6,
+    capacity: 1300,
+    drag: 0.015,
+    res: 195,
+  },
+  {
+    name: "Halo 3.5″",
+    class: "Cinewhoop",
+    mass: 315,
+    span: 155,
+    diam: 3.5,
+    pitch: 2.5,
+    prop: 2.2,
+    rpm: 37400,
+    lag: 25,
+    duct: true,
+    cells: 4,
+    capacity: 950,
+    drag: 0.022,
+    res: 172,
+  },
+  {
+    name: "Kestrel 7″",
+    class: "Long range",
+    mass: 880,
+    span: 315,
+    diam: 7,
+    pitch: 4,
+    prop: 8.6,
+    rpm: 18500,
+    lag: 36,
+    duct: false,
+    cells: 6,
+    capacity: 2500,
+    drag: 0.022,
+    res: 126,
+  },
+  {
+    name: "Midge 1.6″",
+    class: "Tiny whoop",
+    mass: 42,
+    span: 75,
+    diam: 1.6,
+    pitch: 1.2,
+    prop: 0.3,
+    rpm: 51500,
+    lag: 15,
+    duct: true,
+    cells: 2,
+    capacity: 450,
+    drag: 0.0045,
+    res: 214,
+  },
+  {
+    name: "Quill 3″",
+    class: "Toothpick",
+    mass: 116,
+    span: 135,
+    diam: 3,
+    pitch: 2.1,
+    prop: 1.1,
+    rpm: 36000,
+    lag: 17,
+    duct: false,
+    cells: 3,
+    capacity: 550,
+    drag: 0.006,
+    res: 178,
+  },
+  {
+    name: "TrueQuad 5″",
+    class: "Recreational race",
+    mass: 465,
+    span: 210,
+    diam: 5,
+    pitch: 4,
+    prop: 3.6,
+    rpm: 24700,
+    lag: 15,
+    duct: false,
+    cells: 6,
+    capacity: 1150,
+    drag: 0.011,
+    res: 205,
+  },
+  {
+    name: "Atlas 10″",
+    class: "Large cruiser",
+    mass: 1880,
+    span: 418,
+    diam: 10,
+    pitch: 5,
+    prop: 18,
+    rpm: 13800,
+    lag: 40,
+    duct: false,
+    cells: 6,
+    capacity: 6000,
+    drag: 0.037,
+    res: 98,
+  },
+];
+
+// The solver and the preset scheduler use the same geometry, static
+// propeller coefficients and unloaded actuator model. All in SI except KV.
+export function airframe(opt, hw) {
+  const model = {};
+  model.f = hw ? { ...frames[opt.frame], ...hw.frame } : frames[opt.frame];
+  if (hw) {
+    model.f.rpm = hw.p.motor.kv * 4.2 * model.f.cells * 0.76;
+  }
+  const f = model.f;
+  model.mass = (f.mass * opt.weight) / 1e5;
+  model.d = (f.diam * 0.0254 * opt.diameter) / 100;
+  model.arm = (f.span * 0.001 * opt.span) / 100 / Math.sqrt(8);
+  const aspect = f.aspect ?? 1;
+  model.armZ = model.arm * Math.sqrt(2 - aspect ** 2);
+  model.armX = zdir.map((z) => model.arm * (aspect - z * (f.sweep || 0)));
+  // Battery and camera placement are in mm. Use the mass of the installed
+  // parts for their parallel-axis contribution, and preserve loaner defaults.
+  const battery = hw ? hw.p.pack.g / f.mass : 0.29;
+  const camera = hw ? hw.p.camera.g / f.mass : 0.09;
+  model.cgZ = -0.001 * (battery * opt.batteryShift + camera * opt.cameraShift);
+  model.J = principalInertia(model.mass, model.arm, opt.spread / 100);
+  if (hw) {
+    // Resolve changes from the frame's reference mass distribution. The
+    // four motors/props sit at the hubs, electronics near the center and
+    // the pack along the pitch axis. Diagonal covariance in arm² units.
+    const hub =
+      hw.p.motor.g + hw.p.prop.g - hw.p.frame.motorSet - hw.p.frame.propSet;
+    const pack = hw.p.pack.g - hw.p.frame.packMass;
+    const center = f.mass - hw.referenceMass - hub - pack;
+    const r2 = ((model.arm * opt.spread) / 100) ** 2;
+    const factor = (model.mass * r2) / f.mass;
+    const xx =
+      (0.68 * hw.referenceMass + hub + 0.08 * pack + 0.14 * center) *
+      factor *
+      (aspect ** 2 + (f.sweep || 0) ** 2);
+    const zz =
+      (0.82 * hw.referenceMass + hub + 0.32 * pack + 0.36 * center) *
+      factor *
+      (2 - aspect ** 2);
+    const yy = 0.04 * model.mass * r2;
+    model.J = [zz + yy, zz + xx, xx + yy];
+  }
+  model.controlJ = principalInertia(
+    f.mass * 0.001,
+    (f.span * 0.001) / Math.sqrt(8),
+  );
+  const shifted =
+    model.mass *
+    (battery * sq(opt.batteryShift * 0.001) +
+      camera * sq(opt.cameraShift * 0.001) -
+      sq(model.cgZ));
+  model.J[0] += shifted;
+  model.J[1] += shifted;
+  model.curve = curves[[0, 1, 2, 1, 1, 0, 2][opt.frame]];
+  model.ct =
+    model.curve.ct[0] *
+    (1 + 0.003 * (opt.pitch - 100)) *
+    (f.duct && opt.guardOn ? 1.035 : 1) *
+    (1 + 0.12 * (opt.blades - 3)) *
+    opt.profile *
+    0.01;
+  model.cp =
+    model.curve.cp[0] *
+    (1 + 0.006 * (opt.pitch - 100)) *
+    (1 + 0.17 * (opt.blades - 3)) *
+    sq(opt.profile * 0.01);
+  // Similar pack shapes scale in frontal area as volume^(2/3). Treat
+  // the exposed battery as one fifth of the baseline CdA (synthetic).
+  const packArea = hw ? (hw.p.pack.g / hw.p.frame.packMass) ** (2 / 3) : 1;
+  model.dragArea = ((f.drag * opt.area) / 100) * (0.8 + 0.2 * packArea);
+  model.kv = ((f.rpm / (4.2 * f.cells * 0.76)) * opt.kv) / 100;
+  model.maxSpin =
+    ((model.kv * f.cells * 4.2 * 0.76) / 60) * (1 - 0.002 * (opt.pitch - 100));
+  model.propInertia =
+    (((f.prop * 0.001 * opt.propMass) / 100) * model.d ** 2) / 12;
+  model.propInertia +=
+    (hw?.referenceMass ?? f.mass) * 0.000015 * sq(model.d * 0.055);
+  model.tau =
+    ((f.lag * 0.001 * opt.lag) / 100) *
+    (0.55 +
+      ((0.45 * opt.propMass) / 100) *
+        (hw ? hw.p.prop.g / hw.p.frame.propSet : 1)) *
+    (0.7 + (0.3 * opt.pitch) / 100);
+  // One craft's measured response is opt-in and never used for a custom build.
+  model.bend = 0;
+  if (opt.vxDrive && !hw && opt.frame === 1) {
+    model.bend = 0.422332904;
+    model.maxSpin *= 2598.61059 / (f.rpm / (4.2 * f.cells));
+    model.tau *= 38.0387238 / f.lag;
+  }
+
+  return model;
+}

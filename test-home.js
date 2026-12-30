@@ -60,13 +60,14 @@ test("GPS home is horizontal, relative to yaw, and only available with a receive
   s.p.y += 20;
   s.v.x = 5;
   const h = new HomeFlight(s, () => 0);
+  s.t=24; h.sample();
   assert.match(h.label(), /↑ 10 m · 5.0 m\/s/);
   s.heading.y = Math.PI / 2;
   assert.match(h.label(), /→/);
   s.p.x += 50;
   h.sample();
   assert.equal(h.fix.distance, 10);
-  s.t = 0.11;
+  s.t += 0.11;
   h.sample();
   assert(h.fix.distance > 50);
 });
@@ -78,6 +79,7 @@ test("Copter delayed fix and signal loss gate the game assist", () => {
   );
   const h = new HomeFlight(s, () => 0);
   assert(!h.start());
+  s.powertrain.idleTime=24;
   for (let i = 0; i < 300; i++) h.step({}, air);
   assert(h.start());
   s.ext.c.SIM_GPS_DISABLE = 1;
@@ -101,6 +103,7 @@ for (const f of ["bf", "ap", "inav"])
       const h = new HomeFlight(s, (_, z) => (z > 190 && z < 200 ? 16 : 0));
       const before = s.p.clone(),
         energy = s.energy;
+      s.powertrain.idleTime=27;h.sample();
       assert(h.start());
       assert(s.p.equals(before));
       assert(h.top >= 28);
