@@ -482,11 +482,15 @@ export async function enterGame({
       photo: world.photo,
     },
   });
+  function flightCueSound(name,amount=1){
+    effect(name,amount);
+    take.sound(sim.t,name,amount);
+  }
   function credit(amount, msg, tone = amount ? "reward" : null) {
     score += amount;
     toastTime = sim.t + 2.5;
     $("toast").textContent = msg + (amount ? "  +" + amount + " XP" : "");
-    if (tone) effect(tone);
+    if (tone) flightCueSound(tone);
   }
   function commit(win = false) {
     if (committed || (!active && !sim.faultEvent)) return;
@@ -551,10 +555,10 @@ export async function enterGame({
     if (closing) return;
     closing = true;
     pause();
-    if (sim.faultEvent?.smoke) effect("fuse");
+    if (sim.faultEvent?.smoke) flightCueSound("fuse");
     else if (won) effect("win");
-    else if (message === "Water contact") effect("splash");
-    else if (message === "Soft landing") effect("land");
+    else if (message === "Water contact") flightCueSound("splash");
+    else if (message === "Soft landing") flightCueSound("land");
     else if (message !== "Severe impact") effect("warning");
     if (won&&!testLine) score += attempt ? (rehearsal ? 0 : 150 + attempt.result(sim,travel).rating) : 150;
     commit(won);
@@ -925,7 +929,7 @@ export async function enterGame({
           null,
         ),
       );
-      effect("brush", Math.min(1, brush / 13));
+      flightCueSound("brush", Math.min(1, brush / 13));
     }
     const contactRadius = sim.d * 0.52;
     if (!lifted && height > contactRadius + 0.14) lifted = true;
@@ -952,7 +956,7 @@ export async function enterGame({
       if (impact > 0.4) {
         const surfaceSound = pointInfo.trunk ? "branch" : pointInfo.actor ? "metal" :
           !pointInfo.hit && impact < 6 ? "gravel" : "impact";
-        effect(surfaceSound, Math.min(1, impact / 14));
+        flightCueSound(surfaceSound, Math.min(1, impact / 14));
       }
       if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
         credit(0, "Impact · " + impact.toFixed(1) + " m/s");
@@ -1408,6 +1412,11 @@ export async function enterGame({
     if (!film && o.meter && Number.isFinite(inputSampleAt))
       sampleToSubmit = performance.now() - inputSampleAt;
   }
+  let filmCursor=null;
+  function filmAudio(on){
+    filmCursor=null;
+    if(!running)audioScene(on?"film":"pause",id,mode,venue);
+  }
   let idleSeconds = 0;
   function loop(now) {
     if (!running) return;
@@ -1622,7 +1631,8 @@ export async function enterGame({
         webView:navigator.userAgent
       });
     },
-    showFilm(t,shot,fixed,film=take) {
+    filmAudio,
+    showFilm(t,shot,fixed,film=take,audible=false) {
       if(running||mapDraw)throw Error("Pause the 3D flight to view a film");
       const state=film.at(t,sim);
       const {p,q}=state;
@@ -1649,6 +1659,15 @@ export async function enterGame({
       }
       cam.updateMatrixWorld();
       renderWorld(performance.now(),state,shot);
+      if(audible){
+        updateAudio(state,{listener:cam.position,right:cam.matrixWorld.elements,actors:fleet?.actors,
+          active:true,chase:shot!=="FPV",id,venue,floor:land.ground(p.x,p.z),distance:cam.position.distanceTo(p)});
+        // Scrubbing is quiet. A stalled render cannot burst an entire tape of cues.
+        const since=Math.max(filmCursor??t-.05,t-.25);
+        const until=t>=film.last?t+.05:t;
+        for(const [time,name,amount] of film.sounds)if(time>since&&time<=until)effect(name,amount);
+        filmCursor=t;
+      }
       return {eye:cam.position.clone(),volts:state.volts};
     },
     replayEvent(i){
@@ -1656,6 +1675,7 @@ export async function enterGame({
       if(event&&visited.has(event.key)&&!running)event.replay(sim.t+skyTime);
     },
     endFilm() {
+      filmAudio(false);
       oldCamera=-1;projection();pace.mirror=-Infinity;
       draw();
     },

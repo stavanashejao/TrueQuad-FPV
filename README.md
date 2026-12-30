@@ -4,9 +4,9 @@
 
 ## Build it. Tune it. Fly it.
 
-**Development build 1.13** · [How flight audio works](FLIGHT-AUDIO-1.13.md) · [Explore the parks and performance tests](PARKS-DEVELOPMENT.md) · [1.12 missions and race circuits](FLIGHT-PARKS-1.12.md)
+**Development build 1.13.1** · [How flight audio works](FLIGHT-AUDIO-1.13.md) · [Explore the parks and performance tests](PARKS-DEVELOPMENT.md) · [1.12 missions and race circuits](FLIGHT-PARKS-1.12.md)
 
-Cut the throttle over Cascade Falls. Listen for each motor winding down, the wind rushing past the camera and the train passing below. Try 30 new freestyle lines, practice one race section at a time and use keyframes to film your run. Android frame pacing and sound are awaiting device tests. The public download links below point to 1.11.
+Cut the throttle over Cascade Falls. Listen for each motor winding down, the wind rushing past the camera and the train passing below. Try 30 new freestyle lines, practice one race section at a time and use keyframes to film your run. Replay your flight with the sound of the props and air from the selected camera. Android frame pacing and sound are awaiting device tests. The public download links below point to 1.11.
 
 **How many props will you break before you nail that gap?**
 

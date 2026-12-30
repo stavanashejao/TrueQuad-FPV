@@ -17,7 +17,7 @@ The six original modes remain separate. Launches, gaps, races and new freestyle 
 - Choose **Free Flight → Pause → Map → Sightings**. Pin a site, approach within 180 m during its active window and complete the flight to keep the discovery. Replays use a separate clock and earn no repeat points. Toggle sightings in park options. Alpine has balloons, a mountain train, bikes and a rockslide with green arrows. The canyon has a flypast and rally start. The coast has a whale, an offshore squall, a cargo vessel and pier fireworks after dark. These are decorative scenes. They cannot block a route or change physical weather. Traffic with collision geometry remains separate.
 - **Alpine Valley → Park options → Night aurora** enables ribbons at night from Medium upward with effects active. Use the weather director at 23:00 in clear weather. The sky also has stars and occasional meteors. Reduced motion freezes the ribbons and omits meteors.
 - After flying, open **Pause → More tools → Flight film → Director tools**. Choose Chase, Orbit, Tripod or FPV at a moment and add a key. Repeat at another time, then choose Keyframes. The camera travels between up to 32 saved positions and follows the quad. Save poses includes the camera track. Open film accepts local version 1 JSON up to 2 MB for the matching park, revision, seed and venue. It validates pose times and transforms. Imported poses cannot control or score a flight. The replay uses the current scene and quad. It does not reconstruct every earlier cosmetic, impact or activity.
-- Save still exports JPEG. Browsers with canvas capture and MediaRecorder can also capture short silent WebM clips. The native Android save bridge supports JPEG and JSON. WebM is hidden in the Android wrapper. Pilot Log shows up to 16 recent photos. IndexedDB stores JPEGs up to 5 MiB each locally when available. Losing app storage can delete this gallery. Save important photos separately.
+- Save still exports JPEG. Browsers with canvas capture and MediaRecorder can also capture short WebM clips with the game mix where supported. The native Android save bridge supports JPEG and JSON. WebM is hidden in the Android wrapper. Pilot Log shows up to 16 recent photos. IndexedDB stores JPEGs up to 5 MiB each locally when available. Losing app storage can delete this gallery. Save important photos separately.
 
 ## Rendering changes
 
@@ -27,7 +27,7 @@ Low, Medium, High and Ultra retain their selected quality controls. Automatic re
 
 ## Test evidence
 
-The park development suite passed 345 tests including 38 new cases. Three additional audio tests brought the 1.13 gate to 348. Production integration exercised the maps, controls, six classic modes and pause/resume with a render spy. Scripted mobile-sized Chromium runs opened 60 briefs and 30 previews, entered four rehearsals and a section practice, exercised the custom circuit editor, and reloaded a two-key film export. A separate check forced WebGL context loss and restoration. Fixed cameras captured 17 views and 26 controlled pixel comparisons. These validate visible changes, not photorealism. Freestyle success and failure tests use synthetic individual stage trajectories. They do not prove a continuous manual run for every quad. The three map audits returned no geometry or duplicate-ID issues in their sampled paths.
+The park development suite passed 345 tests including 38 new cases. Three additional audio tests brought the 1.13 gate to 348. Wind and film regression tests brought 1.13.1 to 350. Production integration exercised the maps, controls, six classic modes and pause/resume with a render spy. Scripted mobile-sized Chromium runs opened 60 briefs and 30 previews, entered four rehearsals and a section practice, exercised the custom circuit editor, and reloaded a two-key film export. A separate check forced WebGL context loss and restoration. Fixed cameras captured 17 views and 26 controlled pixel comparisons. These validate visible changes, not photorealism. Freestyle success and failure tests use synthetic individual stage trajectories. They do not prove a continuous manual run for every quad. The three map audits returned no geometry or duplicate-ID issues in their sampled paths.
 
 ### How to reproduce
 
@@ -74,3 +74,15 @@ Mid includes the first pass on terrain, grass, cliffs and tree batching. Dev inc
 
 
 In the Red Canyon Ultra sample, average frame rate fell from 1.76 to 1.23 and the 95th-percentile interval increased. The runs differed in scene order and the number of streamed detail tiles reported at the end, from zero to 22. This result needs further investigation. The comparison predates the final sound mix and is unsuitable for claims about Android frame rates.
+
+
+### Red Canyon repeat with the same launch order
+
+A second check ran Kiln Works first, in a fresh browser for each version with the same input script, `SAMPLES=18 python3 checks/graphics-run.py results/canyon 1:3`. Production game files from 1.12 and 1.13 were used. This comparison predates the replay audio patch.
+
+| Version | Cold start | Draws | FPS | p95 interval | Peak calls | Peak triangles | Tiles | JS heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.12 | 12.38 s | 37 | 1.39 | 2049.9 ms | 266 | 322118 | 18 | 62.3 MiB |
+| 1.13 | 10.00 s | 37 | 1.65 | 1649.9 ms | 157 | 315398 | 24 | 62.4 MiB |
+
+The first comparison included a warm canyon with no streamed tiles. In this repeat both versions streamed detail. The p95 improvement in this pair and the regression in the earlier test show why neither short run can establish a device frame rate. Both still missed the requested frame budget on the software renderer.

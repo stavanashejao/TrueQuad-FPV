@@ -94,6 +94,8 @@ test("Doppler and pan follow the nearby vehicle, orientation and airframe veloci
   position.x += 190;
   assert.equal(passBy(s, v), null);
   s.air.set(14, 0, 0);
+  s.v.copy(s.air);
+  s.wind.set(0, 0, 0);
   assert(flightSound(s, { ...v, right: [-1, 0, 0] }).pan < 0);
 });
 test("Rotor texture pitch is continuous, follows live RPM and drops out on a shed prop", () => {
@@ -139,4 +141,60 @@ test("Offline sound bank, isolated impact cooldowns and finite tail budget", () 
   for (let i = 1; i <= 12; i++) for (const k in samples) f.trigger(k, 0.5, i);
   assert.equal(f.playing.size, 7);
   assert.equal(autoTrack(2, 0), 4);
+});
+
+import { Take, restoreFilm } from "./parks/film.js";
+test("Yawed FPV camera and chase camera use world airflow exactly once", () => {
+  const s = sim();
+  s.v.set(3, 0, -17);
+  s.wind.set(3, 0, -5);
+  s.q.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+  s.air.copy(s.v).sub(s.wind).applyQuaternion(s.q.clone().invert());
+  assert.equal(flightSound(s, { ...fpv, right: [1, 0, 0] }).pan, 0);
+  assert.equal(flightSound(s, { ...fpv, right: [0, 0, -1] }).pan, 12 / 21);
+  assert.equal(flightSound(s, { ...fpv, right: [0, 0, 1] }).pan, -12 / 21);
+  assert.equal(
+    flightSound(s, { ...fpv, active: false, right: [0, 0, 1] }).pan,
+    5 / 21,
+  );
+});
+test("Film mix follows recorded air, load and wash through rollover, import and legacy fallback", () => {
+  const s = sim(),
+    tape = new Take(),
+    meta = { park: "alpine", revision: 2, seed: 3343, venue: 0 };
+  s.fx = { wash: 0.4, wall: 0.18 };
+  s.wind.set(1, 2, 3);
+  s.v.set(6, 2, 3);
+  for (let i = 0; i < 1500; i++) {
+    s.t = i / 30;
+    s.thrust[2] = i * 0.01;
+    if (i === 4 || i === 600) tape.sound(s.t, "branch", 0.8);
+    tape.record(s, 0.5, 0, 2);
+  }
+  const data = tape.toJSON(meta);
+  s.fx.wash = 0;
+  s.thrust[2] = 0;
+  s.v.set(0, 0, 0);
+  assert.deepEqual(data.sounds, [[20, "branch", 0.8]]);
+  const copy = restoreFilm(data, meta).tape;
+  const f = copy.at(20, s);
+  assert.equal(f.thrust[2], 6);
+  assert.equal(f.air.length(), 5);
+  assert(Math.abs(f.fx.wash - 0.4) < 1e-6);
+  assert.equal(s.thrust[2], 0);
+  assert.deepEqual(copy.sounds, data.sounds);
+  const legacy = restoreFilm(
+    { ...data, mix: undefined, sounds: undefined },
+    meta,
+  ).tape;
+  assert.equal(legacy.at(20, s).fx.wash, 0);
+  assert(legacy.at(20, s).thrust.every(Number.isFinite));
+  assert.throws(() =>
+    restoreFilm({ ...data, sounds: [[20, "flash", 1]] }, meta),
+  );
+  assert.throws(() =>
+    restoreFilm({ ...data, sounds: [[20, "fuse", 4]] }, meta),
+  );
+  data.mix[0][0] = 2;
+  assert.throws(() => restoreFilm(data, meta));
 });

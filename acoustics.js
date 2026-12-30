@@ -62,7 +62,10 @@ export function flightSound(s, view) {
     ground: low * motor,
     traffic: passBy(s, view),
     pan: clamp(
-      (active ? lateral(s.air, right) : -lateral(s.wind, right)) / 21,
+      // s.air is body-relative. The view and velocity are in world axes.
+      (active && !right
+        ? s.air.x
+        : (active ? lateral(s.v, right) : 0) - lateral(s.wind, right)) / 21,
       -0.7,
       0.7,
     ),

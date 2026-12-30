@@ -1,6 +1,24 @@
 // Flight poses, not rendered images. 30 Hz for 45 s at < 300 KiB per flight.
 // All clocks are simulation seconds, including the actor phase at takeoff.
 import { Vector3, Quaternion } from "three";
+import { captureMix } from "../sound.js";
+// Optional audio channels preserve the original pose stride and old films.
+// Impacts are small timed cues, never captured device audio.
+const cueNames = new Set([
+  "brush",
+  "branch",
+  "impact",
+  "gravel",
+  "metal",
+  "splash",
+  "fuse",
+  "land",
+  "gate",
+  "gap",
+]);
+const unit = (x) => Math.max(0, Math.min(1, x));
+const channels = 6;
+
 const weatherKeys = [
   "hour",
   "sun",
@@ -23,6 +41,16 @@ export class Take {
     this.total = 0;
     this.next = 0;
     this.q = new Quaternion();
+    this.mix = new Float32Array(channels * slots);
+    this.sounds = [];
+    this.hasMix = true;
+  }
+  sound(t, name, strength = 1) {
+    if (!cueNames.has(name)) return;
+    const last = this.sounds.at(-1);
+    if (last && last[1] === name && t - last[0] < 0.09) return;
+    if (this.sounds.length >= 512) this.sounds.shift();
+    this.sounds.push([t, name, unit(strength)]);
   }
   record(s, phase, step, blade) {
     if (s.t + 1e-8 < this.next) return;
@@ -52,6 +80,11 @@ export class Take {
     b[i + 49] = s.incidents.length;
     b[i + 50] = s.volts;
     b[i + 51] = s.o.tilt;
+    const m = (i / stride) * channels;
+    this.mix[m] = unit(s.fx?.wash || 0);
+    this.mix[m + 1] = unit(s.fx?.wall || 0);
+    for (let k = 0; k < 4; k++)
+      this.mix[m + 2 + k] = Math.min(1000, Math.max(0, s.thrust[k]));
   }
   get first() {
     return this.buffer[(Math.max(0, this.total - slots) % slots) * stride];
@@ -60,9 +93,18 @@ export class Take {
     return this.buffer[(Math.max(0, this.total - 1) % slots) * stride];
   }
   toJSON(meta = {}) {
-    const frames = [];
+    const frames = [],
+      mix = [];
     for (let i = Math.max(0, this.total - slots); i < this.total; i++) {
       const k = (i % slots) * stride;
+      const m = (i % slots) * channels;
+      if (this.hasMix)
+        mix.push(
+          Array.from(
+            this.mix.subarray(m, m + channels),
+            (x) => Math.round(x * 10000) / 10000,
+          ),
+        );
       frames.push(
         Array.from(
           this.buffer.subarray(k, k + stride),
@@ -76,6 +118,10 @@ export class Take {
       version: 1,
       meta,
       weatherKeys,
+      mix: this.hasMix ? mix : undefined,
+      sounds: this.sounds.filter(
+        ([t]) => t >= this.first - 0.04 && t <= this.last + 0.04,
+      ),
       frames,
     };
   }
@@ -126,6 +172,16 @@ export class Take {
       volts: f(50),
       tilt: f(51),
     });
+    // Never inherit the final live flight's air, propwash or thrust.
+    const a = (i / stride) * channels,
+      b0 = (j / stride) * channels;
+    const mix = (k) =>
+      this.mix[a + k] + u * (this.mix[b0 + k] - this.mix[a + k]);
+    s.air = s.v.clone().sub(s.wind).applyQuaternion(q.clone().invert());
+    s.fx = { wash: mix(0), wall: mix(1) };
+    s.thrust = s.rps.map((r, k) =>
+      this.hasMix ? mix(k + 2) : s.mass * 9.80665 * unit(r / s.maxSpin) ** 2,
+    );
     if (s.director)
       weatherKeys.forEach((key, k) => (s.director[key] = f(21 + k)));
     return s;
@@ -162,6 +218,10 @@ export function restoreFilm(data, meta) {
       row[0] < 0 ||
       row[0] > 86400 ||
       row[1] < 0 ||
+      row[17] < 0 ||
+      row[17] > 2 ||
+      row.slice(33, 37).some((x) => x < 0 || x > 5000) ||
+      row.slice(41, 49).some((x) => x < 0 || x > 1) ||
       !Number.isInteger(row[2]) ||
       row[2] < 0 ||
       (row[20] &&
@@ -182,6 +242,37 @@ export function restoreFilm(data, meta) {
     tape.buffer.set(row, stride * tape.total++);
   }
   tape.offset = tape.first;
+  tape.hasMix = data.mix !== undefined;
+  if (tape.hasMix) {
+    if (!Array.isArray(data.mix) || data.mix.length !== rows.length)
+      throw Error("Invalid sound channels.");
+    data.mix.forEach((row, i) => {
+      if (
+        !numbers(row, channels) ||
+        row.some((v, j) => v < 0 || v > (j < 2 ? 1 : 1000))
+      )
+        throw Error("Invalid sound channel.");
+      tape.mix.set(row, i * channels);
+    });
+  }
+  const sounds = data.sounds ?? [];
+  if (!Array.isArray(sounds) || sounds.length > 512)
+    throw Error("Invalid sound events.");
+  for (const e of sounds) {
+    if (
+      !Array.isArray(e) ||
+      e.length !== 3 ||
+      !Number.isFinite(e[0]) ||
+      e[0] < tape.first - 0.05 ||
+      e[0] > tape.last + 0.05 ||
+      (tape.sounds.length && e[0] < tape.sounds.at(-1)[0]) ||
+      !cueNames.has(e[1]) ||
+      !Number.isFinite(e[2]) ||
+      e[2] !== unit(e[2])
+    )
+      throw Error("Invalid sound event.");
+    tape.sound(...e);
+  }
   const camera = keys.map((row, i) => {
     if (
       !numbers(row, 4) ||
@@ -325,7 +416,7 @@ export function watch(panel, dialog, game, back) {
   };
   const mime =
     globalThis.MediaRecorder &&
-    ["video/webm;codecs=vp8", "video/webm"].find((m) =>
+    ["video/webm;codecs=vp8,opus", "video/webm"].find((m) =>
       MediaRecorder.isTypeSupported(m),
     );
   video.hidden = !!globalThis.ApexPhotos || !mime || !canvas.captureStream;
@@ -338,9 +429,10 @@ export function watch(panel, dialog, game, back) {
       stopVideo();
       return;
     }
-    let stream;
+    let stream, detach;
     try {
       stream = canvas.captureStream(30);
+      detach = captureMix(stream);
       const r = (recorder = new MediaRecorder(stream, {
         mimeType: mime,
         videoBitsPerSecond: 3000000,
@@ -352,6 +444,7 @@ export function watch(panel, dialog, game, back) {
         if ((bytes += e.data.size) > 20000000) stopVideo();
       };
       r.onstop = () => {
+        detach?.();
         stream.getTracks().forEach((track) => track.stop());
         recorder = null;
         video.textContent = "Record WebM";
@@ -366,6 +459,7 @@ export function watch(panel, dialog, game, back) {
       deadline = setTimeout(stopVideo, 45000);
       if (!playing) toggle();
     } catch {
+      detach?.();
       stream?.getTracks().forEach((track) => track.stop());
       recorder = null;
       msg.textContent = "Recording unavailable. Save poses instead.";
@@ -377,6 +471,7 @@ export function watch(panel, dialog, game, back) {
       mode,
       mode === "Keyframes" ? cameraAt(keys, t) : fixed,
       tape,
+      playing,
     );
     eye = frame.eye;
     if (mode === "Tripod" && !fixed) fixed = frame.eye;
@@ -385,13 +480,17 @@ export function watch(panel, dialog, game, back) {
   }
   function toggle() {
     playing = !playing;
-    if (!playing) stopVideo();
+    if (!playing) {
+      stopVideo();
+      game.filmAudio(false);
+    }
     prev = null;
     play.textContent = playing ? "Ⅱ" : "▶";
     play.setAttribute("aria-label", playing ? "Pause film" : "Play film");
     cancelAnimationFrame(request);
     if (playing) {
       if (t >= last) t = first;
+      game.filmAudio(true);
       request = requestAnimationFrame(tick);
     }
   }

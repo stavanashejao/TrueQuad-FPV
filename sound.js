@@ -110,6 +110,7 @@ class Mixer {
     limiter.ratio.value = 12;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.16;
+    this.output = limiter;
     limiter.connect(ctx.destination);
     this.main = gain(ctx, limiter);
     this.bus = {};
@@ -276,11 +277,15 @@ class Mixer {
       this.select(this.choice);
     glide(
       this.score.gain,
-      stage === "flight" ? 0.52 : stage === "pause" ? 0.34 : 0.88,
+      stage === "flight" || stage === "film"
+        ? 0.52
+        : stage === "pause"
+          ? 0.34
+          : 0.88,
       this.c.currentTime,
       0.26,
     );
-    if (stage !== "flight") this.clearWorld();
+    if (stage !== "flight" && stage !== "film") this.clearWorld();
   }
   flight(sim, view) {
     const t = this.c.currentTime;
@@ -354,8 +359,32 @@ export function audioScene(next, id = place, task = mode, room = 0) {
   engine?.scene();
 }
 export function updateAudio(sim, view) {
-  if (engine && enabled && prefs.master && !hidden && stage === "flight")
+  if (
+    engine &&
+    enabled &&
+    prefs.master &&
+    !hidden &&
+    (stage === "flight" || stage === "film")
+  )
     engine.flight(sim, view);
+}
+// One temporary tap on the post-compressor game mix. No microphone access.
+export function captureMix(stream) {
+  if (
+    !enabled ||
+    !engine ||
+    !prefs.master ||
+    !engine.c.createMediaStreamDestination
+  )
+    return;
+  const tap = engine.c.createMediaStreamDestination();
+  try {
+    stream.addTrack(tap.stream.getAudioTracks()[0]);
+    engine.output.connect(tap);
+    return () => engine.output.disconnect(tap);
+  } catch {
+    for (const track of tap.stream.getTracks()) track.stop();
+  }
 }
 export function effect(name, amount = 1) {
   if (!engine || !enabled || hidden || !prefs.effects || !prefs.master) return;

@@ -36,6 +36,19 @@ with ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Handler,directory=str
     ctx.set_offline(True)
     page.reload(wait_until="domcontentloaded")
     assert not page.evaluate("navigator.onLine")
+    names=sorted(p.name for p in (dist/"audio").glob("*.ogg"))
+    decoded=page.evaluate("""async names=>{
+      const ctx=new OfflineAudioContext(2,1,32000);
+      for(const name of names){
+        const response=await fetch("/audio/"+name);
+        if(!response.ok)throw Error("Missing offline audio "+name);
+        const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+        if(buffer.duration<.5)throw Error("Short audio "+name);
+      }
+      return names.length;
+    }""",names)
+    assert decoded>=16
+    print("Decoded",decoded,"sound files with the network disabled",flush=True)
     page.locator("#popup").wait_for(state="hidden")
     click('[data-act="loc:2"]')
     click("#mode")
