@@ -234,6 +234,7 @@ export async function enterGame({
       ? skyMask(land.ground, stuff.boxes, world.items)
       : undefined,
     performance.now() - (recentFix.get(fixKey) ?? -Infinity) < 60000,
+    stuff.boxes, world.items,
   );
   let lifted = false;
   let coach = new FlightCoach();
@@ -251,7 +252,7 @@ export async function enterGame({
     } else if (home.start()) {
       clear();
       credit(0, "Returning to launch · Move a stick to cancel");
-    } else credit(0, "Return unavailable", "warning");
+    } else credit(0, home.reason || "Return unavailable", "warning");
     uiTime = 0;
     hud();
   }
@@ -418,7 +419,7 @@ export async function enterGame({
     if (tone) effect(tone);
   }
   function commit(win = false) {
-    if (committed || !active) return;
+    if (committed || (!active && !sim.faultEvent)) return;
     if (home.ready) recentFix.set(fixKey, performance.now());
     committed = true;
     save({ ...info(), win, discoveries: [...found] });
@@ -1120,7 +1121,7 @@ export async function enterGame({
                 .join(" · "),
           "Land under 2.5 m/s",
         ][mode]
-      : home.blocked && weather.indoor
+      : home.blocked && sim.hw?.build.gpsOff ? "GPS port unavailable · Shop → Construction" : home.blocked && weather.indoor
         ? "Indoor · Allow without fix in Tune → GPS"
         : home.blocked
           ? "Waiting for GPS · " +
@@ -1297,7 +1298,7 @@ export async function enterGame({
           if (lastPhase && !home.phase)
             credit(0, "RTH interrupted · Pilot control", "warning");
           else if (lastPhase !== "Home" && home.phase === "Home")
-            credit(0, "Home · Holding at launch altitude");
+            credit(0, home.route.final ? "Home · Holding" : "Home · Landing");
         } catch (e) {
           return end(e.message);
         }

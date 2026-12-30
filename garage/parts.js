@@ -344,7 +344,6 @@ export function options(k, parts) {
       return x.base === frame.base && (!x.cells || x.cells === frame.cells);
     if (k === "shape" && [1, 3].includes(frame.base)) return x.id === "shape-0";
     if (k === "vtx" && [3, 4].includes(frame.base)) return x.g <= 7;
-    if (k === "camera" && frame.base===3 && vtx.type==="Analog" && x.g>4) return false;
     if (k === "camera")
       return (
         x.type === vtx.type &&

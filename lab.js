@@ -500,6 +500,10 @@ export function laboratory(
     for (const [k, title] of Object.entries(switches))
       if (test[k] !== baseline[k])
         changes.push(title + (test[k] ? " on" : " off"));
+    runs.forEach((samples,i)=>{
+      const fault=samples.find(row=>row.stopped);
+      if(fault)changes.push((i?"B":"A")+" stopped at "+fault.t.toFixed(2)+" s · Subsequent values frozen");
+    });
     msg(
       archived
         ? "Flight history · latest four seconds"
@@ -621,6 +625,8 @@ export function laboratory(
           18: "rotorLift",
           19: "rotorLift",
           20: "motion",
+          21:"drift",22:"density",23:"atmosphere",24:"atmosphere",
+          25:"volts",26:"moisture",27:"wind",
         }[scenario];
         $("channel").value = Object.keys(channels).indexOf(key);
       }

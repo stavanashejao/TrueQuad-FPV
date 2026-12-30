@@ -22,6 +22,10 @@ export const channels = {
     "°C",
     ["motorTemp", "motor2Temp", "motor3Temp", "motor4Temp"],
   ],
+  moisture: ["Board wetness / rotor film / ice","%",["wet","film","ice"]],
+  atmosphere: ["Ambient / dew point / board surface","°C",["outside","dew","surface"]],
+  density: ["Air density","kg/m³",["rho"]],
+  electrical: ["Pack / connector / regulator load","%",["packLoad","leadLoad","railLoad"]],
   wind: ["Wind X / Y / Z", "m/s", ["windX", "windY", "windZ"]],
   inflow: [
     "Other rotors · signed inflow",
@@ -84,6 +88,13 @@ export const scenarios = [
   "Leaf brush · B only",
   "Dense branch brush · B only",
   "Gravel landing · B only",
+  "High wind · B at 22 m/s",
+  "Highland · B at 2,500 m",
+  "Heat · B at +25 °C offset",
+  "Humidity · B at 95% RH",
+  "Cold pack · B at −24 °C offset",
+  "Freezing rain · B only",
+  "Squall · B only",
 ];
 // Predeclare the entire channel layout once so repeated ticks can update
 // existing slots without creating property names or changing row shape.
@@ -111,6 +122,7 @@ function emptySample() {
     hotMotor: 0,
     escTemp: 0,
     vtxTemp: 0,
+    film:0, wet:0, ice:0, outside:0, dew:0, surface:0, rho:0, packLoad:0, leadLoad:0, railLoad:0, stopped:0,
     powerLimit: false,
     windX: 0,
     windY: 0,
@@ -206,6 +218,14 @@ export function sample(s, axis = 2, data = emptySample()) {
   data.hotMotor = Math.max(b.temp[0], b.temp[1], b.temp[2], b.temp[3]);
   data.escTemp = b.esc;
   data.vtxTemp = b.vtx;
+  data.wet=100*b.wet; data.film=100*b.film; data.ice=100*b.ice;
+  data.outside=b.ambient; data.surface=b.surface; data.rho=s.rho;
+  data.dew=Math.max(-100,s.airState.dew);
+  const build=s.hw?.build;
+  data.packLoad=build ? 100*s.amps/(build.packLimit*s.o.capacity*.01) : 0;
+  data.leadLoad=build ? 100*s.amps/build.leadLimit : 0;
+  data.railLoad=build ? 100*build.regulator/build.rail : 0;
+  data.stopped=+(!!s.faultEvent);
   data.windX = s.wind.x;
   data.windY = s.wind.y;
   data.windZ = s.wind.z;
@@ -281,15 +301,18 @@ export function record(options, id, experiment = true, amplitude = 0.48) {
       id
     ] ?? 25;
   const weather = {
-    alt: 100,
+    alt: id>=21 ? 0 : 100,
     indoor,
-    speed: id === 7 ? 5 : id === 9 || id === 17 ? 3 : 0,
+    speed: id>=21 ? (experiment && id===21 ? 22 : id===27 ? 12 : 4) : id === 7 ? 5 : id === 9 || id === 17 ? 3 : 0,
     az: 0,
   };
   const s = new Flight(
     {
       ...options,
-      assist: false,
+      assist: id>=21,
+      ...(id>=21 ? {gust:0,eddy:0,shear:0,seed:411,elevation:id===22&&experiment?2500:0,
+        temp:id===26 || (id===25&&experiment)?-24:id===23&&experiment?25:0,
+        humidity:id===24&&experiment?95:0} : {}),
       ...(id === 20 ? { friction: experiment ? 105 : 40 } : {}),
     },
     new V(0, height, 0),
@@ -301,6 +324,9 @@ export function record(options, id, experiment = true, amplitude = 0.48) {
       3,
       false,
     );
+  if (experiment && (id===26 || id===27))
+    s.director=scenario({mode:"fixed",start:id===27?"squall":"shower",seed:411,strength:100,hour:9,scale:0},0,false);
+  if(s.director) s.refreshAir();
   if (id === 5 || id === 6) s.v.set(id === 6 ? 8 : 0, -6, 0);
   if (id === 10) s.q.setFromAxisAngle(new V(0, 0, 1), Math.PI / 3);
   if (id === 11) s.v.y = -3;

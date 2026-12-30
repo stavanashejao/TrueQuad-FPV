@@ -1,13 +1,18 @@
 // Local game coordinates only. X east, -Z north, Y up.
-import { Receiver, skyMask, policy } from "./navigation.js";
+import { plan } from "./return-profile.js";
+import { scan } from "./return-map.js";
+import { Receiver, skyMask, policy, family } from "./navigation.js";
 const clamp = (x, max) => Math.max(-max, Math.min(max, x));
 const arrows = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
 export class HomeFlight {
-  constructor(sim, ground, mask = skyMask(ground), hot = false) {
+  constructor(sim, ground, mask = skyMask(ground), hot = false, boxes=[], trees=[]) {
     this.rx = new Receiver(mask, hot);
     this.zero = null;
     this.sim = sim;
     this.ground = ground;
+    this.boxes = boxes;
+    this.trees = trees;
+    this.peak = 0;
     this.phase = "";
     this.next = 0;
     this.fix = null;
@@ -34,6 +39,7 @@ export class HomeFlight {
   }
   sample() {
     const { p, origin, v, t, ext, powertrain } = this.sim;
+    this.peak=Math.max(this.peak,p.y-origin.y);
     const now = t + powertrain.idleTime;
     this.rx.sample(this.sim, now);
     this.sim.satCount = this.rx.sats;
@@ -75,6 +81,7 @@ export class HomeFlight {
   }
   label() {
     const f = this.fix;
+    if (this.sim.hw?.build.gpsOff && this.installed) return "GPS port unavailable";
     if (!this.installed) return "Fit GPS in Shop → Control";
     if (!f)
       return this.sim.weather.indoor
@@ -100,28 +107,29 @@ export class HomeFlight {
     this.sample();
     if (!this.ready || this.sim.crashStopped || !this.sim.powered) return false;
     const { origin, p } = this.sim;
-    // Sample the game heightfield once per request. Does not predict trees
-    // or buildings. Keep normal impacts and battery drain during the return.
-    let top = Math.max(origin.y + 6, p.y);
-    const count = Math.max(1, Math.ceil(this.fix.distance / 3));
-    for (let i = 0; i <= count; i++) {
-      const a = i / count;
-      top = Math.max(
-        top,
-        this.ground(p.x + (origin.x - p.x) * a, p.z + (origin.z - p.z) * a) +
-          12,
-      );
+    this.route=plan(family(this.sim.o),policy(this.sim.o).return,
+      p.y-origin.y,this.peak,this.fix.distance);
+    const map=scan(p,origin,this.ground,this.boxes,this.trees);
+    const top=Math.max(origin.y+this.route.height,map.top);
+    this.reason="";
+    if(map.blocked||top>970||top>=map.ceiling-.5){
+      this.reason="Return path blocked · Take control";
+      return false;
     }
-    if (top > 970) return false;
-    this.top = top;
+    this.map=map;
+    this.top=top;
+    this.arrival=null;
+    this.anchorX=this.fix.east;
+    this.anchorZ=-this.fix.north;
     this.phase = "Climb";
     this.nextCommand = 0;
     this.ix = this.iz = 0;
     this.until =
       this.sim.t +
       60 +
-      this.fix.distance / 3 +
-      2 * (top - Math.min(origin.y, p.y));
+      this.fix.distance / Math.min(3,this.route.speed*.5) +
+      2 * (top - Math.min(origin.y, p.y)) / Math.min(1,this.route.up,this.route.down,this.route.land) +
+      this.route.wait;
     return true;
   }
   stop() {
@@ -147,38 +155,54 @@ export class HomeFlight {
     }
     if (t < this.nextCommand) return;
     this.nextCommand = t + 0.04;
-    const { east, north, distance, speed } = this.fix;
-    if (this.phase === "Climb" && p.y >= this.top - 1) this.phase = "Return";
-    if (this.phase === "Return" && distance < 1.6 && speed < 1.2)
-      this.phase = "Descend";
-    if (
-      this.phase === "Descend" &&
-      distance < 1.6 &&
-      Math.abs(p.y - origin.y) < 0.55 &&
-      Math.abs(v.y) < 0.8
-    )
-      this.phase = "Home";
-    if (this.phase === "Home" && distance > 4) this.phase = "Return";
-    const climbing = this.phase === "Climb";
-    const high = climbing || this.phase === "Return";
-    const gain = climbing ? 0 : Math.min(0.62, 10 / Math.max(0.1, distance));
-    // Steady wind can require a sustained small lean at the home point.
-    if (!climbing && distance < 4) {
-      this.ix = clamp(this.ix - east * 0.002, 0.14);
-      this.iz = clamp(this.iz + north * 0.002, 0.14);
+    const { east,north,distance,speed }=this.fix, r=this.route;
+    const y=p.y-origin.y;
+    const final=origin.y+r.final;
+    const waiting=this.phase==="Climb" && p.y<this.top-.6;
+    const climbing=waiting && (r.first || p.y<this.map.top-.6);
+    if(!waiting) {
+      if(this.phase==="Climb") this.phase="Return";
+    } else if(!climbing) this.phase="Return";
+    if(this.phase==="Return" && distance<1.6 && speed<1.2) {
+      this.arrival??=t;
+      if(t-this.arrival>=r.wait) this.phase="Descend";
     }
-    const x = -east * gain * 0.164 - v.x * 0.118 + this.ix;
-    const z = north * gain * 0.164 - v.z * 0.118 + this.iz;
-    const c = Math.cos(heading.y),
-      s = Math.sin(heading.y);
-    this.command = {
-      pitch: clamp(-s * x - c * z, 0.65),
-      roll: clamp(c * x - s * z, 0.65),
-      yaw: 0,
-      lift: clamp(
-        ((high ? this.top : origin.y) - p.y) * 0.13,
-        high ? 0.7 : 0.42,
-      ),
+    if(this.phase==="Descend" && distance<1.6 && Math.abs(p.y-final)<.45 && Math.abs(v.y)<.8)
+      this.phase="Home";
+    if((this.phase==="Home" || this.phase==="Descend") && distance>4){
+      this.phase="Return"; this.arrival=null;
+    }
+    const high=this.phase==="Climb" || this.phase==="Return";
+    let target=high?this.top:final;
+    if(!climbing && high && r.descent>0 && distance<r.descent) {
+      const path=final+(this.top-final)*(distance/r.descent);
+      target=Math.max(path, this.map.remaining(distance),final+1.5);
+    }
+    const blend=Math.max(0,Math.min(1,(y-r.low)/Math.max(.01,r.high-r.low)));
+    const down=r.land+(r.down-r.land)*blend;
+    const dx=climbing?this.anchorX-east:-east;
+    const dz=climbing?this.anchorZ+north:north;
+    const speedCap=Math.min(r.speed, Math.sqrt(4*Math.hypot(dx,dz)));
+    const gain=Math.min(.64,speedCap/Math.max(.01,Math.hypot(dx,dz)));
+    if(Math.hypot(dx,dz)<4){
+      this.ix=clamp(this.ix+dx*.002,.16);
+      this.iz=clamp(this.iz+dz*.002,.16);
+    } else this.ix=this.iz=0;
+    const x=dx*gain*.157-v.x*.117+this.ix;
+    const z=dz*gain*.157-v.z*.117+this.iz;
+    const c=Math.cos(heading.y),s=Math.sin(heading.y);
+    const look=r.yaw===3 ? Math.atan2(v.x,-v.z) :
+      Math.atan2(-east,-north)+(r.yaw===-1?Math.PI:0);
+    const error=look+heading.y;
+    const turn=r.yaw===0 || r.yaw===2 || distance<3 || (r.yaw===3&&speed<1)
+      ? 0 : clamp(Math.atan2(Math.sin(error),Math.cos(error))*.29,.42);
+    const dh=target-p.y;
+    const vertical=Math.max(-down,Math.min(r.up,dh*.95));
+    this.command={
+      pitch:clamp(-s*x-c*z,.65),
+      roll:clamp(c*x-s*z,.65),
+      yaw:turn,
+      lift:clamp(vertical/7,.98),
     };
   }
   step(input, info) {

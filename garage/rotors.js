@@ -1,6 +1,7 @@
 // Physical order is FL, FR, RR, RL above a quad facing up on the page.
 const integer = (v, d) => Number.isInteger(v) && v >= 0 && v <= 15 ? v : d;
 export function rotorMap(family, raw = {}) {
+  raw = raw ?? {};
   const standard = family === "ap" ? [3,1,4,2] : [4,2,1,3];
   const order = Array.isArray(raw.order) && raw.order.length === 4 &&
     standard.every(v=>raw.order.includes(v)) ? raw.order.slice() : standard.slice();

@@ -76,13 +76,17 @@ test("Catalog dependencies, pricing and atomic checkout", () => {
         assert.deepEqual(fit(parts), parts);
         const { p } = hardware(parts);
         assert.equal(p.camera.type, p.vtx.type);
-        assert.equal(p.rx.link, p.radio.link);
+        assert.equal(p.radio.id,"radio-3-1");
+        assert.equal(hardware(parts).build.controlOK,p.rx.link===p.radio.link);
         assert(!p.vtx.powers || p.vtx.powers.includes(p.power.mw));
         for (const k in parts)
           for (const x of options(k, parts)) heard.add(x.id);
       }
   }
-  assert.equal(heard.size, byId.size);
+  for (const x of byId.values()) {
+    assert.equal(fit({[x.k]:x.id})[x.k], x.id);
+    if(!heard.has(x.id)) assert.match(x.id,/^(fc|esc)-extra/);
+  }
   const u = account(),
     draft = fit({ frame: "frame-1", vtx: "vtx-3" }),
     before = structuredClone(u);

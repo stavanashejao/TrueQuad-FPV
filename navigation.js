@@ -1,3 +1,4 @@
+import { controls, returns, returnFields } from "./return-profile.js";
 import { rotorMap } from "./garage/rotors.js";
 // Simulator-only equipment and policies. Acquisition time follows the
 // specific receiver configurations documented in PRESETS.md.
@@ -25,6 +26,7 @@ export function navigation(raw) {
     const r = raw?.[f];
     if (!r) continue;
     out[f] = {
+      ...(r.return ? {return:returns(f,r.return)} : {}),
       ...(r.rotors ? {rotors: rotorMap(f,r.rotors)} : {}),
       require: r.require === true,
       min: Number.isInteger(r.min) ? clamp(r.min, min, max) : def,
@@ -50,6 +52,7 @@ export function gpsEditor(o, save) {
  <label>Ground launch<select name="require"><option value="0">Allow without fix</option><option value="1">Require GPS fix</option></select></label>
  <label>${label}<input required type="number" name="min" min="${min}" max="${max}" value="${gate.min}"></label>
  ${f === "ap" ? `<label>GPS_HDOP_GOOD × 100<input type="number" required name="hdop" min="100" max="900" value="${gate.hdop}"></label>` : ""}
+ ${controls(f,gate.return)}
  <p>Simulation only. A fix needs open sky. A stricter minimum can prevent launch. Indoor practice has no GPS.</p>
  <footer><button type="button">Cancel</button><button id="applyOSD">Apply</button></footer></form>`;
   const form = el.querySelector("form");
@@ -62,6 +65,8 @@ export function gpsEditor(o, save) {
         ...o.navigation,
         [f]: {
           ...gate,
+          return: Object.fromEntries(Object.keys(returnFields[f]??{}).map(k=>
+            [k,a[k].tagName==="SELECT"?a[k].value:+a[k].value])),
           require: !!+a.require.value,
           min: +a.min.value,
           hdop: +a.hdop?.value,

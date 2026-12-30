@@ -29,7 +29,7 @@ function fly(fam = "bf", parts = {}, extra = {}, indoor = false) {
 }
 test("Every digital link resolves stored auto power with a live RF output and correct camera", () => {
   for (const vtx of catalog.vtx) {
-    const parts = fit({ frame: "frame-0", vtx: vtx.id, power: "power-auto" });
+    const parts = fit({ frame: "frame-0", vtx: vtx.id, power: vtx.powers ? undefined : "power-auto" });
     const { p } = hardware(parts);
     assert.equal(p.camera.type, vtx.type);
     assert.equal(!!p.power.auto, vtx.type !== "Analog");
@@ -108,10 +108,12 @@ for (const f of ["bf", "ap", "inav"])
       assert(s.p.equals(before));
       assert(h.top >= 28);
       const phases = new Set();
-      for (let i = 0; i < 42 / dt; i++) {
+      for (let i = 0; i < 65 / dt; i++) {
         h.step({}, air);
         phases.add(h.phase);
         assert(s.up.y > 0);
+        if(s.p.z>190 && s.p.z<200) assert(s.p.y > 16,"ridge clearance");
+        assert(!s.faultEvent);
       }
       assert.deepEqual([...phases], ["Climb", "Return", "Descend", "Home"]);
       assert(s.p.distanceTo(s.origin) < 1.6);

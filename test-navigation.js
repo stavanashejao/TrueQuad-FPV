@@ -28,6 +28,7 @@ test("Each virtual receiver has its own cold start and compass eligibility", () 
     [2, 23, true],
     [3, 26, false],
     [4, 26, true],
+    [5,23,false], [6,23,true], [7,26,false], [8,26,true],
   ]) {
     const gps = "gps-" + id,
       s = rig(gps),

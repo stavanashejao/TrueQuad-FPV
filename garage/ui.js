@@ -181,7 +181,9 @@ export function garage({
         ? "Start with a frame"
         : "Build your quad";
     const compatible = (k) => {
-      const list = matched ? options(k, parts) : catalog[k].slice();
+      const recommended = options(k, parts);
+      const list = matched ? recommended : [...recommended,...catalog[k].filter(x=>!recommended.includes(x))];
+      // Board pairs always share their suffix, even with a nonstandard mount.
       if (k === "frame")
         list.sort(
           (a, b) =>
@@ -189,7 +191,7 @@ export function garage({
         );
       return list;
     };
-    const original = user.parts && hardware(user.parts);
+    const original = user.parts && hardware(user.parts,user.builds?.[user.parts.frame]);
     const stat = (name, value, unit, previous) => {
       const delta = Math.round((value - previous) * 10) / 10;
       return `<div><small>${name}</small><b>${value} ${unit}</b>${delta ? `<em>${delta > 0 ? "+" : ""}${delta}</em>` : ""}</div>`;
