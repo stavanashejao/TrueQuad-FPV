@@ -16,6 +16,7 @@ const actions = {
   restart: "Restart prompt",
   map: "Open map",
   home: "Return to Home / cancel",
+  flightMode: "Cycle Acro / Level / Horizon",
   start: "Start flight",
 };
 const sign = [1, -1, 1, -1];
@@ -53,6 +54,7 @@ export function defaults(p) {
     restart: 8,
     map: 2,
     home: 12,
+    flightMode: 13,
     start: 7,
   };
   for (const key in map) if (map[key] >= p.buttons.length) map[key] = -1;
@@ -256,6 +258,12 @@ export class Controller {
         ).includes(12)
           ? fallback.buttons.home
           : -1;
+      if (this.profile.buttons.flightMode === undefined)
+        this.profile.buttons.flightMode = Object.values(
+          this.profile.buttons,
+        ).includes(13)
+          ? -1
+          : fallback.buttons.flightMode;
       this.previous = down;
       this.neutral = false;
     }

@@ -15,6 +15,7 @@ import {
   unlimited,
 } from "./store.js";
 import { firmware, alternate, specs, starter } from "./firmware.js";
+import { flightMode, modeSettings, flightModes } from "../flight-controls.js";
 import { frames } from "../physics.js";
 import { turntable } from "./preview.js";
 
@@ -93,13 +94,20 @@ export function garage({ user, config, first, panel, save, repair = false }) {
         ? profile(config.bf || { v })
         : alternate(family, config.altTune?.values).values;
     flashed = false;
-    assist = config.assist;
+    controlMode = flightMode(config);
   }
   function finishSetup() {
     const altTune = alternate(family, tune);
     save(
       { ...user, pending: false },
-      { ...config, assist, altTune, bf: altTune ? null : profile(tune) },
+      {
+        ...config,
+        ...(controlMode === flightMode(config) && family === "bf"
+          ? {}
+          : modeSettings(controlMode)),
+        altTune,
+        bf: altTune ? null : profile(tune),
+      },
     );
     dispose();
   }
@@ -109,7 +117,7 @@ export function garage({ user, config, first, panel, save, repair = false }) {
   let parts = fit(user.parts || { frame: "frame-" + config.frame }),
     picked = !!user.parts || !first,
     repairs = [];
-  let family, v, flashed, tune, assist;
+  let family, v, flashed, tune, controlMode;
   resetFirmware();
   let message = "";
   const original = JSON.stringify(parts);
@@ -223,7 +231,7 @@ export function garage({ user, config, first, panel, save, repair = false }) {
       back = "Edit parts";
     } else if (phase === 2) {
       stage = `<h3>Virtual firmware</h3><p>Select the flight controller model for your ${p.fc.name}. This only changes the simulation. No hardware connection.</p><div class="fwList">${families.map((k, i) => button("fw-" + k, `<strong>${label(k)}</strong><span>${["Rate profiles, PID Tuning, gyro filters and mixer", "Multicopter PID gains, control derivative and rates", "Rate loops, Acro response and Stabilize"][i]}</span>`, k === family, "sku")).join("")}</div><p>${flashed ? "✓ Virtual flash complete · " + label(family) : "Game approximations · You can change firmware later."}</p>`;
-      stage += `<div class="shopSub">${button("level", "Level", assist)}${button("acro", "Acro", !assist)}</div><p>${assist ? "Self-leveling with climb assistance" : "Rate commands with manual throttle"} · ${damage.some((x) => !repairs.includes(x.item.id)) ? "Damaged parts on board" : "No outstanding repairs"}</p>`;
+      stage += `<div class="shopSub">${flightModes.map((name, i) => button(name.toLowerCase(), name, controlMode === i)).join("")}</div><p>${["Rate commands with manual throttle", "Self-leveling with climb assistance", "Level near center, manual throttle"][controlMode]} · ${damage.some((x) => !repairs.includes(x.item.id)) ? "Damaged parts on board" : "No outstanding repairs"}</p>`;
       if (family === "ap")
         stage +=
           "<p>New Copter builds use a game preset for compact frames. Response test compares it with stock gains.</p>";
@@ -316,7 +324,8 @@ export function garage({ user, config, first, panel, save, repair = false }) {
         v = current;
         tune = family === "bf" ? profile({ v }) : starter(family).values;
       }
-      if (act === "level" || act === "acro") assist = act === "level";
+      if (["acro", "level", "horizon"].includes(act))
+        controlMode = ["acro", "level", "horizon"].indexOf(act);
       if (act === "switch") {
         resetFirmware();
         phase = 2;
@@ -380,7 +389,7 @@ export function tuneAlternate({
   let group = ap ? "Extended Tuning" : "PID gains",
     query = "",
     editableOnly = true;
-  let aid = config.aid === 1 ? 1 : 0;
+  let selectedMode = flightMode(config);
   const pages = ap
     ? ["Extended Tuning", "Acro", "Filters", "Full Parameter List"]
     : ["PID gains", "Rates & Expo", "Filters", "Settings"];
@@ -418,7 +427,7 @@ export function tuneAlternate({
             ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><label>Simulated settings only<input id="editableOnly" type="checkbox"></label><div id="indexResults"></div>'
             : (!ap && group === pages[0]
                 ? matrix() +
-                  `<label>Manual throttle mode<select id="inavAid"><option value="0">Acro</option><option value="1" ${aid ? "selected" : ""}>Horizon</option></select></label>`
+                  `<label>Flight mode<select id="inavMode">${flightModes.map((name, i) => `<option value="${i}" ${selectedMode === i ? "selected" : ""}>${name}</option>`).join("")}</select></label>`
                 : "") +
               groups
                 .filter((g) => ap || !["Roll", "Pitch", "Yaw"].includes(g))
@@ -476,8 +485,8 @@ export function tuneAlternate({
         filter();
         return;
       }
-      if (el.id === "inavAid") {
-        aid = +el.value;
+      if (el.id === "inavMode") {
+        selectedMode = +el.value;
         return;
       }
       if (Object.hasOwn(registry, el.dataset.gain) && el.validity.valid)
@@ -506,7 +515,7 @@ export function tuneAlternate({
             }
           save({
             ...config,
-            aid: ap ? 0 : aid,
+            ...modeSettings(selectedMode),
             extensions: ext.draft,
             bf: null,
             altTune: alternate(family, values),

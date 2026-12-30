@@ -1,4 +1,10 @@
 import {
+  flightMode,
+  flightModes,
+  modeSettings,
+  stickLayout,
+} from "../flight-controls.js";
+import {
   createElement,
   Gauge,
   Radio,
@@ -198,7 +204,7 @@ const localRow = (o, [key, name, unit, , min, max, desc]) =>
   '"><small>' +
   esc(desc) +
   "</small></div>";
-function controller(o, locked) {
+function controller(o) {
   const selected = fields.filter(
     ([k]) =>
       ["rate", "expo", "deadband", "rcLag", "jitter"].includes(k) &&
@@ -209,40 +215,41 @@ function controller(o, locked) {
     box(
       "Flight control",
       '<button id="mapPad">Gamepad · Vibration, calibration & buttons</button><div class="bfNote">Gamepad settings save separately as you edit.</div>' +
-        (locked
-          ? "Freestyle · Acro"
-          : list(
-              "assist",
-              "Flight control",
-              [
-                [0, "Acro"],
-                [1, "Level"],
-              ],
-              +o.assist,
-            )) +
-        (o.bf && !o.assist
+        list(
+          "assist",
+          "Flight control",
+          flightModes.map((m, i) => [i, m]),
+          flightMode(o),
+        ) +
+        (o.bf && flightMode(o) === 0
           ? list(
               "aid",
               "Acro assistance",
               [
                 [0, "Off"],
-                [1, "Horizon"],
                 [2, "Acro Trainer"],
               ],
               o.aid || 0,
             )
           : "") +
         (!o.assist
-          ? inputSel("stickMode", "Acro stick release", layouts, o.stickMode) +
+          ? list(
+              "stickMode",
+              "Stick release",
+              layouts
+                .map((x, i) => [i, x.join(" · ")])
+                .slice(flightMode(o) === 2 ? 1 : 0),
+              stickLayout(o),
+            ) +
             inputSel(
               "throttleCenter",
-              "Acro throttle at center",
+              "Throttle at center",
               curves,
               o.throttleCenter,
             )
           : "") +
         "<p>" +
-        layoutDescription(o.stickMode, o.assist, o.throttleCenter) +
+        layoutDescription(stickLayout(o), o.assist, o.throttleCenter) +
         "</p>",
     ) +
     "</div><div>" +
@@ -362,7 +369,6 @@ const clean = (s) =>
 export function editor({
   config,
   start,
-  locked,
   show,
   gamepad,
   save,
@@ -394,7 +400,6 @@ export function editor({
     c = selected(banks, ver);
     if (o.bf) syncSlot();
     expert = config.expert !== false;
-    if (locked) o.assist = false;
   }
   function syncSlot() {
     const bank = banks[ver],
@@ -566,7 +571,7 @@ export function editor({
       o.bf ? ver : 0,
     );
     let body = "";
-    if (page === "controller") body = controller(o, locked);
+    if (page === "controller") body = controller(o);
     if (page === "quad") body = quad(o);
     if (!bfPage && page !== "controller" && page !== "quad") {
       const groups = new Map();
@@ -823,9 +828,10 @@ export function editor({
         c = selected(banks, ver);
         use();
       } else if (id === "bfExpert") expert = e.checked;
-      else if (["assist", "stickMode", "throttleCenter", "aid"].includes(id))
-        o[id] = id === "assist" ? !!+e.value : +e.value;
-      else return;
+      else if (["assist", "stickMode", "throttleCenter", "aid"].includes(id)) {
+        if (id === "assist") Object.assign(o, modeSettings(+e.value));
+        else o[id] = +e.value;
+      } else return;
       render(true);
     };
     root.onclick = ({ target }) => {

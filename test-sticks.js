@@ -1,3 +1,6 @@
+import { modeSettings, responseCurve } from "./flight-controls.js";
+import { starter } from "./garage/firmware.js";
+import { current } from "./tuning/profile.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
@@ -132,10 +135,7 @@ test("Virtual gamepad left hold retains independently on release and can be clea
   assert.deepEqual(s.read(idle, idle, 0.05), { ...idle, throttle: 0 });
 });
 test("Two simultaneous touches, implicit loss after up, cancellation, reset and HUD match stick commands", () => {
-  const dom = new JSDOM(
-    '<div id="steer"><b></b></div><div id="throttle"><b></b></div><button id="centerSteer"></button>',
-  );
-  globalThis.document = dom.window.document;
+  mountSticks();
   const ui = attachSticks({ o: { stickMode: 0 }, trim: 0.25 });
   const [r, l, button] = [...document.body.children];
   const ev = (pointerId, x = 75, y = 35) => ({
@@ -174,3 +174,112 @@ test("Two simultaneous touches, implicit loss after up, cancellation, reset and 
   ui.dispose();
   assert.equal(r.onpointerdown, null);
 });
+
+test("Pilot response presets soften steering and preserve throttle and endpoints", () => {
+  for (const x of [-1, -0.5, 0, 0.5, 1]) {
+    assert.equal(responseCurve(x, 2), x);
+    if (Math.abs(x) === 1 || !x)
+      for (const i of [0, 1]) assert.equal(responseCurve(x, i), x);
+    else {
+      assert(Math.abs(responseCurve(x, 0)) < Math.abs(responseCurve(x, 1)));
+      assert(Math.abs(responseCurve(x, 1)) < Math.abs(x));
+    }
+  }
+  const sim = { o: { ...factory(), assist: false, stickMode: 2 }, trim: 0.35 };
+  mountSticks();
+  const ui = attachSticks(sim);
+  for (const preset of [0, 1, 2]) {
+    sim.o.response = preset;
+    const input = ui.read(
+      { pitch: 0.5, roll: 0.5, yaw: -0.5, lift: 0.5 },
+      idle,
+      1 / 60,
+    );
+    assert.equal(input.roll, responseCurve(0.5, preset));
+    assert.equal(input.pitch, input.roll);
+    assert.equal(input.yaw, -input.roll);
+    assert.equal(input.throttle, stickThrottle(0.5, 0, sim.trim));
+    const first = ui.read(idle, { ...idle, yaw: 1 }, 1 / 60);
+    assert.equal(first.yaw === 1, preset === 2);
+    for (let j = 0; j < 10; j++) ui.read(idle, { ...idle, yaw: 1 }, 1 / 60);
+    assert.equal(ui.read(idle, { ...idle, yaw: 1 }, 1 / 60).yaw, 1);
+    assert.equal(ui.read(idle, idle, 1 / 60).yaw, 0);
+  }
+  ui.dispose();
+});
+
+test("Acro can retain a touch. Horizon releases it and Level restores assisted throttle", () => {
+  const sim = {
+    o: { ...factory(), ...modeSettings(0), throttleCenter: 1 },
+    trim: 0.35,
+  };
+  mountSticks();
+  const ui = attachSticks(sim);
+  const stick = document.getElementById("steer");
+  stick.setPointerCapture = () => {};
+  stick.getBoundingClientRect = () => ({
+    width: 100,
+    height: 100,
+    left: 0,
+    top: 0,
+  });
+  const press = () =>
+    stick.onpointerdown({ pointerId: 1, clientX: 70, clientY: 50 });
+  const up = () => stick.onpointerup({ pointerId: 1 });
+  const read = () => ui.read(idle, idle, 1 / 60);
+  const change = (x) => {
+    Object.assign(sim.o, modeSettings(x));
+    ui.configure();
+  };
+  press();
+  up();
+  assert(read().roll > 0);
+  change(2);
+  assert.equal(read().roll, 0);
+  assert.equal(read().throttle, 0);
+  press();
+  change(1);
+  assert(read().roll > 0);
+  assert.equal(read().throttle, undefined);
+  up();
+  change(0);
+  assert.equal(read().roll, 0);
+  assert.equal(sim.o.stickMode, 0);
+  ui.dispose();
+});
+
+test("Horizon requests recovery from bank on all four game profiles", () => {
+  for (const family of ["bf", "inav", "ap", "loaner"]) {
+    const result = [];
+    for (const mode of [0, 1, 2]) {
+      const s = new Flight(
+        {
+          ...factory(),
+          frame: 1,
+          noise: 0,
+          wind: 0,
+          ...modeSettings(mode),
+          bf: family === "bf" ? { v: current } : null,
+          altTune: starter(family),
+        },
+        new Vector3(0, 60, 0),
+        worlds[0],
+      );
+      s.q.setFromAxisAngle(new Vector3(0, 0, 1), 0.32);
+      for (let i = 0; i < 30; i++) s.step({});
+      result.push(s.setpoint[2]);
+      if (mode) assert(s.w.z < 0, family);
+    }
+    assert(
+      Math.abs(result[0]) < 1e-6 && result[1] < -0.05 && result[2] < -0.05,
+      family,
+    );
+  }
+});
+
+function mountSticks() {
+  const dom = new JSDOM(
+    '<div id="steer"><b></b></div><div id="throttle"><b></b></div><button id="centerSteer"></button>',
+  );
+  globalThis.document = dom.window.document;
+}

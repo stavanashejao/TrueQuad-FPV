@@ -1,3 +1,5 @@
+import { responseCurve, stickLayout } from "./flight-controls.js";
+
 // Touch gimbals, a spring-return gamepad and digital inputs all feed this
 // state. Retain commands here, never in the aircraft or the attitude solver.
 export const layouts = [
@@ -13,7 +15,7 @@ export const curves = [
 ];
 export function layoutDescription(mode, assist, curve = 0) {
   if (assist)
-    return "Both sticks center. Level helps brake horizontal motion and requests zero climb at center. Choose Acro in Hangar to customize stick release.";
+    return "Both sticks center. Level helps brake horizontal motion and requests zero climb at center. Acro and Horizon use manual throttle.";
   const release = [
     "Throttle and yaw center. Pitch and roll stay where you release them and keep commanding rotation.",
     "Throttle stays where you leave it. Yaw, pitch and roll center. Select Midpoint for a conventional full throttle range.",
@@ -153,7 +155,7 @@ export class StickState {
 }
 export function attachSticks(sim) {
   const sticks = new StickState(
-    sim.o.stickMode,
+    stickLayout(sim.o),
     sim.trim,
     sim.o.throttleCenter,
     sim.o.assist,
@@ -162,6 +164,21 @@ export function attachSticks(sim) {
     right = document.getElementById("steer"),
     zero = document.getElementById("centerSteer");
   const pointers = [null, null];
+  const digital = { roll: 0, pitch: 0, yaw: 0, lift: 0 };
+  function configure() {
+    const oldMode = sticks.mode;
+    sticks.assist = sim.o.assist;
+    sticks.mode = stickLayout(sim.o);
+    sticks.curve = sticks.assist ? 0 : sim.o.throttleCenter;
+    // Keep captured fingers under control. Drop any latched commands
+    // when crossing from a hold axis to a spring axis or vice versa.
+    if (oldMode !== sticks.mode) {
+      if (!sticks.left) sticks.release(false, true);
+      if (!sticks.right) sticks.release(true, true);
+      sticks.blocked = sticks.leftBlocked = false;
+    }
+    display();
+  }
   function show(el, x, y) {
     const scale = Math.max(1, Math.hypot(x, y));
     x /= scale;
@@ -235,16 +252,34 @@ export function attachSticks(sim) {
   function clear() {
     pointers.fill(null);
     sticks.reset();
+    for (const k in digital) digital[k] = 0;
     display();
   }
   zero.onclick = center;
   display();
   return {
-    idleThrottle: stickThrottle(0, sticks.curve, sim.trim),
+    configure,
+    get idleThrottle() {
+      return stickThrottle(0, sticks.curve, sim.trim);
+    },
     clear,
     center,
     read(pad, keys, elapsed) {
-      const out = sticks.read(pad, keys, elapsed);
+      const preset = sim.o.response;
+      const rise = preset === 0 ? 0.12 : preset === 1 ? 0.08 : 0;
+      // Ramp digital rotation keys on press only. Release is immediate.
+      for (const k in digital) {
+        const x = keys[k];
+        if (!rise || !x || k === "lift") digital[k] = x;
+        else {
+          const start = Math.max(0, x * digital[k]);
+          digital[k] = x * Math.min(1, start + elapsed / rise);
+        }
+      }
+      const out = sticks.read(pad, digital, elapsed);
+      out.roll = responseCurve(out.roll, preset);
+      out.pitch = responseCurve(out.pitch, preset);
+      out.yaw = responseCurve(out.yaw, preset);
       display();
       return out;
     },

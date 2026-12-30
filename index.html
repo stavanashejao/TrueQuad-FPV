@@ -28,7 +28,7 @@
         <nav id="tabs"></nav>
         <div class="tools">
           <button id="menuUpdates" hidden>
-            <span>Game updates</span>
+            <span id="updateGlyph" aria-hidden="true"></span>
             <strong id="menuUpdateState" aria-live="polite"></strong>
           </button>
           <button id="menuMotion" hidden aria-label="Pause menu animation"></button>
@@ -67,9 +67,15 @@
           </div>
           <button id="cam" aria-label="Switch camera"></button
           ><button id="restart" aria-label="Restart"></button>
+          <button id="snap" aria-label="Shutter" hidden></button>
+        </div>
+        <div id="flightModes" role="group" aria-label="Flight control mode">
+          <button data-fly-mode="0" title="Acro · Manual rates and throttle (1)">Acro</button>
+          <button data-fly-mode="1" title="Level · Self-leveling and climb assist (2)">Level</button>
+          <button data-fly-mode="2" title="Horizon · Blended leveling and manual throttle (3)">Horizon</button>
         </div>
         <button id="returnHome" aria-label="Toggle Return to Home" hidden><span id="homeStatus"></span><strong id="homeAction">RTH</strong></button>
-        <button id="scope" aria-label="Toggle live roll graph">∿ Plot</button
+        <button id="scope" aria-label="Toggle live plot" title="Live plot"></button
         ><select id="liveSelect" aria-label="Live plot signal" hidden></select>
         <div id="legend" hidden></div>
         <canvas
@@ -93,7 +99,6 @@
         </div>
         <small id="sourceCredit"></small>
         <div id="stats"></div>
-        <button id="snap" aria-label="Shutter" hidden></button>
         <div id="hint"></div>
       </div>
     </div>

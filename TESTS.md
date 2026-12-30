@@ -1,5 +1,15 @@
 # Verification and validation status
 
+## In-flight tuning and control changes · unreleased
+
+- `npm run verify` passed all 155 tests on Node 24, built the production web assets and passed the integration checks. Vite still warns about large chunks.
+- The stick tests cover analog and digital response, full deflection, throttle, release, holding a touch across mode changes and recovery from a bank in the Betaflight, INAV, ArduPilot and loaner models. Integration checks exercise the mode buttons, number keys and a simulated D-pad, including preservation of the active position, battery state and recording.
+- `checks/pause-flight.py` runs the production game with mobile touch emulation. It opens each fitted editor from Pause, saves one gain, discards a second draft, checks the saved gain, changes stick settings, checks the secondary menus and resumes the flight. It checks the pause layout at 360 × 770, 568 × 320 and 800 × 360.
+- All three browser cases passed in Chromium. A separate Alpine Valley run with simulated GPS paused at 0.9 s, saved a Betaflight gain and resumed in Horizon. The HUD checks included a 390 × 820 phone layout with the plot toggled.
+- The browser uses software WebGL. These checks do not measure frame rate, controller latency or comfort on physical Android devices. The ArduPilot and loaner Horizon assists are game approximations.
+
+To repeat the optional touch test, install Python Playwright and its Chromium browser. After `npm run build`, run `python3 checks/pause-flight.py`. Set the `CHROMIUM` environment variable to use a local Chromium executable.
+
 ## Android 1.7
 
 - 152 automated tests passed on Node 24. The production web build and integration checks passed. The bundler warns about large JavaScript chunks.

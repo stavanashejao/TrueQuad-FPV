@@ -4,6 +4,7 @@ import { canStart } from "./firmware/flight.js";
 import { PoseBuffer, cameraSettings } from "./flight-camera.js";
 import { transmitter } from "./garage/radio.js";
 import { Pacer, grade, requestRate } from "./pacing.js";
+import { flightMode, modeSettings, stickLayout } from "./flight-controls.js";
 import { attachSticks } from "./sticks.js";
 import { areas, loadSurvey, surveyPath } from "./survey.js";
 import { enterPass } from "./routes.js";
@@ -31,6 +32,7 @@ const $ = (id) => document.getElementById(id);
 const V = (...a) => new T.Vector3(...a);
 const { abs, hypot, sqrt, min, max, PI } = Math;
 const axis = V(0, 1, 0),
+  axisX = V(1, 0, 0),
   TAU = PI * 2;
 let renderer;
 function buildGates(scene, route) {
@@ -75,6 +77,7 @@ export async function enterGame({
   conditions,
   finish,
   log,
+  onModeChange = () => {},
   rendererForTest,
 }) {
   if (rendererForTest) renderer = rendererForTest;
@@ -162,8 +165,13 @@ export async function enterGame({
     .map(([k, v]) => '<option value="' + k + '">' + v[0] + "</option>")
     .join("");
   channelSelector.hidden = live.hidden = liveLegend.hidden = true;
+  liveLegend.replaceChildren();
+  live.getContext("2d")?.clearRect(0, 0, live.width, live.height);
+  scope.setAttribute("aria-pressed", "false");
   scope.onclick = () => {
+    scope.setAttribute("aria-pressed", String(live.hidden));
     channelSelector.hidden = live.hidden = liveLegend.hidden = !live.hidden;
+    returnButton.hidden = !home.installed || !live.hidden;
   };
   let graphTick = 0,
     contactTime = 0;
@@ -353,6 +361,38 @@ export async function enterGame({
     sim.receiver.last = {};
     keys.clear();
   }
+  const modes = $("flightModes");
+  function paintMode() {
+    for (const el of modes.children)
+      el.setAttribute(
+        "aria-pressed",
+        String(+el.dataset.flyMode === flightMode(o)),
+      );
+  }
+  function changeMode(index) {
+    if (closing || ![0, 1, 2].includes(index)) return;
+    if (home.phase) toggleHome();
+    if (flightMode(o) !== index) {
+      const change = modeSettings(index);
+      // No retune or scene rebuild. Keep PID state, active touches, battery,
+      // momentum and recording. Never replay old throttle samples in Level.
+      Object.assign(o, change);
+      sim.receiver.samples.length = 0;
+      sim.receiver.last = {};
+      sim.aid.resetBlend();
+      sticks.configure();
+      spins.fill(0);
+      onModeChange(change);
+    }
+    paintMode();
+    firstFrame = true;
+    hud();
+  }
+  modes.onclick = (e) => {
+    const el = e.target.closest("[data-fly-mode]");
+    if (el && running) changeMode(+el.dataset.flyMode);
+  };
+  paintMode();
   function pause() {
     if (!closing) controller.stopFeedback();
     running = false;
@@ -390,6 +430,7 @@ export async function enterGame({
     pause();
     if (closing) controller.stopFeedback();
     audioScene("menu", id, mode);
+    modes.onclick = null;
     returnButton.onclick = null;
     sticks.dispose();
     commit();
@@ -425,7 +466,11 @@ export async function enterGame({
   const history = new PoseBuffer(sim, dt);
   const blended = { p: V(), q: new T.Quaternion() };
 
-  function camera() {
+  // Ease the Level camera offset separately from the physical attitude.
+  const manualView = new T.Quaternion();
+  let levelView = +o.assist,
+    lastViewTime = 0;
+  function camera(now) {
     const mix = active ? clamp(acc / dt, 0, 1) : 1;
     const { p, q } = blended;
     history.sample(p, q, mix, camMode ? 0 : o.video);
@@ -442,10 +487,13 @@ export async function enterGame({
         sim.meter.alert || sim.recoveryBeep,
       );
     }
+    const step = clamp((now - lastViewTime) / 180, 0, 1);
+    lastViewTime = now;
+    levelView += clamp(+o.assist - levelView, -step, step);
     if (!camMode) {
       cam.position.copy(p);
       cam.quaternion.copy(q);
-      if (o.assist) {
+      if (levelView > 0) {
         // Preserve the old Level sight line at the default 12 degree mount.
         const pose = angle.setFromQuaternion(cam.quaternion, "YXZ");
         const upright = Math.max(
@@ -461,7 +509,11 @@ export async function enterGame({
           ),
         );
       }
-      cam.rotateX((o.tilt - (o.assist ? 12 : 0)) * rad);
+      cam.rotateX((o.tilt - (levelView > 0 ? 12 : 0)) * rad);
+      if (levelView > 0 && levelView < 1) {
+        manualView.setFromAxisAngle(axisX, o.tilt * rad).premultiply(q);
+        cam.quaternion.slerp(manualView, 1 - levelView);
+      }
       cam.rotateZ(
         history.vibration *
           (o.cameraVib * 0.01 + (sim.ledger?.camera[0] ?? 0) * 0.08),
@@ -592,6 +644,7 @@ export async function enterGame({
         openAtlas();
         return;
       }
+      if (/^Digit[123]$/.test(e.code)) changeMode(+e.code.slice(-1) - 1);
       if (e.code === "KeyC") toggleView();
       if (e.code === "KeyG") toggleHome();
       if (e.code === "KeyH") sticks.center();
@@ -626,6 +679,7 @@ export async function enterGame({
       openAtlas();
       return;
     }
+    if (actions.includes("flightMode")) changeMode((flightMode(o) + 1) % 3);
     if (actions.includes("home")) toggleHome();
     if (actions.includes("camera")) toggleView();
     if (actions.includes("photo")) shoot();
@@ -785,7 +839,7 @@ export async function enterGame({
     ) {
       low += hypot(v.x, v.z) * elapsed;
       if (low >= 350) return end("Water rush complete", true);
-    } else if (mode === 4) {
+    } else if (mode === 4 && !home.phase && flightMode(o) === 0) {
       for (let [i, x] of [w.z, w.x, w.y].entries()) {
         if (abs(x) < 0.6) spins[i] = 0;
         spins[i] += x * elapsed;
@@ -955,9 +1009,11 @@ export async function enterGame({
           "Gate " + min(10, step + 1) + " / 10",
           Math.floor(low) + " / 350 m  ·  Below 5 m, above 18 km/h",
           sites[step]?.name || "Complete",
-          ["Roll", "Flip", "Yaw spin"]
-            .filter((l) => !tricks.has(l))
-            .join(" · "),
+          flightMode(o) !== 0
+            ? "Select Acro to score tricks"
+            : ["Roll", "Flip", "Yaw spin"]
+                .filter((l) => !tricks.has(l))
+                .join(" · "),
           "Land under 2.5 m/s",
         ][mode]
       : "Ready  ·  " + weather.name;
@@ -972,7 +1028,11 @@ export async function enterGame({
         ? "RTH"
         : o.assist
           ? "LEVEL"
-          : "ACRO " +
+          : (o.aid === 1
+              ? "HORIZON "
+              : o.aid === 2 && o.bf
+                ? "TRAINER "
+                : "ACRO ") +
             Math.round(100 * (active ? sim.throttle : sticks.idleThrottle)) +
             "%") +
       " · " +
@@ -1004,7 +1064,7 @@ export async function enterGame({
                 "Throttle holds on release",
                 "Both sticks center",
                 "Left stick holds · Tap Center to release",
-              ][o.stickMode]
+              ][stickLayout(o)]
         : "WASD fly   •   E / Q throttle   •   Z / X yaw   •   H center   •   P pause";
     if (max(abs(p.x), abs(p.z)) > 1000 || p.y > 910) {
       $("toast").textContent = "Map boundary ahead";
@@ -1020,7 +1080,7 @@ export async function enterGame({
     lastIdleFrame = 0;
   const quietMenu = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function draw(now = performance.now()) {
-    camera();
+    camera(now);
     if (!mapDraw) updateMarker();
     if (!mapDraw) {
       try {
@@ -1253,6 +1313,10 @@ export async function enterGame({
     dispose,
     info,
     toggleHome,
+    changeMode,
+    setResponse(value) {
+      if ([0, 1, 2].includes(value)) o.response = value;
+    },
     changeWeather(options, hour) {
       if (running || closing) throw new Error("Pause before changing weather.");
       sim.director = scenario(
@@ -1359,6 +1423,8 @@ export async function enterGame({
       }
 
       o = sim.o;
+      paintMode();
+      spins.fill(0);
       radius = sim.arm * 1.58;
       drone.scale.setScalar(sim.arm / (sim.f.duct ? 0.99 : 1.08));
       for (const rotor of drone.userData.rotors)

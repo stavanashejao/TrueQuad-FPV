@@ -8,6 +8,12 @@ export class AttitudeAid {
     this.slope = [0, 0, 0];
     this.blend = 0;
   }
+  resetBlend() {
+    this.blend = 0;
+    this.slope.fill(0);
+    // Seed the angle derivative from the first sample in the new mode.
+    this.last.fill(null);
+  }
   shape(s, target, pitch, roll, e, dt) {
     const c = s.o.bf,
       level = s.o.assist;
@@ -52,7 +58,7 @@ export class AttitudeAid {
       const goal = -limit * (i === 0 ? pitch : roll);
       this.slope[i] +=
         (1 - Math.exp((-1000 * dt) / c.angle_feedforward_smoothing_ms)) *
-        ((goal - this.last[i]) / dt - this.slope[i]);
+        ((goal - (this.last[i] ?? goal)) / dt - this.slope[i]);
       this.last[i] = goal;
       const angle = i === 0 ? e.x : e.z;
       const cross = i === 0 ? -Math.sin(e.z) : Math.sin(e.x);

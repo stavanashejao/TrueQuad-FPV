@@ -681,8 +681,7 @@ summary::-webkit-details-marker {
 #marker,
 #toast,
 #stats,
-#hint,
-#snap {
+#hint {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -740,14 +739,6 @@ summary::-webkit-details-marker {
   top: 22%;
   font-weight: 660;
   pointer-events: none;
-}
-#snap {
-  bottom: 29%;
-  width: 54px;
-  height: 54px;
-  border: 3px solid white;
-  border-radius: 50%;
-  background: #ff6316;
 }
 .stick {
   position: absolute;
@@ -1086,9 +1077,6 @@ summary::-webkit-details-marker {
     bottom: 32%;
     max-width: 88vw;
   }
-  #snap {
-    bottom: 21%;
-  }
   .body {
     padding: 19px 14px;
   }
@@ -1218,11 +1206,6 @@ summary::-webkit-details-marker {
     top: 19%;
     font-size: 12px;
     padding: 6px 12px;
-  }
-  #snap {
-    bottom: 22%;
-    width: 40px;
-    height: 40px;
   }
 }
 @media (max-height: 480px) and (orientation: landscape) {
@@ -1525,6 +1508,7 @@ summary::-webkit-details-marker {
 }
 #liveGraph {
   position: absolute;
+  z-index: 1;
   top: clamp(68px, 12vh, 110px);
   left: calc(max(3vw, env(safe-area-inset-left)) + 80px);
   width: min(52vw, 460px, 68vh);
@@ -1720,6 +1704,7 @@ dialog.labPanel {
   width: auto;
   max-width: 72px;
 }
+#legend:empty {display:none}
 #legend span {
   display: block;
   font-size: 10px;
@@ -1892,19 +1877,6 @@ dialog.labPanel {
     gap: 4px;
     font-size: 11px;
     padding-inline: 6px;
-  }
-}
-#snap {
-  left: auto;
-  transform: none;
-  right: var(--edge);
-  bottom: auto;
-  top: max(12vh, 76px);
-}
-@media (max-height: 510px) {
-  #snap {
-    top: 60px;
-    right: 4vw;
   }
 }
 @media (orientation: portrait) {
@@ -2101,20 +2073,6 @@ dialog.labPanel {
   #menu nav {
     left: 46%;
   }
-}
-.tuneActions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
-  gap: 7px;
-}
-.tuneActions .btn {
-  margin-top: 0;
-  padding: 9px;
-  font-size: 14px;
-}
-.tuneActions [data-act="flightLens"] {
-  color: #a8f6ff;
-  border-color: #417685;
 }
 dialog.cameraPanel {
   width: min(93vw, 352px);
@@ -2429,51 +2387,270 @@ dialog.cameraPanel::backdrop {
 #returnHome:disabled strong { background:#a9bac4; }
 #returnHome[aria-pressed=true] strong { background:#ff803a; }
 
-/* The Android update action and its live status share one touch target. */
-#menuUpdates {
-  width: auto;
-  height: 44px;
-  padding: 0 12px;
-  display: grid;
-  align-content: center;
-  justify-items: start;
-  gap: 3px;
-  border-radius: 13px;
-  background: #0c1927d9;
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1.12;
-}
+/* Keep the same navigation order and keyboard focus order across screen sizes. */
+#menu header {z-index: 3}
+#menuUpdates {position:relative}
+#updateGlyph {display:flex}
 #menuUpdateState {
-  color: #83efd3;
-  font-size: .93em;
-  font-variant-numeric: tabular-nums;
+  position:absolute;
+  top:calc(100% + 5px);
+  right:0;
+  color:#fff;
+  border-radius:7px;
+  background:#0c1826;
+  white-space:nowrap;
+  font-size:11px;
+  font-weight:650;
+  padding:5px 8px;
+  box-shadow:0 2px 8px #0003;
 }
-#menuUpdates[data-state=available] strong {font-size: .83em}
-#menuUpdates:is([data-state=available],[data-state=staged],[data-state=error]) strong {
-  color: #ffa06a;
+#menuUpdates:not(:focus-visible,:hover,[data-state=available],[data-state=installing],[data-state=staged]) strong {
+  clip-path:inset(50%);
 }
-@media (orientation: landscape), (min-width: 781px) and (min-aspect-ratio: 3/4) {
-  #menu header:has(#menuUpdates:not([hidden])) #tabs {
-    position: static;
-    transform: none;
-  }
+#menuUpdates:is([data-state=available],[data-state=staged]) {
+  background:var(--hot);
+  border-color:#ffba82;
 }
-@media (max-width: 1000px), (max-height: 520px) {
-  #menuUpdates {
-    height: 38px;
-    font-size: 10px;
-    padding: 0 7px;
-    border-radius: 10px;
-  }
-  #menu header:has(#menuUpdates:not([hidden])) .tools {gap: 4px}
+#menuUpdates:is([data-state=available],[data-state=staged]) strong {
+  color:#ffbe8b;
+  border:1px solid #ff995578;
 }
-@media (orientation: landscape) and (max-width: 680px), (orientation: portrait) and (max-width: 392px), (orientation: portrait) and (min-width: 781px) and (max-width: 900px) {
-  #menu header:has(#menuUpdates:not([hidden])) .logo {font-size: 0}
-  #menu header:has(#menuUpdates:not([hidden])) .logo img {width: 28px}
+#menuUpdates[data-state=current] {color:#82f4d2}
+#menuUpdates[data-state=error] {color:#ffbe8b}
+@media (prefers-reduced-motion:no-preference) {
+  #menuUpdates[data-state=checking] svg {animation:checkSpin 1.4s linear infinite}
 }
-@media (orientation: landscape) and (max-width: 610px) {
-  #menu header:has(#menuUpdates:not([hidden])) #tabs {gap: 1.4vw}
-  #menu header:has(#menuUpdates:not([hidden])) #tabs button {font-size: 10px}
+@keyframes checkSpin {to {transform:rotate(1turn)}}
+@media (orientation:landscape), (min-width:781px) and (min-aspect-ratio:3/4) {
+  #menu #tabs {position:static; transform:none}
 }
+@media (orientation:landscape) and (max-width:850px), (orientation:portrait) and (min-width:781px) and (max-width:950px) {
+  #menu #tabs {gap:1.4vw}
+  #menu #tabs button {font-size:clamp(10px,1.42vw,13px)}
+  #menu .tools {gap:4px}
+  #menu .logo {font-size:0}
+}
+@media (orientation:landscape) and (max-width:615px) {
+  #menu #tabs {gap:0}
+  #menu #tabs button {width:7vw}
+  #menu #tabs button svg {display:block}
+  #menu #tabs button span {position:absolute; clip-path:inset(50%)}
+}
+@media (orientation:portrait) and (max-width:410px) {
+  #menu .logo {font-size:20px}
+  #menu .tools {gap:4px}
+  #menu .tools button {width:34px;height:34px}
+  #menuUpdateState {right:auto;left:0}
+}
+@media (orientation:portrait) and (max-width:340px) {
+  #menu .logo {font-size:0}
+}
+
+/* Live control strip stays clear of both thumb zones. */
+#flightModes {
+  position:absolute;
+  top:clamp(68px,12vh,110px);
+  right:max(3vw,env(safe-area-inset-right));
+  z-index:3;
+  display:flex;
+  padding:3px;
+  gap:2px;
+  border-radius:13px;
+  border:1px solid #ffffff47;
+  background:#091521eb;
+  box-shadow:0 3px 14px #0002;
+}
+#flightModes button {
+  min-height:38px;
+  min-width:60px;
+  border-radius:9px;
+  font-weight:700;
+  padding:0 12px;
+  font-size:13px;
+  color:#dfebf5;
+}
+#flightModes button[aria-pressed=true] {
+  background:var(--hot);
+  color:#fff;
+  box-shadow:inset 0 0 0 1px #ffffff50;
+}
+#play #frameRate {
+  top:calc(clamp(68px,12vh,110px) + 52px);
+  right:max(3vw,env(safe-area-inset-right));
+}
+#scope {width:42px;height:40px;padding:0}
+#scope[aria-pressed=true] {color:#ffa772;border-color:var(--hot)}
+#returnHome {left:calc(max(3vw,env(safe-area-inset-left)) + 50px)}
+#liveSelect {top:calc(clamp(68px,12vh,110px) + 44px)}
+#legend {top:calc(clamp(68px,12vh,110px) + 74px)}
+#play .bar button {flex:none}
+#play .target {min-width:0}
+#objective,#progress {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#play .readings {min-width:0; flex-shrink:0;max-width:46vw}
+#play .readings span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#play .bar {z-index:2}
+#play #toast {top:calc(clamp(68px,12vh,110px) + 53px);font-size:13px}
+@media (max-width:780px), (max-height:520px) {
+  #flightModes button {min-width:51px; font-size:12px; padding:0 9px; min-height:34px}
+  #play .readings {flex-direction:column;gap:2px;font-size:11px;max-width:32vw}
+  #play .target {font-size:11px}
+  #play .bar {gap:6px}
+  #play .target, #play .readings {padding:6px 9px}
+  #play #hint {pointer-events:none}
+  #returnHome {gap:4px;padding-left:6px}
+  #homeStatus {max-width:28vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media (max-width:540px) {
+  #play .bar button {width:35px;height:35px}
+  #play .target,#play .readings {font-size:10px;padding:7px 5px}
+  #play {--tools-top:calc(55px + max(10px,env(safe-area-inset-top)))}
+  #play #scope, #play #flightModes {top:var(--tools-top)}
+  #play #returnHome {left:max(3vw,env(safe-area-inset-left))}
+  #play #returnHome, #play #liveSelect, #play #liveGraph {top:calc(var(--tools-top) + 48px)}
+  #play #legend {top:calc(var(--tools-top) + 80px)}
+  #homeStatus {max-width:39vw}
+  #play #toast {top:166px}
+}
+@media (max-height:420px) {
+  #play #hint {bottom:28%;font-size:11px;max-width:38vw}
+  #play #toast {top:30%;font-size:11px}
+}
+@media (max-height:350px) {
+  #play .bar {top:5px}
+  #flightModes, #scope, #returnHome {top:52px}
+}
+
+/* Common settings use the same tiles before takeoff and during a pause. */
+.shortcuts {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:9px;
+}
+.shortcut {
+  border:1px solid #aec7df30;
+  background:linear-gradient(155deg,#ffffff0d,#ffffff05);
+  border-radius:13px;
+  padding:13px 5px;
+  gap:9px;
+  flex-direction:column;
+  font-size:14px;
+  font-weight:620;
+  min-height:86px;
+}
+.shortcut svg,.flightLine svg,.flightLink svg {color:#a5deee;flex:none}
+.shortcut:hover,.shortcut:focus-visible,.flightLink:hover {background-color:#284057}
+.shortcut span {line-height:1.2}
+.body .shortcut small {font-size:12px;margin-top:3px;color:#b8cbd9}
+.modeHint {margin:10px 0 16px;font-size:13px}
+dialog.pauseHub {
+  width:min(94vw,720px);
+  max-height:95dvh;
+  background:linear-gradient(145deg,#1d3140fa,#0c1723fc 68%);
+  border-color:#b3d9f83d;
+}
+.pauseHub .panelHead {padding:13px 20px;background:#11202ef7}
+.pauseHub h2,.flightLine,.flightFoot {display:flex;align-items:center;gap:9px}
+.pauseHub h2 svg {color:var(--hot)}
+.pauseHub .panelHead .resumeFlight {
+  width:auto; height:44px; padding:0 24px; background:var(--hot);
+  border-radius:11px; border:0; font-weight:750; font-size:16px;
+}
+.resumeFlight svg {fill:currentColor}
+.pauseHub .body {padding:0 20px 10px}
+.flightLine {
+  color:#bdd1de;
+  font-size:13px;
+  font-weight:550;
+  padding:14px 0;
+}
+.flightLine b {margin-left:auto;color:#86efd7;font-variant-numeric:tabular-nums}
+.pauseHub .shortcuts {grid-template-columns:repeat(4,minmax(0,1fr))}
+.pauseHub .shortcut[data-act=pidTune] {
+  border-color:#ff904a98;
+  background:linear-gradient(140deg,#ff7b3338,#ff893315);
+}
+.pauseHub .shortcut[data-act=pidTune] :is(svg,small) {color:#ffae75}
+.flightFoot {
+  margin-top:14px;
+  padding-top:8px;
+  border-top:1px solid var(--line);
+  gap:3px;
+}
+.flightLink {padding:0 9px;border-radius:8px;font-size:13px;min-height:44px;gap:6px;font-weight:590}
+.flightLink[data-act="confirm:0"] {margin-left:auto}
+.flightLink[data-act="confirm:1"] svg {color:#ff9877}
+@media (max-height:460px), (max-width:560px) {
+  .pauseHub .panelHead {padding:7px 13px}
+  .pauseHub .panelHead .resumeFlight {height:40px;padding:0 18px;font-size:14px}
+  .pauseHub h2 {font-size:26px}
+  .pauseHub .body {padding:0 12px 4px}
+  .flightLine {padding:9px 0; font-size:12px;gap:5px}
+  .shortcuts {gap:7px}
+  .shortcut {font-size:13px; min-height:72px; padding:8px 3px;gap:5px}
+  .body .shortcut small {margin-top:1px;font-size:11px}
+  .flightFoot {margin-top:8px;padding-top:3px}
+  .flightLink {font-size:12px; padding:0 6px;gap:4px}
+}
+@media (max-width:560px) and (orientation:portrait) {
+  .pauseHub .shortcuts {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pauseHub .shortcut {min-height:80px}
+  .flightLine {flex-wrap:wrap}
+  .flightFoot {flex-wrap:wrap}
+  .flightLink {font-size:11px}
+}
+@media (max-height:355px) and (orientation:landscape) {
+  .pauseHub .shortcut {min-height:57px; flex-direction:row;gap:6px}
+  .pauseHub .shortcut svg {width:18px}
+  .pauseHub .flightLine {padding:6px 0}
+}
+@media (orientation:portrait) and (max-width:780px) {
+  #menuUpdateState {top:calc(100% + 60px)}
+}
+@media (max-width:550px) {
+  .shortcuts {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (orientation:landscape) and (max-height:355px){
+  .pauseHub .shortcut {font-size:12px}
+  .pauseHub .shortcut span {flex-shrink:0}
+}
+
+.bar #snap {background:var(--hot);border:2px solid #fff}
+.bar:has(#snap:not([hidden])) #restart {display:none}
+#play .bar .target {min-width:0}
+#play .bar .target small {max-width:none}
+#play .bar {top:max(min(3vh,20px),env(safe-area-inset-top))}
+#play .bar .readings {font-variant-numeric:tabular-nums}
+@media (max-height:350px) {
+  #play .bar {top:max(5px,env(safe-area-inset-top))}
+}
+@media (max-width:540px) {
+  #play .bar {top:max(10px,env(safe-area-inset-top))}
+  #play .bar .readings {max-width:30vw}
+  #play #frameRate {top:calc(var(--tools-top) + 48px);max-width:30vw}
+  #play:has(#liveGraph:not([hidden])) #frameRate {display:none}
+}
+@media (min-width:541px) and (max-width:755px) {
+  #play #liveGraph {width:calc(90vw - 255px)}
+}
+@media (min-width:781px) and (min-height:521px) and (max-height:690px) {
+  #play .bar {top:7px}
+  #play .target {padding:6px 10px}
+}
+@media (max-width:620px) {
+  #menu #tabs button {min-width:0}
+}
+@media (orientation:landscape) and (min-width:701px) {
+  dialog.stickPanel {width:min(94vw,790px)}
+  .stickPanel .body {display:grid;grid-template-columns:1fr 1fr;column-gap:20px;padding:14px 18px}
+  .stickPanel .body h4:first-child {margin-top:0}
+  .stickPanel .body h4 {margin-top:14px}
+  .stickPanel .body p {font-size:12px;margin:6px 0 10px}
+  .stickPanel .shortcut {min-height:58px;font-size:12px;gap:4px;padding:5px}
+  .stickPanel .panelHead {padding:7px 16px}
+}
+.choices:has([data-act="stickMode:1"]):not(:has([data-act="stickMode:0"])),
+.stickPanel .choices:has([data-act="setSticks:1"]):not(:has([data-act="setSticks:0"])) {
+  grid-template-columns:repeat(3,minmax(0,1fr))
+}
+.stickPanel .choices .choice {font-size:14px}
+.stickPanel .choices .choice small {font-size:11px}

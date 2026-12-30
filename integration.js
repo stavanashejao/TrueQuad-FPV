@@ -336,7 +336,18 @@ for (let i = 0; i < 6; i++) {
   click('[data-act="task:' + i + '"]');
 }
 click("#gear");
+click('[data-act="sticks"]');
+click('[data-act="controlMode:2"]');
+click('[data-act="response:0"]');
+assert.equal(JSON.parse(localStorage.getItem("apex.build")).response, 0);
+assert.equal(JSON.parse(localStorage.getItem("apex.build")).aid, 1);
+assert(!document.querySelector('[data-act="setSticks:0"]'));
+click('[data-act="response:1"]');
+click('[data-act="controlMode:1"]');
+click('[data-act="close"]');
+click('[data-act="flightDisplay"]');
 click('[data-act="quality:0"]');
+click('[data-act="close"]');
 click('[data-act="close"]');
 console.log("UI logic passed · maps, aircraft, menus, six modes and settings");
 const change = (id, value) => {
@@ -576,6 +587,23 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     assert(
       document.getElementById("marker").style.transform.includes("translate3d"),
     );
+  if (run === 0) {
+    const before = g.info();
+    const pos = before.sim.p.clone();
+    const charge = before.sim.energy;
+    click('[data-fly-mode="2"]');
+    assert(!before.sim.o.assist && before.sim.o.aid === 1);
+    for (const code of ["Digit1", "Digit2"]) {
+      window.dispatchEvent(new window.KeyboardEvent("keydown", { code }));
+      window.dispatchEvent(new window.KeyboardEvent("keyup", { code }));
+      assert.equal(before.sim.o.assist, code === "Digit2");
+      assert.equal(before.sim.o.aid, 0);
+    }
+    assert.equal(g.info().time, before.time);
+    assert.equal(g.info().recorder, before.recorder);
+    assert.equal(g.info().sim.energy, charge);
+    assert(g.info().sim.p.equals(pos));
+  }
   const startVz = g.info().sim.v.z;
   window.dispatchEvent(new window.KeyboardEvent("keydown", { code: "KeyW" }));
   if (mode === 4) {
@@ -619,6 +647,12 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     };
     globalThis.apexControllers = { 1: pad };
     advance(2);
+    pad.buttons[13] = 1;
+    advance(2);
+    assert.equal(g.info().sim.o.aid, 1);
+    assert(!g.info().sim.o.assist);
+    pad.buttons[13] = 0;
+    click('[data-fly-mode="1"]');
     pad.buttons[3] = 1;
     pad.axes[2] = 0.5;
     advance(8);

@@ -1,0 +1,117 @@
+"""Optional mobile browser regression. Run after npm run build, with Python Playwright and Chromium."""
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+DIST = Path(__file__).resolve().parents[1] / "dist"
+ORIGIN = "https://appassets.androidplatform.net"
+
+
+def serve(route):
+    # Use the local production bundle. No real update service, downloads or phone.
+    url = urlsplit(route.request.url)
+    path = (DIST / (url.path.lstrip("/") or "index.html")).resolve()
+    if url.hostname != "appassets.androidplatform.net" or not path.is_relative_to(DIST) or not path.is_file():
+        route.abort()
+        return
+    route.fulfill(path=path)
+
+
+def check(browser, fw, key, value):
+    page = browser.new_page(viewport={"width": 800, "height": 360}, has_touch=True,
+                            is_mobile=True, service_workers="block")
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    page.route("**/*", serve)
+    page.set_default_timeout(45000)
+    page.goto(ORIGIN, wait_until="networkidle")
+
+    def click(selector):
+        page.locator(selector).first.evaluate("e => e.click()")
+
+    def action(name):
+        click(f'[data-act="{name}"]')
+
+    def build():
+        return page.evaluate("JSON.parse(localStorage['apex.build'])")
+
+    for step in ["pick-frame-1", "next", "next", "fw-" + fw, "next", "next"]:
+        click(f'[data-step="{step}"]')
+    page.locator("#popup").wait_for(state="hidden")
+    action("collection:0")
+    action("nav:1")
+    action("practice:2")
+    page.locator("#play").wait_for()
+    page.locator("#popup").wait_for(state="hidden")
+    for index in (0, 2, 1):
+        page.locator(f'[data-fly-mode="{index}"]').tap()
+        assert page.locator('[data-fly-mode][aria-pressed=true]').get_attribute("data-fly-mode") == str(index)
+    page.keyboard.down("e")
+    page.wait_for_function("!/0\\.0 s$/.test(document.querySelector('#objective').textContent)")
+    page.keyboard.up("e")
+    page.locator("#pause").tap()
+    line = page.locator(".pauseHub .flightLine")
+    paused = line.inner_text()
+    assert "Level" in paused and "0.0 s" not in paused
+    for width, height in [(360, 770), (568, 320), (800, 360)]:
+        page.set_viewport_size({"width": width, "height": height})
+        assert page.locator("#popup").evaluate(
+            "e => e.scrollHeight <= e.clientHeight+1 && e.scrollWidth <= e.clientWidth+1"
+        ), (fw, width)
+    for save in (True, False):
+        page.locator('[data-act="pidTune"]').tap()
+        if fw == "bf":
+            page.locator('[data-bf="simplified_pids_mode"]').first.select_option("OFF")
+            row = page.locator(f'[data-bf="{key}"]').first
+        else:
+            row = page.locator(f'[data-gain="{key}"]').first
+        if fw == "inav":
+            assert page.locator("#inavMode").input_value() == "1"
+            if not save:
+                page.locator("#inavMode").select_option("0")
+        if not save:
+            assert float(row.input_value()) == value
+        row.evaluate("""(el, v) => {
+            el.value = v
+            for (const type of ['input','change']) el.dispatchEvent(new Event(type, {bubbles:true}))
+        }""", value if save else (0.062 if fw == "ap" else 68))
+        if save:
+            click("#bfSave" if fw == "bf" else '[data-step="save"]')
+        else:
+            action("close")
+        assert line.inner_text() == paused
+        saved = build()
+        assert (saved["bf"] if fw == "bf" else saved["altTune"]["values"])[key] == value
+    action("sticks")
+    action("controlMode:2")
+    action("response:0")
+    action("close")
+    assert "Horizon" in line.inner_text() and build()["response"] == 0
+    for code in ["flightLens", "controller", "flightDisplay", "flightMix", "weather:2",
+                 "moreTools", "confirm:0", "confirm:1"]:
+        action(code)
+        action("close")
+        assert line.is_visible(), code
+    clock = page.locator("#objective").text_content()
+    page.locator(".resumeFlight").tap()
+    page.wait_for_function("s => document.querySelector('#objective').textContent !== s", arg=clock)
+    page.locator("#pause").tap()
+    assert float(line.inner_text().split()[-2]) > float(paused.split()[-2])
+    assert not errors, errors
+    print(f"{fw} passed · saved {key}, discarded second draft and resumed in Horizon", flush=True)
+    page.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(
+            executable_path=os.environ.get("CHROMIUM"),
+            args=["--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader",
+                  "--ignore-gpu-blocklist", "--disable-dev-shm-usage"],
+        )
+        for case in [("bf", "p_roll", 51), ("inav", "mc_p_roll", 67), ("ap", "ATC_RAT_RLL_P", 0.061)]:
+            check(browser, *case)
+        browser.close()

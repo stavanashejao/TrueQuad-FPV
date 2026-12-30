@@ -52,7 +52,7 @@ We compare the math with [repeatable flight trials](FLIGHT-STUDY.md) and [public
 
 **3. Fly your own way.** Start in Level with touch controls or a [Bluetooth gamepad](#bluetooth-gamepad). Switch to Acro when you’re ready to manage the attitude yourself. Chase a gate time in Red Canyon, skim Pacific Coast, or explore [landscapes built from real elevation data](#flying-the-landscapes).
 
-**4. Crash. Inspect. Repair.** A brush with a branch can nick a blade. A harder hit can damage a motor or frame. Open **Pause → Damage & repairs**, inspect the four corners, then use **Shop → Repairs** to replace worn parts. Fly the same line again. Did the vibration disappear?
+**4. Crash. Inspect. Repair.** A brush with a branch can nick a blade. A harder hit can damage a motor or frame. Open **Pause → More → Damage & repairs**, inspect the four corners, then use **Shop → Repairs** to replace worn parts. Fly the same line again. Did the vibration disappear?
 
 **5. Test your theory.** In **Hangar → Physics Lab**, fly two virtual setups side by side through the same inputs and disturbances. Change one thing. Compare the traces. The tuning coach suggests what to look for and leaves the decision to you.
 
@@ -165,16 +165,28 @@ The four props use the selected blade count and spin in opposing pairs at a deli
 
 ## Change settings during flight
 
-Open **Pause** with the on-screen button, **P** or the controller Menu button. The [pause menu](docs/views/pause.png) keeps the current flight in place while you edit. Tuning is also available in **Hangar**.
+The redesigned [pause menu](docs/views/flight-pause.jpg) is in the source tree for the next release. Open it with the pause icon, **P** or the controller Menu button. [See the portrait layout](docs/views/flight-pause-portrait.jpg).
 
-| Editor | What to try |
+**Pause → Tune → Save → Resume** keeps you in the same flight. The Tune tile names the controller on your quad. It opens the corresponding virtual editor directly. Close the editor to discard a draft. Saving takes you back to Pause, where the orange Resume button continues the flight.
+
+| Fitted controller | Editor | Apply changes |
+| --- | --- | --- |
+| Betaflight | PID Tuning | Save |
+| INAV | PID gains | Save and Reboot |
+| ArduPilot Copter | Extended Tuning | Write Params |
+| TrueQuad loaner | Virtual settings | Save |
+
+These controls only affect the simulation. Even **Save and Reboot** preserves your flight. A different firmware family requires a different virtual setup in the workshop.
+
+| Pause shortcut | What to try |
 | --- | --- |
-| Camera & view | Choose Zoomed, Very narrow, Narrow, Standard, Wide or Ultra. FPV also has tilt from −30° to 65°, video latency, vibration and blur. Reset restores the fitted camera and video link defaults. |
-| Graphics & FPS | Choose Eco, Balanced or High. Try Auto, 60 Hz or 120 Hz and use the frame counter to check the result. Actual refresh depends on your device. |
-| Response test | Compare the reference and fitted firmware profiles. Change axis and stick amplitude to explore tracking and overshoot. |
-| Controller settings | Choose Acro stick release, center throttle behavior and gamepad vibration, calibration or button mapping. |
-| Quad tuning | Change a hardware or environment variable, save and resume the current flight. |
-| INAV PID Tuning or Extended Tuning | With the corresponding firmware selected in the shop, adjust INAV or Copter gains, rates and filters. Search the reference by identifier. |
+| Sticks & modes | Pick a response curve, change flight mode or set stick release and throttle behavior. |
+| Gamepad | Calibrate, invert axes, assign buttons or test vibration. |
+| Camera | Choose FPV or chase, adjust field of view, tilt, video delay and vibration. |
+| Graphics | Adjust detail, resolution, blur, color and frame pacing. Actual refresh depends on your device. |
+| Sound | Balance the motors, wind, music and effects. |
+| Weather | Change conditions outdoors. In the indoor gym, this space holds Vibration. |
+| More | Inspect the live physics, replay, tune response or damage. Find quad setup, thermal tests and the flight guide here. |
 
 ![In-game PID Tuning panel showing profile controls, sliders and an axis table](docs/views/tuning.png)
 
@@ -186,15 +198,21 @@ New builds start with the controller chosen in the workshop. The **TrueQuad** te
 
 ### Weather and damage
 
-Open **Hangar → Weather director** to choose the starting weather, time of day and speed of the clock. Try **Adaptive AI** to let local rules select conditions using the environment and the quad’s workload. **Seeded sequence** lets you practice the same series of changes. Map settings remain the default.
+Open **Hangar → Weather** to choose the starting weather, time of day and speed of the clock. Try **Adaptive AI** to let local rules select conditions using the environment and the quad’s workload. **Seeded sequence** lets you practice the same series of changes. Map settings remain the default.
 
-In Free Flight open **Pause → Damage & repairs** to inspect the four corners, schedule a simulated propeller or motor fault, or temporarily repair rotors and frame. For lasting repairs on owned components, open **Shop → Repairs** after a flight and replace worn parts. Development credits are unlimited. For a first comparison, try **Physics Lab → Guided experiments → A bent propeller**. The two traces start together. Only B loses blade effectiveness at 0.6 seconds.
+In Free Flight open **Pause → More → Damage & repairs** to inspect the four corners, schedule a simulated propeller or motor fault, or temporarily repair rotors and frame. For lasting repairs on owned components, open **Shop → Repairs** after a flight and replace worn parts. Development credits are unlimited. For a first comparison, try **Physics Lab → Guided experiments → A bent propeller**. The two traces start together. Only B loses blade effectiveness at 0.6 seconds.
 
 [See the weather controls](docs/views/director.png) · [Read the scenario and damage guide](SCENARIOS.md) · [View a simulated evening shower](docs/views/shower.png)
 
-### Acro controls
+### Flight modes and stick response
 
-Select **Hangar → Flight control → Acro**. Acro commands angular rates. Returning pitch or roll to center requests zero rotation and leaves the quad at its current attitude, subject to momentum and disturbances. A held pitch or roll input keeps the quad rotating. Level has two spring-return sticks and ignores the stored Acro layout and throttle mapping.
+Tap **Acro**, **Level** or **Horizon** on the [flight screen](docs/views/flight-modes.jpg). The keyboard shortcuts are **1**, **2** and **3**. D-pad down cycles through all three modes by default. A mode selection hands control back to the pilot during Return to Home. Freestyle tricks score in Acro.
+
+**Level** adds self-leveling, braking and climb assistance. **Horizon** blends leveling near center with rate commands at larger inputs, with manual throttle. Horizon on TrueQuad and ArduPilot is a simulator assist. Switching from Level to either manual mode uses your saved throttle mapping immediately. With **Zero** selected, a centered stick commands zero throttle.
+
+[**Pause → Sticks & modes → Stick response**](docs/views/stick-response.jpg) changes the pilot input before the rate curve. Balanced, the default, reduces roll, pitch and yaw sensitivity near center by 25%. Soft reduces it by 45%. Direct restores the original input. All three preserve full stick travel and throttle. These preferences leave the firmware rates and lab test signals unchanged.
+
+Select **Hangar → Flight mode → Acro**. Acro commands angular rates. Returning pitch or roll to center requests zero rotation and leaves the quad at its current attitude, subject to momentum and disturbances. A held pitch or roll input keeps the quad rotating. Level has two spring-return sticks and ignores the stored Acro layout and throttle mapping.
 
 | Acro stick release | Left stick on release | Right stick on release |
 |---|---|---|
@@ -211,7 +229,7 @@ The axis assignment follows [Spektrum's Mode 2 layout](https://my.spektrumrc.com
 
 ### Sound & music
 
-Open **Settings → Sound & music** or use **Pause → Sound & music**. Master, music, motors, wind, environment and effects are saved locally. The speaker button mutes the whole mix. Select a track for repeat playback, or Auto to choose an opening track based on the location or activity and then cycle through the score. Music gets quieter during flight. Keep music at zero to focus on the motors.
+Open **Settings → Sound** or use **Pause → Sound**. Master, music, motors, wind, environment and effects are saved locally. The speaker button mutes the whole mix. Select a track for repeat playback, or Auto to choose an opening track based on the location or activity and then cycle through the score. Music gets quieter during flight. Keep music at zero to focus on the motors.
 
 The instrumental score includes Summit Light, Slipstream and Tideline. Four synthetic ambience loops cover woods, dry wind, a freshwater shore and ocean surf. Flight sounds use the four actual simulated shaft speeds and blade count. Rotor harmonics and noise respond to load, damage, airflow, propwash, camera perspective and proximity to the ground. The gym has early reflections and no outdoor ambience. Web Audio synthesizes cues for the camera, gates, gaps, achievements, warnings, contacts and water. The sound design is illustrative. No microphone or network service is required in flight.
 
@@ -238,13 +256,13 @@ See [Landscape sources and limitations](LANDSCAPES.md) for mapping methods, vege
 - Open **Hangar → Physics Lab**. The paired exercises use the TrueQuad controller. Sending B to the Hangar selects TrueQuad and preserves the separate Betaflight slots. Start with Halo 3.5″, then choose a scenario. The orange B trace starts with altered motor lag. A is the saved baseline. Select **Adjust physics** to edit B. Run both traces, set B as A, restore A, or send B back to the virtual Hangar.
 - Beginner surfaces seven main controls. Intermediate adds hardware, gyro and power choices. Advanced exposes 64 numeric controls and 19 effect switches. Some require a suitable situation, such as a nearby surface, warm motor or descending airflow. The camera options affect the flight view only.
 - The time slider, play control and four playback speeds share one cursor across both 3D body views, movement insets and channel plots. The two aircraft share a command sequence and a seed. You can save named pairs and restore them locally. The instructor applies explicit rules to the synthetic measurements. Eleven guided experiments include a prediction, an explanation and a saved mastery mark.
-- During flight tap **Plot** to display a live channel group. Choose **Pause → Inspect flight replay** to examine up to the last four seconds. In-flight rate and PID channels show roll. The controlled pitch and yaw steps select their respective axes automatically. The spectrum uses a Hann-windowed segment. The maximum plotted frequency is 240 Hz.
+- During flight tap the waveform icon to display a live channel group. Choose **Pause → More → Replay** to examine up to the last four seconds. In-flight rate and PID channels show roll. The controlled pitch and yaw steps select their respective axes automatically. The spectrum uses a Hann-windowed segment. The maximum plotted frequency is 240 Hz.
 - Free Flight, Time Trial, Water Rush, Photo Run, Freestyle and Precision Landing remain available on the original three maps. Training spaces in Hangar offer an indoor gym and an open field. These use simpler geometry for repeatable practice.
 - Level mode helps brake and maintain vertical speed. Acro commands rates. Acro stick release and center power are independent preferences. FPV and chase cameras use the same simulation. Performance options are Eco, Balanced and High.
 
 ## Bluetooth gamepad
 
-Pair in Android Bluetooth settings first. The Android source has a shortcut to the system settings. The browser uses the standard Gamepad API. Press A so the device becomes visible, then release the sticks. Open **Settings → Controller**, select the pad, assign the axes, and invert any reversed directions. Tap **Calibrate sticks**, leave them centered during the reading, then rotate both through their entire travel. Finish the sweep and check the four indicators. Adjust the dead zone only as needed. Select a button assignment and press the intended button. A button can own one action at a time. Profiles are stored locally per reported device type. Identical devices may share one profile.
+Pair in Android Bluetooth settings first. The Android source has a shortcut to the system settings. The browser uses the standard Gamepad API. Press A so the device becomes visible, then release the sticks. Open **Settings → Gamepad**, select the pad, assign the axes, and invert any reversed directions. Tap **Calibrate sticks**, leave them centered during the reading, then rotate both through their entire travel. Finish the sweep and check the four indicators. Adjust the dead zone only as needed. Select a button assignment and press the intended button. A button can own one action at a time. Profiles are stored locally per reported device type. Identical devices may share one profile.
 
 | Input | Default action |
 |---|---|
@@ -256,6 +274,7 @@ Pair in Android Bluetooth settings first. The Android source has a shortcut to t
 | Y | Change camera |
 | X | Open the map during outdoor flight |
 | D-pad up | Start or cancel Return to Home with virtual GPS |
+| D-pad down | Cycle Acro, Level and Horizon |
 | A | Take a picture in Free Flight or Photo Run |
 | View | Open the restart prompt |
 
@@ -263,7 +282,7 @@ If the selected controller disconnects during flight, the game pauses. A reconne
 
 ### Flight vibration
 
-Open **Pause → Vibration**, **Settings → Controller** or **Pause → Controller settings → Gamepad**. Select your controller and tap **Test vibration**. Strength defaults to 75% and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
+Open **Pause → More → Vibration**, **Settings → Gamepad** or **Pause → Gamepad**. Select your controller and tap **Test vibration**. Strength defaults to 75% and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
 
 The phone strength defaults to 65%. The selected controller takes priority when its driver reports a usable actuator. Check **Vibrate phone and gamepad together** to enable both outputs. A muted controller still takes priority. If its driver reports an actuator but drops the request, use the dual setting to keep phone feedback.
 

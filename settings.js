@@ -624,6 +624,7 @@ export function validated(o, n) {
   if (![0, 1, 2].includes(result.throttleCenter)) result.throttleCenter = 0;
   if (![0, 1, 2, 3].includes(result.stickMode)) result.stickMode = 0;
   for (const [k, def] of Object.entries({
+    response: 1,
     quality: 1,
     resolution: 0,
     refresh: 0,

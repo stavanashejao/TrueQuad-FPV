@@ -215,7 +215,7 @@ export class VirtualSystems {
     const { c, f, h } = this,
       manual = !s.o.assist;
     if (f === "ap") {
-      if (c.ACRO_TRAINER && manual) {
+      if (c.ACRO_TRAINER && manual && s.o.aid !== 1) {
         const limited = c.ACRO_TRAINER === 2;
         const mix = limited
           ? 1

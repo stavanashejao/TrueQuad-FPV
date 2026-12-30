@@ -156,6 +156,7 @@ export const factory = () => ({
   ...initial,
   frame: 0,
   stickMode: 0,
+  response: 1,
   throttleCenter: 0,
   band: 5.8,
   assist: true,
@@ -667,6 +668,16 @@ export class Flight {
     // A damped frame mode driven by rotor imbalance, sampled by the gyro.
     const sampledFrame = o.vibrationOn ? frameResponse(this, dt, mean) : 0;
     this.vibration = sampledFrame;
+    // Game Horizon for loaners and Copter. Blend a leveling rate into
+    // manual rates before the inner loop. BF and INAV have their own blends.
+    if (!o.assist && o.aid === 1 && !bf && (!this.alt || this.alt.ap)) {
+      const mix = (1 - Math.max(Math.abs(pitch), Math.abs(roll))) ** 2;
+      for (const i of [0, 2]) {
+        const angle = i === 0 ? e.x : e.z;
+        const correction = clamp(-angle * (this.alt?.axes[i].level ?? 6), -5, 5);
+        target[i] += (correction - target[i]) * mix;
+      }
+    }
     if (ex) ex.shape(this, target, e, pitch, roll);
     if (this.alt) this.alt.shape(this, target, pitch, roll, e);
     if (bf) this.aid.shape(this, target, pitch, roll, e, dt);
