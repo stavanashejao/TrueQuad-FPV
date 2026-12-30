@@ -135,24 +135,52 @@ uniform vec4 rotorFlow;
   let lastX,
     lastZ,
     complete = false;
-  const update = (p,level=quality) => {
-    const drawRadius=[12,22,32][level];
-    if(mat.uniforms.range.value!==drawRadius){
-      mat.uniforms.range.value=drawRadius;
-      complete=false;
+  const view = new T.Frustum(),
+    projection = new T.Matrix4(),
+    cellBox = new T.Box3(),
+    lastEye = new T.Vector3(),
+    lastView = new T.Quaternion();
+  let fov, aspect;
+  const update = (p, level = quality, cam) => {
+    const drawRadius = [12, 22, 32][level];
+    if (mat.uniforms.range.value !== drawRadius) {
+      mat.uniforms.range.value = drawRadius;
+      complete = false;
     }
     const x = Math.floor(p.x / span),
       z = Math.floor(p.z / span);
     const height = Math.abs(p.y - ground(p.x, p.z));
     mesh.visible = height < drawRadius * 1.8;
-    if (height > range * 3 || (x === lastX && z === lastZ && complete)) return;
+    const changed =
+      cam &&
+      (lastEye.distanceToSquared(p) > 1 ||
+        Math.abs(cam.quaternion.dot(lastView)) < 0.999 ||
+        cam.fov !== fov ||
+        cam.aspect !== aspect);
+    if (
+      height > range * 3 ||
+      (x === lastX && z === lastZ && complete && !changed)
+    )
+      return;
+    if (cam) {
+      view.setFromProjectionMatrix(
+        projection.multiplyMatrices(
+          cam.projectionMatrix,
+          cam.matrixWorldInverse,
+        ),
+      );
+      lastView.copy(cam.quaternion);
+      lastEye.copy(p);
+      fov = cam.fov;
+      aspect = cam.aspect;
+    }
     lastX = x;
     lastZ = z;
     complete = true;
     let remaining = mesh.visible ? 24 : 10;
     let count = 0;
     for (const off of offsets) {
-      if(off.distance>drawRadius)break;
+      if (off.distance > drawRadius) break;
       const tx = x + off.i,
         tz = z + off.j;
       const slot = mod(tx) * width + mod(tz);
@@ -166,6 +194,22 @@ uniform vec4 rotorFlow;
       }
       const n = counts[slot];
       if (!n) continue;
+      if (cam) {
+        // Include the full vertical growth volume, one metre of travel,
+        // blade tips and the maximum turn until the next upload.
+        const guard = 3 + off.distance * 0.11;
+        cellBox.min.set(
+          tx * span - guard,
+          p.y - drawRadius - guard,
+          tz * span - guard,
+        );
+        cellBox.max.set(
+          (tx + 1) * span + guard,
+          p.y + drawRadius + guard,
+          (tz + 1) * span + guard,
+        );
+        if (!view.intersectsBox(cellBox)) continue;
+      }
       const start = slot * size;
       mesh.instanceMatrix.array.set(
         cacheMatrices.subarray(start * 16, (start + n) * 16),

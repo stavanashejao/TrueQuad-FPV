@@ -94,11 +94,23 @@ public final class Player extends Activity {
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 android.view.Display d = getWindowManager().getDefaultDisplay();
-                float rate = 0;
-                for (float hz : d.getSupportedRefreshRates()) {
-                    if (hz <= (cap == 60 ? 60.5f : 120.5f) && hz > rate) rate = hz;
+                android.view.Display.Mode current = d.getMode();
+                float rate = 0, ceiling = cap == 60 ? 60.5f : 120.5f;
+                int best = 0;
+                // Keep the current display size. Older refresh lists can omit
+                // alternate same-resolution modes, including fractional rates.
+                for (android.view.Display.Mode mode : d.getSupportedModes()) {
+                    float hz = mode.getRefreshRate();
+                    if (mode.getPhysicalWidth() == current.getPhysicalWidth()
+                            && mode.getPhysicalHeight() == current.getPhysicalHeight()
+                            && hz <= ceiling && hz > rate) {
+                        rate = hz;
+                        best = mode.getModeId();
+                    }
                 }
                 WindowManager.LayoutParams p = getWindow().getAttributes();
+                if (p.preferredDisplayModeId == best && p.preferredRefreshRate == rate) return;
+                p.preferredDisplayModeId = best;
                 p.preferredRefreshRate = rate;
                 getWindow().setAttributes(p);
             });

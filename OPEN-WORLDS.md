@@ -1,4 +1,6 @@
-# TrueQuad FPV · open worlds development handoff
+# Open worlds · historical graphics checkpoint
+
+> This document records the earlier checkpoint at 2503998. For the current implementation and open requirements, see [1.12 test notes](FLIGHT-PARKS-1.12.md). The graphics index and device protocol below still apply except where the new notes supersede them.
 
 **Playable web checkpoint, Android acceptance open.** Based on 1.11 at `687d894`. The haptics pass is `8d46858`, park expansion is `b4c42a5` and graphics are `0518a1e`. Release links and the gallery in README still describe published 1.11. No APK, OTA feed or public release changed here.
 
@@ -131,61 +133,6 @@ Chromium 156.0.8078.79 running ANGLE SwiftShader on four virtual CPUs, 736 × 39
 Start is the elapsed time from Start Flight to the flight DOM being visible and the loading dialog gone, excluding first-time onboarding. Each case launches after a reload with shared browser caches. Poll measures from the input sampling path to submission. The 1% proxy is 1000 divided by p99 in ms. JS heap is one sample from performance.memory. It excludes driver memory, process RSS and GPU allocations. Texture and geometry counts, peak draw time and submission percentiles are in the JSON lines. The flight script holds lift until at least 4 m, then forward for 12 browser callbacks. Ultra starts at 16:00 in rain. The other cases use static weather.
 
 **All five missed even the 30 Hz target on software WebGL.** Cascade Falls Ultra had the highest geometry load and worst average. Sea Organ Caves High produced the longest observed interval, approximately 4.05 s. Compare physical GPU presentation and CPU traces before assigning a cause to these stalls. An intermediate graphics build submitted a peak 1,083,180 triangles on the Alpine Ultra sample. The final sample reached 812,970, around 25% fewer. This is an observed count on short runs with different frame schedules. The first place to investigate is the world-wide sun pass, then the near-shore mirror pass, forest fill rate and startup geometry cost. Do not infer sustained Android performance from these runs.
-
-## Open-world brief checklist
-
-| ID | Delivered and checked | Outstanding |
-|---|---|---|
-| 01–02 | Bounds, corners, coordinate round trips, old core, archived locations, hangars, settings validation and classic flow checks | Long-distance boundary flights, imported older profiles and exhaustive save migrations |
-| 03 | Alternate gap widths, ground detail, high passes and launches | Repetition, richer ground-level storytelling, complete recovery and scenic routes |
-| 04 | Alpine districts, train and bridge, falls and spray, glacier | Bespoke mountain routes, lifts, village routines, cyclists and rescue scenes |
-| 05 | Kiln Works, arches, Dust Bowl with rally loop and plume, train | More layered interiors, shafts, functioning mine, convoy and riders |
-| 06 | Ship and speedboat, animated deck, channel, harbour and low-water passes | Connected cave interiors, dense marina, highway, surfers and complete ship routes |
-| 07 | Seeded director, dynamic sky, vehicle schedules, bird ambience and existing wind audio | Integrated population schedules, independent wildlife, marine life, spatial audio and dynamic events |
-| 08a | Six classic modes, 30 local gate layouts, ordered crossing, personal records and discoveries | Signature modes below, complete retry and scoring rules, progression and unlocks |
-| 08b | Map projection, filters, pan, zoom, pins, guidance and search | Persistent bookmarks, complete travel and energy estimates, director UI and badges |
-| 08c | Existing telemetry review and lab retained | Custom editor, route exchange, ghost, companions, keyframed video, portable replay, expanded crash recovery and comparison lab |
-| 09 | Seeded height worker, LOD pools, collision, gate and moving platform queries | Stream base cover and structures, continuous swept tests for every obstacle, path and moving-hazard validation |
-| 10 | Resource counters and adaptive tiers, haptics and pause UI fixes | Physical devices, sustained frame timing, context recovery, memory pressure and lifecycle |
-| 11–12 | Source, production, web offline, graphics and fixture checks | Sustained stress routes, Android acceptance and complete visual review |
-| 13 | Local source, web output, scene comparisons, log archive and this handoff | Full signature flight captures and physical measurements before release |
-
-### Signature activities
-
-The following are acceptance tasks, not a list of selectable modes. Free Flight lets a pilot try many of these actions informally. No separate signature challenge is complete. Present-day gate circuits are tracked separately.
-
-| ID | Activity | Playable ingredient or open work |
-|---|---|---|
-| A01 | Mountain Surfing | Eagle Ridge terrain. Add clearance-band scoring. |
-| A02 | Train Chase | Train and bridge. Finish tunnel handoff and reacquisition rules. |
-| A03 | Waterfall Dive | Flyable falls. Link entry, descent and pull-out scoring. |
-| A04 | MTB Chase | Open rider, course and composition tracking. |
-| A05 | Cable Car Challenge | Gondola district. Add moving cabins and timed clearances. |
-| A06 | Dam Dive | Granite Dam. Author continuous spillway route. |
-| A07 | Alpine Rescue | Open hiker, signs, search and photo logic. |
-| A08 | Long Range Expedition | Summits and battery model. Add route estimates and reserve objective. |
-| A09 | Forest Slalom | Existing canopy and tree collisions. Author alternate slalom paths. |
-| A10 | Mountain Cinematography | Existing photos. Add continuous sequence and framing score. |
-| R01 | Rally Chase | Moving car and plume. Add pursuit scoring and alternate route. |
-| R02 | Canyon Run | Terrain and openings. Add chained split route. |
-| R03 | Bando Freestyle | Industrial district. Add trick-chain validation. |
-| R04 | Freight Train Chase | Freight route. Add timed wagon transitions. |
-| R05 | Death Dive | Open vertical chimney training and stage recovery. |
-| R06 | Mine Exploration | Dustwell Mine district. Finish traversable passages and clues. |
-| R07 | Motocross Filming | Open rider simulation and framing. |
-| R08 | Gap Master | Gap crossings. Add progressive sequence. |
-| R09 | Industrial Racing | Race layouts. Add purpose-built shortcut and bypass. |
-| R10 | Desert Endurance | Consumption model. Add dedicated landing and range objective. |
-| P01 | Wave Surfing | Moving waves. Add crest-relative scoring. |
-| P02 | Speedboat Chase | Repeating path and wakes. Add chase sequence and framing. |
-| P03 | Ship Landing | Free Flight detects deck-relative dwell and awards credit. Add separate attempt flow, briefing and full approach validation. |
-| P04 | Coastal Highway Chase | Open sports car and highway sequence. |
-| P05 | Shipyard Freestyle | Harbour and cranes. Add linked trick rules. |
-| P06 | Lighthouse Dive | Open scored spiral and recovery. |
-| P07 | Sea Cave Exploration | Sea Organ inlet and flyable spans. Finish connected chambers and exits. |
-| P08 | Surfer Cinematography | Open surfer animation and scoring. |
-| P09 | Bridge Freestyle | Spans available. Add linked bridge route and scoring. |
-| P10 | Offshore Expedition | Platform and launch. Add inspection, reserve and return rules. |
 
 ## Next engineering pass and device protocol
 

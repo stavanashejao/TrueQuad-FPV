@@ -38,6 +38,18 @@ export class FrameLog {
     }
     this.last = now;
   }
+  exportSample(details) {
+    // Draw intervals, never callback count or a device presentation claim.
+    const n = Math.min(this.count,this.cap);
+    const start=(this.count-n)%this.cap;
+    const read=(data)=>Array.from({length:n},(_,j)=>+data[(start+j)%this.cap].toFixed(3));
+    return {
+      synthetic:true,format:"truequad-render-sample",version:1,
+      ...details,
+      summary:this.report(),totalDrawIntervals:this.count,
+      frameMs:read(this.frames), submitMs:read(this.cost), pollMs:read(this.input)
+    };
+  }
   report() {
     const n = Math.min(this.count, this.cap);
     if (!n) return null;

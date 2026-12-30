@@ -240,7 +240,7 @@ export async function landscape(
       depthWrite: false,
       uniforms: shared,
       vertexShader:
-        "varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}",
+        "varying vec3 dir;void main(){dir=position;gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;}",
       fragmentShader:
         lightingGLSL +
         skySource +
@@ -248,7 +248,9 @@ export async function landscape(
     }),
   );
   dome.frustumCulled = false;
-  dome.renderOrder = -3;
+  // Draw the sky at far depth after opaque land. Hardware early-Z can
+  // reject covered fragments before the panorama and cloud shader runs.
+  dome.renderOrder = 10;
   dome.name = "Sky";
   scene.add(dome);
   let geo = new T.PlaneGeometry(1, 1, N, N);
@@ -288,6 +290,8 @@ export async function landscape(
       fragmentShader: groundFS,
     }),
   );
+  // Occlude expensive material work with buildings and foreground props.
+  for (const patch of [terrain,...terrain.children]) patch.renderOrder=2;
   const levels = terrainDetail(terrain, N);
   terrain.name = "Terrain";
   scene.add(terrain);
@@ -337,6 +341,7 @@ export async function landscape(
       fragmentShader: oceanFS,
     }),
   );
+  water.renderOrder = 4;
   water.frustumCulled = false;
   water.name = "Water";
   scene.add(water);
@@ -398,6 +403,7 @@ export async function landscape(
   function hideTransient() {
     levels.coarse(true);
     forest.fine.visible = false;
+    forest.secondary(true);
     for (const m of omit) {
       m.userData.savedVisible = m.visible;
       m.visible = false;
@@ -405,6 +411,7 @@ export async function landscape(
   }
   function restoreTransient() {
     levels.coarse(false);
+    forest.secondary(false);
     forest.fine.visible = true;
     for (const m of omit) m.visible = m.userData.savedVisible;
   }
@@ -508,6 +515,14 @@ export async function landscape(
         tier.water === 2 ? 768 : 384,
         tier.water === 2 ? 432 : 216,
       );
+    },
+    invalidate() {
+      shared.shadeMap.value=null;
+      shared.texel.value=0;
+      atlas?.dispose();
+      atlas=null;
+      mirrorReady=false;
+      water.material.uniforms.reflecting.value=0;
     },
     linearOutput(on) {
       shared.linearTarget.value = on ? 1 : 0;

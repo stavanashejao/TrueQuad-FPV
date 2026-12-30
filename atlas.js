@@ -110,9 +110,9 @@ export function atlas(el, run, onPick) {
     const length = zoom > 4 ? 100 : zoom > 2 ? 250 : 500;
     ctx.fillRect(20, 458, (length * w * zoom) / (2 * HALF), 3);
     ctx.fillText(length + " m", 20, 450);
-    if (mode === 1) {
+    if (mode === 1 || run.route) {
       ctx.beginPath();
-      path.markers.forEach((p) => ctx.lineTo(...center(p)));
+      (run.route || path.markers).forEach((p) => ctx.lineTo(...center(p)));
       ctx.strokeStyle = "#ffc180";
       ctx.stroke();
     }
@@ -146,6 +146,9 @@ export function atlas(el, run, onPick) {
       ctx.restore();
       dot(run.home, "⌂", "#54ffda");
     }
+    if (run.route) run.route.forEach((p,i)=>dot(p,String(i+1),"#8cf1cc"));
+    if(run.event)dot(run.event.anchor,"★",run.event.active?"#ffd082":"#98a1b5");
+    if(run.saved)run.saved.forEach((point,i)=>dot({x:point[0],z:point[2]},"B"+(i+1),"#c6b6fc"));
     if (run.waypoint) dot(run.waypoint, "+", "#fc963b");
     let [x, y] = center(sim.p);
     ctx.translate(x, y);
@@ -251,7 +254,7 @@ export function atlas(el, run, onPick) {
   map.onpointercancel = map.onlostpointercapture = (e) =>
     active.delete(e.pointerId);
   map.onpointerup = (e) => {
-    if (!active.delete(e.pointerId) || moved || mode !== 0) return;
+    if (!active.delete(e.pointerId) || moved || run.route || mode !== 0) return;
     const [px, py] = point(e);
     let best = 18,
       match = -1;

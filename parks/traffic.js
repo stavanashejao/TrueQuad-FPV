@@ -139,7 +139,7 @@ export function vehicleContact(actors, p, r, t, info) {
     if (
       Math.abs(p.x - a.x) > a.rx + 27 ||
       Math.abs(p.z - a.z) > a.rz + 27 ||
-      Math.abs(p.y - a.y) > 13
+      Math.abs(p.y - a.y) > (a.id==="cabin"?16:13)
     )
       continue;
     a.pose(t);

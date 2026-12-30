@@ -4,6 +4,8 @@
 
 ## Build it. Tune it. Fly it.
 
+**Development build 1.12** · [Explore the parks and view test results](FLIGHT-PARKS-1.12.md). This branch adds 30 signature flights, 30 race circuits, a gate editor and a flight film viewer. Android frame pacing is under test. The APK links below still point to the public 1.11 release.
+
 **How many props will you break before you nail that gap?**
 
 You’re lined up under Summit Bridge. A gust pushes you wide. You clip a branch and the picture starts to shake. Is it a chipped prop or a problem with your tune?
@@ -15,6 +17,14 @@ Here, you can afford to find out.
 [![Android 1.11 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.11/TrueQuad-FPV-1.11.apk?label=Android%201.11%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.11/TrueQuad-FPV-1.11.apk)
 
 **[Download Android 1.11](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.11/TrueQuad-FPV-1.11.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
+
+## Chase the train. Dive the falls. Land on a moving ferry.
+
+| Alpine Valley · 4 × 4 km | Red Canyon · 5 × 5 km | Pacific Coast · 6 × 6 km |
+| --- | --- | --- |
+| [![Train on Summit Bridge](docs/parks/train.jpg)](docs/parks/train.jpg) | [![Kiln Works in the late afternoon](docs/parks/industrial.jpg)](docs/parks/industrial.jpg) | [![Ferry approach](docs/parks/ferry.jpg)](docs/parks/ferry.jpg) |
+
+Choose **Activity → Signature flights** and open a briefing. Try the practice line with extra time and no lasting wear. When you have a clean run, check the footage under **Pause → More → Flight film**. These pictures use fixed cameras in the game renderer with the HUD hidden.
 
 ## One quad, three parks, ten scenes
 
@@ -38,7 +48,7 @@ Here, you can afford to find out.
 | [![Red Canyon menu at sunset with Time Trial selected](docs/views/red-canyon.jpg)](docs/views/red-canyon.jpg) | [![Pacific Coast menu at midday with Water Rush selected](docs/views/pacific-coast.jpg)](docs/views/pacific-coast.jpg) |
 | Fly through ten gates in order. The timer starts on your first stick input. | Skim 350 m over the water below 5 m while keeping your speed above 18 km/h. |
 
-The 1.11 menu takes you straight to three Flight Parks. Choose from six activities in each park, including Photo Run, Freestyle and Precision Landing. Watch for small flocks crossing the sky. Your device’s reduced motion setting stills the preview and menu animations.
+All six classic modes remain in each park alongside the new flights and circuits. Watch for small flocks crossing the sky. Your device’s reduced motion setting stills the preview and menu animations.
 
 ## Why does the same turn feel different on two quads?
 
@@ -286,8 +296,8 @@ Use Node 24, Java 21, zip, the Android 36 platform, Android Build Tools 36.0.0 a
 
 ## Flying the landscapes
 
-**Alpine Valley, Red Canyon and Pacific Coast** each span a 2.2 km square flight area. The three ground-launched parks are the entire outdoor collection in 1.11.
-Tap the light and wind display below the map title. Choose a light preset and, in Free Flight, one of four launch areas. Use **Pause → Map**, **M** or the mapped controller button to set a sight or a custom pin. The pin is a visual guide. Use the shutter, **F** or the photo button to save a view to the session gallery. Visit **Pilot Log** to save individual pictures before reloading.
+This branch expands **Alpine Valley, Red Canyon and Pacific Coast** to 4, 5 and 6 km per side. The public 1.11 maps cover the original 2.2 km squares.
+Tap the light and wind display below the map title. Choose a light preset and, in Free Flight, one of 15 launch areas. Use **Pause → Map**, **M** or the mapped controller button to set a sight or a custom pin. The pin is a visual guide. Use the shutter, **F** or the photo button to save a view to the session gallery. Visit **Pilot Log** to save individual pictures before reloading.
 
 In a park, fly all the way through a lettered gap in either direction to earn 120 XP. Passing close to a landmark and flying through a gap are separate achievements. Timed challenges retain their fixed park starts.
 
@@ -298,9 +308,9 @@ See [Landscape sources and limitations](LANDSCAPES.md) for mapping methods, vege
 - Open **Hangar → Physics Lab**. The paired exercises use the TrueQuad controller. Sending B to the Hangar selects TrueQuad and preserves the separate Betaflight slots. Start with Halo 3.5″, then choose a scenario. The orange B trace starts with altered motor lag. A is the saved baseline. Select **Adjust physics** to edit B. Run both traces, set B as A, restore A, or send B back to the virtual Hangar.
 - Beginner surfaces seven main controls. Intermediate adds hardware, gyro and power choices. Advanced exposes 64 numeric controls and 19 effect switches. Some require a suitable situation, such as a nearby surface, warm motor or descending airflow. The camera options affect the flight view only.
 - The time slider, play control and four playback speeds share one cursor across both 3D body views, movement insets and channel plots. The two aircraft share a command sequence and a seed. You can save named pairs and restore them locally. The instructor applies explicit rules to the synthetic measurements. Eleven guided experiments include a prediction, an explanation and a saved mastery mark.
-- During flight tap the waveform icon to display a live channel group. Choose **Pause → More → Replay** to examine up to the last four seconds. In-flight rate and PID channels show roll. The controlled pitch and yaw steps select their respective axes automatically. The spectrum uses a Hann-windowed segment. The maximum plotted frequency is 240 Hz.
+- During flight tap the waveform icon to display a live channel group. Choose **Pause → More → Telemetry replay** to examine up to the last four seconds. In-flight rate and PID channels show roll. The controlled pitch and yaw steps select their respective axes automatically. The spectrum uses a Hann-windowed segment. The maximum plotted frequency is 240 Hz.
 - Free Flight, Time Trial, Water Rush, Photo Run, Freestyle and Precision Landing remain available on the original three maps. Training spaces in Hangar offer an indoor gym and an open field. These use simpler geometry for repeatable practice.
-- Level mode helps brake and maintain vertical speed. Acro commands rates. Acro stick release and center power are independent preferences. FPV and chase cameras use the same simulation. Performance options are Eco, Balanced and High.
+- Level mode helps brake and maintain vertical speed. Acro commands rates. Acro stick release and center power are independent preferences. FPV and chase cameras use the same simulation. Graphics options are Low, Medium, High and Ultra.
 
 ## Bluetooth gamepad
 

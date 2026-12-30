@@ -412,3 +412,15 @@ test("Cascade mist follows geographic visibility, effects and approach altitude"
   update(body, graphics({ quality: 2 }));
   assert(!fall.visible);
 });
+
+test("Frame export preserves chronological intervals across pauses and ring wraps",()=>{
+  const log=new FrameLog(3);
+  for(const t of [0,16,31,48,67])log.add(t,3,7);
+  log.last=null;
+  for(const t of [5000,5020])log.add(t,5,6);
+  const data=log.exportSample({park:"alpine"});
+  assert.equal(data.totalDrawIntervals,5);
+  assert.deepEqual(data.frameMs,[17,19,20]);
+  assert.deepEqual(data.submitMs,[3,3,5]);
+  assert(JSON.stringify(data).startsWith('{"synthetic":true,'));
+});

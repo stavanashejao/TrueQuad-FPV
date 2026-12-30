@@ -298,6 +298,110 @@ export function districts(scene, id, boxes, path) {
           light(u + k * 7.75, h - 1, w + 8.1, 0.45, 1.25);
       }
     }
+    // Landmark-specific silhouettes, navigation references and collision
+    // surfaces. Plain trim is reserved for painted details and lamps.
+    if (place.name === "Gondola Base") {
+      for (const side of [-1, 1]) {
+        block(side * 74, 8, 14, 1, 16, 1, steel);
+        block(side * 74, 16, 14, 3, 0.42, 3, paint);
+      }
+      block(0, 16, 14, 148, 0.19, 0.24, steel);
+    }
+    if (place.name === "Lakeside Camp") {
+      for (const [u, v] of [
+        [-10, 34],
+        [-30, 29],
+        [-47, 24],
+      ]) {
+        block(u, 0.85, v, 0.24, 1.7, 0.23, wood);
+        trim(u, 1.68, v, 2, 0.53, 0.27, 0xf47814);
+        light(u - 0.68, 1.7, v + 0.15, 0.36, 0.29);
+      }
+      for (let i = 0; i < 7; i++)
+        block(-57, 0.18 + 0.32 * i, 20, 4.7 - 0.62 * i, 0.33, 4, 0xf75e1b);
+    }
+    if (place.name === "Pine Maze") {
+      for (const [u, v] of [
+        [0, 39],
+        [-3, 21],
+        [-18, 32],
+        [18, 24],
+        [6, -22],
+        [-16, -32],
+      ]) {
+        block(u, 6, v, 0.75, 12, 0.72, wood);
+        for (let i = 0; i < 5; i++)
+          trim(
+            u,
+            6 + i * 1.55,
+            v,
+            5.4 - 0.86 * i,
+            1.7,
+            4.8 - 0.7 * i,
+            0x38603a,
+          );
+      }
+      block(-5, 0.6, -26, 17, 1.2, 1.2, wood);
+    }
+    if (place.name === "Devil's Chute") {
+      for (const side of [-1, 1]) {
+        block(-16 + side * 7, 21, -19, 5, 42, 16, stone);
+        block(
+          -16,
+          side > 0 ? 23.6 : 21,
+          -19 + side * 7,
+          11,
+          side > 0 ? 36.8 : 42,
+          3,
+          stone,
+        );
+      }
+      block(-16, 2.8, -26, 10, 5.6, 2, stone);
+    }
+    if (place.name === "Dustwell Mine") {
+      for (const dx of [-1, 1])
+        trim(dx * 1.16, 0.099, 0, 0.14, 0.19, 75, steel);
+      for (let i = -17; i <= 17; i++)
+        trim(0, 0.04, 2 * i, 3.1, 0.09, 0.28, wood);
+      for (const [u, w] of [
+        [4, 21],
+        [-5, -9],
+        [-12, -24],
+      ]) {
+        block(u, 0.74, w, 0.18, 1.48, 0.18, steel);
+        light(u, 1.68, w, 0.63, 0.46);
+      }
+    }
+    if (place.name === "Lantern Island") {
+      for (let j = 0; j < 7; j++) {
+        const size = 11 - j * 0.44;
+        block(
+          30.5,
+          4.5 + j * 9,
+          -1.5,
+          size,
+          9,
+          size,
+          j % 2 ? 0xd74624 : 0xfbf1ce,
+        );
+      }
+      block(30.5, 65, -1.5, 6, 5, 6, 0xffd986);
+      light(30.5, 65, 1.51, 5, 3);
+      block(30.5, 68, -1.5, 8, 1, 8, steel);
+    }
+    if (place.name === "Ocean Drive") {
+      for (let j = 0; j < 96; j++) {
+        const theta = (j * Math.PI) / 48;
+        const u = Math.sin(theta) * 66,
+          w = Math.cos(theta) * 44;
+        trim(u, 0.015, w, 7, 0.029, 7, 0x4c514f);
+        if (j % 2 === 0) trim(u, 0.045, w, 0.42, 0.039, 0.42, 0xffd186);
+      }
+    }
+    if (place.name === "Pelican Platform") {
+      light(30.5, 49, 7, 1.1, 0.9);
+      light(-25, 52, 1, 1.3, 0.68);
+    }
     if (place.secret) {
       // Diamond cache with a separate proximity trigger away from the arch.
       for (let j = -3; j <= 3; j++)
@@ -407,7 +511,10 @@ export function districts(scene, id, boxes, path) {
             `
           #include <roughnessmap_fragment>
           vec3 finish=texture2D(packedSurface,vMapUv).rgb;
-          roughnessFactor=mix(.28+.66*finish.b,.18,wetness*smoothstep(.28,.64,finish.x));
+          float stain=1.-smoothstep(.15,.49,finish.g+.12*finish.r);
+          float cover=wetness*smoothstep(.28,.64,finish.x);
+          diffuseColor.rgb*=1.-.22*stain-.12*cover;
+          roughnessFactor=mix(.28+.66*finish.b,.18,cover);
         `,
           )
           .replace(
@@ -421,7 +528,7 @@ export function districts(scene, id, boxes, path) {
             "#include <metalnessmap_fragment>",
             `
          #include <metalnessmap_fragment>
-         metalnessFactor=mix(.025,.48,smoothstep(.0,.045,diffuseColor.b-diffuseColor.r));
+         metalnessFactor=mix(.025,.38+.32*finish.b,smoothstep(.0,.045,diffuseColor.b-diffuseColor.r));
         `,
           );
     };

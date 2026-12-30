@@ -178,20 +178,30 @@ void main(){
       return;
     }
  }
- vec3 fine=crag(pos*.247,w);
+ // Single tap parallax offset for near rock. Fade with distance and
+ // grazing angle. Relief changes shading, never the surveyed flight mesh.
+ vec3 surfacePos=pos;
+ if(detailLevel>1.5&&d<50.&&N.y<.88){
+   vec3 viewer=normalize(cameraPosition-pos);
+   // Height from the dominant projection of the packed surface map.
+   vec2 reliefUV=w.x>w.z?pos.zy:pos.xy;
+   float cavity=texture2D(rockSurface,reliefUV*.247).b-.58;
+   surfacePos+=cavity*(viewer-N*dot(viewer,N))*(.21*(1.-smoothstep(16.,50.,d))*(1.-smoothstep(.6,.88,N.y)));
+ }
+ vec3 fine=crag(surfacePos*.247,w);
  // Packed tangent normal XY and perceptual roughness. Tri-planar normal
  // perturbations use the same projections as the cliff colour textures.
- vec3 slopeXY=texture2D(rockSurface,pos.xy*.247).rgb;
- vec3 slopeZY=texture2D(rockSurface,pos.zy*.247).rgb;
- vec3 slopeXZ=texture2D(rockSurface,pos.xz*.247).rgb;
+ vec3 slopeXY=texture2D(rockSurface,surfacePos.xy*.247).rgb;
+ vec3 slopeZY=texture2D(rockSurface,surfacePos.zy*.247).rgb;
+ vec3 slopeXZ=texture2D(rockSurface,surfacePos.xz*.247).rgb;
  vec3 soil=texture2D(soilSurface,pos.xz/18.).rgb;
  vec3 rr=vec3(slopeZY.b,slopeXZ.b,slopeXY.b);
  vec3 slope=vec3(0.,slopeZY.yx-.5)*w.x+vec3(slopeXZ.x-.5,0.,slopeXZ.y-.5)*w.y+vec3(slopeXY.xy-.5,0.)*w.z;
  if(detailLevel<.5)slope*=.44;
  // Reconstruct limited high-frequency luminance from adjacent mip levels.
  if(fastShadow<.5&&d<43.){
-   vec3 p=pos*.247;
-   vec3 low=texture2D(rock,p.yz,1.5).rgb*w.x+texture2D(rock,p.xy,1.5).rgb*w.z+texture2D(rock,p.xz,1.5).rgb*w.y;
+   vec3 p=surfacePos*.247;
+   vec3 low=texture2D(rock,p.zy,1.5).rgb*w.x+texture2D(rock,p.xy,1.5).rgb*w.z+texture2D(rock,p.xz,1.5).rgb*w.y;
    float band=dot(fine-low,vec3(.299,.587,.114));
    vec3 coefficients=vec3(${learnedDetail.join(",")});
    float gain=dot(coefficients,vec3(band,clamp(band,-.035,.035),clamp(band,-.09,.09)));

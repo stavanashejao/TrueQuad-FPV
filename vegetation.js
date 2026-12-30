@@ -247,6 +247,7 @@ export function vegetation(
     vertexShader: botanicalVS,
     fragmentShader: botanicalFS,
   });
+  leaf.allowOverride = false;
   const levels = [0, 1, 2].map(skeleton);
   const chunks = new Map();
   const col = new T.Color(),
@@ -285,8 +286,11 @@ export function vegetation(
     mesh.boundingSphere = bounds
       .expandByScalar(32)
       .getBoundingSphere(new T.Sphere());
-    group.add(mesh);
-    bins.push({ mesh, bounds, list });
+    // Keep compact source transforms on CPU. Only visible cells attach
+    // to the scene. Retire stale GPU buffers well behind the flight.
+    mesh.matrixAutoUpdate = false;
+    mesh.visible = false;
+    bins.push({ mesh, bounds, list, near: false, resident: false });
   }
   const detail = levels.slice(1).map((geometry, j) => {
     const batch = new T.InstancedMesh(geometry, leaf, j ? 320 : 2800);
@@ -313,6 +317,11 @@ export function vegetation(
     stones,
     group,
     fine,
+    secondary(on) {
+      // Preserve silhouettes when rendering the mirror and sun depth.
+      for (const b of bins)
+        if (b.near) b.mesh.geometry = on ? distant : levels[0];
+    },
     clearLaunch(site) {
       mat = site;
     },
@@ -335,7 +344,7 @@ export function vegetation(
         lastFov = undefined;
       }
       const p = camera.position;
-      groundPlants(p, level);
+      groundPlants(p, level, camera);
       const moved = last.distanceToSquared(p) >= 16;
       // The extra angular margin covers 5 degrees of rotation between
       // selections. Keep the selection current even for a stationary orbit.
@@ -358,11 +367,21 @@ export function vegetation(
       );
       last.copy(p);
       for (const batch of detail) batch.count = 0;
-      for (const { mesh, bounds, list } of bins) {
+      for (const bin of bins) {
+        const { mesh, bounds, list } = bin;
         const d = bounds.distanceToPoint(p);
         mesh.visible = d < cutoff;
-        mesh.geometry = d < reach ? levels[0] : distant;
-        if (d > reach + 6) continue;
+        if (mesh.visible && !bin.resident) {
+          group.add(mesh);
+          bin.resident = true;
+        } else if (bin.resident && d > cutoff + 185) {
+          group.remove(mesh);
+          mesh.dispose();
+          bin.resident = false;
+        }
+        bin.near = d < reach;
+        mesh.geometry = bin.near ? levels[0] : distant;
+        if (d > reach + 6 || !frustum.intersectsBox(bounds)) continue;
         for (let i = 0; i < list.length; i++) {
           const [x, y, z, h] = list[i];
           const dist =
@@ -391,6 +410,7 @@ export function vegetation(
       }
     },
     dispose() {
+      for (const { mesh, resident } of bins) if (resident) mesh.dispose();
       distant.dispose();
       for (const g of levels) g.dispose();
       leaf.dispose();

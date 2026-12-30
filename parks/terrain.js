@@ -89,11 +89,26 @@ export function heightsFor(id, coords, original, noise) {
             dz = Math.abs(z - p.z);
           if (dx > 230 || dz > 230) continue;
           const dist = Math.hypot(dx, dz);
+          // Preserve the surveyed approaches. Break up circular aprons
+          // outside them with windward spurs and a lower leeward shoulder.
+          const upland = id === 0 && p.y > 300 && p.style !== "lake";
           const flat = p.style === "meadow" ? 117 : 95;
-          const w = 1 - smooth((dist - flat) / (id === 2 ? 60 : 111));
+          const shoulder = upland ? 85 + n * 30 + f * 13 : id === 2 ? 60 : 111;
+          const w = 1 - smooth((dist - flat) / shoulder);
           // Keep the pad dry. A winding inlet reaches the first arch
           // and opens into the sea at the north end of Sea Organ Caves.
           let target = p.y;
+          if (upland) {
+            const mask = smooth((dist - 84) / 32);
+            const az = Math.atan2(z - p.z, x - p.x);
+            target +=
+              mask *
+              ((f - 0.48) * 102 +
+                (a - 0.47) * 33 +
+                22 * Math.cos(az * 6 + n * 4) +
+                12 * Math.sin(az * 11) -
+                17);
+          }
           if (id === 2 && p.style === "cave") {
             const along = z - p.z,
               side = x - p.x;

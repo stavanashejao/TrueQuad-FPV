@@ -23,15 +23,12 @@ export function skeleton(tier) {
         const f = i / sides,
           a = f * Math.PI * 2;
         vertex(branch, twig, t, r * Math.cos(a), r * Math.sin(a), f, t);
-        if (previous !== undefined && i !== 0)
-          index.push(
-            previous + i - 1,
-            start + i - 1,
-            start + i,
-            previous + i - 1,
-            start + i,
-            previous + i,
-          );
+        if (previous !== undefined && i !== 0) {
+          // Do not submit the collapsed half of a conical cap.
+          if (r !== 0)
+            index.push(previous + i - 1, start + i - 1, start + i);
+          if (ring[2 * previous] !== 0) index.push(previous + i - 1, start + i, previous + i);
+        }
       }
       previous = start;
     }
@@ -271,7 +268,9 @@ void main(){
  float rim=max(0.,dot(normalize(world-cameraPosition),sun));
  float scatter=(1.-bark)*(.35+.65*tips)*rim*rim*(1.-mist);
  lit+=directC*vec3(.52,.46,.16)*scatter;
- float rough=mix(.48,.82,clamp(bark,0.,1.))-.22*rain;
+ if(rain<.001){gl_FragColor=vec4(air(c*lit,world),1.);return;}
+ float fiber=clamp(dot(c,vec3(.22,.68,.10)),0.,1.);
+ float rough=clamp(mix(.39+.26*fiber,.91-.23*fiber,bark)-rain*(.19+.2*fiber),.12,.98);
  float gloss=pow(max(0.,dot(normalize(cameraPosition-world),reflect(-sun,N))),mix(80.,6.,rough));
  gl_FragColor=vec4(air(c*lit*(1.-.12*rain)+directC*gloss*rain*(1.-rough)*.34,world),1.);
 }`;

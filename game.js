@@ -1,3 +1,7 @@
+import { sceneEvent } from "./parks/events.js";
+import { checkLine } from "./parks/lines.js";
+import { PaceLine } from "./parks/pace-line.js";
+import { Take } from "./parks/film.js";
 import {applyHud,visible} from "./firmware/hud.js";
 import { positionCue } from "./firmware/placement.js";
 import { backupView, blankFrame } from "./backup-view.js";
@@ -36,6 +40,8 @@ import {FrameLog} from "./parks/metrics.js";
 import {graphics,finishPass} from "./parks/graphics.js";
 import {traffic,swell,deckDwell} from "./parks/traffic.js";
 import {raceLine,crossed,gateNormal} from "./parks/race.js";
+import {activities, Attempt, departure} from "./parks/activities.js";
+import {parkLife} from "./parks/life.js";
 import {loadPark} from "./parks/load.js";
 import {parks,inside} from "./parks/catalog.js";
 import { course, worlds, tasks } from "./world.js";
@@ -58,7 +64,7 @@ function buildGates(scene, route, race) {
   route.forEach((p, i) => {
     let group = new T.Group();
     group.position.copy(p);
-    let direction = race?gateNormal(route,i,V(race.place.x,race.place.y,race.place.z+58)):(route[i + 1] || p)
+    let direction = race?.normals?race.normals[i]:race?gateNormal(route,i,V(race.place.x,race.place.y,race.place.z+58)):(route[i + 1] || p)
       .clone()
       .sub(route[i - 1] || V(0, 19, 240))
       .normalize();
@@ -76,7 +82,7 @@ function buildGates(scene, route, race) {
       band.rotation.z = (TAU * j) / 8;
       group.add(band);
     }
-    if(race)group.scale.setScalar(race.radius/7);
+    if(race)group.scale.setScalar((race.definition?.gates[i][3]??race.radius)/7);
     scene.add(group);
     rings.push({ group, direction, ring });
   });
@@ -91,7 +97,7 @@ export async function enterGame({
   openAtlas,
   venue = 0,
   launchIndex = 0,
-  raceIndex = -1,
+  custom=null,testLine=false,raceIndex = -1, missionIndex=-1, rehearsal=false,
   parkOptions = {},
   records = [],
   light = id,
@@ -121,11 +127,12 @@ export async function enterGame({
   const weather = training?.weather || worlds[id],
     land = training?.land || await loadPark(id),
     path = training?.path || course(id, land.ground);
-  const race=!venue&&mode===1?parks[id].races[raceIndex]:null;
-  if(race)path.markers=raceLine(race);
-  const startOption = race ? {p:V(race.place.x,race.place.y,race.place.z+58),heading:0} : mode === 0 ? path.launches?.[launchIndex] : null;
+  const race=!venue&&mode===1?custom||parks[id].races[raceIndex]:null;
+  if(race)path.markers=race.gates||raceLine(race);
+  const task=!venue&&mode===0?activities[id][missionIndex]:null;
+  const startOption = task?departure(task,path):race ? {p:V(race.place.x,race.place.y,race.place.z+58),heading:0} : mode === 0 ? path.launches?.[launchIndex] : null;
   if (startOption) path.start = startOption.p;
-  const gaps = mode === 0 ? path.gaps || [] : [],
+  const gaps = mode === 0 && !task ? path.gaps || [] : [],
     achieved = new Set(),
     passStates = new Int8Array(gaps.length);
   const extra=mode===0&&!venue?path.destinations:[];
@@ -140,7 +147,9 @@ export async function enterGame({
     training?.world ||
     (await landscape(scene, id, land, o.quality, path, light, o.color,tier));
   const stuff = training?.stuff || landmarks(scene, id, land.ground, path);
-  const fleet=(!venue&&mode===0&&parkOptions.traffic!==false)?traffic(scene,id,path):null;
+  const fleet=(!venue&&mode===0&&(task||parkOptions.traffic!==false))?traffic(scene,id,path):null;
+  const life=fleet?parkLife(scene,id,fleet,land.ground):null;
+  const event=!venue&&mode===0&&!task&&parkOptions.events!==false?sceneEvent(scene,id):null;
   world.prepare?.(stuff);
   const recorder = new Recorder(),
     pace = new Pacer(o.refresh);
@@ -227,8 +236,19 @@ export async function enterGame({
     startOption?.heading ?? 0,
     weather.indoor,
   );
+  if(custom){
+    try{checkLine(custom,site,detectMap)}catch(error){
+      stuff.updateDistricts?.dispose(); world.dispose();
+      scene.traverse(obj=>{obj.geometry?.dispose();obj.material?.dispose();if(obj.isInstancedMesh)obj.dispose()});
+      throw error;
+    }
+  }
+  const paceLine=race?new PaceLine(scene,race,markers,site,parkOptions):null;
   const start = V(site.x, site.y, site.z);
   const sim = new Flight(o, start, weather);
+  const take=new Take();
+  const attempt=task?new Attempt(task,path,land.ground,start,rehearsal):null;
+  if(attempt)attempt.updateTarget(life.subjects);
   sim.p.y = sim.origin.y = start.y += sim.d * 0.52;
   sim.rps.fill(0);
   sim.outputs.fill(0);
@@ -243,7 +263,8 @@ export async function enterGame({
     const result = detectMap(p, r);
     if (Math.hypot(p.x - site.x, p.z - site.z) < 0.57)
       result.floor = Math.max(result.floor, site.y);
-    return fleet?fleet.probe(p,r,sim.t+skyTime,result):result;
+    if(!fleet)return result;
+    return life.probe(p,r,sim.t+skyTime,fleet.probe(p,r,sim.t+skyTime,result));
   };
   const fixKey = [id, venue, sim.hw?.p.gps.id].join("-");
   const home = new HomeFlight(
@@ -361,12 +382,26 @@ export async function enterGame({
   }
   function contextLost(event) {
     event.preventDefault();
+    if(running)pauseOpen();
     useMap();
+  }
+  function contextRestored() {
+    if(!renderer||closing)return;
+    // Three recreates WebGL state first. Invalidate generated textures so a
+    // restored context cannot sample a stale mirror or shadow attachment.
+    world.invalidate?.();
+    lens?.dispose();pace.reset();
+    mapDraw=null;
+    screen.hidden=false;backup.hidden=true;
+    resize();
+    checkFrame=firstFrame=true;
+    draw();
   }
   screen.hidden = false;
   backup.hidden = true;
   if (!renderer || renderer.getContext?.().isContextLost()) useMap();
   screen.addEventListener("webglcontextlost", contextLost);
+  screen.addEventListener("webglcontextrestored", contextRestored);
   function resize() {
     let x = innerWidth,
       y = innerHeight;
@@ -400,6 +435,8 @@ export async function enterGame({
   }
   const info = () => ({
     time: sim.t,
+    filmMeta:{park:parks[id].id,revision:parks[id].revision,seed:parks[id].seed,weatherSeed:sim.director?.options?.seed,venue,mode,mission:task?.id,race:race?.id},
+    take:!mapDraw&&take.total>1?take:null,
     performance:o.meter?timings.report():null,
     observation: coach.issue,
     graphOpen: !live.hidden,
@@ -413,7 +450,8 @@ export async function enterGame({
     volts: sim.volts,
     sim,
     found: found.size,
-    raceId:race?.id,
+    raceId:race?.id,testLine,splits:paceLine?.splits,
+    mission:attempt?.result(sim,travel),
     expanded:[...visited],
     step,
     passes: [...achieved],
@@ -431,7 +469,8 @@ export async function enterGame({
       achieved,
       visited,
       sights,
-      waypoint,
+      event:event&&{...event,...event.schedule(sim.t+skyTime)},
+      waypoint,route:attempt?.stages.map(x=>x.p),
       photo: world.photo,
     },
   });
@@ -445,6 +484,7 @@ export async function enterGame({
     if (committed || (!active && !sim.faultEvent)) return;
     if (home.ready) recentFix.set(fixKey, performance.now());
     committed = true;
+    if(win&&paceLine&&!testLine)paceLine.save(race,sim.t);
     save({ ...info(), win, discoveries: [...found] });
   }
   function clear() {
@@ -507,7 +547,7 @@ export async function enterGame({
     else if (message === "Water contact") effect("splash");
     else if (message === "Soft landing") effect("land");
     else if (message !== "Severe impact") effect("warning");
-    if (won) score += 150;
+    if (won&&!testLine) score += attempt ? (rehearsal ? 0 : 150 + attempt.result(sim,travel).rating) : 150;
     commit(won);
     finish(message, won, info());
   }
@@ -554,6 +594,7 @@ export async function enterGame({
     scene.clear();
     renderer?.renderLists.dispose();
     screen.removeEventListener("webglcontextlost", contextLost);
+    screen.removeEventListener("webglcontextrestored", contextRestored);
     backup.hidden = true;
     screen.hidden = false;
   }
@@ -662,11 +703,12 @@ export async function enterGame({
     draw();
   }
   function target() {
-    if (mode===0 && parkOptions.guidance===false) return null;
+    if (attempt) return home.phase ? sim.origin : attempt.current?.p;
     if (home.phase && mode === 0) return sim.origin;
     if (mode === 0) {
       if (waypoint) return waypoint;
       if (pin >= 0) return sights[pin].p;
+      if (parkOptions.guidance===false) return null;
       let closest;
       for (let s of guides)
         if (
@@ -695,8 +737,12 @@ export async function enterGame({
   function shoot() {
     if (!running || venue || (mode !== 0 && mode !== 3)) return;
     if (mode === 0) {
+      if(attempt&&(!active||home.phase||!attempt.shutter(sim,detectMap))){
+        credit(0,attempt.current?.photo?"Hold the hiker in frame":"Follow the activity cue");return;
+      }
       photographing=true;draw();photographing=false;
       photograph(weather.name + " · " + sim.t.toFixed(1) + " s");
+      if(attempt?.won)return end(task.name+" complete",true);
       credit(0, "Photo saved to session gallery");
       return;
     }
@@ -833,7 +879,22 @@ export async function enterGame({
   const airFeedback = new AirFeedback(),
     bumpFeedback = new BumpFeedback(),
     motionFeedback = new MotionFeedback(dt);
+  // Check only nearby discovery volumes at solver rate. Rebuild the
+  // shortlist after 24 m in either direction, well inside its guard ring.
   let nextBeep = 0;
+  const nearGaps=[],nearSights=[],nearSecrets=[], lastCell=V(Infinity,0,Infinity);
+  function surveyNearby(p){
+    if((p.x-lastCell.x)**2+(p.z-lastCell.z)**2<24**2)return;
+    lastCell.copy(p);
+    nearGaps.length=nearSights.length=nearSecrets.length=0;
+    for(let i=0;i<gaps.length;i++){
+      const g=gaps[i];
+      // A stationary craft or a cell boundary inside a gate never loses its entry.
+      if(Math.abs(p.x-g.p.x)<g.w+29&&Math.abs(p.z-g.p.z)<g.d+29)nearGaps.push(i);else passStates[i]=0;
+    }
+    for(const s of extra)if(Math.abs(p.x-s.p.x)<72&&Math.abs(p.z-s.p.z)<72)nearSights.push(s);
+    for(const s of path.secrets||[])if(Math.abs(p.x-s.p.x)<32&&Math.abs(p.z-s.p.z)<32)nearSecrets.push(s);
+  }
   function check(pointInfo, elapsed) {
     const { p, v, w } = sim,
       speed = v.length(),
@@ -883,6 +944,8 @@ export async function enterGame({
       if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
         credit(0, "Impact · " + impact.toFixed(1) + " m/s");
       if (impact > 16) return end("Severe impact");
+      if(lifted&&speed<=2.5&&!home.phase&&!pointInfo.hit&&!pointInfo.actor&&attempt?.land(sim))
+        return end(task.name+" complete",true);
       if (lifted && !pointInfo.actor && !pointInfo.hit && sim.ext?.landing(impact, sim))
         return end("Landing disarm");
       if (lifted && !pointInfo.actor && !pointInfo.hit && speed < 2.5 && sim.up.y > 0.88) {
@@ -897,7 +960,7 @@ export async function enterGame({
     }
     if(pointInfo.actor&&!home.phase&&lifted){
       settled=deckDwell(settled,pointInfo,sim,elapsed);
-      if(settled>=1.5&&!deckAward){
+      if(settled>=1.5&&!deckAward&&!attempt){
         deckAward=true;
         visited.add("coast-deck-landing");
         credit(250,"Moving deck landing · Hold or lift off","reward");
@@ -934,6 +997,8 @@ export async function enterGame({
     if (sim.energy <= 0) return end("Pack depleted");
     travel += p.distanceTo(lastPosition);
     if (home.phase) {
+      attempt?.interrupt();
+      if(attempt?.failure)return end(attempt.failure);
       // Assisted returns cannot clear a gate or earn a challenge reward.
       lastPosition.copy(p);
       passStates.fill(0);
@@ -941,12 +1006,25 @@ export async function enterGame({
         previous = dir.copy(p).sub(markers[step]).dot(rings[step].direction);
       return;
     }
-    if (mode === 0) {
+    if(attempt){
+      const before=attempt.index;
+      const key=attempt.current?.actor;
+      if(key){life.subjects[key].pose(sim.t);attempt.updateTarget(life.subjects)}
+      attempt.tick(sim,lastPosition,elapsed,settled,detectMap,flightMode(o)===0);
+      if(attempt.failure)return end(attempt.failure);
+      if(attempt.won)return end(task.name+" complete",true);
+      if(attempt.index!==before){attempt.updateTarget(life.subjects);credit(0,attempt.label,"gate")}
+    }else if (mode === 0) {
+      if(event&&!visited.has(event.key)&&event.anchor.distanceToSquared(p)<180**2&&event.schedule(sim.t+skyTime).active){
+        visited.add(event.key);
+        credit(75,event.name+" spotted","reward");
+      }
       if (waypoint && p.distanceTo(waypoint) < 35) {
         waypoint = null;
         credit(0, "Reached your pin", "pin");
       }
-      for (let i = 0; i < gaps.length; i++) {
+      surveyNearby(p);
+      for (const i of nearGaps) {
         let gap = gaps[i];
         if (Math.abs(p.z-gap.p.z)>gap.d+2 || Math.abs(p.x-gap.p.x)>gap.w+2){
           passStates[i]=0;
@@ -962,12 +1040,12 @@ export async function enterGame({
       }
       if(extra.length){
         if(pin>=0 && extra.includes(sights[pin]) && sights[pin].p.distanceToSquared(p)<45**2)pin=-1;
-        for(const place of extra){
+        for(const place of nearSights){
           if(Math.abs(p.x-place.x)>45 || place.p.distanceToSquared(p)>45**2 || visited.has(place.id))continue;
           visited.add(place.id);
           credit(75,"Discovered "+place.name);
         }
-        for(const secret of path.secrets){
+        for(const secret of nearSecrets){
           if(secret.p.distanceToSquared(p)>5**2 || visited.has(secret.id))continue;
           visited.add(secret.id);
           credit(125,"Found "+secret.name);
@@ -989,11 +1067,11 @@ export async function enterGame({
       let pos = markers[step],
         ring = rings[step];
       let side = dir.copy(p).sub(pos).dot(ring.direction);
-      if (race ? crossed(lastPosition,p,pos,ring.direction,race.radius-radius-.4)
+      if (race ? crossed(lastPosition,p,pos,ring.direction,(race.definition?.gates[step][3]??race.radius)-radius-.4)
         : side >= 0 && previous < 0 && p.distanceTo(pos) < 7) {
         if (sim.ext) lap(sim.ext, sim.t);
         ring.group.visible = false;
-        credit(30, "Gate " + (step + 1), "gate");
+        credit(testLine?0:30, "Gate " + (step + 1)+(paceLine?.split(sim.t)??""), "gate");
         step++;
         previous = -1;
         if (step === markers.length) return end("Time trial complete", true);
@@ -1163,9 +1241,9 @@ export async function enterGame({
       if (Math.max(...b.temp) > 70) hot.push("MOTOR");
       $("bat").textContent += " · " + hot.join(" + ") + " HOT";
     }
-    $("objective").textContent = tasks[mode][0] + "  /  " + t.toFixed(1) + " s";
+    $("objective").textContent = attempt?task.name+" · "+Math.ceil(attempt.limit-t)+" s":tasks[mode][0] + "  /  " + t.toFixed(1) + " s";
     $("progress").textContent = active
-      ? [
+      ? attempt?attempt.label:[
           found.size === sites.length && pin < 0 && !waypoint
             ? "All landmarks found"
             : found.size +
@@ -1175,7 +1253,7 @@ export async function enterGame({
               (waypoint
                 ? "Your pin"
                 : sights.find((s) => s.p === sight)?.name || ""),
-          (race?race.name+" · ":"")+"Gate " + min(10, step + 1) + " / 10",
+          (race?race.name+" · ":"")+"Gate " + min(markers.length, step + 1) + " / "+markers.length,
           Math.floor(low) + " / 350 m  ·  Below 5 m, above 18 km/h",
           sites[step]?.name || "Complete",
           flightMode(o) !== 0
@@ -1194,7 +1272,7 @@ export async function enterGame({
             policy(o).min +
             " sats" +
             (Number.isFinite(sim.hdop) ? " · HDOP " + sim.hdop.toFixed(1) : "")
-          : "Ready  ·  " + weather.name;
+          : attempt?attempt.label:"Ready  ·  " + weather.name;
     $("toast").hidden = t > toastTime || !toastTime;
     const flightStatus = [
       visible(o,"mode") && (home.phase ? "RTH" : o.assist ? "LEVEL" :
@@ -1277,39 +1355,43 @@ export async function enterGame({
         target(),
       );
   }
-  function renderWorld(now) {
-    fleet?.draw(sim.t+skyTime,cam.position,tier.effects&&tier.quality>0,sim.wind);
-    flock?.(sim.t + skyTime, sim);
-    stuff.update?.(sim);
-    stuff.updateDistricts?.(cam.position,o.quality,sim.director?.hour??(light===3?23:14));
+  function renderWorld(now, film=null, shot=null) {
+    const state=film||sim, phase=film?.phase??skyTime, gate=film?.step??step;
+    fleet?.draw(state.t+phase,cam.position,tier.effects&&tier.quality>0,state.wind);
+    life?.draw(state.t+phase,cam.position);
+    paceLine?.draw(state.t,!!film);
+    flock?.(state.t + phase, state);
+    event?.draw(state.t+phase,cam.position);
+    stuff.update?.(state);
+    stuff.updateDistricts?.(cam.position,o.quality,state.director?.hour??(light===3?23:14));
     stuff.blades.forEach(
       (b) =>
         (b.rotation.z =
-          windRotation +
-          skyTime * (o.windOn ? weather.speed * o.wind * 0.0016 : 0)),
+          (film?.blade??windRotation) +
+          phase * (o.windOn ? weather.speed * o.wind * 0.0016 : 0)),
     );
     rings.forEach(({ group, ring }, i) => {
-      group.visible = i >= step && i < step + 3;
-      ring.material.color.setHex(i === step ? 0xff6515 : 0x495d68);
+      group.visible = !film && i >= gate && i < gate + 3;
+      ring.material.color.setHex(i === gate ? 0xff6515 : 0x495d68);
     });
     drone.visible = false;
     // Keep the near-camera rain volume out of shadow and reflection passes.
-    rain(null, sim.wind);
+    rain(null, state.wind);
     world.reflect(
       renderer,
       cam,
-      sim.t + skyTime,
-      pace.reflection(now,tier.water),
-      sim,photographing?1:pace.scale,fleet?.actors,
+      state.t + phase,
+      film?Boolean(tier.water):pace.reflection(now,tier.water),
+      state,photographing?1:pace.scale,fleet?.actors,
     );
-    drone.visible = !active || camMode === 1;
-    rain(tier.effects&&!(id===0&&sim.p.y>310&&!venue&&o.quality>0)?sim.director:null, sim.wind, Math.min(o.quality,2));
+    drone.visible = film ? shot!=="FPV" : !active || camMode === 1;
+    rain(tier.effects&&!(id===0&&state.p.y>310&&!venue&&o.quality>0)?state.director:null, state.wind, Math.min(o.quality,2));
     if(!venue&&tier.post&&(pace.scale>.72||photographing)){
-      const focus=photographing?Math.min(90,Math.max(4,target()?.distanceTo(cam.position)||20)):0;
+      const focus=film?(shot==="FPV"?0:state.p.distanceTo(cam.position)):photographing?Math.min(90,Math.max(4,target()?.distanceTo(cam.position)||20)):0;
       world.linearOutput?.(true);
       try{lens.draw(scene,cam,focus)}finally{world.linearOutput?.(false)}
     }else renderer.render(scene, cam);
-    if (o.meter && Number.isFinite(inputSampleAt))
+    if (!film && o.meter && Number.isFinite(inputSampleAt))
       sampleToSubmit = performance.now() - inputSampleAt;
   }
   let idleSeconds = 0;
@@ -1386,6 +1468,8 @@ export async function enterGame({
           effect("warning");
           sim.recoveryBeep = false;
         }
+        paceLine?.sample(sim);
+        take.record(sim,skyTime,step,windRotation);
         check(info, dt);
         recorder.push(sim);
         coach.observe(sim);
@@ -1397,7 +1481,7 @@ export async function enterGame({
       }
     }
     if (!closing) {
-      if (!active && !quietMenu && !venue) skyTime += elapsed;
+      if (!active && !quietMenu && !venue && !task) skyTime += elapsed;
       if (
         (active && pace.due(now)) ||
         firstFrame ||
@@ -1511,6 +1595,49 @@ export async function enterGame({
     dispose,
     info,
     toggleHome,
+    exportFrames(){
+      return timings.exportSample({
+        park:parks[id].id, revision:parks[id].revision,launchIndex,
+        flightSeconds:sim.t,mode,venue,mission:task?.id,race:race?.id,
+        width:screen.width,height:screen.height,scale:pace.scale,
+        weatherSeed:sim.director?.options?.seed,skyHour:sim.director?.hour,
+        preset:tier,requestedRate:["auto",60,120,30][o.refresh]??"auto",
+        webView:navigator.userAgent
+      });
+    },
+    showFilm(t,shot,fixed) {
+      if(running||mapDraw)throw Error("Pause the 3D flight to view a film");
+      const state=take.at(t,sim);
+      const {p,q}=state;
+      drone.position.copy(p);
+      drone.quaternion.copy(q).multiply(turn);
+      rotorPose(drone,state);
+      drone.userData.lights?.(o.ledMode,t+state.phase,sim.ext?.c,true,false);
+      screen.style.filter="none";
+      cam.fov=shot==="FPV"?o.fov:48;
+      cam.updateProjectionMatrix();
+      if(shot==="FPV"){
+        cam.position.copy(p);
+        cam.quaternion.copy(q);
+        cam.rotateX(state.tilt*rad);
+      }else{
+        if(shot==="Chase"){
+          const offset=V(0,0,1).applyQuaternion(q);
+          offset.y=0;offset.normalize().multiplyScalar(1.75);offset.y=.53;
+          cam.position.copy(p).add(offset);
+        }else if(fixed)cam.position.copy(fixed);
+        else cam.position.set(p.x+2*Math.cos(t),p.y+.56,p.z+2*Math.sin(t));
+        cam.position.y=max(cam.position.y,.2,land.ground(cam.position.x,cam.position.z)+.17);
+        cam.lookAt(p);
+      }
+      cam.updateMatrixWorld();
+      renderWorld(performance.now(),state,shot);
+      return {eye:cam.position.clone(),volts:state.volts};
+    },
+    endFilm() {
+      oldCamera=-1;projection();pace.mirror=-Infinity;
+      draw();
+    },
     changeMode,
     setResponse(value) {
       if ([0, 1, 2].includes(value)) o.response = value;
@@ -1651,6 +1778,11 @@ export async function enterGame({
       projection();
       hud();
       firstFrame = true;
+    },
+    pinPosition(values){
+      const [x,y,z]=values;
+      if(!venue&&mode===0&&!task&&values.every(Number.isFinite)&&inside(id,x,z,y))
+        this.mark(V(x,max(.3,land.ground(x,z)+.3,y),z));
     },
     mark(i) {
       waypoint = typeof i === "number" ? null : i;

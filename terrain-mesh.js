@@ -119,6 +119,10 @@ export function terrainDetail(root, n) {
         }
     }
     const far = distanceGeometry(g, n);
+    // groundFS always discards triangles entirely below the trough.
+    // Keep the root visible because its children cover the other cells.
+    if (mesh!==root && box.max.y < -.68 && mesh.material.isShaderMaterial)
+      mesh.visible=false;
     mesh.geometry = far;
     return { mesh, first, w, h, far, shore, fine: null };
   });
@@ -183,7 +187,7 @@ export function terrainDetail(root, n) {
           pool.push(fine);
           tile.fine = null;
           mesh.geometry = far;
-        } else if (!fine && tile.dist < range ** 2) pending.push(tile);
+        } else if (mesh.visible && !fine && tile.dist < range ** 2) pending.push(tile);
         if (!wet && water && tile.dist <= shoreLimit)
           for (const rect of shore) {
             if (distance(rect) <= shoreLimit && view.intersectsBox(rect)) {

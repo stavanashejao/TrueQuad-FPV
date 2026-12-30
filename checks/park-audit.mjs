@@ -4,6 +4,8 @@ import { Scene, Vector3 } from "three";
 import { worlds, makeLand, course, tasks } from "../world.js";
 import { collisionGrid, landmarks } from "../landmarks.js";
 import { parks, inside } from "../parks/catalog.js";
+import { activities } from "../parks/activities.js";
+import { parkLife } from "../parks/life.js";
 import { vehicles } from "../parks/traffic.js";
 import { raceLine, gateNormal, crossed } from "../parks/race.js";
 import { launchSite } from "../launch.js";
@@ -94,13 +96,22 @@ export function survey(id, land = makeLand(id)) {
     });
     return { id: r.id, name: r.name, metres, start: start.toArray(), line };
   });
-  const actors = vehicles(id, path).map((a) => ({
+  const actors = Object.values(
+    parkLife(scene, id, { actors: vehicles(id, path) }, land.ground).subjects,
+  ).map((a) => ({
     id: a.id,
     origin: [a.x, a.y, a.z],
-    period: (Math.PI * 2) / a.speed,
+    period: a.speed ? (Math.PI * 2) / a.speed : null,
   }));
   const inventory = {
     starts,
+    activities: activities[id].map(({ id, name, area, group, limit }) => ({
+      id,
+      name,
+      area,
+      group,
+      limit,
+    })),
     landmarks: landmarksList,
     gaps,
     secrets,
