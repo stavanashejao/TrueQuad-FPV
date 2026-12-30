@@ -164,7 +164,7 @@ export function impactDamage(s, n, v, w) {
     if (guarded) s.guardDamage[i] = add(s.guardDamage[i], load * side * 0.7);
     const spin = clip(s.rps[i] / s.maxSpin);
     const blade =
-      load * (0.08 + 0.92 * exposure) * (0.55 + spin) * (1 - protection);
+      (s.hw?.build.wear ?? 1) * load * (0.08 + 0.92 * exposure) * (0.55 + spin) * (1 - protection);
     const bearing =
       Math.max(0, load - 0.15) *
       (0.13 + 0.34 * exposure) *
@@ -181,8 +181,8 @@ export function impactDamage(s, n, v, w) {
     hit.push(short[i]);
   }
   if (!hit.length) return;
-  s.onLoss?.("frame", 0, Math.max(0, maxSpeed ** 2 - 25) / 450);
-  s.frameDamage = add(s.frameDamage, Math.max(0, maxSpeed ** 2 - 25) / 450);
+  s.onLoss?.("frame", 0, (s.hw?.build.impact ?? 1) * Math.max(0, maxSpeed ** 2 - 25) / 450);
+  s.frameDamage = add(s.frameDamage, (s.hw?.build.impact ?? 1) * Math.max(0, maxSpeed ** 2 - 25) / 450);
   refreshProps(s);
   log(s, hit.join(" / ") + " · impact " + maxSpeed.toFixed(1) + " m/s", {
     kind: "impact",

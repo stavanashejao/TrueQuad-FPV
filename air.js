@@ -7,7 +7,10 @@ export function atmosphere(h, offset = 0, humidity = 0, pressure = 0) {
     1.2378847e-5 * T * T - 0.019121316 * T + 33.93711047 - 6343.1645 / T,
   );
   const vapor = Math.min(p * 0.9, (sv * humidity) / 100);
-  return { T, p, rho: (p - vapor) / (287.05 * T) + vapor / (461.5 * T) };
+  // Magnus estimate, °C. A dry atmosphere has no finite dew point.
+  const log = Math.log(Math.max(.000001,vapor)/611.2);
+  const dew = vapor > 0 ? 243.12*log/(17.62-log) : -Infinity;
+  return { T, p, dew, rho: (p - vapor) / (287.05 * T) + vapor / (461.5 * T) };
 }
 export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
   const { t, o, weather, director: sky } = s;

@@ -1,3 +1,4 @@
+import { exposure } from "./garage/exposure.js";
 import { lagFactor } from "./intelligence/lag.js";
 import { evaluate } from "./propellers.js";
 // Lumped electrical equivalent with polarization and first-order heat exchange.
@@ -23,6 +24,11 @@ export class Power {
   constructor(s, ambient) {
     this.ambient = ambient;
     this.pack = ambient;
+    this.surface=ambient;
+    this.film=this.ice=this.wet=this.moisture=0;
+    this.auxDose=this.leadDose=this.packDose=0;
+    this.motorDose=new Float64Array(4);
+    this.bridgeDose=new Float64Array(4);
     this.temp = new Float64Array(4).fill(ambient);
     this.esc = ambient;
     this.vtx = ambient;
@@ -46,6 +52,7 @@ export class Power {
   }
   motor(s, i, desired, max, h, voltage = s.volts) {
     const o = s.o;
+    if (s.obstruction || s.faultEvent) return 0;
     const spread = [-1, 0.4, 1, -0.4][i] * o.motorSpread * 0.01;
     const wear = s.motorDamage[i];
     const bearing = (i === 0 ? o.bearing / 100 : 0) + wear;
@@ -125,8 +132,9 @@ export class Power {
     const { f, o } = s;
 
     const parts = s.hw?.p;
+    const cold = o.heatOn ? 1+.031*Math.max(0,10-this.pack) : 1;
     const resistance = o.sagOn
-      ? o.resistance * 0.001 * f.cells * (1 + (s.ledger?.pack[0] ?? 0))
+      ? (o.resistance * 0.001 * f.cells * cold * (1 + (s.ledger?.pack[0] ?? 0)) + (s.hw?.build?.seriesR ?? 0))
       : 0;
     // Heat and RF share the video supply. Other accessories are counted once.
     // Loaners have generic video. A fixed wattage replaces the old fixed
@@ -166,7 +174,7 @@ export class Power {
       const rotation = (this.nextSpeed[i] = this.motor(
         s,
         i,
-        this.steady === "hover" ? s.hoverSpin : s.outputs[i] * max,
+        this.steady === "hover" ? s.hoverSpin : s.outputs[s.rotors?.channel[i] ?? i] * max,
         max,
         h,
         volts,
@@ -175,7 +183,7 @@ export class Power {
       const cp = (s.cp * evaluate(s.curve.cp, j)) / s.curve.cp[0];
       const moment = s.propInertia * (1 - 0.78 * s.damage[i]);
       const torque = (this.aeroTorque[i] =
-        ((1 - s.damage[i]) * cp * s.rho * rotation ** 2 * s.d ** 5) /
+        ((1 - s.damage[i]) * (1 + .075*this.film + .31*this.ice) * cp * s.rho * rotation ** 2 * s.d ** 5) /
         (2 * Math.PI));
       this.load(
         s,
@@ -238,6 +246,7 @@ export class Power {
               f.capacity * o.capacity * 0.01)),
     );
     this.thermalLimit = false;
+    exposure(s,this,h,idle);
     if (!o.heatOn) return;
     const air = idle ? idleAir : s.air.length();
     const ambient = this.ambient;
@@ -280,6 +289,7 @@ export class Power {
       );
       if (this.temp[i] > 70) this.thermalLimit = true;
     }
+    const cover=s.hw?.build?.cooling ?? 1;
     const flow = Math.sqrt(air + 0.016 * wash);
     this.pack = temperature(
       this.pack,
@@ -293,7 +303,7 @@ export class Power {
       this.esc,
       ambient,
       this.escHeat,
-      (0.062 + 0.077 * flow) * Math.pow(boardG / 10, 0.58),
+      cover * (0.062 + 0.077 * flow) * Math.pow(boardG / 10, 0.58),
       boardG * 0.77,
       h,
     );
@@ -302,7 +312,7 @@ export class Power {
       this.vtx,
       ambient,
       this.vtxHeat,
-      (0.044 + 0.082 * flow) * Math.pow(vtxG / 8, 0.45),
+      cover * (0.044 + 0.082 * flow) * Math.pow(vtxG / 8, 0.45),
       vtxG * 0.73,
       h,
     );

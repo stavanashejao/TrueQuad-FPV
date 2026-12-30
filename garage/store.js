@@ -1,3 +1,4 @@
+import { cleanBuild } from "./construction.js";
 import { fit, byId, hardware } from "./parts.js";
 import { alternate } from "./firmware.js";
 import {
@@ -65,17 +66,21 @@ export function purchase(user, config, parts, repairs = []) {
   const next = checkout(user, parts, repairs),
     previous = user.parts;
   const pending = needsSetup(user);
+  const construction = cleanBuild(config.construction ?? next.builds[next.parts.frame]);
+  next.builds[next.parts.frame] = construction;
   if (previous && config.parts?.fc === previous.fc)
     next.tunes[previous.fc] = snapshot(config);
   if (previous) next.models[previous.frame] = fit(previous);
   next.models[next.parts.frame] = next.parts;
   const unchanged =
     previous &&
+    JSON.stringify(user.builds?.[next.parts.frame]) === JSON.stringify(construction) &&
     config.parts &&
     Object.keys(next.parts).every((k) => config.parts[k] === next.parts[k]);
   const equipped = unchanged
     ? { ...config, wear: installedWear(next) }
     : equip(config, next);
+  equipped.construction = construction;
   // Keep customized lens and video settings across unrelated purchases.
   if (config.parts?.camera === next.parts.camera) equipped.fov = config.fov;
   if (config.parts?.vtx === next.parts.vtx) equipped.video = config.video;
@@ -136,6 +141,8 @@ export function account(raw) {
         .map((id) => [id, snapshot(raw.tunes[id])]),
     ),
     wear,
+    builds: Object.fromEntries(ids.filter(id=>byId.get(id).k === "frame" && raw?.builds?.[id])
+      .map(id=>[id, cleanBuild(raw.builds[id])])),
     models: Object.fromEntries(
       ids
         .filter(
@@ -202,8 +209,9 @@ export function checkout(user, draft, repairs = []) {
 }
 export function equip(options, user) {
   const parts = user.parts;
-  const hw = hardware(parts);
-  const next = { ...options, parts, wear: installedWear(user), ...hw.settings };
+  const construction = cleanBuild(user.builds?.[parts.frame] ?? options.construction);
+  const hw = hardware(parts,construction);
+  const next = { ...options, parts, construction, wear: installedWear(user), ...hw.settings };
   for (const k of [
     "weight",
     "span",

@@ -1059,3 +1059,38 @@ dialog.workshop:has(#shop) {width:min(1136px,96vw);border:1px solid #405267;back
  #shop .buildSummary .shopStats div:nth-child(2){display:none}
  #shop .buildSummary .shopStats {grid-template-columns:1fr}
 }
+
+/* Workshop inspection and assembly */
+#shop .shopSub button.matchFilter { margin-left:auto; color:#a9f2df; border:1px solid #348071 }
+#shop .shopSub button.matchFilter[aria-pressed=true] {color:#11292b}
+#shop .buildOptions,.motorEditor section {
+  grid-column:1/-1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px
+}
+#shop .buildOptions label,.motorEditor fieldset {
+  min-width:0; background:#142032; padding:12px; border:1px solid #304458;
+  color:#b5cce3; border-radius:12px; font-size:13px; margin:0
+}
+#shop .buildOptions select,.motorEditor select,.gpsEditor select,.gpsEditor input {
+  display:block; max-width:100%; min-height:40px; width:100%; background:#0c1521; color:#f4faff;
+  border-radius:7px; border:1px solid #42556b; padding:6px; margin-top:6px
+}
+.motorEditor,.gpsEditor {width:min(580px,96vw);max-height:90dvh;overflow:auto}
+.motorEditor legend {color:#ffad64;font-size:14px}
+.motorEditor fieldset label,.gpsEditor form label {display:block;overflow-wrap:anywhere;margin-bottom:8px}
+.motorEditor footer,.gpsEditor footer {display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#shop .fitReport {margin:12px 0;padding:13px 15px;border-radius:12px;background:#0a2427;
+  border-left:3px solid #3cd9af;color:#def6f0;font-size:13px;line-height:1.55}
+#shop .fitReport.check {background:#302219;color:#ffe2bd;border-color:#ff963e}
+#shop .fitReport h3 {margin:0 0 6px;font-size:15px}
+#shop .fitReport ul {padding-left:18px;margin:6px 0}
+#shop .fitReport b {font-size:18px}
+#shop .fitReport small {display:block;color:inherit;margin-top:8px;opacity:.85}
+@media(max-width:450px){#shop .buildOptions {grid-template-columns:1fr}}
+.magicSmoke {position:relative;overflow:hidden;height:72px;background:radial-gradient(ellipse at 50% 100%,#ff7928 0%,#b6321933 25%,transparent 62%)}
+.magicSmoke i {position:absolute;left:48%;bottom:0;width:32px;height:25px;background:#dcc7b6;filter:blur(8px);opacity:.5;border-radius:50%}
+@media(prefers-reduced-motion:no-preference) {
+  .magicSmoke i {animation:magicPlume 2.5s ease-out 5 both}
+  .magicSmoke i:nth-child(2){animation-delay:.7s;left:45%}
+  .magicSmoke i:nth-child(3){animation-delay:1.4s;left:51%}
+}
+@keyframes magicPlume {0%{transform:scale(.4);opacity:.85}100%{transform:translate(-28px,-62px) scale(2.7);opacity:0}}

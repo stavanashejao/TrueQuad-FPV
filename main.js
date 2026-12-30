@@ -219,8 +219,9 @@ else if (!user.parts && read("apex.garageStarted", null) === "pending")
   first = true;
 if (o.parts && user.parts) {
   o.parts = user.parts;
+  o.construction = user.builds[user.parts.frame];
   o.wear = installedWear(user);
-  o.frame = hardware(o.parts).base;
+  o.frame = hardware(o.parts, o.construction).base;
 } else {
   delete o.parts;
   delete o.wear;
@@ -309,6 +310,7 @@ function parkedBuild() {
       aid: parked.aid,
       extensions: parked.extensions,
       osd: parked.osd,
+      construction: user.builds[user.parts.frame],
       navigation:parked.navigation,
       ledMode: parked.ledMode,
       resolution: o.resolution,
@@ -330,7 +332,7 @@ function parkedBuild() {
     frames.length,
   ));
 }
-let custom = o.parts ? hardware(o.parts) : null;
+let custom = o.parts ? hardware(o.parts, o.construction) : null;
 function shop(repair = false) {
   if (game) leave();
   garage({
@@ -484,7 +486,7 @@ $("cam").innerHTML = icon(SwitchCamera);
 $("restart").innerHTML = icon(RotateCcw);
 $("snap").innerHTML = icon(Camera, 20);
 function render() {
-  custom = o.parts ? hardware(o.parts) : null;
+  custom = o.parts ? hardware(o.parts, o.construction) : null;
   let w = current();
   configureAudio(o.sound, mix);
   if (!game) audioScene("menu", id, mode);
@@ -907,7 +909,7 @@ function tuneEditor(start, returnTo) {
       if (next.bf) next.altTune = null;
       const frame = frames[next.frame];
       if (
-        frame.diam * 0.0254 * next.diameter >=
+        !next.parts && frame.diam * 0.0254 * next.diameter >=
         (frame.span * 0.001 * next.span) / Math.SQRT2
       )
         throw new RangeError(
@@ -1722,7 +1724,8 @@ function flightData(s) {
 function finish(message, won, s) {
   panel(
     message,
-    summary(s) +
+    (s.sim.faultEvent?.smoke ? '<div class="magicSmoke" aria-hidden="true"><i></i><i></i><i></i></div>' : '') +
+      summary(s) +
       overview(s.sim) +
       instrumentsPanel(s, btn) +
       (s.sim.incidents.length || s.sim.damage.some(Boolean)

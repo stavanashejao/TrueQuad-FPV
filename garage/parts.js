@@ -321,6 +321,9 @@ for (const [i, [name, color]] of [
     watts: 1.2,
   });
 }
+import { expand } from "./fleet.js";
+import { buildSpec } from "./construction.js";
+expand(db,add,frames);
 export const catalog = db;
 export const byId = new Map(
   Object.values(db)
@@ -330,13 +333,18 @@ export const byId = new Map(
 export function options(k, parts) {
   const frame = byId.get(parts.frame),
     vtx = byId.get(parts.vtx);
-  return db[k].filter((x) => {
+  const matches = db[k].filter((x) => {
     if (k === "frame") return true;
+    if (x.series) return x.series === frame.series;
+    if (frame.series && ["motor","pack","prop"].includes(k)) return false;
+    if (["fc","esc"].includes(k))
+      return frame.pair ? x.id === k+"-"+frame.pair :
+        !x.id.includes("extra") && x.base === frame.base;
     if (x.base != null)
       return x.base === frame.base && (!x.cells || x.cells === frame.cells);
     if (k === "shape" && [1, 3].includes(frame.base)) return x.id === "shape-0";
     if (k === "vtx" && [3, 4].includes(frame.base)) return x.g <= 7;
-    if (k === "camera" && frame.base === 3 && x.g > 4) return false;
+    if (k === "camera" && frame.base===3 && vtx.type==="Analog" && x.g>4) return false;
     if (k === "camera")
       return (
         x.type === vtx.type &&
@@ -347,13 +355,16 @@ export function options(k, parts) {
     if (k === "radio") return x.link === byId.get(parts.rx).link;
     return true;
   });
+  return matches;
 }
 // Resolve parents first. External storage can only select valid catalog IDs.
 export function fit(raw = {}) {
   const parts = {};
   for (const k in sections) {
     const list = options(k, parts);
-    parts[k] = (list.find((x) => x.id === raw?.[k]) || list[0]).id;
+    const chosen = byId.get(raw?.[k]);
+    // Never silently change a deliberate mismatch. Only fill absent slots.
+    parts[k] = (chosen?.k === k ? chosen : list[0]).id;
   }
   return parts;
 }
@@ -362,16 +373,18 @@ export function resolve(raw) {
     Object.entries(fit(raw)).map(([k, id]) => [k, byId.get(id)]),
   );
 }
-const stock = [];
-export function hardware(raw) {
+const stock = Object.create(null);
+export function hardware(raw, setup = raw?.construction) {
   const p = resolve(raw);
   const base = p.frame.base;
-  const mass = Object.values(p).reduce((sum, x) => sum + x.g, 0);
+  const build = buildSpec(p, setup);
+  const mass = Object.values(p).reduce((sum, x) => sum + x.g, 0) + build.extra;
   // Reference mass for the fitted frame with stock electronics. This is
   // independent of the payload carried on the current flight.
-  const reference = (stock[base] ??= resolve({ frame: "frame-" + base }));
+  const reference = (stock[p.frame.id] ??= resolve({ frame: p.frame.id }));
   return {
     p,
+    build,
     base,
     referenceMass: Object.values(reference).reduce((sum, x) => sum + x.g, 0),
     mass,
@@ -384,10 +397,13 @@ export function hardware(raw) {
     frame: {
       name: p.frame.name,
       span: p.frame.span,
+      diam: p.prop.diam,
+      drag: frames[base].drag * (p.frame.span / frames[base].span) ** 1.55 * build.drag,
+      res: frames[base].res * build.stiffness * frames[base].span / p.frame.span,
       cells: p.pack.cells,
       mass,
       capacity: p.pack.capacity,
-      prop: p.prop.g / 4,
+      prop: p.prop.g * build.bladeMass / 4,
       aspect: p.shape.aspect,
       sweep: p.shape.sweep,
       accent: p.paint.color,

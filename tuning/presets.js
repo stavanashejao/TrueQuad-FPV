@@ -123,7 +123,7 @@ export function quadPreset(options, f = controller(options)) {
   const o = { ...initial, ...options },
     frame = o.frame ?? 0;
   o.frame = frame;
-  const hw = o.parts ? hardware(o.parts) : null;
+  const hw = o.parts ? hardware(o.parts,o.construction) : null;
   const type = hw ? "shop" : "loaner",
     id = type + frame;
   if (!baseline.has(id)) {

@@ -115,7 +115,7 @@ function kit() {
 function chassis(hw, wear) {
   const { box, cyl, ring, rod, screw, put, finish } = kit();
   const { base, p, frame } = hw,
-    model = frames[base],
+    model = {...frames[base],diam:p.frame.diam},
     v = p.frame.design;
   const L = frame.span / Math.sqrt(8),
     tiny = base === 3,
@@ -522,7 +522,7 @@ function motor(p) {
 }
 function prop(p, accent, loss = 0) {
   const { put, cyl, finish } = kit(),
-    r = frames[p.base].diam * 12.7,
+    r = p.diam * 12.7,
     v = index(p);
   const c = loss
     ? 0xbf6533
@@ -760,7 +760,7 @@ function accessory(p) {
   const { box, cyl, ring, screw, finish } = kit(),
     v = index(p);
   if (p.k === "gps") {
-    const w = p.compass ? 23 : 16;
+    const w = (p.compass ? 23 : 16) + (v>4?3:0);
     box(0, 0, 0, w, 4, w, v <= 2 ? dark : 0x143655, 0, 1.5);
     box(0, 3, 0, w * 0.84, 4, w * 0.84, ceramic, 0, 1.4);
     box(0, 5, 0, w * 0.7, 0.32, w * 0.7, 0xc48e63);
@@ -831,13 +831,13 @@ export function partModel(p) {
       return accessory(p);
   }
 }
-export function stackModel(i, base = 0) {
+export function stackModel(i, base = 0, pair) {
   const g = new T.Group();
   for (const [key, y] of [
     ["fc", 11],
     ["esc", 0],
   ]) {
-    const board = electronics(byId.get(key + "-" + base + "-" + i));
+    const board = electronics(pair?.[key] ?? byId.get(key + "-" + base + "-" + i));
     board.position.y = y;
     g.add(board);
   }
@@ -918,13 +918,13 @@ export function assembly(hw, installed, wear = {}) {
       bottom = small || base === 5;
     const h = bounds.max.y * s;
     const y = bottom ? -top - h - 2 : deck + h + 2;
-    add(obj, 0, y, 0, s);
+    add(obj, 0, y, hw.build.shift, s);
     for (const z of [-1, 1]) {
       const w = (bounds.max.x - bounds.min.x) * s;
       leads.box(
         0,
         y + (bottom ? -1 : 1) * h,
-        z * length * 0.174,
+        hw.build.shift + z * length * 0.174,
         w + 2,
         1.6,
         Math.min(length * 0.078, 9),

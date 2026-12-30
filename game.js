@@ -999,7 +999,7 @@ export async function enterGame({
       (strength
         ? signal(distance / strength, tx ? tx.mhz / 1000 : o.band, blocked)
         : 0) *
-      sim.powertrain.videoScale *
+      (sim.hw?.build.signal ?? 1) * sim.powertrain.videoScale *
       (1 - 0.75 * (sim.ledger?.vtx[0] ?? 0));
     const videoTime = t + sim.powertrain.idleTime;
     const linkType = video?.vtx.type ?? "Analog";
@@ -1022,7 +1022,7 @@ export async function enterGame({
     sim.pin = waypoint || (pin >= 0 ? sights[pin]?.p : null);
     sim.displayDelay = camMode ? 0 : o.video;
     sim.videoPct = signalPct;
-    sim.rxQuality = signal(distance, 2.4, blocked);
+    sim.rxQuality = sim.hw?.build.controlOK === false ? 0 : signal(distance, 2.4, blocked);
     if (sim.ext)
       link(sim.ext, sim.rxQuality, Number.isFinite(gap) ? gap : 0.075);
     returnButton.hidden = !home.installed;
@@ -1070,13 +1070,13 @@ export async function enterGame({
       (digital ? 0 : 0.09) + severity + heatLoss * (digital ? 0.6 : 0.32),
     );
     interference.style.opacity = camMode ? 0 : opacity;
-    const lost = !camMode && !!digital && signalPct < 12;
+    const lost = !camMode && (sim.hw?.build.videoOK === false || (digital && signalPct < 12));
     interference.classList.toggle("videoLost", lost);
     const warning = $("videoWarning");
     warning.hidden = !lost;
     if (lost)
       warning.textContent =
-        (tx?.mw === 0
+        (sim.hw?.build.videoOK === false ? "Camera / VTX mismatch" : tx?.mw === 0
           ? "VTX off · Check virtual video power"
           : "Video signal lost") + " · Tap for chase view";
     if (opacity > 0 && !camMode) {
@@ -1140,6 +1140,8 @@ export async function enterGame({
     const lines=[
       flightStatus,
       visible(o,"weather") && sim.director && clock(sim.director.hour)+" · "+fronts[sim.director.key][0],
+      visible(o,"weather") && sim.powertrain.wet>.02 &&
+        "WET "+Math.round(sim.powertrain.wet*100)+"%"+(sim.powertrain.ice>.01 ? " · ICE "+Math.round(sim.powertrain.ice*100)+"%" : ""),
       visible(o,"damage") && Math.max(...sim.damage,...sim.motorDamage)>.001 &&
         `<b style="color:#ffb775">PROP ${Math.round(100*Math.max(...sim.damage))}% · MOTOR ${Math.round(100*Math.max(...sim.motorDamage))}% LOSS</b>`,
     ].filter(Boolean);
@@ -1272,6 +1274,7 @@ export async function enterGame({
             ? weather.speed * o.wind * 0.01 * (sim.director?.speed ?? 1)
             : 0;
         sim.powertrain.idle(sim, 0.05, cooling);
+        if (sim.faultEvent) return end(sim.faultEvent.what);
         if (sim.ext?.f === "ap") gpsPacket(sim.ext, sim);
         home.sample();
         sim.meter.update(sim, 0.05);
@@ -1287,6 +1290,10 @@ export async function enterGame({
         try {
           const lastPhase = home.phase;
           home.step(input, info);
+          if(sim.faultEvent) {
+            controller.vibrate(flightCue(0,sim.faultEvent));
+            return end(sim.faultEvent.what);
+          }
           if (lastPhase && !home.phase)
             credit(0, "RTH interrupted · Pilot control", "warning");
           else if (lastPhase !== "Home" && home.phase === "Home")

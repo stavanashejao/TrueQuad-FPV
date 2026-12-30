@@ -1,3 +1,4 @@
+import { rotorMap } from "./garage/rotors.js";
 // Simulator-only equipment and policies. Acquisition time follows the
 // specific receiver configurations documented in PRESETS.md.
 export const receivers = [
@@ -5,6 +6,10 @@ export const receivers = [
   ["M10 + compass", 11, 88, 0.62, "M10", true, 10],
   ["M8 nano", 6, 42, 0.32, "M8", false, 5],
   ["M8 + compass", 10, 66, 0.45, "M8", true, 5],
+  ["M10 patch", 7, 72, 0.42, "M10", false, 10],
+  ["M10 shielded + compass", 15, 98, 0.68, "M10", true, 10],
+  ["M8 micro", 4, 39, 0.28, "M8", false, 5],
+  ["M8 patch + compass", 14, 76, 0.59, "M8", true, 5],
 ];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 export const family = (o) => (o.bf ? "bf" : (o.altTune?.family ?? "basic"));
@@ -20,6 +25,7 @@ export function navigation(raw) {
     const r = raw?.[f];
     if (!r) continue;
     out[f] = {
+      ...(r.rotors ? {rotors: rotorMap(f,r.rotors)} : {}),
       require: r.require === true,
       min: Number.isInteger(r.min) ? clamp(r.min, min, max) : def,
       hdop: Number.isInteger(r.hdop) ? clamp(r.hdop, 100, 900) : 140,
@@ -55,6 +61,7 @@ export function gpsEditor(o, save) {
       navigation({
         ...o.navigation,
         [f]: {
+          ...gate,
           require: !!+a.require.value,
           min: +a.min.value,
           hdop: +a.hdop?.value,
@@ -168,7 +175,7 @@ export class Receiver {
   sample(s, now) {
     const part = s.hw?.p.gps;
     const c = s.ext?.f === "ap" ? s.ext.c : null;
-    if (!part?.g || s.weather.indoor || c?.SIM_GPS_DISABLE) {
+    if (!part?.g || s.hw?.build?.gpsOff || s.weather.indoor || c?.SIM_GPS_DISABLE) {
       this.sats = this.progress = 0;
       this.hdop = Infinity;
       this.locked = false;
@@ -180,7 +187,8 @@ export class Receiver {
     const elapsed = now - this.last;
     this.next = now + 0.25;
     this.last = now;
-    const max = part.generation === "M10" ? 24 : 16;
+    const max = (part.generation === "M10" ? 24 : 16) +
+      ({"gps-5":2,"gps-6":3,"gps-7":-2,"gps-8":2}[part.id] ?? 0);
     const visible = this.mask(s.p, now, max);
     if (c) visible.length = Math.min(visible.length, c.SIM_GPS_NUMSATS);
     const seen = visible.length;

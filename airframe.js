@@ -134,9 +134,10 @@ export function airframe(opt, hw) {
   model.armX = zdir.map((z) => model.arm * (aspect - z * (f.sweep || 0)));
   // Battery and camera placement are in mm. Use the mass of the installed
   // parts for their parallel-axis contribution, and preserve loaner defaults.
+  const shift = opt.batteryShift + (hw?.build.shift ?? 0);
   const battery = hw ? hw.p.pack.g / f.mass : 0.29;
   const camera = hw ? hw.p.camera.g / f.mass : 0.09;
-  model.cgZ = -0.001 * (battery * opt.batteryShift + camera * opt.cameraShift);
+  model.cgZ = -0.001 * (battery * shift + camera * opt.cameraShift);
   model.J = principalInertia(model.mass, model.arm, opt.spread / 100);
   if (hw) {
     // Resolve changes from the frame's reference mass distribution. The
@@ -165,18 +166,20 @@ export function airframe(opt, hw) {
   );
   const shifted =
     model.mass *
-    (battery * sq(opt.batteryShift * 0.001) +
+    (battery * sq(shift * 0.001) +
       camera * sq(opt.cameraShift * 0.001) -
       sq(model.cgZ));
   model.J[0] += shifted;
   model.J[1] += shifted;
-  model.curve = curves[[0, 1, 2, 1, 1, 0, 2][opt.frame]];
+  const size = hw?.p.prop.diam;
+  const curve = size ? (size <= 4 ? 1 : size < 6 ? 0 : 2) : [0,1,2,1,1,0,2][opt.frame];
+  model.curve = curves[curve];
   model.ct =
     model.curve.ct[0] *
     (1 + 0.003 * (opt.pitch - 100)) *
     (f.duct && opt.guardOn ? 1.035 : 1) *
     (1 + 0.12 * (opt.blades - 3)) *
-    opt.profile *
+    (hw?.build.efficiency ?? 1) * opt.profile *
     0.01;
   model.cp =
     model.curve.cp[0] *
@@ -190,6 +193,18 @@ export function airframe(opt, hw) {
   model.kv = ((f.rpm / (4.2 * f.cells * 0.76)) * opt.kv) / 100;
   model.maxSpin =
     ((model.kv * f.cells * 4.2 * 0.76) / 60) * (1 - 0.002 * (opt.pitch - 100));
+  if (hw) {
+    // Mismatched rotors can draw more shaft power than the winding supports.
+    // Class proxy scaled by mass and nominal voltage. This is not a motor rating.
+    const motor = hw.p.motor;
+    model.nominalRps = motor.kv * motor.cells * 4.2 * .76 / 60;
+    model.shaftBudget = 1.225 * model.nominalRps ** 3 *
+      (motor.diam*.0254) ** 5 * curves[motor.diam<=4?1:motor.diam<6?0:2].cp[0];
+    const demand = 1.225 * model.cp * model.maxSpin ** 3 * model.d ** 5;
+    const load = demand / model.shaftBudget;
+    // Larger rotors slow the loaded operating point. Retain overload headroom.
+    if (load > 1) model.maxSpin *= (1+.42*(load-1)) ** (-1/3);
+  }
   model.propInertia =
     (((f.prop * 0.001 * opt.propMass) / 100) * model.d ** 2) / 12;
   model.propInertia +=
@@ -198,8 +213,9 @@ export function airframe(opt, hw) {
     ((f.lag * 0.001 * opt.lag) / 100) *
     (0.55 +
       ((0.45 * opt.propMass) / 100) *
-        (hw ? hw.p.prop.g / hw.p.frame.propSet : 1)) *
+        (hw ? hw.build.bladeMass * hw.p.prop.g / hw.p.frame.propSet : 1)) *
     (0.7 + (0.3 * opt.pitch) / 100);
+  if (hw) model.tau = Math.max(.002,Math.min(.45,model.tau));
   // One craft's measured response is opt-in and never used for a custom build.
   model.bend = 0;
   if (opt.vxDrive && !hw && opt.frame === 1) {

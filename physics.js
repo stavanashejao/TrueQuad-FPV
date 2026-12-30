@@ -31,6 +31,8 @@ import {
 } from "./dynamics.js";
 const damping = [1.45, 1.15, 1.45];
 import { Vector3 as V, Quaternion as Q, Euler } from "three";
+import { activeRotors } from "./garage/rotors.js";
+import { interference } from "./garage/construction.js";
 import { airframe, frames } from "./airframe.js";
 export { frames };
 import { evaluate } from "./propellers.js";
@@ -120,7 +122,8 @@ export class Flight {
     this.thrustVector = new V();
     this.angularAcceleration = new V();
     this.outputs = new Float64Array(4);
-    const hw = opt.parts ? hardware(opt.parts) : null;
+    this.rotors = activeRotors(opt);
+    const hw = opt.parts ? hardware(opt.parts, opt.construction) : null;
     this.hw = hw?.base === opt.frame ? hw : null;
     Object.assign(this, airframe(opt, this.hw));
     if (this.hw) {
@@ -149,7 +152,8 @@ export class Flight {
     this.seed = (opt.seed ?? 6215) >>> 0;
     this.energy = opt.charge / 100;
     this.volts = 4.2 * f.cells;
-    if (this.d >= 2 * Math.min(...this.armX, this.armZ))
+    this.obstruction = this.hw ? interference(this,this.hw) : "";
+    if (!this.hw && this.d >= 2 * Math.min(...this.armX, this.armZ))
       throw new RangeError(
         "These prop disks intersect. Reduce diameter or increase the wheelbase.",
       );
@@ -321,6 +325,7 @@ export class Flight {
     this.powertrain.ambient = next.powertrain.ambient;
     for (const key of [
       "o",
+      "rotors", "obstruction", "nominalRps", "shaftBudget", "hw", "f", "curve",
       "mass",
       "arm",
       "armX",
@@ -372,6 +377,7 @@ export class Flight {
     wallX = 0,
     wallZ = 0,
   ) {
+    if (this.faultEvent) return;
     const { p, v, w, q, o, f, J, t } = this;
     const up = this.up.set(0, 1, 0).applyQuaternion(q);
     this.heading.setFromQuaternion(q, "YXZ");
@@ -383,7 +389,7 @@ export class Flight {
     const sky = this.director;
     if (sky) sky.observe(this, floor, dt);
     windField(this, floor, wall, wallX, wallZ);
-    const received = this.receiver.read(input, t, o),
+    const received = this.receiver.read(this.hw?.build.controlOK === false ? {throttle:0} : input, t, o),
       rc = ex ? ex.receive(this, received) : received;
     this.sticks = rc;
     if (ex) ex.rc = rc;
@@ -682,7 +688,7 @@ export class Flight {
     for (let i = 0; i < 4; i++) {
       const x = xdir[i],
         z = zdir[i],
-        s = spin[i] * direction * (ex?.sign ?? 1);
+        s = spin[i] * direction * this.rotors.spin[i] * (ex?.sign ?? 1);
       const previous = this.rps[i],
         rotation = (this.rps[i] = drive.nextSpeed[i]);
       this.rotorPhase[i] =
@@ -779,7 +785,9 @@ export class Flight {
           exposure * (0.135 - perturbation)) *
         intact;
       const force = (this.thrust[i] =
-        thrust(rho, rotation, this.d, ct) * aeroFactor * (ex?.sign ?? 1));
+        thrust(rho, rotation, this.d, ct) * aeroFactor *
+        this.rotors.force[i] * (1 - .055 * drive.film - drive.ice * (.22+.04*i)) *
+        (ex?.sign ?? 1));
       if (o.wakeOn && force >= 0)
         this.wake.emit(
           i,
@@ -802,6 +810,7 @@ export class Flight {
     this.demand = collective;
     this.power = power;
     this.powertrain.update(this, dt);
+    if(this.faultEvent) return;
     // Euler rigid body dynamics and rotor angular momentum.
 
     const drag = o.bodyOn ? 0.5 * rho * this.dragArea * airSpeed : 0;

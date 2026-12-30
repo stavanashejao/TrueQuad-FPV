@@ -1,11 +1,13 @@
+import { cleanBuild, construction } from "./construction.js";
+import { report } from "./bench.js";
 import { bindHud } from "../firmware/hud.js";
 import {
   sections,
+  catalog,
   groups,
   fit,
   hardware,
   options,
-  stacks,
   byId,
 } from "./parts.js";
 import {
@@ -17,6 +19,7 @@ import {
   unlimited,
 } from "./store.js";
 import { bindCoach, coachMarkup } from "../intelligence/flight-coach.js";
+import { motorEditor } from "./rotors.js";
 import { gpsEditor } from "../navigation.js";
 import { editOSD } from "../firmware/layout.js";
 import { firmwareMenu, featureTools } from "../tuning/chooser.js";
@@ -37,10 +40,21 @@ import names from "./names.json" with { type: "json" };
 const button = (key, text, selected = false, cls = "") =>
   `<button type="button" class="${cls}" data-step="${key}" aria-pressed="${selected}">${text}</button>`;
 const money = (x) => x.toLocaleString("en-US") + " cr";
+// Class thumbnails are fallbacks. Turntable uses fitted 3D geometry.
+function thumbnail(id) {
+  if (id.startsWith("stack-")) return "stack-"+(+id.slice(6)%3);
+  const x=byId.get(id);
+  if (x?.series || id.includes("extra")) {
+    if(x.k==="frame") return "frame-"+x.base;
+    return x.k+"-"+x.base+"-"+(x.chemistry==="Li-ion"?3:+x.id.at(-1));
+  }
+  if(x?.k==="gps" && +id.slice(4)>4) return "gps-"+(+id.slice(4)-4);
+  return id;
+}
 const picture = (id) =>
   id.endsWith("-off")
     ? '<div class="noPart" aria-hidden="true">∅</div>'
-    : `<img src="/parts/${id}.png" decoding="async" alt="">`;
+    : `<img src="/parts/${thumbnail(id)}.png" decoding="async" alt="">`;
 const required = [
   "frame",
   "motor",
@@ -58,14 +72,14 @@ function card(id, name, detail, price, on) {
   return `<div class="partPhoto">${picture(id)}${on ? "<em>✓</em>" : ""}</div><strong>${name}</strong><span>${detail}</span><small>${price}</small>`;
 }
 const notes = {
-  Airframe: "Choose a frame to fit compatible sizes. Ducts require True X.",
+  Airframe: "Select a frame and set materials in Construction.",
   Powertrain:
     "KV changes motor speed. More blades increase loading. Larger packs add mass.",
-  Stack: "A stack fits both boards. Mix compatible controllers and ESCs below.",
+  Stack: "A stack fits both boards. Check both voltage ranges.",
   Video:
-    "Choosing a link fits its camera family. Higher analog power costs battery life.",
+    "Match camera, transmitter and power. Mismatches can interrupt the picture.",
   Control:
-    "Changing receivers matches the simulated radio link. Your Bluetooth mapping stays intact.",
+    "Match receiver and radio protocols. Bluetooth mapping is independent.",
   Repairs: "Tap a damaged part to repair it immediately.",
 };
 const families = Object.keys(firmware);
@@ -85,7 +99,7 @@ export function garage({
     preview = undefined;
   }
   function buy() {
-    const { next, equipped } = purchase(user, { ...config, ledMode }, parts);
+    const { next, equipped } = purchase(user, { ...config, construction: build, ledMode }, parts);
     // Persist both records before showing the firmware chooser. An
     // interrupted first setup resumes at that chooser on the next launch.
     save(next, equipped, true);
@@ -134,6 +148,7 @@ export function garage({
   const initialSlots = () => new Set(known() ? keys : picked ? ["frame"] : []);
   let fittedSlots = initialSlots(),
     inspect = null;
+  let matched=false, build=cleanBuild(user.builds?.[parts.frame]);
   const drafts = new Map();
   let family, flashed, controlMode;
   resetFirmware();
@@ -142,7 +157,7 @@ export function garage({
   function draw() {
     const repairing = phase === 0 && group === "Repairs";
     const fitted = repairing && user.parts ? user.parts : parts;
-    const hw = hardware(fitted),
+    const hw = hardware(fitted,repairing?user.builds?.[fitted.frame]:build),
       { p } = hw,
       { cost, cart } = quote(user, parts),
       damage = user.parts ? quote(user, user.parts).damage : [];
@@ -154,7 +169,7 @@ export function garage({
     const editing = phase === 0 && !repairing;
     const slots = editing ? fittedSlots : new Set(keys);
     const missing = required.filter((k) => !fittedSlots.has(k));
-    const grams = keys.reduce((n, k) => n + (slots.has(k) ? p[k].g : 0), 0);
+    const grams = (editing && missing.length ? 0 : hw.build.extra) + keys.reduce((n, k) => n + (slots.has(k) ? p[k].g : 0), 0);
     const costNow = editing
       ? cart.reduce((n, x) => n + (slots.has(x.k) ? x.price : 0), 0)
       : cost;
@@ -166,11 +181,11 @@ export function garage({
         ? "Start with a frame"
         : "Build your quad";
     const compatible = (k) => {
-      const list = options(k, parts);
+      const list = matched ? options(k, parts) : catalog[k].slice();
       if (k === "frame")
         list.sort(
           (a, b) =>
-            frames[a.base].diam - frames[b.base].diam || a.design - b.design,
+            a.diam - b.diam || a.design - b.design,
         );
       return list;
     };
@@ -193,7 +208,7 @@ export function garage({
               id: "stack-" + index,
               k: "stack",
               index,
-              name: stacks[index],
+              name: p.fc.name + " · " + p.esc.current + " A",
             };
           })()
         : selected &&
@@ -227,7 +242,7 @@ export function garage({
       next = "",
       back = "";
     if (phase === 0) {
-      const cat = group === "Repairs" ? [] : groups[group];
+      const cat = repairing ? [] : [...groups[group], ...(group==="Airframe"?["build"]:[])];
       const tabs = groupsList
         .map((k) =>
           button(
@@ -239,7 +254,7 @@ export function garage({
         .join("");
       const sub = cat
         .map((k) =>
-          button("category-" + k, sections[k] || "Stacks", category === k),
+          button("category-" + k, sections[k] || (k==="build"?"Construction":"Stacks"), category === k),
         )
         .join("");
       let cards;
@@ -255,16 +270,21 @@ export function garage({
               ),
             )
             .join("") || "<p>All fitted parts are healthy.</p>";
+      } else if (category === "build") {
+        cards = '<div class="buildOptions">'+Object.entries(construction).map(([k,[label,...values]]) =>
+          '<label>'+label+'<select data-build="'+k+'">'+values.map((name,i)=>
+            '<option value="'+i+'" '+(build[k]===i?'selected':'')+'>'+name+'</option>').join("")+
+          '</select></label>').join("")+'</div>';
       } else if (category === "stack") {
-        cards = stacks
+        cards = compatible("fc")
           .map((s, i) => {
-            const pair = ["fc", "esc"].map((k) => compatible(k)[i]);
+            const pair = [s,byId.get(s.id.replace("fc-","esc-"))];
             return button(
               "stack-" + i,
               card(
                 "stack-" + i,
-                s,
-                pair[0].name + " + " + pair[1].name,
+                s.name + " · " + pair[1].current + " A",
+                pair[1].details,
                 money(
                   pair.reduce(
                     (a, x) => a + (user.owned.includes(x.id) ? 0 : x.price),
@@ -314,7 +334,10 @@ export function garage({
         category === "pack"
           ? `<div class="shopSub chemistry">${["LiPo", "Li-ion"].map((k) => button("chem-" + k, k, p.pack.chemistry === k)).join("")}</div>`
           : "";
-      stage = `<div class="shopTabs">${tabs}</div><div class="shopSub">${sub}</div>${packs}${effects}<p>${packs ? (p.pack.chemistry === "Li-ion" ? "Extra capacity, more voltage sag under load." : "Lower resistance for stronger throttle bursts.") : notes[group]}</p><div class="skuGrid">${cards}</div>`;
+      const filter = !repairing && category !== "frame" && category !== "build"
+        ? button("filter",matched ? "Matched ✓" : "All parts",matched,"matchFilter") : "";
+      stage = `<div class="shopTabs">${tabs}</div><div class="shopSub">${sub}${filter}</div>${packs}${effects}<p>${packs ? (p.pack.chemistry === "Li-ion" ? "Extra capacity, more voltage sag under load." : "Lower resistance for stronger throttle bursts.") : notes[group]}</p><div class="skuGrid">${cards}</div>`;
+      if(editing && picked && !missing.length) stage += report(hw);
       next = repairing
         ? repair
           ? "Done"
@@ -325,7 +348,7 @@ export function garage({
       if (editing && picked && missing.length)
         stage += `<div class="pendingSlots">${missing.map((k) => button("category-" + k, "+ " + sections[k])).join("")}</div>`;
     } else if (phase === 1) {
-      stage = `<h3>Fitted parts</h3><p>${cart.length} new items. ${missing.length ? "Matched " + missing.length + " remaining slots. " : ""}Tap a part to change it.</p><div class="receipt">${Object.entries(
+      stage = report(hw) + `<h3>Fitted parts</h3><p>${cart.length} new items. ${missing.length ? "Matched " + missing.length + " remaining slots. " : ""}Tap a part to change it.</p><div class="receipt">${Object.entries(
         p,
       )
         .map(([k, x]) =>
@@ -360,7 +383,7 @@ export function garage({
     ][phase];
     panel(
       title,
-      `<section id="shop"><div class="shopHeader"><span>TRUEQUAD  /  WORKSHOP</span><b>${unlimited ? "∞ Unlimited credits" : money(user.credits)}</b></div><div class="shopGrid">${side}<div class="shopBody">${stage}</div></div><footer><div><b>${repairing ? damage.length + " damaged" : phase >= 2 ? "✓ Equipped" : money(costNow)}</b><small>${unlimited ? "Free during development" : cost > user.credits ? "Over budget" : money(user.credits - cost) + " left"}</small></div>${back ? button("back", back) : ""}${button("next", next, false, "buy")}</footer><output role="status">${message || "Virtual parts and prices · Compatible options only"}</output></section>`,
+      `<section id="shop"><div class="shopHeader"><span>TRUEQUAD  /  WORKSHOP</span><b>${unlimited ? "∞ Unlimited credits" : money(user.credits)}</b></div><div class="shopGrid">${side}<div class="shopBody">${stage}</div></div><footer><div><b>${repairing ? damage.length + " damaged" : phase >= 2 ? "✓ Equipped" : money(costNow)}</b><small>${unlimited ? "Free during development" : cost > user.credits ? "Over budget" : money(user.credits - cost) + " left"}</small></div>${back ? button("back", back) : ""}${button("next", next, false, "buy")}</footer><output role="status">${message || "Virtual parts · Mismatches affect flight"}</output></section>`,
       () => {
         if (first) draw();
         else dispose();
@@ -399,6 +422,15 @@ export function garage({
     if (first) dialog.querySelector('[data-act="close"]').hidden = true;
     root.querySelector('[data-step="next"]').disabled =
       !picked || (!unlimited && cost > user.credits);
+    root.onchange=e=>{
+      const key=e.target.dataset.build;
+      if(!Object.hasOwn(construction,key))return;
+      build=cleanBuild({...build,[key]:+e.target.value});
+      const offset=root.querySelector(".shopBody").scrollTop;
+      draw();
+      root.querySelector(".shopBody").scrollTop=offset;
+      root.querySelector('[data-build="'+key+'"]')?.focus({preventScroll:true});
+    };
     root.onclick = (e) => {
       const btn = e.target.closest("[data-step]");
       if (!btn) return;
@@ -411,6 +443,7 @@ export function garage({
       if (act === "inspect") inspect = inspect ? null : item;
       else if (!["pick", "chem", "stack", "pattern"].includes(act))
         inspect = null;
+      if (act === "filter") matched=!matched;
       if (act === "group") {
         phase = 0;
         group = key;
@@ -419,18 +452,23 @@ export function garage({
       if (act === "category") {
         phase = 0;
         category = key;
-        group = groupsList.find((k) => groups[k]?.includes(key));
+        group = key==="build" ? "Airframe" : groupsList.find((k) => groups[k]?.includes(key));
       }
       if (act === "pick") {
         const before = parts;
         if (category === "frame") {
-          if (picked) drafts.set(before.frame, { parts, slots: fittedSlots });
+          if (picked) drafts.set(before.frame, { parts, slots: fittedSlots, build });
           picked = true;
           const old = drafts.get(key);
           parts = old?.parts ?? fit(selection(key));
+          build = old?.build ?? cleanBuild(user.builds?.[key]);
           fittedSlots = old?.slots ?? initialSlots();
         } else {
-          parts = fit({ ...parts, [category]: key });
+          const draft = { ...parts, [category]: key };
+          // Refresh suggestions only. Preserve already installed components.
+          for(const k of ["camera","power","radio"])
+            if(k!==category && !fittedSlots.has(k)) delete draft[k];
+          parts = fit(draft);
           fittedSlots.add(category);
           if (category === "radio") inspect = byId.get(key);
           const also = keys.filter(
@@ -447,7 +485,7 @@ export function garage({
         fittedSlots.add("pack");
         parts = fit({
           ...parts,
-          pack: compatible("pack").find((x) => x.chemistry === key).id,
+          pack: (options("pack",parts).find(x=>x.chemistry===key) ?? catalog.pack.find(x=>x.chemistry===key)).id,
         });
       }
       if (act === "pattern") ledMode = Number(key);
@@ -581,7 +619,7 @@ export function tuneAlternate({
     ? ["Extended Tuning", "Acro", "Filters", "Full Parameter List"]
     : ["PID gains", "Rates & Expo", "Filters", "Settings"];
   pages.splice(3, 0, "GPS", "OSD");
-  pages.push("Virtual systems");
+  pages.push("Motors","Virtual systems");
   function matrix() {
     const axes = ["Roll", "Pitch", "Yaw"];
     const headers = ["P", "I", "D", "CD"];
@@ -611,7 +649,7 @@ export function tuneAlternate({
         " · " +
         firmware[family],
       `<section id="altSettings" class="${family}"><header>${firmwareMenu(family)}</header>${coachMarkup(draft, issue)}<nav class="shopTabs" aria-label="Firmware settings">${pages.map((k) => button(k, k, group === k)).join("")}</nav><main>${
-        group === "GPS" || group === "OSD"
+        group === "GPS" || group === "OSD" || group === "Motors"
           ? featureTools(group, draft) + ext.markup([group])
           : group === "Virtual systems"
             ? ext.markup("other")
@@ -648,6 +686,8 @@ export function tuneAlternate({
         altTune: alternate(family, values),
         extensions: ext.draft,
       });
+    if (group === "Motors") root.querySelector("#rotorSetup").onclick = () =>
+      motorEditor(draft, navigation => (draft.navigation = navigation));
     if (group === "GPS")
       root.querySelector("#gpsSetup").onclick = () =>
         gpsEditor(draft, (navigation) => Object.assign(draft, { navigation }));

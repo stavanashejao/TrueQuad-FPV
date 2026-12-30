@@ -13,8 +13,10 @@ export function firmwareMenu(active) {
 
 // Keep each editor action in one feature tab across all controller families.
 export function featureTools(tab, config) {
+  if (tab.toLowerCase() === "motors")
+    return '<div class="featureTools"><button id="rotorSetup">Motor order · Spin · Propellers</button></div>';
   if (tab.toLowerCase() === "gps")
-    return '<div class="featureTools"><button id="gpsSetup">GPS fix &amp; launch settings</button></div>';
+    return '<div class="featureTools"><button id="gpsSetup">GPS · Launch &amp; return</button></div>';
   if (tab.toLowerCase() === "osd")
     return (
       '<div class="featureTools"><button id="editOSD">Arrange OSD elements</button></div>' +

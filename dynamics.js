@@ -65,7 +65,7 @@ export function frameResponse(s, h, mean) {
     k = natural ** 2;
   const driveScale =
     (mean / s.maxSpin) ** 2 *
-    (s.o.flex + s.o.imbalance + s.o.bearing * 0.35 + s.frameDamage * 76) *
+    (s.o.flex * (s.hw?.build.flex ?? 1) + 45*(s.powertrain?.ice ?? 0) + s.o.imbalance + s.o.bearing * 0.35 + s.frameDamage * 76) *
     0.001;
   // Excite the frame at each affected shaft frequency. A missing
   // propeller loses its aerodynamic forcing as well as its lift.

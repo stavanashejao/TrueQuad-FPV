@@ -333,6 +333,7 @@ const clean = (s) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 import { bindCoach, coachMarkup } from "../intelligence/flight-coach.js";
+import { motorEditor } from "../garage/rotors.js";
 import { gpsEditor } from "../navigation.js";
 import { editOSD } from "../firmware/layout.js";
 import { firmwareMenu, featureTools } from "./chooser.js";
@@ -873,6 +874,7 @@ export function editor({
         else row.insertAdjacentHTML("afterend", help(c, el.dataset.help));
         return;
       }
+      if (id === "rotorSetup") return motorEditor(draft(), navigation => (o.navigation = navigation));
       if (id === "gpsSetup")
         return gpsEditor(o, (navigation) => (o.navigation = navigation));
       if (id === "editOSD") {

@@ -1,0 +1,58 @@
+// Synthetic construction choices. Kept separately from inventory IDs so a
+// saved receipt or repair always points to the actual parts in use.
+export const construction = {
+  layup: ["Frame", "Stock", "Light layup", "Reinforced", "Polymer"],
+  blade: ["Prop material", "Polycarbonate", "Glass nylon", "Flexible nylon"],
+  battery: ["Pack position", "Centred", "Forward", "Rearward"],
+  lead: ["Power harness", "Stock", "Light", "Heavy", "Worn"],
+  cover: ["Electronics", "Open", "Coated", "Shell"],
+  mount: ["Hub fit", "Fit adapter", "Direct only"],
+  routing: ["Serial ports", "Auto", "GPS + RX shared", "GPS disconnected"],
+  antenna: ["Video antenna", "Clear", "Shadowed", "Bent"],
+};
+export function cleanBuild(raw) {
+  return Object.fromEntries(Object.entries(construction).map(([k, [, ...list]]) =>
+    [k, Number.isInteger(raw?.[k]) && list[raw[k]] ? raw[k] : 0]));
+}
+const hub = d => d <= 2 ? 0 : d <= 4 ? 1 : d <= 8 ? 2 : 3;
+export function buildSpec(p, raw) {
+  const cfg = cleanBuild(raw);
+  const {layup, blade, lead, cover, routing, antenna} = cfg;
+  const size = Math.min(1, p.frame.span / 222);
+  const mount = [30,20,30,25.5,20,30,30][p.frame.base];
+  const adapter = +(p.fc.mount !== mount) + +(p.esc.mount !== mount);
+  const mismatch = hub(p.prop.diam) !== hub(p.motor.diam);
+  const bladeMass = [1,1.11,1.035][blade];
+  const videoOK = p.vtx.type === p.camera.type &&
+    (p.vtx.type !== "DJI" || +p.vtx.id.at(-1)+1 === +p.camera.id.at(-1)) &&
+    (p.vtx.powers ? p.vtx.powers.includes(p.power.mw) : p.power.auto);
+  const shared = routing === 1 && !!p.gps.g;
+  const supplies = [p.fc,p.esc];
+  const over = supplies.find(x=>p.pack.cells > x.maxCells);
+  const under = supplies.find(x=>p.pack.cells < x.minCells);
+  const regulator = p.vtx.watts + p.power.mw*.003 + p.led.watts +
+    p.gps.watts + p.buzzer.watts + .12*p.camera.g + .08*p.rx.g;
+  const rail = 4.3 + .68*p.fc.g;
+  const extra = p.frame.g * [0,-.16,.21,.08][layup] + p.prop.g*(bladeMass-1) +
+    size * ([0,-1.5,4,0][lead]+[0,2,11][cover]+1.2*adapter+
+      (mismatch && !cfg.mount ? 2 : 0));
+  return {
+    cfg, extra, bladeMass, mismatch, adapter, over: over?.k, under: under?.k,
+    unseated: !!(mismatch && cfg.mount), shared, regulator, rail,
+    gpsOff: routing === 2 || shared, videoOK, controlOK: p.rx.link === p.radio.link && !shared,
+    signal: videoOK ? [1,.68,.34][antenna] : 0,
+    stiffness: [1,.84,1.18,.69][layup], drag: [1,.985,1.028,1.045][layup],
+    impact: [1,1.24,.8,1.1][layup], wear:[1,.88,.76][blade],
+    flex:[1,.75,1.32][blade], efficiency:[1,.995,.986][blade],
+    shift: [0,32,-32][cfg.battery]*size,
+    seriesR:[0,.004,.001,.018][lead], leadLimit:[Infinity,18,135,9][lead],
+    packLimit:p.pack.capacity*.001*(p.pack.chemistry === "Li-ion" ? 12 : 55),
+    ingress:[1,.5,.12][cover], cooling:[1,.985,.9][cover],
+  };
+}
+export function interference(a, hw) {
+  const gap = 2 * Math.min(a.armZ, ...a.armX) - a.d;
+  return gap <= 0 ? "Overlapping propellers" :
+    a.f.duct && a.d > hw.p.frame.diam*.0254+.001 ? "Prop hits duct" :
+    hw.build.unseated ? "Hub does not fit" : "";
+}

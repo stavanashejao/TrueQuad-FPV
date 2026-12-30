@@ -164,6 +164,7 @@ export function turntable() {
         wear,
         [...installed],
         inspect?.id,
+        hw.build.shift,
       ]);
       canvas.dataset.installed = [...installed].join(" ");
       canvas.dataset.part = inspect?.id ?? "";
@@ -174,7 +175,7 @@ export function turntable() {
         const f = { ...frames[hw.base], ...hw.frame };
         const next = inspect
           ? inspect.k === "stack"
-            ? stackModel(inspect.index, hw.base)
+            ? stackModel(inspect.index, hw.base, hw.p)
             : partModel(inspect)
           : assembly(hw, installed, wear);
         object = new T.Group();
