@@ -1,17 +1,18 @@
 # Signed game updates
 
-## Current game content · TrueQuad FPV 1.10
+## Current game content · TrueQuad FPV 1.11
 
-You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 5** and **1.8 Pack 2** contain identical game files. The installed Android version stays the same.
+You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 6** and **1.8 Pack 3** contain identical game files. The installed Android version stays the same.
 
 | Installed APK | Build | Current game content | Bytes from a fresh installation |
 | --- | --- | --- | ---: |
-| 1.5 | 6 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 7,693,983 |
-| 1.6 | 7 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 7,641,792 |
-| 1.7 | 8 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 7,355,239 |
-| 1.8 | 9 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 7,346,182 |
-| 1.9 | 10 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 7,300,575 |
-| 1.10 | 11 | Bundled | 0 |
+| 1.5 | 6 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 12,063,583 |
+| 1.6 | 7 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 12,011,392 |
+| 1.7 | 8 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 11,724,839 |
+| 1.8 | 9 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 11,715,782 |
+| 1.9 | 10 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 11,706,865 |
+| 1.10 | 11 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/11.idx) | 11,715,783 |
+| 1.11 | 12 | Bundled | 0 |
 
 Transfer sizes include compressed blocks and the signed index, before HTTPS overhead. Previous packs can reduce the download. The in-game size on older versions is measured before compression. Index links are for inspection only.
 
@@ -19,7 +20,7 @@ Transfer sizes include compressed blocks and the signed index, before HTTPS over
 
 1. From the original 1.7 menu, tap **Game updates → Check for updates**. Look in **Settings** on 1.5 or 1.6. Android 1.7 Pack 2 and later game content checks automatically on launch or return to the app.
 2. If offered, tap **Install changes**, let it finish, then **Restart game**. On a newer menu tap the glowing download icon and keep the app open while it updates. GitHub may temporarily serve a previous index. If the game still reports the old pack, try again after a few minutes.
-3. Look for **Tune → OSD → Flight HUD** in the 1.10 content. Installing the [new APK](../README.md#android-download) is optional for 1.5–1.9 game updates. Install it over the existing app for Android-specific improvements. Versions 1.4 and earlier have no OTA client.
+3. Look for **Shop → Airframe → Construction** in the 1.11 content. Installing the [new APK](../README.md#android-download) is optional for 1.5–1.10 game updates. Install it over the existing app for Android-specific improvements. Versions 1.4 and earlier have no OTA client.
 
 ### What the app can update
 

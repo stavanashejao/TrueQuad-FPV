@@ -2244,7 +2244,7 @@ dialog.cameraPanel::backdrop {
 }
 
 /* An undecodable digital frame shows receiver blackout. */
-#interference.digital.videoLost {
+#interference.videoLost {
   background: #101318;
   opacity: 1 !important;
 }

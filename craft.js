@@ -1,14 +1,23 @@
+import { flightWear } from "./garage/weathering.js";
+import { glass } from "./garage/optics.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { led as firmwareLED } from "./firmware/lights.js";
 const pi = Math.PI;
 // The mesh faces +Z locally and is turned by pi on the simulated body.
 export function rotorPose(drone, s) {
+  drone.userData.impacts?.update(s);
   drone.userData.rotors.forEach((obj, j) => {
     const i = [2, 1, 3, 0][j],
       loss = s.damage[i];
     obj.rotation.y = s.rotorPhase[i];
+    if(s.layout){
+      obj.scale.x=Math.sign(s.layout.props[i])*Math.abs(obj.scale.x);
+      obj.scale.y=(Math.abs(s.layout.props[i])===2?-1:1)*Math.abs(obj.scale.y);
+    }
     obj.visible = loss < 1;
+    obj.rotation.x = (s.motorDamage?.[i] || 0) * 0.54;
+    obj.position.y = 0.19 + Math.sin(obj.rotation.x) * 0.13;
     obj.material.opacity = 0.24 * (1 - loss) * Math.min(1, s.rps[i] / 60);
     for (const [k, blade] of obj.children.entries()) {
       const remain =
@@ -17,7 +26,7 @@ export function rotorPose(drone, s) {
       blade.scale.set(Math.sqrt(remain), 1, Math.sqrt(remain));
       blade.material.opacity = 0.88 - 0.57 * Math.min(1, s.rps[i] / 60);
       blade.material.color.setHex(
-        remain < 1 ? 0xffbb55 : drone.userData.accent,
+        remain < 1 ? 0xb2682f : drone.userData.accent,
       );
     }
   });
@@ -51,6 +60,13 @@ export function craft(c) {
     bottom = compact || racer;
   const spec = c.visual || {},
     wear = c.wear || {};
+  const paint = spec.colors ?? {};
+  const signature = paint.frame ?? accent;
+  // The compact flight mesh has one material batch per finish. Mark the
+  // per-part vertices before merging to isolate wear on matching colors.
+  const impacts = c.liveWear ? flightWear() : null;
+  if (impacts) drone.userData.impacts = impacts;
+  let slot = 0;
   const lamps = [],
     lit = 0x1000000 + led;
   const carbonWidth =
@@ -64,7 +80,7 @@ export function craft(c) {
   const fracture = wear.frame?.[0] || 0;
   const motorLoss = wear.motor || [];
   const packSize = spec.pack ?? 1;
-  const packColor = wear.pack?.[0] ? soot : 0x263548;
+  const packColor = wear.pack?.[0] ? soot : (paint.pack ?? 0x263548);
   const copper = 0xc4682a;
   function lamp(x, y, z) {
     if (!led) return;
@@ -82,12 +98,13 @@ export function craft(c) {
     );
     add(g, col, (x + ex) / 2, (y + ey) / 2, (z + ez) / 2);
   }
-  drone.userData.accent = accent;
+  drone.userData.accent = paint.prop ?? accent;
   function add(g, color, x, y, z, rx = 0, ry = 0, rz = 0) {
     g.rotateX(rx);
     g.rotateY(ry);
     g.rotateZ(rz);
     g.translate(x, y, z);
+    impacts?.tag(g, slot);
     if (!parts.has(color)) parts.set(color, []);
     parts.get(color).push(g);
   }
@@ -111,14 +128,44 @@ export function craft(c) {
       const angle = Math.atan2(x, z),
         length = Math.hypot(x, z);
       const depth = tiny ? 0.069 : compact ? 0.08 : 0.113;
+      slot = 1;
       const damaged = fracture && idx === 0;
       box(x / 2, -0.075, z / 2, carbonWidth, depth, length, carbon, angle);
-      if(spec.design===1){
-        wire(x*.24,-.04,z*.23,x*.85,-.04,z*.85,.036,accent);
-        wire(x*.3,-.065,-z*.16,x*.92,-.065,z*.92,.033,carbon);
-      } else if(spec.design===2){
-        wire(x*.1,-.005,z*.05,x,-.005,z,.056,metal);
-        if(j===1)wire(x,-.07,z,x,-.07,-z,.028,accent);
+      if (!c.duct)
+        box(
+          x * 0.72,
+          -0.012,
+          z * 0.72,
+          carbonWidth * 1.12,
+          0.03,
+          0.18,
+          signature,
+          angle,
+        );
+      if (spec.design === 1) {
+        wire(
+          x * 0.24,
+          -0.04,
+          z * 0.23,
+          x * 0.85,
+          -0.04,
+          z * 0.85,
+          0.036,
+          signature,
+        );
+        wire(
+          x * 0.3,
+          -0.065,
+          -z * 0.16,
+          x * 0.92,
+          -0.065,
+          z * 0.92,
+          0.033,
+          carbon,
+        );
+      } else if (spec.design === 2) {
+        wire(x * 0.1, -0.005, z * 0.05, x, -0.005, z, 0.056, metal);
+        if (j === 1) wire(x, -0.07, z, x, -0.07, -z, 0.028, signature);
       }
       if (damaged) {
         for (let j = 0; j < 3; j++)
@@ -157,6 +204,7 @@ export function craft(c) {
           k === 1 ? 0x48576c : dark,
         );
       }
+      slot = 0;
       if (led) {
         const sign = i * j;
         for (let k = 0; k < 5; k++) {
@@ -174,6 +222,7 @@ export function craft(c) {
         }
       }
       if (c.duct) {
+        slot = 11 + idx;
         const h = tiny ? 0.16 : 0.363,
           y0 = tiny ? 0.069 : -0.026;
         const arc = broken ? pi * (1.85 - 0.7 * broken) : pi * 2;
@@ -187,7 +236,22 @@ export function craft(c) {
           -0.55,
           arc,
         );
-        add(wall, tiny ? 0xc7daea : dark, x, y0, z);
+        if (spec.design !== 1)
+          add(wall, tiny || spec.design === 2 ? signature : dark, x, y0, z);
+        else
+          for (let n = 0; n < 8; n++) {
+            const a = (n * pi) / 4;
+            box(
+              x + 0.955 * Math.sin(a),
+              y0,
+              z + 0.955 * Math.cos(a),
+              0.051,
+              h,
+              0.041,
+              signature,
+              a,
+            );
+          }
         for (const off of [-1, 1]) {
           // Match the missing piece of the guard to the open arc of the rim.
           const rim = new T.TorusGeometry(
@@ -200,7 +264,7 @@ export function craft(c) {
           rim.rotateZ(-0.55);
           add(
             rim,
-            tiny ? 0xe3eff5 : off > 0 ? accent : carbon,
+            off > 0 ? signature : accent,
             x,
             y0 + off * h * 0.5,
             z,
@@ -229,11 +293,19 @@ export function craft(c) {
             );
         }
       }
+      slot = 7 + idx;
       tube(x, 0.048, z, motorR, 0.137, bent ? soot : dark);
       for (let k = 0; k < 3; k++)
         ring(x, 0.016 + k * 0.026, z, motorR, 0.014, bent ? scar : copper);
-      tube(x, 0.116, z, motorR * 1.04, 0.055, bent ? soot : metal);
-      tube(x, 0.147, z, motorR * 0.89, 0.024, accent);
+      tube(
+        x,
+        0.116,
+        z,
+        motorR * 1.04,
+        0.055,
+        bent ? soot : (paint.motor ?? metal),
+      );
+      tube(x, 0.147, z, motorR * 0.89, 0.024, paint.motor ?? accent);
       for (let k = 0; k < 6; k++) {
         let t = (pi * k) / 3;
         box(
@@ -250,7 +322,7 @@ export function craft(c) {
       const disc = new T.Mesh(
         new T.CylinderGeometry(0.9, 0.9, 0.017, 40),
         new T.MeshBasicMaterial({
-          color: accent,
+          color: paint.prop ?? accent,
           transparent: true,
           opacity: 0.24,
           depthWrite: false,
@@ -290,11 +362,12 @@ export function craft(c) {
           tip = Math.max(tip, Math.hypot(pos.getX(n), pos.getZ(n)));
         foil.scale(radius / tip, 1, radius / tip);
         foil.rotateY(t);
+        impacts?.tag(foil, 15 + idx);
         disc.add(
           new T.Mesh(
             foil,
             new T.MeshBasicMaterial({
-              color: accent,
+              color: paint.prop ?? accent,
               transparent: true,
               opacity: 0.31,
               depthWrite: false,
@@ -302,9 +375,12 @@ export function craft(c) {
           ),
         );
       }
+      if (impacts)
+        for (const blade of disc.children) impacts.apply(blade.material);
       tube(x, 0.205, z, motorR * 0.57, 0.079, dark);
       tube(x, 0.252, z, motorR * 0.34, 0.044, bent ? scar : metal, false, 6);
       tube(x, 0.278, z, motorR * 0.18, 0.018, dark, false, 6);
+      slot = 1;
       if (!bottom) {
         box(i * 0.302, 0.156, j * 0.61, 0.071, 0.49, 0.073, accent);
         tube(i * 0.302, 0.419, j * 0.61, 0.045, 0.045, metal, false, 6);
@@ -326,6 +402,7 @@ export function craft(c) {
   // Stack, spacers, controller package and pad rows.
   const board = width * 0.93;
   for (let j = 0; j < (compact ? 1 : 2); j++) {
+    slot = j ? 2 : 3;
     const y = 0.028 + 0.122 * j;
     box(
       0,
@@ -336,7 +413,8 @@ export function craft(c) {
       board,
       (j ? wear.fc : wear.esc)?.[0]
         ? soot
-        : [0x12424b, 0x172935, 0x1d395d][j ? spec.fc || 0 : spec.esc || 0],
+        : ((j ? paint.fc : paint.esc) ??
+            [0x12424b, 0x172935, 0x1d395d][j ? spec.fc || 0 : spec.esc || 0]),
     );
     box(0, y + 0.045, 0, 0.244, 0.064, 0.21, dark, 0.74);
     for (const sign of [-1, 1]) {
@@ -354,6 +432,7 @@ export function craft(c) {
         tube(sign * board * 0.39, y, k * board * 0.39, 0.029, 0.116, metal);
     }
   }
+  slot = 1;
   const camR =
     (tiny ? 0.139 : light ? 0.157 : racer ? 0.182 : 0.214) * (spec.lens || 1);
   const front = length * 0.47,
@@ -411,6 +490,7 @@ export function craft(c) {
         wear.vtx?.[0] ? scar : metal,
       );
     }
+    slot = 4;
     const digital = spec.video && spec.video !== "Analog";
     box(
       0,
@@ -419,7 +499,7 @@ export function craft(c) {
       digital ? 0.64 : 0.465,
       0.13,
       digital ? 0.48 : 0.36,
-      wear.vtx?.[0] ? soot : dark,
+      wear.vtx?.[0] ? soot : (paint.vtx ?? dark),
     );
     for (let k = -3; k <= 3; k++)
       box(
@@ -431,6 +511,7 @@ export function craft(c) {
         digital ? 0.475 : 0.34,
         metal,
       );
+    slot = 1;
     if (long) {
       for (const i of [-1, 1]) {
         box(i * 0.306, 0.363, -0.56, 0.058, 0.188, 0.956, accent);
@@ -459,38 +540,56 @@ export function craft(c) {
         box(i * 0.123, 0.584, front + 0.03, 0.062, 0.19, 0.154, accent);
     }
   }
-  box(0, cy, front, camR * 2.28, camR * 2.28, camR * 1.73, dark, 0, -0.21);
+  slot = 6;
+  const shell = wear.camera?.[0] ? soot : (paint.camera ?? dark),
+    variant = spec.cameraIndex ?? 0;
+  if ([2, 5, 8].includes(variant))
+    tube(
+      0,
+      cy,
+      front,
+      camR * 1.18,
+      camR * 1.73,
+      shell,
+      true,
+      variant === 8 ? 8 : 18,
+    );
+  else
+    box(
+      0,
+      cy,
+      front,
+      camR * 2.28,
+      camR * (variant === 3 ? 1.93 : 2.28),
+      camR * 1.73,
+      shell,
+      0,
+      -0.21,
+    );
   for (const [r, z, col] of [
     [1.09, 0.79, carbon],
     [1, 0.98, dark],
-    [0.91, 1.17, metal],
+    [0.91, 1.17, shell],
     [0.87, 1.28, dark],
-    [0.721, 1.365, 0x183e67],
-    [0.52, 1.424, 0x06172e],
   ])
     tube(0, cy + camR * 0.1, front + z * camR, r * camR, 0.041, col, true);
-  tube(
-    -camR * 0.211,
-    cy + camR * 0.38,
-    front + 1.56 * camR,
-    0.165 * camR,
-    0.015,
-    0xacdcfc,
-    true,
-  );
+  const lens = glass(camR * 0.776, variant, true);
+  lens.position.set(0, cy + camR * 0.1, front + camR * 1.28 + 0.021);
+  drone.add(lens);
   if (wear.camera?.[0]) {
     for (let i = -1; i <= 1; i++)
       wire(
         0,
         cy,
-        front + camR * 1.58,
+        front + camR * 1.77 + 0.02,
         i * 0.12,
         cy + (i === 0 ? -0.13 : 0.14),
-        front + camR * 1.58,
+        front + camR * 1.77 + 0.02,
         0.012,
         0xd4d9eb,
       );
   }
+  slot = 5;
   const bw = width * (tiny ? 0.59 : 0.84),
     bh = (compact ? 0.24 : racer ? 0.303 : long ? 0.379 : 0.4) * packSize;
   const bl =
@@ -532,6 +631,7 @@ export function craft(c) {
       0.22,
       0xcddbe3,
     );
+  slot = 0;
   const rear = -length * 0.47;
   for (let i of [-1, 1]) {
     wire(
@@ -582,8 +682,32 @@ export function craft(c) {
     );
   if (c.gps) {
     const size = c.gps > 5 ? 0.459 : 0.335;
-    box(0, 0.295, rear - 0.067, size + 0.08, 0.09, size + 0.08, dark);
-    box(0, 0.367, rear - 0.067, size, 0.071, size, 0xe8c994);
+    if (spec.gpsCase === 2 || spec.gpsCase === 4) {
+      tube(
+        0,
+        0.295,
+        rear - 0.067,
+        size * 0.72,
+        0.1,
+        paint.gps ?? dark,
+        false,
+        spec.gpsCase === 2 ? 24 : 8,
+      );
+    } else
+      box(
+        0,
+        0.295,
+        rear - 0.067,
+        size + 0.08,
+        0.09,
+        size + (spec.gpsCase === 3 ? 0.22 : 0.08),
+        paint.gps ?? dark,
+      );
+    if (spec.gpsCase === 2) {
+      tube(0, 0.367, rear - 0.067, size * 0.63, 0.058, dark);
+      ring(0, 0.398, rear - 0.067, size * 0.49, 0.012, metal);
+      box(0, 0.403, rear - 0.067, 0.044, 0.02, size * 0.76, 0xee343a, 0.65);
+    } else box(0, 0.367, rear - 0.067, size, 0.071, size, 0xe8c994);
     tube(0, 0.414, rear - 0.067, 0.054, 0.029, metal);
   }
   if (led && lamps.length) {
@@ -659,6 +783,7 @@ export function craft(c) {
         mat.color.copy(tint).multiplyScalar(litNow ? 1 : 0.04);
       };
     }
+    if (col !== lit) impacts?.apply(mat);
     drone.add(new T.Mesh(mergeGeometries(geo), mat));
   }
   drone.userData.rotors = drone.children.slice(0, 4);

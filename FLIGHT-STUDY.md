@@ -2,7 +2,7 @@
 
 **Can four 3-inch props lift a 10-inch Atlas?** The rotating discs fit in this experiment. At full command, the virtual bench estimates 1.71 N of thrust against 17.18 N of weight. On a short throttle test in free air the aircraft falls. Look at prop size and shaft speed before blaming the controller.
 
-This branch turns component selection, assembly errors and changing weather into repeatable game experiments. The labels and thresholds describe synthetic equipment. Never recreate these fault tests on a physical aircraft or use the results as a parts guide, a safe flight envelope or a firmware configuration.
+TrueQuad FPV 1.11 turns component selection, assembly errors and changing weather into repeatable game experiments. The labels and thresholds describe synthetic equipment. Never recreate these fault tests on a physical aircraft or use the results as a parts guide, a safe flight envelope or a firmware configuration.
 
 ## Try the experiment
 
@@ -64,9 +64,9 @@ node checks/run-flight-study.mjs
 npm run check-source
 ```
 
-An isolated V8 harness passed 61 synchronous tests across the flight study, navigation, physics, workshop, garage, return and preset suites. It loaded the project's modules and Three.js source with a test adapter and used a lightweight DOM for the radio display. Separate checks exercised shop purchases, wind controls, motor assignment and comparison modes. All 342 part images were checked for distinct content and 322 × 230 dimensions. The 3D geometry checks covered 342 cards and 116 assembly stages.
+The release run reproduced all three CSVs byte for byte on Node 24. The automated suite passed 201 tests. Additional production checks covered preview lighting, individual wear, repairs and visible controls in mobile browser emulation. See [the verification log](TESTS.md) for scope and outstanding checks.
 
-The harness cannot verify Android frame pacing, WebGL rendering, touch layout or the complete browser and Node integration suite. These checks and release verification remain outstanding.
+The [earlier flight study](FLIGHT-STUDY-1.md) records the Halo experiments and background research for the previous model.
 
 ## Physics and hardware reading
 

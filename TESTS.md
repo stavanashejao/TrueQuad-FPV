@@ -1,5 +1,14 @@
 # Verification and validation status
 
+## TrueQuad FPV 1.11
+
+- **Simulation and menus** · 201 Node tests passed. Production integration covered all three parks, six flight modes, a simulated Android update bridge, touch and keyboard controls, haptic event generation, pause and resume, the tuning panels and lab recordings.
+- **Flight study** · Running `node checks/run-flight-study.mjs` reproduced the three [study files](FLIGHT-STUDY.md#reproduce-the-checks) byte for byte. The 1,508 prop and frame trials, 319 weather trials and 42 controlled changes are synthetic cases. They check repeatability and the modeled responses. They cannot establish flight accuracy for real hardware.
+- **Rendering** · The card generator rendered 342 catalog entries in Chromium. All camera variants responded to separate red and blue reflection probes. Geometry and finish checks distinguished variants within each part family. All 342 GLB files exported and loaded again with matching bounds.
+- **Repairs** · `python3 checks/workshop-damage.py` ran on the production bundle in Chromium with software WebGL and mobile touch emulation. Rapid swaps triggered the fitting animation, and reduced motion suppressed it. A synthetic eight-part damage record opened the inspection views. Replacing the pack cleared its wear and retained the other seven entries. The flight scene loaded with the remaining damage.
+- **Content updates** · The updater tests covered skipped versions, signature checks, partial downloads, retry, integrity, rollback and replay protection. The signed Android 1.11 APK passed Android v2 and v3 signature checks with the existing certificate. The published updater implementations reconstructed all 410 game files from the six Android 1.5–1.10 baselines and all 13 prior packs in local tests. Each updated game reopened and reported current. [Download sizes by version](ota/README.md). The Android package code advances to 12. There are no new native features relative to 1.10.
+- **Still unverified** · Physical Android frame times, WebView startup and updater behavior on individual devices, controller vibration strength, and calibration against a measured hardware build.
+
 ## Android 1.9 game content on previous releases
 
 - The published APKs for 1.5 through 1.9 passed the Android signer and release checksum checks. Their embedded baselines were used directly.

@@ -18,6 +18,17 @@ export function activeRotors(o) {
   const f = o.bf ? "bf" : o.altTune?.family ?? "basic";
   return rotorMap(f, o.navigation?.[f]?.rotors);
 }
+// Convert the stored direction and hand into the signs used by both renderers.
+export function rotorLayout(o) {
+  const map = activeRotors(o);
+  const reverse = o.bf?.yaw_motors_reversed === "ON" || o.altTune?.values?.motor_direction_inverted;
+  const nominal = (i) => (i % 2 === 0 ? 1 : -1) * (reverse ? -1 : 1);
+  return {
+    direction: map.spin.map((spin, i) => nominal(i) * spin),
+    props: map.order.map((_, i) => nominal(i) * ((map.hand >> i) & 1 ? -1 : 1)
+      * ((map.inverted >> i) & 1 ? 2 : 1)),
+  };
+}
 export function motorEditor(o, save) {
   const f = o.bf ? "bf" : o.altTune?.family ?? "basic";
   const data = activeRotors(o);

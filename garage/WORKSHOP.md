@@ -10,7 +10,13 @@ Unpurchased drafts are retained per frame while the workshop remains open. Alrea
 
 Open **Airframe → Construction** to experiment with materials, battery placement, wiring, electronics protection, hub fit, serial ports and the antenna. Compare your build with a stock kit and try weather experiments in the lab. See [the flight study](../FLIGHT-STUDY.md) for interpretation, tests and limitations.
 
-The shop builds original Three.js meshes in millimeters. The monitor and phone layouts use the same models. Selected class, wheelbase, rotor diameter and geometry inform the preview. Smaller electronics and battery mounts use approximate locations and sizes. Assembly is visual and allows out-of-order part selection. The menu and flight renderer keep their lighter meshes. Devices without WebGL 2 show the still renders of the selected parts.
+The shop builds original Three.js meshes in millimeters. The monitor and phone layouts use the same models. Selected class, wheelbase, rotor diameter and geometry inform the preview. Smaller electronics and battery mounts use approximate locations and sizes. Assembly is visual and allows out-of-order part selection. The menu uses the assembled model for purchased aircraft. Flight uses lighter meshes. Devices without WebGL 2 show the still renders of the selected parts.
+
+## Inspect wear
+
+Fitting parts triggers a short movement in the 3D view. Watch the props spin down or the battery contacts spark. A damaged board or pack can spark on the menu, with smoke at higher wear. These are visual cues for simulated wear. They do not measure heat or predict an electrical fire.
+
+In **Repairs**, tap **Inspect damage** to isolate a part. Tap **View quad** to return to the assembly. Tapping the main card replaces that part immediately and retains wear on other parts. A replacement leaves the construction and motor settings intact. Check those settings if a fault repeats.
 
 ## Change the flight display
 

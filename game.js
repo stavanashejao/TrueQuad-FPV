@@ -284,7 +284,7 @@ export async function enterGame({
   resolveDelay();
   sim.q.setFromAxisAngle(axis, startOption?.heading || 0);
   windField(sim, land.ground(start.x, start.z), Infinity, 0, 0);
-  let drone = craft({ ...sim.f, blades: o.blades });
+  let drone = craft({ ...sim.f, liveWear: true, blades: o.blades });
   drone.scale.setScalar(sim.arm / (sim.f.duct ? 0.99 : 1.08));
   for (const rotor of drone.userData.rotors)
     rotor.scale.setScalar(o.diameter / o.span);
@@ -1056,7 +1056,7 @@ export async function enterGame({
         ? " · LVC " + Math.round(100 * sim.meter.cut) + "%"
         : "");
     const interference = $("interference");
-    const digital = video && video.vtx.type !== "Analog";
+    const digital = !!video && video.vtx.type !== "Analog";
     interference.classList.toggle("digital", !!digital);
     const videoView = camMode ? "chase" : digital ? "digital" : "analog";
     const play = $("play");
@@ -1073,6 +1073,7 @@ export async function enterGame({
     interference.style.opacity = camMode ? 0 : opacity;
     const lost = !camMode && (sim.hw?.build.videoOK === false || sim.ledger?.camera[0] >= 1 || (digital && signalPct < 12));
     interference.classList.toggle("videoLost", lost);
+    if (lost) interference.style.opacity = 1;
     const warning = $("videoWarning");
     warning.hidden = !lost;
     if (lost)
@@ -1547,7 +1548,7 @@ export async function enterGame({
           obj.geometry?.dispose();
           obj.material?.dispose();
         });
-        drone = craft({ ...sim.f, blades: sim.o.blades });
+        drone = craft({ ...sim.f, liveWear: true, blades: sim.o.blades });
         scene.add(drone);
       }
 

@@ -1,4 +1,8 @@
 import * as T from "three";
+import {rotorLayout} from "./garage/rotors.js";
+import { damagedIdle } from "./garage/motion.js";
+import { assembly } from "./garage/models.js";
+import { hardware, sections } from "./garage/parts.js";
 import { craft } from "./craft.js";
 
 // A slow display turntable, isolated from the flight model and its clocks.
@@ -13,14 +17,16 @@ export function displayPose(quad, time, orbit, spin, motion, boost = 0) {
     -0.12 + sway * 0.044 * Math.sin(1.71 * time),
     "ZXY",
   );
+  quad.userData.damagePose?.(time, motion);
   quad.userData.rotors.forEach((rotor, i) => {
     // Opposite corners turn together. Preserve a different starting phase
     // for each hub, including in the reduced-motion still.
     rotor.rotation.y =
       i * 0.8 +
-      (i === 0 || i === 3 ? -1 : 1) *
+      (rotor.userData.sign ?? (i === 0 || i === 3 ? -1 : 1)) *
         spin *
         (rotor.userData.bent || rotor.userData.loss ? 0 : 1);
+    if (rotor.isGroup) return;
     const worn = rotor.userData.bent || rotor.userData.loss;
     rotor.material.opacity = motion && !worn ? 0.09 + 0.1 * boost : 0;
     for (const blade of rotor.children) {
@@ -34,6 +40,26 @@ export function displayPose(quad, time, orbit, spin, motion, boost = 0) {
 }
 
 export function displayCraft(frame, o) {
+  // An equipped build uses the same weathered components as the repair
+  // bench. Flight keeps its lightweight renderer and separate clock.
+  if (o.parts) {
+    const hw = hardware(o.parts, o.construction);
+    const quad = assembly(hw, new Set(Object.keys(sections)), o.wear);
+    const scale = ((frame.duct ? 0.99 : 1.08) * Math.sqrt(8)) / hw.frame.span;
+    const rotors = quad.children.filter((c) => c.name === "prop");
+    quad.userData.rotors = rotors;
+    const layout=rotorLayout(o);
+    for(const rotor of rotors){
+      const i=rotor.userData.corner;
+      rotor.userData.sign=-layout.direction[i];
+      rotor.scale.x=-Math.sign(layout.props[i])*Math.abs(rotor.scale.x);
+      if(Math.abs(layout.props[i])===2)rotor.rotation.x+=Math.PI;
+    }
+    quad.scale.setScalar(scale);
+    for (const part of quad.children) part.position.y -= hw.frame.span * 0.057;
+    damagedIdle(quad, o.wear, hw.frame.span);
+    return quad;
+  }
   const quad = craft({ ...frame, blades: o.blades, wear: o.wear });
   quad.userData.rotors.forEach((rotor, i) => {
     const scale = Math.min(frame.duct ? 1.01 : 1.18, o.diameter / o.span);
@@ -50,7 +76,9 @@ export function displayCraft(frame, o) {
       }
       blade.material.dispose();
       blade.material = new T.MeshStandardMaterial({
-        color: missing ? 0xb75b1d : (frame.accent ?? 0xff5b14),
+        color: missing
+          ? 0xb75b1d
+          : (frame.visual?.colors?.prop ?? frame.accent ?? 0xff5b14),
         metalness: 0.28,
         roughness: 0.26,
         side: T.DoubleSide,
@@ -72,7 +100,7 @@ export function release(quad) {
   quad.removeFromParent();
   const resources = new Set();
   quad.traverse((part) => {
-    if (part.isMesh || part.isPoints) {
+    if (part.isMesh || part.isPoints || part.isLine) {
       resources.add(part.geometry);
       resources.add(part.material);
     }
@@ -109,10 +137,9 @@ export function menuQuad(button) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const menu = button.parentElement;
   function syncMotion() {
-    button.title =
-      reduced.matches
-        ? "Drag or tap to rotate"
-        : "Drag to rotate · Tap to spin up";
+    button.title = reduced.matches
+      ? "Drag or tap to rotate"
+      : "Drag to rotate · Tap to spin up";
     menu.classList.toggle("still", reduced.matches);
     refresh();
   }
@@ -194,6 +221,7 @@ export function menuQuad(button) {
       frame.sweep,
       frame.gps,
       JSON.stringify(frame.visual),
+      JSON.stringify(o.parts),JSON.stringify(o.navigation), JSON.stringify(o.construction),o.bf?.yaw_motors_reversed,o.altTune?.family,o.altTune?.values?.motor_direction_inverted,
       JSON.stringify(o.wear),
     ].join("/");
     if (model !== next) {

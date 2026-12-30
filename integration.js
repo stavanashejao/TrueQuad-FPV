@@ -251,21 +251,27 @@ click('[data-act="defaults"]');
 click('[data-act="close"]');
 assert.equal(document.querySelector("#menu .logo img").getAttribute("src"), "/icon192.png");
 assert(!document.querySelector("#menuUpdates").hidden);
-await new Promise((r) => setTimeout(r, 500));
-assert.equal(document.querySelector("#menuUpdateState").textContent,"Update Available");
+// Startup waits for two animation frames before the first bridge request.
+// Poll the observed result, including on a busy software renderer.
+async function waitForUpdate(label) {
+  const output = document.querySelector("#menuUpdateState");
+  for (let i = 0; i < 100 && output.textContent !== label; i++)
+    await new Promise((r) => setTimeout(r, 50));
+  assert.equal(output.textContent, label);
+}
+await waitForUpdate("Update Available");
 document.dispatchEvent(new window.Event("visibilitychange"));
 assert.deepEqual(operations, ["check"]);
 click("#menuUpdates");
 assert(!document.querySelector("dialog").open);
-await new Promise(r=>setTimeout(r,450));
+await waitForUpdate("Restarting…");
 assert.deepEqual(operations, ["check","install","restart"]);
 assert(acknowledged);
 otaState = "downloading 2 3 512 1024";
 document.dispatchEvent(new window.Event("visibilitychange"));
 assert.equal(document.querySelector("#menuUpdateState").textContent,"Downloading 50%");
 otaState = "ready 2 3 1024 1024";
-await new Promise(r=>setTimeout(r,450));
-assert.equal(document.querySelector("#menuUpdateState").textContent,"Install update");
+await waitForUpdate("Install update");
 assert.equal(operations.length,3);
 click("#menuUpdates");
 assert(!document.querySelector("dialog").open);

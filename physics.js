@@ -31,7 +31,7 @@ import {
 } from "./dynamics.js";
 const damping = [1.45, 1.15, 1.45];
 import { Vector3 as V, Quaternion as Q, Euler } from "three";
-import { activeRotors } from "./garage/rotors.js";
+import { activeRotors, rotorLayout } from "./garage/rotors.js";
 import { interference } from "./garage/construction.js";
 import { airframe, frames } from "./airframe.js";
 export { frames };
@@ -123,6 +123,7 @@ export class Flight {
     this.angularAcceleration = new V();
     this.outputs = new Float64Array(4);
     this.rotors = activeRotors(opt);
+    this.layout = rotorLayout(opt);
     const hw = opt.parts ? hardware(opt.parts, opt.construction) : null;
     this.hw = hw?.base === opt.frame ? hw : null;
     Object.assign(this, airframe(opt, this.hw));
@@ -347,7 +348,7 @@ export class Flight {
     this.powertrain.ambient = next.powertrain.ambient;
     for (const key of [
       "o",
-      "rotors", "obstruction", "nominalRps", "shaftBudget", "hw", "f", "curve",
+      "layout", "rotors", "obstruction", "nominalRps", "shaftBudget", "hw", "f", "curve",
       "mass",
       "arm",
       "armX",

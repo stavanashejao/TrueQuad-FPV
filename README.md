@@ -12,9 +12,9 @@ Here, you can afford to find out.
 
 **TrueQuad FPV** is a free, open-source first-person view drone simulator for Android and the web. You choose the parts, tune the flight controller, and fly the quad you just built. When something feels wrong, you can pause, read the flight data, and find out why.
 
-[![Android 1.10 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.10/TrueQuad-FPV-1.10.apk?label=Android%201.10%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.10/TrueQuad-FPV-1.10.apk)
+[![Android 1.11 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.11/TrueQuad-FPV-1.11.apk?label=Android%201.11%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.11/TrueQuad-FPV-1.11.apk)
 
-**[Download Android 1.10](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.10/TrueQuad-FPV-1.10.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
+**[Download Android 1.11](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.11/TrueQuad-FPV-1.11.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
 
 ## One quad, three parks, ten scenes
 
@@ -38,7 +38,7 @@ Here, you can afford to find out.
 | [![Red Canyon menu at sunset with Time Trial selected](docs/views/red-canyon.jpg)](docs/views/red-canyon.jpg) | [![Pacific Coast menu at midday with Water Rush selected](docs/views/pacific-coast.jpg)](docs/views/pacific-coast.jpg) |
 | Fly through ten gates in order. The timer starts on your first stick input. | Skim 350 m over the water below 5 m while keeping your speed above 18 km/h. |
 
-The 1.10 menu takes you straight to three Flight Parks. Choose from six activities in each park, including Photo Run, Freestyle and Precision Landing. Watch for small flocks crossing the sky. Your device’s reduced motion setting stills the preview and menu animations.
+The 1.11 menu takes you straight to three Flight Parks. Choose from six activities in each park, including Photo Run, Freestyle and Precision Landing. Watch for small flocks crossing the sky. Your device’s reduced motion setting stills the preview and menu animations.
 
 ## Why does the same turn feel different on two quads?
 
@@ -77,30 +77,31 @@ Choose an M8 or M10 under **Shop → Control → GPS**. The quad starts on a cir
 
 Tap **RTH**, press **G** or **D-pad up**, or select **Return to Home** in Pause. With a good fix, the quad climbs, returns and descends toward launch height. Watch for trees and structures. Move a stick or tap **Cancel** to take over. Loss of fix interrupts the assist.
 
-This is a game assist shared by the three controller models. It uses virtual coordinates only. Indoor practice and builds without a GPS have no return assist.
+Under **Tune → GPS**, the three virtual controller profiles have different [return settings](FLIGHT-STUDY.md#return-settings-and-upstream-references). A map scan checks the route and can raise the return altitude or reject a blocked climb. Keep watching for obstacles and drift. It uses virtual coordinates only. Indoor practice and builds without a GPS have no return assist.
 
 ## Android download
 
-**[Download TrueQuad-FPV-1.10.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.10/TrueQuad-FPV-1.10.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.10) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.10/TrueQuad-FPV-1.10-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.10/TrueQuad-FPV-1.10-source.zip)
+**[Download TrueQuad-FPV-1.11.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.11/TrueQuad-FPV-1.11.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.11) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.11/TrueQuad-FPV-1.11-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.11/TrueQuad-FPV-1.11-source.zip)
 
-**New in Android 1.10** · Pick a bare frame and fit the parts one by one. Explore [17 frames and 32 batteries](garage/WORKSHOP.md), inspect a stack, and choose which of 37 HUD controls appear in flight.
+**New in Android 1.11** · Will your build lift off in a crosswind? Choose from [29 frames and 56 batteries](garage/WORKSHOP.md), test the powertrain on the virtual bench, then fly it against a stock quad in [the same weather](FLIGHT-STUDY.md).
 
 ![The in-flight pause menu](docs/views/flight-pause.jpg)
 
-**Already playing on Android 1.5–1.9?** Get the 1.10 game content directly. Open **Game updates → Check for updates → Install changes → Restart game**. On some older builds, Game updates is under Settings. A newer menu may show a glowing download icon instead. Tap it and keep the game open.
+**Already playing on Android 1.5–1.10?** Get the 1.11 game content directly. Open **Game updates → Check for updates → Install changes → Restart game**. On some older builds, Game updates is under Settings. A newer menu may show a glowing download icon instead. Tap it and keep the game open.
 
 | Your installed app | [Signed game update](ota/README.md) |
 | --- | --- |
-| 1.5 | Pack 3 |
-| 1.6 | Pack 2 |
-| **1.7** | **Pack 5** |
-| 1.8 | Pack 2 |
-| 1.9 | Pack 1 |
-| 1.10 | Included in the app |
+| 1.5 | Pack 4 |
+| 1.6 | Pack 3 |
+| **1.7** | **Pack 6** |
+| 1.8 | Pack 3 |
+| 1.9 | Pack 2 |
+| 1.10 | Pack 1 |
+| 1.11 | Included in the app |
 
-You can skip earlier packs. Android still shows your original app version after an OTA. For example, 1.7 with Pack 5 has the 1.10 game content. If you just checked, allow a few minutes for GitHub caches to refresh. Versions 1.4 and earlier need a one-time APK update.
+You can skip earlier packs. Android still shows your original app version after an OTA. For example, 1.7 with Pack 6 has the 1.11 game content. If you just checked, allow a few minutes for GitHub caches to refresh. Versions 1.4 and earlier need a one-time APK update.
 
-**Android 1.10** checks for future signed packs when you open or return to the game. The app downloads changes in the background while open. When the icon pulses, tap **Install update** to apply and restart. Install the APK for background downloading if you are on 1.8 or earlier.
+**Android 1.11** checks for future signed packs when you open or return to the game. The app downloads changes in the background while open. When the icon pulses, tap **Install update** to apply and restart. Install the APK for background downloading if you are on 1.8 or earlier.
 
 ![The pulsing install control shown with a simulated ready update](docs/views/update-ready.png)
 
@@ -186,6 +187,13 @@ Equip your build in **Shop** or pick a free practice quad in **Hangar**, then re
 The four props use the selected blade count and spin in opposing pairs at a deliberately slow display speed. The preview uses the same base geometry as the chase camera. The shop fits the quad to the available area. Switch to Scale to compare actual relative sizes. The menu is framed for detail. Flight uses the simulated shaft speeds. The menu stops rendering the quad during flight and while a dialog is open.
 
 [See the Halo 3.5″ menu](docs/views/alpine-valley.jpg)
+
+## What changed in Android 1.11
+
+- **Build beyond the suggested kit.** Open **Shop → All parts** and try a small prop on a large frame. Compare thrust with weight on the bench. Try a different hub fit, move the battery or change the frame material under **Airframe → Construction**.
+- **See what broke.** Spin up props as you fit them, catch reflections in the lens and inspect scuffed, bent or burned parts. In **Repairs**, use **Inspect damage** for a close look. Tap the part card to replace it.
+- **Fly the same wind twice.** Use **Physics Lab** to compare your aircraft with a stock build. Follow the effect of wind, temperature, air density and precipitation through the recorded traces. [Check the experiments and limitations](FLIGHT-STUDY.md).
+- **Check the corners.** In **Tune → Motors**, change the virtual output order, direction or prop orientation. **Tune → GPS** now gives each controller profile its own return settings. The simulated return uses map data and can still miss obstacles.
 
 ## What changed in Android 1.10
 
@@ -278,7 +286,7 @@ Use Node 24, Java 21, zip, the Android 36 platform, Android Build Tools 36.0.0 a
 
 ## Flying the landscapes
 
-**Alpine Valley, Red Canyon and Pacific Coast** each span a 2.2 km square flight area. The three ground-launched parks are the entire outdoor collection in 1.10.
+**Alpine Valley, Red Canyon and Pacific Coast** each span a 2.2 km square flight area. The three ground-launched parks are the entire outdoor collection in 1.11.
 Tap the light and wind display below the map title. Choose a light preset and, in Free Flight, one of four launch areas. Use **Pause → Map**, **M** or the mapped controller button to set a sight or a custom pin. The pin is a visual guide. Use the shutter, **F** or the photo button to save a view to the session gallery. Visit **Pilot Log** to save individual pictures before reloading.
 
 In a park, fly all the way through a lettered gap in either direction to earn 120 XP. Passing close to a landmark and flying through a gap are separate achievements. Timed challenges retain their fixed park starts.
@@ -337,7 +345,7 @@ The Android wrapper uses the normal `VIBRATE` permission with the selected joyst
 - [garage/](garage/) contains the catalog, compatibility rules, credits and persistent wear, the radio display and the INAV and Copter models.
 - `game.js` handles rendering and input scheduling with the adaptive draw budget in `pacing.js`. `practice.js`, `world.js`, `landmarks.js`, `landscape.js` and `craft.js` construct geometry. `controller.js` contains the independent gamepad adapter and calibration. `rumble.js` handles actuator output and `menu-quad.js` renders the menu preview. Android source is in `android/`.
 - Source verification uses Node 24 and npm. With dependencies installed, run `npm run check-source`. This command executes tests directly against source. It neither packages an APK nor publishes anything. Run `node experiments.js` for measurements and `node benchmark.js` for local timing. The optional propeller fit script uses Python 3 and NumPy.
-- [Flight study](FLIGHT-STUDY.md) gives evidence and units. [Test report](TESTS.md) records actual checks and missing validation. [Coverage matrix](COVERAGE.md) describes assumptions and computational cost.
+- [Flight study](FLIGHT-STUDY.md) gives evidence and units. [Edition 1](FLIGHT-STUDY-1.md) records the earlier flight model. [Test report](TESTS.md) records actual checks and missing validation. [Coverage matrix](COVERAGE.md) describes assumptions and computational cost.
 
 ## Licensing
 

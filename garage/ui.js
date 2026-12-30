@@ -143,7 +143,7 @@ export function garage({
   resetFirmware();
   let message = "";
   const label = (k) => firmware[k];
-  function draw() {
+  function draw(fittedKind = null) {
     const repairing = phase === 0 && group === "Repairs";
     const fitted = repairing && user.parts ? user.parts : parts;
     const hw = hardware(fitted,repairing?user.builds?.[fitted.frame]:build),
@@ -198,7 +198,7 @@ export function garage({
             return {
               id: "stack-" + catalog.fc.indexOf(p.fc),
               k: "stack",
-              index,
+              index: catalog.fc.indexOf(p.fc),
               name: p.fc.name + " · " + p.esc.current + " A",
             };
           })()
@@ -208,7 +208,9 @@ export function garage({
             !["frame", "shape", "paint", "power"].includes(category)
           ? selected
           : null;
-    if (!editing || !item) inspect = null;
+    if (repairing) {
+      if (!damage.some(d => d.item.id === inspect?.id)) inspect = null;
+    } else if (!editing || !item) inspect = null;
     else if (inspect) inspect = item;
     const label3D = inspect?.name || p.frame.name;
     const side = !picked
@@ -252,13 +254,22 @@ export function garage({
       if (group === "Repairs") {
         cards =
           damage
-            .map(({ item, price, wear }) =>
-              button(
-                "repair-" + item.id,
-                `<div class="partPhoto">${picture(item.id)}</div><strong>${item.name}</strong><b>${money(price)}</b><span>${sections[item.k]} · ${Math.ceil(Math.max(...wear) * 100)}% damage</span><small>Repair ↗</small>`,
-                false,
-                "sku worn",
-              ),
+            .map(
+              ({ item, price, wear }) =>
+                '<div class="repairCard">' +
+                button(
+                  "repair-" + item.id,
+                  `<div class="partPhoto">${picture(item.id)}</div><strong>${item.name}</strong><b>${money(price)}</b><span>${sections[item.k]} · ${Math.ceil(Math.max(...wear) * 100)}% damage</span><small>Repair ↗</small>`,
+                  false,
+                  "sku worn",
+                ) +
+                button(
+                  "view-" + item.id,
+                  inspect?.id === item.id ? "View quad" : "Inspect damage",
+                  inspect?.id === item.id,
+                  "inspectDamage",
+                ) +
+                "</div>",
             )
             .join("") || "<p>All fitted parts are healthy.</p>";
       } else if (category === "build") {
@@ -404,7 +415,7 @@ export function garage({
           wear,
           ledMode,
           slots,
-          inspect,
+          inspect, repairing ? damage : [], fittedKind,
         );
     } catch (err) {
       console.warn("3D shop preview unavailable", err);
@@ -433,7 +444,9 @@ export function garage({
       message = "";
       const [act, ...rest] = btn.dataset.step.split("-"),
         key = rest.join("-");
-      if (act === "inspect") inspect = inspect ? null : item;
+      if (act === "view" && repairing) {
+        inspect = inspect?.id === key ? null : damage.find(d => d.item.id === key)?.item;
+      } else if (act === "inspect") inspect = inspect ? null : item;
       else if (!["pick", "chem", "stack", "pattern"].includes(act))
         inspect = null;
       if (act === "filter") matched=!matched;
@@ -551,7 +564,9 @@ export function garage({
           return;
         }
       }
-      draw();
+      const motion = act === "pick" ? category : act === "stack" ? "stack" :
+        act === "chem" ? "pack" : act === "pattern" ? "led" : null;
+      draw(motion && !parts[motion]?.endsWith("-off") ? motion : null);
       if (phase === 0) {
         const tabs = document.querySelector("#shop .shopTabs"),
           sub = document.querySelector("#shop .shopSub");
@@ -567,7 +582,7 @@ export function garage({
         }
       }
       if (
-        ["pick", "inspect", "stack", "repair", "level", "acro", "fw"].includes(
+        ["pick", "view", "inspect", "stack", "repair", "level", "acro", "fw"].includes(
           act,
         ) ||
         (act === "next" && phase === 2 && flashed)

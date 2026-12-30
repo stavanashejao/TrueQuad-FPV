@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Box3 } from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { catalog, stacks } from "../garage/parts.js";
+import { catalog, stackKits } from "../garage/parts.js";
 import { partModel, stackModel } from "../garage/models.js";
 import { release } from "../menu-quad.js";
 
@@ -43,6 +43,6 @@ async function save(id, name, mesh) {
 }
 for (const p of Object.values(catalog).flat())
   if (!p.id.endsWith("-off")) await save(p.id, p.name, partModel(p));
-for (const [i, name] of stacks.entries())
+for (const [i, {name}] of stackKits.entries())
   await save("stack-" + i, name, stackModel(i));
 console.log("Exported and checked", count, "3D models.");

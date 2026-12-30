@@ -1,3 +1,5 @@
+import { fitting } from "./motion.js";
+import { reflectAssembly } from "./optics.js";
 import * as T from "three";
 import { assembly, partModel, stackModel } from "./models.js";
 import { release } from "../menu-quad.js";
@@ -48,6 +50,7 @@ export function turntable() {
     benchZoom = 1,
     expanded = false,
     commonScale = false,
+    motorView = false,
     component = false;
   const orientation = new T.Quaternion(),
     spin = new T.Quaternion();
@@ -75,7 +78,7 @@ export function turntable() {
     Object.assign(camera, { left: -x, right: x, top: y, bottom: -y });
     camera.position.z = 12;
     const length = zoom > 6 ? 10 : zoom > 3 ? 25 : zoom > 1.3 ? 50 : 100;
-    ruler.hidden = component;
+    ruler.hidden = component && !motorView;
     ruler.style.width = length * pixelsPerMM + "px";
     ruler.textContent = length + " mm";
     canvas.dataset.mm = String(1 / pixelsPerMM);
@@ -152,31 +155,124 @@ export function turntable() {
     e.preventDefault();
     e.stopPropagation();
   };
-  let animation;
+  // The purchase catalog stays pristine. Render repair thumbnails from the
+  // same saved parts, one per frame into a small offscreen target. Reuse
+  // this renderer and cache only while this workshop remains open.
+  const thumbnails = new Map();
+  let job = 0;
+  const stills = new T.Scene();
+  for (const lamp of scene.children) stills.add(lamp.clone());
+  const width = 246,
+    height = 160;
+  const buffer = new Uint8Array(width * height * 4);
+  const capture = new T.WebGLRenderTarget(width, height);
+  const stillCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 2500);
+  stillCamera.position.z = 1200;
+  capture.texture.colorSpace = T.SRGBColorSpace;
+  const bitmap = document.createElement("canvas");
+  bitmap.width = width;
+  bitmap.height = height;
+  const ctx = bitmap.getContext("2d");
+  function thumbnail(p, wear) {
+    const model = partModel(p, wear);
+    try {
+      model.rotation.set(
+        p.k === "camera" ? 0.26 : p.k === "prop" ? 1.07 : 0.74,
+        -0.48,
+        0,
+        "ZXY",
+      );
+      const box = new T.Box3().setFromObject(model, true);
+      model.position.sub(box.getCenter(new T.Vector3()));
+      const size = box.getSize(new T.Vector3());
+      const h = 0.54 * Math.max(size.y, (size.x * height) / width),
+        w = (h * width) / height;
+      Object.assign(stillCamera, { left: -w, right: w, bottom: -h, top: h });
+      stillCamera.updateProjectionMatrix();
+      stills.add(model);
+      renderer.setRenderTarget(capture);
+      renderer.render(stills, stillCamera);
+      renderer.readRenderTargetPixels(capture, 0, 0, width, height, buffer);
+      const pixels = ctx.createImageData(width, height);
+      for (let row = 0; row < height; row++) {
+        const offset = (height - row - 1) * width * 4;
+        pixels.data.set(
+          buffer.subarray(offset, offset + width * 4),
+          row * width * 4,
+        );
+      }
+      ctx.putImageData(pixels, 0, 0);
+      return bitmap.toDataURL();
+    } finally {
+      renderer.setRenderTarget(null);
+      release(model);
+    }
+  }
+  function damagedCards(el, damage, wear) {
+    const queue = [];
+    for (const { item: p } of damage) {
+      const image = el.querySelector('[data-step="repair-' + p.id + '"] img');
+      if (!image) continue;
+      const key = JSON.stringify([
+        p.id,
+        wear[p.k],
+        p.k === "frame" ? wear.guards : null,
+      ]);
+      if (thumbnails.has(key)) image.src = thumbnails.get(key);
+      else queue.push({ image, key, p });
+    }
+    function next() {
+      const task = queue.shift();
+      if (!task?.image.isConnected) return;
+      const { image, key, p } = task;
+      try {
+        image.src = thumbnail(p, wear);
+        thumbnails.set(key, image.src);
+      } catch (err) {
+        console.warn("Repair photo unavailable", err);
+      }
+      if (queue.length) job = requestAnimationFrame(next);
+    }
+    if (queue.length) job = requestAnimationFrame(next);
+  }
+  let animation, installation;
   const observer = new ResizeObserver(paint);
   observer.observe(canvas);
   canvas.addEventListener("webglcontextrestored", paint);
   return {
-    mount(el, hw, wear, mode, installed, inspect = null) {
+    mount(
+      el,
+      hw,
+      wear,
+      mode,
+      installed,
+      inspect = null,
+      damage = [],
+      fittedKind = null,
+    ) {
+      cancelAnimationFrame(job);
       cancelAnimationFrame(animation);
+      installation?.settle();
+      installation = null;
+      delete canvas.dataset.fitting;
       const key = JSON.stringify([
-        Object.values(hw.p).map((x) => x.id),
+        Object.values(hw.p).map((x) => x.id),hw.build.cfg,
         wear,
         [...installed],
         inspect?.id,
-        hw.build.shift,
       ]);
       canvas.dataset.installed = [...installed].join(" ");
       canvas.dataset.part = inspect?.id ?? "";
       const wasComponent = component;
+      motorView = inspect?.k === "motor";
       component = !!inspect;
       if (key !== lastKey) {
         if (object) release(object);
         const f = { ...frames[hw.base], ...hw.frame };
         const next = inspect
           ? inspect.k === "stack"
-            ? stackModel(inspect.index, hw.base, hw.p)
-            : partModel(inspect)
+            ? stackModel(inspect.index, inspect.base, wear)
+            : partModel(inspect, wear)
           : assembly(hw, installed, wear);
         object = new T.Group();
         object.add(next);
@@ -189,10 +285,12 @@ export function turntable() {
         fitZoom =
           (0.95 * windowMM) /
           (component
-            ? radius * 1.95
+            ? motorView
+              ? 45
+              : radius * 1.95
             : f.span +
               (installed.has("prop") || f.duct
-                ? f.diam * 25.4 + 6
+                ? Math.max(f.diam,f.clearance??0) * 25.4 + 6
                 : hw.base === 3
                   ? 11
                   : 30));
@@ -205,6 +303,8 @@ export function turntable() {
           benchZoom = zoom = commonScale ? 1 : fitZoom;
         } else if (!commonScale) zoom *= fitZoom / beforeFit;
         scene.add(object);
+        if (!inspect && installed.has("camera"))
+          reflectAssembly(renderer, scene, object);
         canvas.dataset.frame = hw.p.frame.id;
         lastKey = key;
       }
@@ -244,28 +344,53 @@ export function turntable() {
         syncScale();
         paint();
       };
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+      if (fittedKind && !reduced.matches) {
+        installation = fitting(object.children[0], fittedKind, hw.frame.span);
+        canvas.dataset.fitting = fittedKind;
+        installation.sample(0);
+      }
       object.userData.lights?.(mode, 0);
+      resize();
       if (
-        mode &&
-        object.userData.lights &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        installation ||
+        (!reduced.matches && mode && object.userData.lights)
       ) {
+        const started = performance.now();
         let previous = -Infinity;
         function animate(now) {
           if (!canvas.isConnected) return;
-          if (now - previous >= 40) {
+          if (installation || now - previous >= 40) {
             previous = now;
-            object.userData.lights(mode, now / 1000);
+            if (
+              installation &&
+              (reduced.matches ||
+                !installation.sample(Math.max(0, now - started) / 1000))
+            ) {
+              installation.settle();
+              installation = null;
+              delete canvas.dataset.fitting;
+            }
+            if (mode)
+              object.userData.lights?.(mode, reduced.matches ? 0 : now / 1000);
             renderer.render(scene, camera);
           }
-          animation = requestAnimationFrame(animate);
+          if (
+            !reduced.matches &&
+            (installation || (mode && object.userData.lights))
+          )
+            animation = requestAnimationFrame(animate);
         }
         animation = requestAnimationFrame(animate);
       }
-      resize();
+      if (damage.length) damagedCards(el.closest("#shop"), damage, wear);
     },
     dispose() {
       cancelAnimationFrame(animation);
+      cancelAnimationFrame(job);
+      installation?.settle();
+      capture.dispose();
+      thumbnails.clear();
       observer.disconnect();
       pointers.clear();
       if (object) release(object);

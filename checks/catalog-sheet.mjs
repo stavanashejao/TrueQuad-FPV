@@ -3,18 +3,18 @@
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { catalog, stacks, sections } from "../garage/parts.js";
+import { catalog, stackKits, sections } from "../garage/parts.js";
 const dest = process.argv[2] ?? "artwork";
 mkdirSync(dest, { recursive: true });
 const items = Object.values(catalog)
   .flat()
   .filter((p) => !p.id.endsWith("-off"));
-stacks.forEach((name, i) =>
+stackKits.forEach(({name,fc,esc}, i) =>
   items.push({
     id: "stack-" + i,
     k: "stack",
     name,
-    details: "Flight controller + ESC",
+    details: fc.name+" + "+esc.name,
   }),
 );
 const info = new Map(items.map((p) => [p.id, p]));
@@ -106,12 +106,17 @@ async function sheet(title, file, cols, rows) {
           ? p.span + " mm  /  " + p.g + " g  /  " + p.cells + "S"
           : p.k === "pack"
             ? p.chemistry + "   /   " + p.g + " g"
-            : labels[p.k];
+            : p.k === "motor"
+              ? p.statorWidth + " × " + p.statorHeight + " mm   /   Stator"
+              : labels[p.k];
       text(meta, x + 15, y + 281, 15, pale, false);
     }
   }
   text(
-    "Virtual components    /    Illustrative designs    /    Views scaled to fit",
+    "Virtual components    /    Illustrative designs    /    " +
+      (file === "motor"
+        ? "Shared scale across all motors"
+        : "Views scaled to fit"),
     46,
     h - 26,
     15,
@@ -126,6 +131,7 @@ async function sheet(title, file, cols, rows) {
   );
 }
 await sheet("Frame collection", "frames", 3, [
+  ["1.6″   MICRO", "frame-3-1", "frame-3"],
   ["3″   TOOTHPICK", "frame-4", "frame-4-1", "frame-4-2"],
   ["3.5″   CINEWHOOP", "frame-1", "frame-1-1", "frame-1-2"],
   ["5″   FREESTYLE  +  RACING", "frame-0", "frame-0-1", "frame-5"],
@@ -158,3 +164,57 @@ await sheet(
     ...[0, 1, 2, 3].map((n) => "pack-" + key + "-" + n),
   ]),
 );
+await sheet("Cameras & navigation", "optics", 3, [
+  ["ANALOG", "camera-0", "camera-1", "camera-2"],
+  ["DIGITAL  /  O4", "camera-3", "camera-4"],
+  ["DIGITAL  /  AVATAR", "camera-5", "camera-6"],
+  ["DIGITAL  /  HDZERO", "camera-7", "camera-8"],
+  ["M10  /  GPS", "gps-1", "gps-2"],
+  ["M8  /  GPS", "gps-3", "gps-4"],
+]);
+const families = [
+  ["3-micro", "1S MICRO"],
+  ["3", "2S WHOOP"],
+  ["4", "TOOTHPICK"],
+  ["1", "CINEWHOOP"],
+  ["0", "FREESTYLE"],
+  ["5", "RACING"],
+  ["2", "LONG RANGE"],
+  ["6", "CRUISER"],
+];
+for (const [key, title, cols] of [
+  ["motor", "Motor collection", 3],
+  ["prop", "Propellers", 4],
+  ["fc", "Flight controllers", 3],
+  ["esc", "Speed controllers", 3],
+]) {
+  const row = families
+    .slice(key === "motor" ? 0 : 1)
+    .map(([id, label]) => [
+      label,
+      ...Array.from({ length: cols }, (_, i) => key + "-" + id + "-" + i),
+    ]);
+  if (key === "esc")
+    row.push(["ASSEMBLED STACKS", "stack-0", "stack-1", "stack-2"]);
+  await sheet(title, key, cols, row);
+}
+const series = (label, prefix, n = 4, offset = 0) => [
+  label,
+  ...Array.from({ length: n }, (_, i) => prefix + "-" + (i + offset)),
+];
+await sheet("Radios & receivers", "radios", 4, [
+  series("RECEIVERS", "rx"),
+  ...catalog.rx.map((r, i) => series(r.link.toUpperCase(), "radio-" + i, 3)),
+  series("VIDEO TRANSMITTERS", "vtx"),
+  series("VIDEO TRANSMITTERS", "vtx", 4, 4),
+]);
+await sheet("Finishing touches", "details", 4, [
+  series("FRAME GEOMETRY", "shape"),
+  series("LIGHTS", "led"),
+  series("LIGHTS", "led", 4, 4),
+  series("FINISH", "paint"),
+  series("FINISH", "paint", 4, 4),
+  ["BUZZERS", "buzzer-1", "buzzer-2"],
+  ["VIDEO POWER", "power-25", "power-100", "power-400", "power-800"],
+  ["VIDEO POWER", "power-1000", "power-1600", "power-auto"],
+]);

@@ -1,10 +1,14 @@
 // Original workshop meshes. Dimensions in mm, positive Y up, nose toward +Z.
 // Mount positions and package shapes are illustrative. Only the main wheelbase,
 // arm ratios and rotor swept diameters are tied to the flight model.
+import { weather } from "./weathering.js";
+import { led as firmwareLED } from "../firmware/lights.js";
+import { glass } from "./optics.js";
+import { factory, family } from "./finishes.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { hardware, catalog } from "./parts.js";
+import { hardware, byId, stackKits } from "./parts.js";
 import { frames } from "../airframe.js";
 
 const tau = 2 * Math.PI;
@@ -24,13 +28,7 @@ const dark = 0x101823,
 const trims = [orange, 0x2fcfed, 0xb2ef21, 0xc291fe, 0xfe4063, 0xffbd23];
 const sides = [-1, 1];
 const index = (p) => Number(p.id.split("-").at(-1)) || 0;
-// The additional families have distinct anodized trim and propeller finishes.
-function accentFor(p) {
-  const part = p.series ? Number(p.series.slice(6)) : Number(p.id.match(/extra(\d+)/)?.[1] ?? index(p));
-  const offset = { motor:3, prop:7, pack:1, gps:5, fc:4, esc:2 }[p.k] ?? 0;
-  return new T.Color().setHSL(((part * .618034 + offset * .113 + index(p) * .17) % 1), .77, .49).getHex();
-}
-const chipColors = [0x153637, 0x152442, 0x351a35];
+
 const up = new T.Vector3(0, 1, 0);
 function shopMaterial(color) {
   const shiny = [alloy, chrome, copper, gold, edge].includes(color);
@@ -106,6 +104,19 @@ function kit() {
     cyl(x, y, z, r, 0.65, alloy, 12);
     cyl(x, y + 0.36, z, r * 0.54, 0.2, black, 6);
   }
+  // Flat-cut stock with a custom plan outline in the XZ plane.
+  function plate(points, y, h, c) {
+    const shape = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z)));
+    put(
+      new T.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }),
+      c,
+      0,
+      y - h * 0.5,
+      0,
+      0,
+      -Math.PI / 2,
+    );
+  }
   function finish(name) {
     const result = new T.Group();
     result.name = name;
@@ -116,12 +127,12 @@ function kit() {
     }
     return result;
   }
-  return { put, box, cyl, ring, rod, cable, screw, finish };
+  return { plate, put, box, cyl, ring, rod, cable, screw, finish };
 }
-function chassis(hw, wear) {
-  const { box, cyl, ring, rod, screw, put, finish } = kit();
+function chassis(hw, wear, paint = null, swatch = null) {
+  const { box, cyl, ring, rod, screw, put, plate, finish } = kit();
   const { base, p, frame } = hw,
-    model = {...frames[base],diam:p.frame.diam},
+    model = frames[base],
     v = p.frame.design;
   const L = frame.span / Math.sqrt(8),
     tiny = base === 3,
@@ -130,9 +141,8 @@ function chassis(hw, wear) {
     large = base === 6,
     long = large || base === 2,
     duct = model.duct;
-  const trim = p.frame.series ? accentFor(p.frame) : v
-    ? trims[(base + v) % trims.length]
-    : [orange, orange, mint, 0xe0efff, blue, red, gold][base];
+  const trim = swatch ?? factory(p.frame),
+    livery = paint ?? trim;
   const width = [42, 36, 47, 24, 27, 35, 56][base];
   const length = [116, 94, 151, 38, 51, 78, 192][base] * (v === 2 ? 0.91 : 1);
   const thick = [5, 3, 6, 1.7, 2.4, 5, 8][base],
@@ -163,34 +173,253 @@ function chassis(hw, wear) {
           Math.min(h * 0.25, 1.3),
         );
       };
+      const above = thick * 0.5;
+      const tooth = base === 4,
+        race = base === 5;
+      // Arm-local coordinates: u is the fraction of the distance from
+      // the centre to the hub, t is an offset measured in arm widths.
+      function point(u, t, y = 0) {
+        const shift = arm * t * sx * sz;
+        return [x * u + shift * Math.cos(a), y, z * u - shift * Math.sin(a)];
+      }
+      const plank = (path, h, c, y = 0) => {
+        const pts = path.map(([u, t]) => point(u, t));
+        plate(
+          pts.map(([xx, , zz]) => [xx, zz]),
+          y,
+          h,
+          c,
+        );
+      };
       if (v === 2 && large) {
-        rod([x * 0.1, 0, z * 0.1], [x, 0, z], arm * 0.36, carbon, 16);
-        for (const f of [0.24, 0.79, 0.91])
-          strut(f, f + 0.055, 0, arm * 0.91, trim, thick * 2);
-      } else if (v === 1 && !duct) {
+        rod(point(0.08, 0), point(1, 0), arm * 0.36, carbon, 18);
+        for (const f of [0.22, 0.76, 0.88]) {
+          rod(point(f, 0), point(f + 0.072, 0), arm * 0.453, trim, 14);
+          strut(f, f + 0.068, 0, arm * 0.96, dark, thick * 2.25);
+          screw(...point(f + 0.034, 0, thick * 1.18), 2.5);
+        }
         for (const side of sides)
-          strut(0.08, 1, side * arm * 0.29, arm * 0.38, carbon);
-        const n = long ? 5 : 2;
-        for (let j = 0; j < n; j++) {
-          const f = 0.19 + (j * 0.68) / n,
-            g = f + 0.68 / n,
-            t = arm * 0.29 * (j % 2 ? 1 : -1);
           rod(
-            [x * f + t * Math.cos(a), 0, z * f - t * Math.sin(a)],
-            [x * g - t * Math.cos(a), 0, z * g + t * Math.sin(a)],
-            thick * 0.4,
-            edge,
-            5,
+            point(0.22, side * 0.32, 6),
+            point(0.86, side * 0.32, 6),
+            1.36,
+            alloy,
+          );
+      } else if (v === 1 && !duct) {
+        // Gapped fork rails, with alternating gussets on heavier classes.
+        const spread = tooth ? 0.78 : large ? 0.7 : base === 0 ? 0.83 : 0.53;
+        for (const side of sides) {
+          const offset = side * spread;
+          plank(
+            [
+              [0.075, 0],
+              [0.29, offset * 1.28],
+              [0.76, offset * 0.96],
+              [1, side * 0.22],
+              [0.93, 0],
+              [0.74, offset * 0.49],
+              [0.32, offset * 0.82],
+            ],
+            thick,
+            side === 1 ? carbon : dark,
+          );
+          rod(
+            point(0.31, offset, above),
+            point(0.74, offset * 0.78, above),
+            thick * 0.21,
+            side === 1 ? trim : alloy,
           );
         }
+        if (!tooth) {
+          const n = large ? 5 : long ? 2 : 3;
+          for (let j = 0; j < n; j++) {
+            const f = 0.3 + (0.46 * j) / n,
+              g = f + 0.46 / n;
+            const t = spread * (j % 2 ? 1 : -1);
+            rod(
+              point(f, t * (1.14 - 0.52 * f)),
+              point(g, -t * (1.14 - 0.52 * g)),
+              thick * 0.45,
+              large ? trim : edge,
+              5,
+            );
+          }
+        }
+        plank(
+          [
+            [0.75, -spread * 0.82],
+            [0.89, -0.42],
+            [1, 0],
+            [0.89, 0.42],
+            [0.75, spread * 0.82],
+            [0.82, 0],
+          ],
+          thick * 1.11,
+          trim,
+        );
+      } else if (v === 2 && !duct) {
+        // Dogleg arms with a high-contrast inlay and side impact rail.
+        plank(
+          [
+            [0.04, -0.6],
+            [0.44, -1.15],
+            [0.99, -0.39],
+            [1.04, 0.36],
+            [0.51, -0.04],
+            [0.08, 0.36],
+          ],
+          thick,
+          carbon,
+        );
+        plank(
+          [
+            [0.22, -0.53],
+            [0.46, -0.85],
+            [0.92, -0.14],
+            [0.82, 0.07],
+            [0.48, -0.4],
+          ],
+          0.6,
+          trim,
+          above,
+        );
+        if (tooth) {
+          rod(point(0.51, -0.52), point(0.83, 0.19), 1.2, edge);
+          if (sx === 1) rod([x, 0, z], [-x, 0, z], 1.32, trim);
+        }
+      } else if (race || tooth) {
+        plank(
+          [
+            [0.06, -0.76],
+            [0.42, -0.42],
+            [0.94, -0.21],
+            [1.02, 0.28],
+            [0.49, 0.38],
+            [0.12, 0.8],
+          ],
+          thick,
+          dark,
+        );
+        strut(0.2, 0.92, 0, arm * 0.34, trim, 0.56, above);
+        if (race) {
+          for (let j = 0; j < 3; j++)
+            strut(
+              0.61 + j * 0.086,
+              0.65 + j * 0.086,
+              0,
+              arm * 0.81,
+              ceramic,
+              0.58,
+              above + 0.24,
+            );
+          rod(point(0.22, 0.52), point(0.82, 0.57), 1.6, trim);
+        }
+      } else if (long) {
+        // Deep root plates and two-piece hinged tips.
+        plank(
+          [
+            [0.06, -0.82],
+            [0.34, -0.95],
+            [0.54, -0.39],
+            [0.96, -0.47],
+            [1.05, 0.39],
+            [0.39, 0.59],
+            [0.06, 0.93],
+          ],
+          thick,
+          carbon,
+        );
+        plank(
+          [
+            [0.15, -0.65],
+            [0.37, -0.65],
+            [0.64, -0.15],
+            [0.21, 0.22],
+          ],
+          0.9,
+          trim,
+          above,
+        );
+        strut(0.48, 0.92, 0, arm * 0.41, black, 1, above);
+        const hinge = large ? 0.46 : 0.64;
+        cyl(...point(hinge, 0, above), arm * 0.59, thick * 0.49, trim, 8);
+        screw(...point(hinge, 0, above * 1.6), arm * 0.27);
+        for (const t of sides)
+          strut(
+            0.71,
+            0.914,
+            t * arm * 0.37,
+            arm * 0.12,
+            large ? trim : edge,
+            thick * 1.03,
+          );
       } else {
-        strut(0.09, 1, 0, arm, carbon);
-        strut(0.33, 0.82, 0, arm * 0.48, black, 0.4, thick * 0.5);
-        strut(0.7, 0.81, 0, arm * 0.7, trim, 0.6, thick * 0.5 + 0.2);
+        strut(0.06, 1, 0, arm, carbon);
+        strut(0.27, 0.84, 0, arm * 0.54, black, 0.42, above);
+        if (!duct) {
+          plank(
+            [
+              [0.12, -1.01],
+              [0.44, -0.5],
+              [0.73, -0.32],
+              [0.36, 0.14],
+            ],
+            1,
+            trim,
+            above,
+          );
+          for (let j = 0; j < 3; j++)
+            strut(
+              0.66 + j * 0.073,
+              0.7 + j * 0.073,
+              0,
+              arm * 0.96,
+              j === 1 ? chrome : trim,
+              0.95,
+              above,
+            );
+        }
       }
-      if (cut && i === 0)
-        for (const f of [0.38, 0.45, 0.52])
-          strut(f, f + 0.03, 0, arm * 1.14, red, thick * 1.27);
+      if (!duct) {
+        // Injection-moulded motor guards, different for the race and long arms.
+        const guard = new T.CylinderGeometry(
+          pad * 1.126,
+          pad * 1.105,
+          thick * 1.39,
+          20,
+          1,
+          true,
+          -1.52,
+          3.04,
+        );
+        put(guard, trim, x, 0, z, a);
+        if (long || v === 1)
+          for (const side of sides) {
+            const offset = side * pad * 0.87;
+            strut(0.905, 1, offset, pad * 0.29, trim, thick * 1.35);
+          }
+        if (v === 0 && base === 0)
+          cyl(x, -thick * 1.3, z, pad * 0.73, thick * 1.29, dark, 8);
+      }
+      if (cut && i === 0) {
+        for (const [n, f] of [0.47, 0.52, 0.552].entries())
+          strut(
+            f,
+            f + 0.024,
+            0,
+            arm * 1.06,
+            n === 1 ? alloy : black,
+            thick * (1.08 + cut * 0.25),
+          );
+        if (cut > 0.16)
+          for (const s of sides)
+            rod(
+              point(0.46, s * 0.42, above),
+              point(0.66, s * (0.5 + cut * 0.45), above + cut * thick),
+              thick * 0.13,
+              s === 1 ? edge : copper,
+            );
+      }
       cyl(x, 0, z, pad, thick, carbon, 12);
       cyl(x, thick / 2, z, pad * 0.35, 0.3, black, 18);
       for (const u of sides)
@@ -201,9 +430,10 @@ function chassis(hw, wear) {
           cyl(xx, thick / 2 + 0.4, zz, pad * 0.11, 0.28, black, 12);
         }
       if (duct) {
-        const radius = model.diam * 12.7 + (tiny ? 2 : 3.7),
+        const radius = (p.frame.diam??model.diam) * 12.7 + (tiny ? 2 : 3.7),
           h = tiny ? 9 : v === 2 ? 20 : 16;
-        const arc = wear.guards?.[i] ? 4.6 : tau;
+        const guard = wear.guards?.[i] || 0;
+        const arc = guard ? tau - 0.22 - guard * 2.31 : tau;
         if (v !== 1) {
           put(
             new T.CylinderGeometry(
@@ -213,47 +443,108 @@ function chassis(hw, wear) {
               56,
               1,
               true,
-              0,
+              guard ? Math.PI * 0.5 - arc : 0,
               arc,
             ),
-            tiny ? 0xb8cddc : dark,
+            tiny ? trim : v === 2 ? trim : dark,
             x,
             h * 0.41,
             z,
           );
-          if (v === 2) ring(x, h * 0.55, z, radius, 4.2, carbon, arc);
+          if (v === 2) ring(x, h * 0.55, z, radius, 5.1, dark, arc);
         }
         for (const y of [0, h * 0.9])
-          ring(x, y, z, radius, tiny ? 0.92 : 1.76, y ? trim : carbon, arc);
+          ring(
+            x,
+            y,
+            z,
+            radius,
+            tiny ? 1.14 : v === 1 ? 2.18 : 1.76,
+            y ? (v === 2 ? dark : trim) : livery,
+            arc,
+          );
+        if (guard) {
+          for (const t of [0, arc]) {
+            const rx = x + Math.cos(t) * radius,
+              rz = z + Math.sin(t) * radius;
+            for (let n = 0; n < 4; n++) {
+              const y = n * h * 0.23;
+              rod(
+                [rx, y, rz],
+                [
+                  rx + Math.cos(t + n) * 2,
+                  y + h * 0.28,
+                  rz + Math.sin(t + n) * 2,
+                ],
+                tiny ? 0.7 : 1.28,
+                n === 1 ? 0x985523 : n % 2 ? 0x603d22 : alloy,
+                6,
+              );
+            }
+          }
+        }
         for (let j = 0; j < 8; j++) {
           const t = (j * tau) / 8,
             dx = radius * Math.cos(t),
             dz = radius * Math.sin(t);
+          if (t > arc) continue;
           if (j % 2 === 0)
             rod([x, 0, z], [x + dx, 0, z + dz], tiny ? 0.75 : 1.36, carbon);
+          if (v === 1 && j % 2 === 0 && t + tau / 8 <= arc) {
+            const t1 = t + tau / 8;
+            rod(
+              [x + dx, 0, z + dz],
+              [x + radius * Math.cos(t1), h * 0.9, z + radius * Math.sin(t1)],
+              tiny ? 0.71 : 1.21,
+              trim,
+            );
+          }
           if (v === 1 || j % 2 === 0)
             box(x + dx, h * 0.45, z + dz, 2, h, 4, carbon, -t);
         }
       } else {
-        cyl(x, -thick * 0.45, z, pad * 1.04, thick * 0.52, trim, 12);
+        cyl(x, -thick * 0.45, z, pad * 1.04, thick * 0.52, livery, 12);
         if ((v === 2 || base === 5) && sz === 1)
           rod(
             [x, -0.5, z],
             [sx * L * (frame.aspect - frame.sweep), -0.5, -z],
             thick * 0.62,
-            carbon,
+            v === 2 || race ? trim : carbon,
           );
         if (long) box(x, -thick * 0.96, z, pad * 0.85, thick, pad, black, a, 1);
       }
     }
   // Deck, braces and camera uprights are part of the frame kit.
   const web = width * (small ? 0.84 : 0.78);
-  box(0, thick * 0.55, 0, width, thick * 0.62, length, carbon, 0, 2);
+  if (long && v === 2) {
+    for (const s of sides)
+      box(
+        s * width * 0.34,
+        thick * 0.55,
+        0,
+        width * 0.34,
+        thick * 0.65,
+        length,
+        carbon,
+        0,
+        2,
+      );
+    for (const t of [-0.34, 0, 0.34])
+      box(
+        0,
+        thick * 0.55,
+        length * t,
+        width * 0.62,
+        thick * 0.62,
+        width * 0.47,
+        dark,
+      );
+  } else box(0, thick * 0.55, 0, width, thick * 0.62, length, carbon, 0, 2);
   for (const s of sides) {
     const px = s * web * 0.5;
     for (const f of small ? [-0.32, 0.32] : [-0.42, -0.22, 0.34, 0.43]) {
       const z = length * f;
-      cyl(px, deck * 0.5, z, small ? 1.3 : 2.4, deck, trim, 10);
+      cyl(px, deck * 0.5, z, small ? 1.3 : 2.4, deck, livery, 10);
       screw(px, deck + 1.3, z, small ? 1 : 1.7);
     }
     if (!tiny) {
@@ -266,7 +557,7 @@ function chassis(hw, wear) {
         small ? 1.8 : 3,
         deck * 0.8,
         length * 0.15,
-        trim,
+        livery,
         0,
         1.2,
       );
@@ -280,7 +571,140 @@ function chassis(hw, wear) {
     if (!light && v !== 1 && !(long && v === 2))
       box(0, deck - 0.2, 0, width * 0.43, 2, length * 0.7, carbon);
     for (const f of [-1, 1])
-      box(0, deck + 1.3, f * length * 0.12, web, 0.65, length * 0.035, trim);
+      box(0, deck + 1.3, f * length * 0.12, web, 0.65, length * 0.035, livery);
+  }
+  if (large && v === 0) {
+    for (const s of sides) {
+      // Twin outrigger rails with four shoe blocks on the heavy Atlas.
+      const x = s * width * 1.36;
+      rod([x, -22, -length * 0.44], [x, -22, length * 0.44], 5.2, carbon);
+      for (const t of sides) {
+        rod(
+          [x, -22, length * 0.34 * t],
+          [s * width * 0.4, 0, length * 0.28 * t],
+          4.5,
+          edge,
+        );
+        box(x, -22, length * 0.36 * t, 13, 13, 24, trim, 0, 3);
+      }
+    }
+  }
+  if (tiny && v === 0) {
+    for (const s of sides) {
+      rod([s * L, 0, L], [s * L, 0, -L], 1.3, trim);
+      rod([L, 0, s * L], [-L, 0, s * L], 1.3, trim);
+    }
+  }
+  // Distinct deck outlines, camera cheeks and matching skid geometry.
+  if (duct) {
+    if (tiny) {
+      for (const s of sides) {
+        rod([s * 10, 0, -14], [s * 5, deck + 3, 0], 1.4, trim);
+        rod([s * 5, deck + 3, 0], [s * 10, 0, 14], 1.4, trim);
+        if (v === 1) rod([s * 5, deck + 3, 0], [0, deck + 5, 9], 1.1, chrome);
+      }
+      rod([-5, deck + 3, 0], [5, deck + 3, 0], 1.6, v ? dark : trim);
+    } else if (v === 2) {
+      for (const s of sides)
+        for (const sign of sides) {
+          box(
+            s * width * 0.58,
+            deck * 0.35,
+            sign * length * 0.23,
+            6,
+            deck * 0.74,
+            24,
+            trim,
+            0,
+            2,
+          );
+          for (let j = -1; j <= 1; j++)
+            box(
+              s * width * 0.58,
+              deck * 0.74,
+              sign * length * 0.23 + j * 6,
+              5,
+              1,
+              2,
+              black,
+            );
+        }
+    } else if (v === 1) {
+      for (const s of sides) {
+        rod([s * L * 0.86, 0, -L], [s * L * 0.86, 0, L], 2, trim);
+        rod([s * web * 0.54, deck, 30], [s * L * 0.69, 0, 14], 2.1, trim);
+      }
+    }
+  } else if (long && v === 2) {
+    // Split longitudinal saddle with the electronics visible between rails.
+    for (const s of sides) {
+      rod(
+        [s * width * 0.58, 0, -length * 0.41],
+        [s * width * 0.58, 0, length * 0.4],
+        3.3,
+        trim,
+      );
+      for (const end of sides) {
+        const x = s * width * 0.57,
+          z = end * length * 0.35;
+        rod([x, 0, z], [x * 1.65, -deck * 0.81, z * 1.11], 3, edge);
+        rod(
+          [x * 1.65, -deck * 0.81, z * 1.19],
+          [x * 1.65, -deck * 0.81, z * 0.84],
+          4.6,
+          trim,
+        );
+      }
+    }
+  } else if (v === 1 || base === 5) {
+    for (const s of sides) {
+      const x = s * width * 0.47;
+      rod(
+        [x, deck, length * 0.42],
+        [x * 1.36, deck * 0.48, 0],
+        small ? 1.52 : 2.9,
+        trim,
+      );
+      rod(
+        [x * 1.36, deck * 0.48, 0],
+        [x, deck, -length * 0.43],
+        small ? 1.52 : 2.9,
+        trim,
+      );
+      if (long)
+        box(
+          x * 1.18,
+          deck * 0.3,
+          0,
+          6,
+          deck * 0.6,
+          length * 0.23,
+          edge,
+          0,
+          1.3,
+        );
+    }
+  } else if (!small) {
+    for (const sign of sides) {
+      const w = width * 0.5,
+        l = length * sign;
+      plate(
+        [
+          [-0.94 * w, 0.27 * l],
+          [-1.02 * w, 0.43 * l],
+          [-0.48 * w, 0.5 * l],
+          [0.48 * w, 0.5 * l],
+          [1.02 * w, 0.43 * l],
+          [0.94 * w, 0.27 * l],
+          [0.51 * w, 0.35 * l],
+          [-0.51 * w, 0.35 * l],
+        ],
+        deck + 1.4,
+        1.54,
+        trim,
+      );
+      for (const s of sides) screw(s * 0.79 * w, deck + 2.35, l * 0.407);
+    }
   }
   if (base === 5) {
     // Tall racing cage and nose arch.
@@ -345,7 +769,7 @@ function chassis(hw, wear) {
       for (const z of sides)
         rod([x, 0, z * length * 0.43], [0, 0, z * length * 0.25], 2.6, carbon);
     }
-  if (large && v !== 2)
+  if (large && v === 1)
     for (const s of sides) {
       const x = width * s * 0.6;
       for (const z of sides)
@@ -361,7 +785,9 @@ function chassis(hw, wear) {
   if (long && v !== 1)
     for (const s of sides)
       box(s * web * 0.32, -4, -length * 0.18, 4, 4, length * 0.62, black);
-  return { mesh: finish("frame"), hubs, length, width, deck, thick, arm };
+  const mesh = finish("frame");
+  if (cut) weather(mesh, p.frame, cut);
+  return { mesh, hubs, length, width, deck, thick, arm };
 }
 
 function electronics(p) {
@@ -373,12 +799,38 @@ function electronics(p) {
     vtx = p.k === "vtx";
   const sz = rx ? 12 : vtx ? (p.g > 10 ? 30 : 22) : 36;
   const d = rx ? 20 : vtx ? sz * 1.16 : sz;
-  const color = p.id.includes("extra") ? new T.Color(accentFor(p)).multiplyScalar(.22).getHex() : chipColors[v % 3];
-  box(0, 0, 0, sz, 1.7, d, color, 0, 0.75);
+  const color = factory(p);
+  const board = isFC || esc;
+  const shape = board ? (v + p.base) % 3 : 0;
+  if (shape === 0) box(0, 0, 0, sz, 1.7, d, color, 0, 0.75);
+  else {
+    box(0, 0, 0, 32, 1.7, 36, color, 0, 0.8);
+    box(0, 0, 0, 36, 1.68, shape === 1 ? 22 : 27, color, 0, 0.65);
+    for (const s of sides)
+      for (const t of sides) {
+        cyl(
+          s * 15,
+          0,
+          t * 15,
+          shape === 1 ? 4.35 : 3.7,
+          1.76,
+          color,
+          shape === 1 ? 18 : 8,
+        );
+      }
+  }
   if (!rx)
     for (const x of sides)
       for (const z of sides) {
-        cyl(x * (sz / 2 - 3), 1, z * (d / 2 - 3), 2.7, 4, trims[v % 6], 16);
+        cyl(
+          x * (sz / 2 - 3),
+          1,
+          z * (d / 2 - 3),
+          2.7,
+          4,
+          board ? [gold, black, ceramic][v] : black,
+          16,
+        );
         cyl(x * (sz / 2 - 3), 3.1, z * (d / 2 - 3), 1.5, 0.5, black, 12);
       }
   for (const x of sides) {
@@ -405,6 +857,14 @@ function electronics(p) {
       );
     }
   }
+  if (board && p.id.includes("extra")) {
+    // Connector blocks on the perimeter, clear of the solder pads.
+    const pins = 3 + Number(p.id.match(/extra(\d+)/)[1]);
+    const z = esc ? -15.5 : 15.5;
+    box(0, 2, z, pins * 1.6 + 1, 2.4, 3, ceramic);
+    for (let j=0; j<pins; j++)
+      box((j-(pins-1)/2)*1.6, 3.3, z, .75, .28, 2.1, gold);
+  }
   if (isFC && p.base === 6) {
     // Secondary peripheral header on the cruiser board.
     box(0, 2, 12, 12, 3, 4, black);
@@ -421,148 +881,507 @@ function electronics(p) {
         }
         box(x * 9, 1.5, z * 2, 4, 1.3, 1.9, ceramic);
       }
-    if (v === 2)
-      for (let j = -2; j <= 2; j++) box(0, 3.6, 4.1 * j, 26, 0.9, 1.6, edge);
+    const fins = [4, 3, 6, 2, 3, 5, 7][p.base];
+    if (v === 2) {
+      box(0, 3.51, 0, 26, 1, 24, carbon, 0, 0.44);
+      for (let j = -fins; j <= fins; j++) {
+        const a = (j * 10) / fins;
+        if (p.base % 2) box(0, 4.5, a, 22, 1.28, 1.3, j ? edge : color);
+        else box(a, 4.5, 0, 1.17, 1.25, 19, j ? edge : color, 0.08);
+      }
+      for (const s of sides)
+        for (const t of sides) screw(11.6 * s, 4.12, 10.6 * t, 0.89);
+    } else if (v === 1) {
+      for (const s of sides) {
+        box(0, 3.2, s * 9, 26, 0.7, 7, alloy, 0, 0.3);
+        for (let i = 0; i < fins; i++)
+          box(
+            ((i - (fins - 1) * 0.5) * 21) / fins,
+            3.74,
+            s * 9,
+            1.42,
+            0.42,
+            6.8,
+            color,
+            0.25,
+          );
+      }
+      box(0, 2, 0, 6, 2.4, 6, black, 0.785, 0.4);
+    } else {
+      box(0, 2, 0, 5.5, 2, 6, dark, 0, 0.5);
+      for (let j = 0; j < fins; j++)
+        box(0, 3, -10 + j * 1.07, 4, 0.6, 0.7, chrome);
+    }
     for (const x of sides) box(x * 5, 1, -16, 6, 0.5, 3, gold);
   } else if (isFC) {
-    box(0, 2, 0, 11, 2, 11, dark, Math.PI / 4, 0.4);
+    const angle = [0, 0.785, 0][v];
+    box(0, 2, 0, 11, 2, 11, dark, angle, 0.4);
     for (let j = -4; j <= 4; j++)
       for (const x of sides) {
-        box(x * 6, 1.4, j, 1.5, 0.55, 0.45, chrome);
-        box(j, 1.4, x * 6, 0.45, 0.55, 1.5, chrome);
+        for (const [a, b, w, h] of [
+          [x * 6, j, 1.5, 0.45],
+          [j, x * 6, 0.45, 1.5],
+        ]) {
+          box(
+            a * Math.cos(angle) + b * Math.sin(angle),
+            1.4,
+            b * Math.cos(angle) - a * Math.sin(angle),
+            w,
+            0.55,
+            h,
+            chrome,
+            angle,
+          );
+        }
       }
-    box(0, 3.2, 0, 9, 1, 9, black, Math.PI / 4);
+    box(0, 3.2, 0, 9, 1, 9, v === 2 ? alloy : black, angle);
+    if (v === 1) ring(0, 3.88, 0, 3.2, 0.29, chrome);
+    else
+      for (const s of sides)
+        box(s * 1.8, 3.84, 0, 1.12, 0.35, 5, v === 2 ? dark : color, 0.4);
+    if (v === 2)
+      for (const s of sides) {
+        box(s * 11.2, 2.5, 7.3, 4, 3.2, 8, carbon, 0, 0.45);
+        for (let j = 0; j < 3; j++)
+          box(s * 11.2, 4.36, 4.7 + j * 2.6, 1.9, 1, 1, gold);
+      }
     for (const x of sides) {
       box(x * 9, 2.4, -9, 5.2, 2.6, 5.2, black, 0, 0.4);
-      for (let j = 0; j < 4; j++)
-        box(x * 10, 1.65, 4 + j * 2.6, 3.6, 1.3, 1.2, j === 0 ? mint : ceramic);
+      if (v !== 2)
+        for (let j = 0; j < 4; j++)
+          box(
+            x * 10,
+            1.65,
+            4 + j * 2.6,
+            3.6,
+            1.3,
+            1.2,
+            j === 0 ? mint : ceramic,
+          );
       box(x * 10, 2, -0.5, 4, 2, 3, v === 2 ? alloy : dark);
     }
-    box(0, 2.6, 17, 10, 3.7, 6, chrome, 0, 1);
-    box(0, 2.6, 20, 8.5, 2.6, 1, black, 0, 0.35);
+    const plug = [0, 4.3, -3.5, 0, -4.2, 3.4, 0][p.base];
+    box(plug, 2.6, 17, 10, 3.7, 6, chrome, 0, 1);
+    box(plug, 2.6, 20, 8.5, 2.6, 1, black, 0, 0.35);
     box(0, 2.5, -15, 17, 3.1, 5, ceramic);
     for (let i = -4; i <= 4; i++) box(i * 1.6, 3, -17.6, 0.66, 0.8, 0.7, gold);
     cyl(-10, 3.7, -9, 1.6, 1, red);
   } else if (vtx) {
-    const digital = p.type !== "Analog",
-      caseColor = [
-        carbon,
-        0xa53028,
-        edge,
-        dark,
-        0x18445f,
-        0x852b27,
-        carbon,
-        0x216f73,
-      ][v];
-    box(0, 3, 0, sz * 0.78, 4, d * 0.67, digital ? caseColor : alloy, 0, 1);
-    for (let j = -3; j <= 3; j++)
+    // Analog boards expose the shield and filter cans. Digital chassis
+    // range from a ventilated lid to a miniature fan and separate heat rails.
+    if (v === 0 || v === 6) {
       box(
-        j * sz * 0.09,
-        5.4,
         0,
-        sz * 0.046,
-        1.45,
-        d * 0.54,
-        digital ? edge : carbon,
+        2.6,
+        -1,
+        sz * 0.53,
+        3.5,
+        d * 0.39,
+        v === 0 ? alloy : dark,
+        0,
+        0.65,
       );
+      if (v === 6) box(0, 4.52, -1, 7, 0.4, 7, edge, 0.785);
+      for (const sign of sides) {
+        box(sign * sz * 0.34, 1.48, -2, 2, 1.45, 5, black);
+        for (let i = 0; i < 4; i++)
+          box(
+            sign * (2.2 + i * 1.7),
+            1.63,
+            d * 0.25,
+            1,
+            1.65,
+            2.4,
+            i ? ceramic : red,
+          );
+      }
+    } else {
+      const h = [0, 4, 3, 7, 5, 4.5, 0, 3][v];
+      box(
+        0,
+        1 + h * 0.5,
+        0,
+        sz * 0.8,
+        h,
+        d * 0.69,
+        v === 4 ? dark : color,
+        0,
+        1.1,
+      );
+      if (v === 4) {
+        cyl(0, h + 1.2, 0, sz * 0.346, 1.7, color);
+        cyl(0, h + 2, 0, sz * 0.307, 1, black);
+        for (let j = 0; j < 9; j++) {
+          const a = (j * tau) / 9;
+          box(
+            Math.sin(a) * sz * 0.18,
+            h + 2.75,
+            Math.cos(a) * sz * 0.18,
+            1.6,
+            0.64,
+            sz * 0.205,
+            edge,
+            a + 0.41,
+          );
+        }
+        cyl(0, h + 3, 0, sz * 0.104, 1.32, chrome);
+      } else if (v === 2) {
+        box(0, h + 1, 0, sz * 0.65, 0.6, d * 0.58, carbon, 0, 0.3);
+        for (const s of sides)
+          for (let j = 0; j < 4; j++)
+            box(
+              s * sz * 0.16,
+              h + 1.41,
+              d * (0.15 - j * 0.1),
+              sz * 0.23,
+              0.3,
+              1.1,
+              color,
+              -s * 0.37,
+            );
+      } else {
+        const n = [0, 3, 0, 5, 0, 4, 0, 2][v];
+        for (let j = -n; j <= n; j++) {
+          if (v === 1 || v === 5)
+            box(
+              0,
+              h + 1.36,
+              (j * d * 0.25) / n,
+              sz * (j % 2 ? 0.51 : 0.69),
+              1.48,
+              1.36,
+              j ? dark : chrome,
+              0,
+              0.38,
+            );
+          else
+            box(
+              (j * sz * 0.31) / n,
+              h + 1.55,
+              0,
+              1.2,
+              1.7,
+              d * (v === 3 ? 0.54 : 0.41),
+              j % 2 ? edge : carbon,
+              v === 7 ? 0.36 : 0,
+            );
+        }
+      }
+    }
     box(0, 2, d * 0.46, sz * 0.47, 2.6, 4, ceramic);
     for (const x of v === 3 || v === 4 ? [-1, 1] : [0]) {
       cyl(x * 7, 2.5, -d * 0.43, 2, 3, gold);
       const a = [x * 7, 3, -d * 0.43],
-        b = [x * 15, 12, -d * 0.93];
-      rod(a, b, 0.86, black);
-      cyl(b[0], b[1], b[2], 3.8, 8, caseColor);
-      cyl(b[0], b[1] + 3.5, b[2], 4, 1, trims[v % 6]);
+        b = [x * 15, 12, -d * (v === 0 ? 1.18 : 0.93)];
+      cable([a, [x * 12, 5, -d * 0.77], b], 0.85, black);
+      if (v === 6 || v === 0) {
+        rod(b, [0, 14, b[2] - 9], 1.56, color, 12);
+      } else if (v === 2 || v === 7) {
+        rod([-10, 12, b[2]], [10, 12, b[2]], 1.57, dark);
+        for (const sx of sides)
+          box(8 * sx, 12, b[2], 3, 3.4, 3.4, color, 0, 0.66);
+      } else {
+        cyl(...b, v === 3 ? 4.6 : 3.8, 8, color, v === 1 ? 6 : 24);
+        cyl(b[0], b[1] + 3.5, b[2], v === 3 ? 4.7 : 4, 1, chrome);
+        if (v === 4 || v === 5) cyl(b[0], b[1] + 4.25, b[2], 3, 1, dark);
+      }
     }
   } else if (rx) {
-    box(0, 2.1, 1, 6, 2.4, 7, black);
+    box(
+      0,
+      2.1,
+      1,
+      6,
+      2.4,
+      7,
+      v === 2 ? alloy : black,
+      v === 3 ? 0.78 : 0,
+      0.54,
+    );
+    for (const s of sides) {
+      for (let j = -2; j <= 2; j++)
+        box(s * 3.4, 1.48, j * 1.15 + 1, 1.25, 0.54, 0.58, chrome);
+    }
     for (const s of v === 1 ? [-1, 1] : [0]) {
       cyl(s * 3, 2.1, -7, 1.8, 2, gold);
-      rod([s * 3, 2, -7], [s * 16, 4, -24], 0.65, carbon);
-      rod([s * 16 - 10, 4, -24], [s * 16 + 10, 4, -24], 1, dark);
-      rod([s * 16 + 7, 4, -24], [s * 16 + 10, 4, -24], 1.08, trims[v]);
+      const length = [18, 25, 29, 23][v];
+      const end = [s * 16, 4, -length];
+      if (v === 3) {
+        cable(
+          [
+            [0, 2, -7],
+            [0, 6, -14],
+            [6, 5, -length],
+            [11, 6, -length - 6],
+          ],
+          0.65,
+          dark,
+        );
+        rod([11, 6, -length - 6], [15, 6, -length - 10], 0.76, color);
+      } else {
+        rod([s * 3, 2, -7], end, 0.65, carbon);
+        const tip = v === 2 ? 16 : v === 1 ? 12 : 8;
+        for (const side of sides) {
+          const x = s * 16 + side * tip;
+          rod(end, [x, 4, -length], v === 2 ? 1.5 : 1, dark);
+          rod(
+            [x - 3 * side, 4, -length],
+            [x, 4, -length],
+            v === 2 ? 1.6 : 1.1,
+            color,
+          );
+        }
+        if (v === 2) box(0, 4, -length, 8, 3.7, 4, color, 0, 1);
+      }
     }
     for (let i = -1; i <= 1; i++)
       box(i * 2, 1.6, 6, 1.2, 1.4, 2, i ? ceramic : mint);
   }
+  if(p.revision){
+    for(let j=0;j<p.revision;j++)box(-10+j*2.6,1.42,13,1.35,.94,2,j%2?gold:ceramic);
+    box(0,1.15,-14,6+.7*p.revision,.55,1.4,color);
+  }
   return finish(p.k);
 }
 function motor(p) {
-  const { cyl, ring, rod, put, finish } = kit(),
+  const { box, cyl, ring, rod, put, screw, finish } = kit(),
     v = index(p),
-    c = p.series ? accentFor(p) : (p.cells === 1 ? [mint, gold, 0xce68fa] : [orange, blue, 0xeb3656])[v];
-  const r = Number(p.name.slice(0, 2)) * 0.5 + 1.9;
-  const h = parseFloat(p.name.slice(2)) * 0.72 + 2;
-  cyl(0, 1, 0, r, 2, dark);
-  cyl(0, h * 0.48 + 1, 0, r * 0.55, h * .89, carbon);
-  for (let j = 0; j < 12; j++) {
-    const t = (j * tau) / 12;
-    cyl(
-      Math.cos(t) * r * 0.74,
-      h * 0.5 + 1,
-      Math.sin(t) * r * 0.74,
-      r * 0.17,
-      h * 0.76,
+    f = family(p),
+    c = factory(p);
+  const r = p.statorWidth * 0.5 + (p.statorWidth < 14 ? 1.23 : 1.98),
+    h = p.statorHeight + 2;
+  const top = h + 1,
+    foot = Math.min(1.85, h * 0.3);
+  const spokes = [
+    [5, 6, 9],
+    [6, 4, 8],
+    [7, 6, 5],
+    [4, 5, 6],
+    [5, 3, 7],
+    [6, 5, 8],
+    [8, 7, 6],
+    [3, 4, 5],
+  ][f][v];
+  const style = [
+    [0, 1, 2],
+    [2, 3, 4],
+    [3, 4, 0],
+    [4, 0, 1],
+    [1, 3, 0],
+    [4, 2, 3],
+    [0, 1, 4],
+    [2, 1, 3],
+  ][f][v];
+  const rim = [edge, chrome, black, gold, carbon][style];
+  // Class-specific can profiles. Recessed lips on the race bells,
+  // stepped outrunners on cruisers, exposed stator on the micro cans.
+  const waist = [1, 0.94, 1.018, 0.85, 0.89, 0.98, 1.045, 0.81][f];
+  const lip = [0.91, 0.98, 0.9, 0.88, 0.91, 0.86, 1.01, 0.94][f];
+  const weave = f === 7 || f === 3 ? 9 : 12;
+  const rotor = (s, a, y) => [r * s * Math.sin(a), y, r * s * Math.cos(a)];
+  // Open bell, recessed magnets and separate copper teeth under the crown.
+  cyl(0, foot * 0.5, 0, r * 0.94, foot, dark, f === 4 ? 8 : 28);
+  cyl(0, h * 0.48, 0, r * 0.44, h * 0.87, carbon, 16);
+  for (let j = 0; j < weave; j++) {
+    const t = (j * tau) / weave;
+    box(...rotor(0.65, t, top * 0.47), r * 0.28, top * 0.82, r * 0.5, black, t);
+    box(
+      ...rotor(0.653, t, top * 0.52),
+      r * (weave === 9 ? 0.345 : 0.267),
+      top * 0.79,
+      r * 0.384,
       copper,
-      9,
+      t,
+      r * 0.1,
     );
+    for (const s of sides)
+      box(
+        ...rotor(0.65 + s * 0.077, t, top * 0.9),
+        r * 0.21,
+        r * 0.025,
+        r * 0.037,
+        gold,
+        t,
+      );
   }
-  // Open bell with isolated spoke and winding surfaces. The old closed
-  // cylinder placed two coplanar discs across the winding detail.
-  const spokeCount = p.series ? 4 + (Number(p.series.slice(6)) + 2*v) % 5 : 5 + v;
-  const skirt = h * (v === 1 ? .32 : .42);
-  put(new T.CylinderGeometry(r*.96, r*1.01, skirt, 32, 1, true),
-    c, 0, 1 + h - skirt * .5, 0);
-  ring(0, h*.58 + 1, 0, r*.97, r*.038, c);
-  cyl(0, h*.5 + 1, 0, r*.58, h*.86, edge);
-  ring(0, h * 0.61 + 1, 0, r, 0.42, dark);
-  ring(0, h + 1, 0, r * 0.96, r * 0.08, edge);
-  for (let j = 0; j < spokeCount; j++) {
-    const a = (j * tau) / spokeCount;
-    const b = a + (v === 1 ? -.49 : .27);
-    rod(
-      [Math.sin(a) * r * 0.96, h + 1, Math.cos(a) * r * 0.96],
-      [Math.sin(b) * r * .24, h + 2, Math.cos(b) * r * .24],
-      r * (v === 1 ? .085 : .106),
-      v === 2 ? dark : c,
-      6,
+  const profile = [
+    [0.88, 0.31],
+    [Math.max(0.89, waist), 0.31],
+    [Math.max(0.91, waist), 0.39],
+    [1.018, f === 6 ? 0.59 : 0.78],
+    [1.018, 0.87],
+    [lip, 1],
+    [0.866, 1],
+    [0.866, 0.32],
+    [0.88, 0.31],
+  ];
+  put(
+    new T.LatheGeometry(
+      profile.map(([x, y]) => new T.Vector2(x * r, y * top)),
+      style === 4 ? spokes * 2 : 40,
+    ),
+    style === 1 ? dark : c,
+    0,
+    0,
+    0,
+  );
+  ring(
+    0,
+    top * 0.36,
+    0,
+    r * Math.max(0.91, waist),
+    r * 0.028,
+    style === 1 ? c : rim,
+  );
+  if (f === 6 || f === 2) {
+    for (let i = 0; i < 4; i++) {
+      const a = (i * tau) / 4 + Math.PI / 4;
+      box(
+        ...rotor(0.84, a, foot * 0.5),
+        r * 0.42,
+        foot,
+        r * 0.64,
+        dark,
+        a,
+        0.52,
+      );
+      screw(...rotor(1.05, a, foot), r * 0.097);
+    }
+    if (f === 6)
+      for (const height of [0.46, 0.52, 0.58])
+        ring(0, top * height, 0, r * 1.04, r * 0.026, edge);
+  } else if (f === 7 || f === 3) {
+    for (const s of sides)
+      box(
+        s * r * 0.65,
+        foot * 0.61,
+        0,
+        r * 1.02,
+        foot * 0.69,
+        r * 0.49,
+        c,
+        0,
+        0.3,
+      );
+  } else if (f === 5) ring(0, foot, 0, r * 0.96, r * 0.056, chrome);
+  ring(0, top * 0.91, 0, r * 0.99, r * 0.024, rim);
+  if (style === 1 || style === 3)
+    for (const y of [0.46, 0.73])
+      ring(0, top * y, 0, r * 1.014, r * 0.031, style === 1 ? c : dark);
+  for (let i = 0; i < spokes; i++) {
+    const a = (i * tau) / spokes,
+      delta = tau / spokes;
+    const y = top + Math.min(0.74, r * 0.047);
+    // Machined radial, split Y, helical, diamond and fan crowns.
+    const start = rotor(0.22, a, y + 0.35);
+    const end = rotor(0.948, a, top);
+    const arm = (A, B, t, paint = c) => rod(A, B, r * t, paint, 6);
+    if (style === 1) {
+      const knee = rotor(0.56, a, y);
+      arm(start, knee, 0.132);
+      for (const s of sides)
+        arm(knee, rotor(0.94, a + delta * s * 0.24, top), 0.083);
+    } else if (style === 3) {
+      for (const s of sides) {
+        const mid = rotor(0.61, a + s * 0.19 * delta, y);
+        arm(start, mid, 0.083);
+        arm(mid, end, 0.081);
+      }
+    } else if (style === 4) {
+      const mid = rotor(0.55, a + 0.07, y + 0.1);
+      arm(start, mid, 0.14, dark);
+      arm(mid, rotor(0.94, a + delta * 0.39, top), 0.116);
+      arm(mid, rotor(0.94, a + delta * 0.16, top), 0.089);
+    } else {
+      arm(
+        start,
+        rotor(0.949, a + (style === 2 ? -0.53 * delta : 0), top),
+        style === 2 ? 0.083 : 0.119,
+      );
+      if (!style)
+        arm(
+          rotor(0.52, a, y + 0.07 * r),
+          rotor(0.91, a, top + 0.096 * r),
+          0.024,
+          rim,
+        );
+    }
+    box(
+      ...rotor(1.012, a, 0.61 * top),
+      r * (style === 4 ? 0.5 : 0.24),
+      top * (style === 3 ? 0.15 : 0.21),
+      r * 0.047,
+      style === 1 ? c : dark,
+      a,
+      0.13,
     );
+    if (style === 0 || style === 2)
+      box(
+        ...rotor(1.015, a + 0.31 * delta, 0.61 * top),
+        r * 0.059,
+        top * 0.25,
+        r * 0.048,
+        chrome,
+        a,
+      );
   }
-  cyl(0, h + 1, 0, r * 0.34, 3.5, v === 1 ? dark : c);
-  ring(0, h + 2.8, 0, r * 0.27, 0.32, trims[p.base % 6]);
-  cyl(0, h + 3.1, 0, r * 0.14, 6, alloy);
+  cyl(0, top + 0.47, 0, r * 0.34, 2.24, c, style === 2 ? 8 : 24);
+  ring(0, top + 1.54, 0, r * 0.316, r * 0.037, rim);
+  cyl(0, top + 1.61, 0, r * 0.245, 0.64, dark);
+  cyl(0, top + 2.8, 0, r * (f === 7 ? 0.115 : 0.15), 4.6, alloy, 18);
+  if (f !== 3 && f !== 7) {
+    cyl(0, top + 2.6, 0, r * 0.232, 1.5, style === 3 ? gold : black, 6);
+    for (let i = 0; i < 3; i++)
+      ring(0, top + 3.8 + i * 0.42, 0, r * 0.15, 0.104, edge);
+  } else
+    for (const s of sides)
+      cyl(s * r * 0.25, top + 1.94, 0, r * 0.044, 0.24, black, 8);
+  cyl(0, top + 5.11, 0, r * 0.092, 0.1, black, 6);
   return finish("motor");
 }
-function prop(p, accent, loss = 0) {
+function prop(p, accent, loss = 0, corner = 0) {
   const { put, cyl, finish } = kit(),
-    r = p.diam * 12.7,
+    r = (p.diam??frames[p.base].diam) * 12.7,
     v = index(p);
-  const c = loss
-    ? 0xbf6533
-    : (accent ?? (p.series ? accentFor(p) : [0xff5530, 0x27d5bb, 0xca48f0, 0x219aff][v]));
+  const c = factory(p);
+  const tip = loss ? edge : (accent ?? [black, chrome, carbon, gold][v]);
+  const sweep =
+    [0.13, 0.092, 0.068, 0.16, 0.112, 0.215, 0.035][p.base] *
+    [1, 0.49, 1.38, 0.65][v];
   // A swept, twisted foil with closed rounded leading & trailing edges.
   for (let j = 0; j < p.blades; j++) {
-    const length = r * (1 - Math.min(1, Math.max(0, loss * p.blades - j)));
+    const missing = Math.min(1, Math.max(0, loss * p.blades - j));
+    const length = r * (1 - missing);
     if (length < 0.16 * r) continue;
     const verts = [],
       faces = [];
     for (let i = 0; i <= 16; i++) {
       const u = i / 16,
         t = 0.07 + 0.925 * u;
+      const torn = missing > 0 && i === 16;
       const chord =
-        (0.092 + 0.142 * Math.sin(u * Math.PI * 0.88)) *
-        (1 - 0.68 * u ** 7) *
+        (0.092 +
+          [0.147, 0.13, 0.127, 0.185, 0.125, 0.16, 0.108][p.base] *
+            Math.sin(u * Math.PI * [0.88, 0.97, 0.74, 0.91][v])) *
+        (1 - [0.68, 0.83, 0.5, 0.63][v] * u ** [7, 4, 10, 6][v]) *
         (v === 2 ? 1.15 : 1);
       const twist = (0.66 - 0.48 * u) * p.pitch * 0.01;
       for (let k = 0; k < 10; k++) {
         const a = (k * tau) / 10;
         const x = r * chord * 0.5 * Math.cos(a);
+        const lateral = x * Math.cos(twist) + r * (sweep * u * u - 0.043);
+        // Constrain even the swept race tip to the selected rotor disc.
         verts.push(
-          x * Math.cos(twist) +
-            r * ((p.base === 5 ? 0.205 : 0.13) * u * u - 0.043),
-          r * 0.019 * Math.sin(a) + x * Math.sin(twist),
-          t * length,
+          lateral,
+          r * 0.019 * Math.sin(a) +
+            x * Math.sin(twist) +
+            missing * r * 0.17 * u ** 3,
+          Math.sqrt(Math.max(0, (t * length) ** 2 - (lateral * u) ** 2)) -
+            (torn
+              ? Math.min(0.057, missing) *
+                length *
+                (0.5 + 0.44 * Math.sin(k * 11 + corner))
+              : 0),
         );
         if (i) {
           const m = i * 10 + k,
@@ -576,12 +1395,31 @@ function prop(p, accent, loss = 0) {
     g.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
     g.setIndex(faces);
     g.computeVertexNormals();
-    put(g, c, 0, 0, 0, (j * tau) / p.blades);
+    const foil = g.toNonIndexed();
+    const cut = [14, 13, 15, 12][v] * 60;
+    for (const [start, end, col] of [
+      [0, cut, c],
+      [cut, cut + 60, chrome],
+      [cut + 60, faces.length, tip],
+    ]) {
+      const band = new T.BufferGeometry();
+      for (const key of ["position", "normal"])
+        band.setAttribute(
+          key,
+          new T.BufferAttribute(
+            foil.attributes[key].array.slice(3 * start, 3 * end),
+            3,
+          ),
+        );
+      put(band, col, 0, 0, 0, (j * tau) / p.blades);
+    }
+    foil.dispose();
+    g.dispose();
   }
   cyl(0, 0, 0, Math.min(7, r * 0.15), 3.2, c);
   cyl(0, 2.7, 0, Math.min(4, r * 0.09), 2.4, alloy, 6);
   cyl(0, 4, 0, Math.min(2, r * 0.04), 0.6, black, 10);
-  return finish("prop");
+  return weather(finish("prop"), p, loss, corner);
 }
 function pack(p) {
   const { box, cable, cyl, finish } = kit(),
@@ -592,14 +1430,14 @@ function pack(p) {
   const w = (n === 1 ? 16 : n === 2 ? 24 : 36) * scale,
     l = (n === 1 ? 74 : 77) * scale;
   const h = (n === 1 ? 10 : n * 6.3) * scale,
-    c = p.series ? accentFor(p) : [0xff5625, 0x26cceb, 0xf9db35, 0x20bf93][v];
+    c = factory(p);
   if (ion) {
     const cols = Math.ceil(n / 2),
       r = w / (2 * cols);
     for (let i = 0; i < n; i++) {
       const x = ((i % cols) - (cols - 1) * 0.5) * r * 2,
         y = n === 1 ? 0 : i < cols ? r : -r;
-      cyl(x, y, 0, r, l, mint, 24, true);
+      cyl(x, y, 0, r, l, c, 24, true);
       cyl(x, y, l * 0.5, r * 0.81, 1, alloy, 22, true);
     }
   } else {
@@ -619,25 +1457,111 @@ function pack(p) {
   }
   const top = ion ? w / (n === 1 ? 2 : Math.ceil(n / 2)) : h * 0.5;
   for (const s of sides) {
-    box(0, 0, s * l * 0.414, w + 1, top * 2 + 1, l * 0.15, black, 0, 1);
+    box(
+      0,
+      0,
+      s * l * 0.414,
+      w + 1,
+      top * 2 + 1,
+      l * 0.15,
+      v === 1 ? carbon : v === 2 ? c : black,
+      0,
+      1,
+    );
     box(0, 0, s * l * 0.375, w + 1.2, top * 2 + 1.3, l * 0.05, c);
   }
-  box(0, top + 0.6, 0, w * 0.97, 0.76, l * 0.72, dark);
-  for (let i = 0; i < 3; i++)
-    box(w * (i - 1) * 0.21, top + 1.2, 0, w * 0.13, 0.6, l * 0.29, c, -0.36);
-  box(0, top + 1.2, l * 0.25, w * 0.8, 0.5, 1.3, ceramic);
-  // Cell-count bars and the class stripe are visible on the wrap.
-  for (let j = 0; j < n; j++)
+  // Each wrap has its own graphics, independent of the paint on the airframe.
+  // The seven-segment capacity stamp is geometry so it survives GLB export.
+  const mask = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
+  const label = String(p.capacity);
+  const unit = Math.min(w / (label.length * 1.39), l * 0.086);
+  const y = top + 1.09;
+  const print = (x, z, w, d, color, rot = 0) =>
+    box(x, y, z, w, 0.23, d, color, rot);
+  box(0, top + 0.51, 0, w * 0.98, 0.87, l * 0.73, v === 1 ? c : dark, 0, 0.28);
+  const ink = v === 1 ? black : chrome;
+  for (let j = 0; j < label.length; j++) {
+    const dx = (j - (label.length - 1) * 0.5) * unit * 1.29;
+    const bits = mask[Number(label[j])];
+    for (const [i, [x, z]] of [
+      [0, -1],
+      [0.5, -0.5],
+      [0.5, 0.5],
+      [0, 1],
+      [-0.5, 0.5],
+      [-0.5, -0.5],
+      [0, 0],
+    ].entries()) {
+      if (bits & (1 << i))
+        print(
+          dx + x * unit,
+          z * unit,
+          (x ? 0.2 : 0.91) * unit,
+          (x ? 0.92 : 0.19) * unit,
+          ink,
+        );
+    }
+  }
+  if (ion) {
+    for (const s of sides)
+      for (let i = 0; i < 3; i++)
+        print(w * (i - 1) * 0.2, l * 0.225 * s, w * 0.12, l * 0.092, c, 0.53);
+  } else if (v === 0) {
+    for (const s of sides)
+      for (const t of sides)
+        print(t * w * 0.21, s * l * 0.23, w * 0.43, l * 0.055, c, s * t * 0.34);
+  } else if (v === 1) {
+    for (const s of sides)
+      for (let i = 0; i < 3; i++)
+        print(
+          0,
+          s * l * (0.19 + 0.04 * i),
+          w * (0.82 - i * 0.095),
+          l * 0.024,
+          ink,
+        );
+  } else {
+    for (const s of sides) {
+      print(0, s * l * 0.238, w * 0.89, l * 0.126, c);
+      for (let i = 0; i < n; i++)
+        box(
+          (i - (n - 1) * 0.5) * w * 0.125,
+          y + 0.15,
+          s * l * 0.238,
+          w * 0.062,
+          0.19,
+          l * 0.082,
+          black,
+        );
+    }
+  }
+  const stripe = family(p);
+  for (const s of sides) {
     box(
-      (j - (n - 1) / 2) * w * 0.13,
-      top + 1.3,
-      -l * 0.25,
-      w * 0.085,
-      0.52,
-      l * 0.086,
-      ceramic,
+      s * w * 0.5,
+      0,
+      0,
+      0.68,
+      top * 1.97,
+      l * 0.69,
+      v === 0 || ion ? carbon : c,
     );
-  box(w * 0.435, top + 1.3, 0, 0.98, 0.56, l * 0.67, trims[p.base % 6]);
+    for (let j = 0; j <= stripe; j++) {
+      const z = l * ((j - stripe * 0.5) * 0.075);
+      box(
+        s * (w * 0.5 + 0.42),
+        0,
+        z,
+        0.36,
+        top * (1.35 - j * 0.085),
+        l * 0.043,
+        v === 1 ? dark : v === 2 ? chrome : c,
+        0,
+        0,
+        0.31,
+      );
+    }
+  }
   for (const s of sides)
     cable(
       [
@@ -685,43 +1609,164 @@ function pack(p) {
   return finish("pack");
 }
 function camera(p) {
-  const { box, cyl, finish } = kit(),
+  const { box, cyl, put, rod, finish } = kit(),
     v = index(p),
-    r = p.fov / 12;
-  const body = [orange, black, red, carbon, edge, 0x236d7a, dark, black, red][
-    v
-  ];
-  box(0, 0, 0, 20, 20, 14, body, 0, 3);
-  box(0, 0, 7, 18, 18, 3, dark, 0, 1.8);
-  for (const s of sides)
-    for (const t of sides) cyl(7 * s, 7 * t, 9, 1, 1, alloy, 8, true);
-  for (const [k, z, c] of [
-    [1, 10, black],
-    [1.06, 12, edge],
-    [1, 14, black],
-    [0.89, 16, body],
-    [0.78, 16.8, 0x071631],
-    [0.63, 17.4, 0x105aa4],
-    [0.48, 18, 0x10182d],
-  ])
-    cyl(0, 0, z, r * k, 2.1, c, 28, true);
-  cyl(-r * 0.21, r * 0.23, 19.2, r * 0.14, 0.24, 0xbbefff, 12, true);
-  box(0, 0, -7, 11, 5, 4, ceramic);
-  return finish("camera");
+    c = factory(p);
+  const w = [20, 15, 17, 21, 24, 15, 20, 14, 22][v];
+  const r = [7.9, 5.95, 7.4, 8.35, 10.45, 6.25, 8.8, 5.65, 9.45][v];
+  const end = [16, 13, 12, 13, 15, 15, 13, 11, 14][v];
+  const caseDepth = [13, 6, 10, 14, 16, 10, 12, 6, 13][v];
+  const bezel = [dark, c, black, edge, gold, c, blue, black, c][v];
+  const front = (x, y, z, r, h, c, n = 36) => cyl(x, y, z, r, h, c, n, true);
+  const rib = (x, y, z, w, h, d, c, tilt) =>
+    put(new T.BoxGeometry(w, h, d), c, x, y, z, 0, 0, tilt);
+  function fastener(x, y, z) {
+    front(x, y, z, 0.86, 0.56, chrome, 14);
+    front(x, y, z + 0.3, 0.48, 0.16, black, 6);
+  }
+  // A weather-sealed box, two board cameras, two machined pods, a
+  // wide action-camera housing, two split shells and a square sun hood.
+  if (v === 1 || v === 7) {
+    const length = v === 1 ? w * 1.29 : w;
+    box(0, 0, 0, w, length, 1.7, c, 0, 0.75);
+    box(0, 0, -1.7, w * 0.8, w * 0.79, 2.4, dark);
+    box(0, 0, 2, w * 0.75, w * 0.75, 3, carbon, 0, 0.7);
+    if (v === 1) {
+      box(0, -7.6, 1.7, w * 0.6, 2.4, 2, ceramic);
+      for (const sign of sides) box(sign * 6.9, 0, 0, 1.6, 5, 5, c, 0, 0.6);
+    } else for (const s of sides) box(s * 7, 0, 0, 2.4, 8, 5, c, 0, 0.8);
+    for (let i = -2; i <= 2; i++)
+      box(i * 1.55, length * 0.5 - 1, 1, 1, 1.2, 0.4, gold);
+    for (const s of sides)
+      for (const t of sides)
+        fastener(s * (w / 2 - 1.3), t * (length / 2 - 1.4), 1);
+  } else if (v === 2 || v === 5) {
+    front(0, 0, 0, w / 2, caseDepth, c, v === 2 ? 10 : 36);
+    front(0, 0, -4, w * 0.51, 2, dark, v === 2 ? 10 : 36);
+    for (const s of sides) {
+      box(s * w * 0.5, 0, 0, 2.8, v === 5 ? 8 : 12, caseDepth, c, 0, 1);
+      if (v === 2)
+        for (const t of sides)
+          rib(6.1 * s, 6.1 * t, 0, 3.8, 4, 10, dark, s * t * 0.78);
+      else if (s === 1)
+        for (let i = 0; i < 3; i++)
+          front(0, 0, 1 + 1.2 * i, w * 0.51, 0.6, edge);
+    }
+  } else {
+    const h = v === 3 ? 17 : w;
+    box(0, 0, 0, w, h, caseDepth, v === 4 ? dark : c, 0, v === 3 ? 4 : 2.2);
+    box(
+      0,
+      0,
+      -caseDepth * 0.42,
+      w + 0.28,
+      h + 0.28,
+      1.2,
+      v === 4 ? c : dark,
+      0,
+      0.6,
+    );
+    if (v === 0 || v === 6) {
+      box(0, 0, caseDepth / 2, w - 2, w - 2, 2, dark, 0, 1);
+      for (const s of sides)
+        for (let j = 0; j < 4; j++)
+          box(
+            s * (w / 2 + 0.2),
+            0,
+            j * 2.1 - 3,
+            1.1,
+            w - 5,
+            1.05,
+            v === 0 ? dark : c,
+            0,
+            0.45,
+          );
+      if (v === 6)
+        for (const s of sides) rib(0, s * w * 0.475, 4, w + 2, 2, 8, blue, 0);
+    }
+    if (v === 8) {
+      front(0, 0, 6, w * 0.57, 5, black, 8);
+      front(0, 0, 8, w * 0.56, 2, c, 8);
+      for (const s of sides) box(s * 10.7, 0, -1, 3, 16, 9, carbon, 0, 1.3);
+    }
+    if (v === 4) {
+      for (const s of sides) {
+        box(0, s * 11, 10, 24, 2, 9, carbon, 0, 0.9);
+        box(s * 11, 0, 10, 2, 21, 9, carbon, 0, 0.9);
+        box(s * 11, 0, 14.5, 1.25, 13, 0.5, c);
+      }
+    }
+    for (const s of sides)
+      for (const t of sides)
+        fastener(
+          (w / 2 - 2) * s,
+          (h / 2 - 2.5) * t,
+          caseDepth * 0.5 + (v === 0 || v === 6 ? 1.1 : 0.1),
+        );
+  }
+  // Side mounting sockets and rear board connector.
+  for (const s of sides) {
+    const x = s * (w * 0.5 + (v === 5 || v === 2 ? 1.4 : 0));
+    rod([x - s, 0, 0], [x + s * 0.9, 0, 0], 2.2, alloy, 18);
+    rod([x + s * 0.8, 0, 0], [x + s, 0, 0], 1.23, black, 8);
+  }
+  const back = -caseDepth * 0.5;
+  box(0, 0, back, w * 0.58, 5, 3, carbon, 0, 0.6);
+  box(0, 0, back - 1.64, w * 0.43, 3, 0.62, ceramic);
+  for (let i = -2; i <= 2; i++)
+    box(i * w * 0.067, 0, back - 2, 0.5, 1.7, 0.5, gold);
+  const start = caseDepth / 2;
+  front(0, 0, (end + start) / 2, r * 0.94, end - start, black);
+  front(
+    0,
+    0,
+    end - 3,
+    r,
+    2.4,
+    v === 3 ? alloy : carbon,
+    v === 2 || v === 6 ? 12 : 42,
+  );
+  const knurls = [28, 16, 12, 0, 0, 22, 8, 14, 0][v];
+  for (let i = 0; i < knurls; i++) {
+    const a = (i * tau) / knurls;
+    rib(
+      -Math.sin(a) * r,
+      Math.cos(a) * r,
+      end - 3,
+      r * 0.09,
+      r * 0.075,
+      2.2,
+      v === 5 ? c : black,
+      a,
+    );
+  }
+  front(0, 0, end - 1.36, r * 1.04, 0.95, bezel, 48);
+  front(0, 0, end - 0.58, r * 0.96, 0.74, black, 48);
+  front(0, 0, end - 0.19, r * 0.86, 0.3, edge, 48);
+  const obj = finish("camera");
+  const lens = glass(r * 0.83, v);
+  lens.position.z = end;
+  obj.add(lens);
+  return obj;
 }
 function radio(p) {
   const { box, rod, cyl, ring, finish } = kit(),
     v = p.style,
     h = [76, 94, 111][v];
-  const c = [0x485880, carbon, 0x27313d][v],
-    trim = trims[+p.id.split("-")[1]];
+  const link = Number(p.id.split("-")[1]);
+  const c = factory(p),
+    trim = [gold, chrome, 0xfc5858, 0x98f8ed][link];
   box(0, 0, 0, 144, 31, h, c, 0, 9);
   if (v === 2) {
     for (const s of sides)
       rod([s * 41, -12, -h * 0.41], [s * 41, -12, -h * 0.66], 3, chrome);
     rod([-41, -12, -h * 0.66], [41, -12, -h * 0.66], 3.5, chrome);
   }
-  box(0, 16, 0, 124, 5, h * 0.92, edge, 0, 2.4);
+  box(0, 16, 0, 124, 5, h * 0.92, c, 0, 2.4);
+  if (link === 1 || link === 2) box(0, 19, -4, 21, 2, h * 0.54, carbon, 0, 0.8);
+  if (link === 3)
+    for (const side of sides)
+      box(side * 63, 17, -5, 6.4, 4, h * 0.68, trim, 0, 2);
   for (const s of sides) {
     const grip = [0.41, 0.14, 0.04][v];
     box(s * 67, -3, v === 0 ? 16 : 10, 32, 36, h, black, s * grip, 12);
@@ -745,12 +1790,16 @@ function radio(p) {
         for (const a of [0, Math.PI / 2])
           box(-1 * (v === 1 ? 47 : 54), 22, h * 0.29, 4, 2, 15, alloy, a, 1);
     }
+    if (link === 1 || link === 3) box(s * 41, 19, -8, 47, 4, 47, dark, 0, 2);
+    for (const sign of sides)
+      for (const t of sides)
+        cyl(s * 41 + sign * 19, 22, -8 + t * 19, 1.27, 2, chrome, 8);
     cyl(s * 41, 19, -8, 22, 7, black);
     ring(s * 41, 23, -8, 19, 2, trim);
     cyl(s * 41, 22, -8, 14, 4, carbon);
     cyl(s * 41, 31, -8, 3, 20, chrome);
     cyl(s * 41, 42, -8, 4.5, 6, trim);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (v === 0 ? 2 : 3); i++) {
       cyl(s * (17 + i * 14), 20, -h * 0.39, 4, 5, black);
       rod(
         [s * (17 + i * 14), 21, -h * 0.39],
@@ -767,64 +1816,207 @@ function radio(p) {
   for (let i = 0; i < 4; i++)
     box((i - 1.5) * w * 0.18, 23.7, h * 0.28, 3, 1, 5 + i * 3, chrome);
   cyl(0, 20, -16, 5, 4, trim);
-  rod([0, 4, -h / 2], [0, 9, -h / 2 - 33], 4, black);
+  const z = -h * 0.5;
+  if (link === 3) {
+    for (const s of sides)
+      rod([s * 13, 4, z], [s * 28, 12, z - 32], 3.8, black);
+  } else {
+    rod([0, 4, z], [0, 9, z - 30], 4, black);
+    if (link === 0) rod([-22, 9, z - 30], [22, 9, z - 30], 4, carbon);
+    if (link === 2) box(0, 10, z - 30, 29, 7, 19, dark, 0, 3);
+    if (link === 1) rod([0, 8, z - 26], [0, 13, z - 53], 3.5, c);
+  }
   return finish("radio");
 }
 function accessory(p) {
-  const { box, cyl, ring, screw, finish } = kit(),
+  const { box, cyl, ring, rod, screw, finish } = kit(),
     v = index(p);
   if (p.k === "gps") {
-    const w = (p.compass ? 23 : 16) + (v>4?3:0);
-    box(0, 0, 0, w, 4, w, v > 4 ? accentFor(p) : v <= 2 ? dark : 0x143655, 0, 1.5);
-    box(0, 3, 0, w * 0.84, 4, w * 0.84, ceramic, 0, 1.4);
-    box(0, 5, 0, w * 0.7, 0.32, w * 0.7, 0xc48e63);
-    cyl(1, 5.4, 1, 1.12, 0.61, chrome);
-    box(0, 0, w * 0.5, 10, 4, 3, chrome);
-    for (let i = 0; i < 5; i++)
-      box(i * 1.6 - 3.2, 0, w * 0.5 + 1.7, 0.7, 2, 0.5, gold);
-    if (v > 4) {
-      for (let j = 0; j < v - 2; j++) box(-w*.35 + j*w*.14, 5.32, -w*.28, w*.075, .2, 1.4, gold);
-      if (v % 2 === 0) box(0, -2.8, 0, w+2, 1.2, w+2, alloy, 0, .45);
+    const c = factory(p);
+    const w = [0, 16, 25, 15, 24, 12, 18, 22, 28][v];
+    const d = [0, 16, 25, 23, 26, 14, 21, 28, 31][v];
+    const z0 = v === 3 ? -3.4 : 0;
+    const patch = (r, y) => {
+      box(0, y, z0, r, 3.8, r, ceramic, 0, 1.2);
+      box(
+        0,
+        y + 1.93,
+        z0,
+        r * 0.81,
+        0.22,
+        r * 0.81,
+        v === 1 ? 0xd09365 : 0xc7805b,
+        0,
+        0.46,
+      );
+      cyl(0.75, y + 2.12, z0 + 1.2, 0.96, 0.51, chrome, 14);
+      box(
+        -r * 0.34,
+        y + 2.09,
+        z0 - r * 0.34,
+        r * 0.24,
+        0.26,
+        r * 0.1,
+        ceramic,
+        -0.785,
+      );
+    };
+    if (v === 2) {
+      // Potted compass puck with a graduated ring and north index.
+      cyl(0, 0, 0, 13.6, 5, dark, 40);
+      cyl(0, 2, 0, 13.8, 2.8, c, 48);
+      cyl(0, 3.75, 0, 12.3, 1.1, edge, 48);
+      cyl(0, 4.41, 0, 11.8, 0.55, dark, 48);
+      ring(0, 4.8, 0, 8, 0.26, c);
+      for (let i = 0; i < 32; i++) {
+        const a = (tau * i) / 32;
+        box(
+          Math.sin(a) * 10,
+          4.75,
+          Math.cos(a) * 10,
+          i % 8 === 0 ? 1 : 0.45,
+          0.21,
+          i % 4 === 0 ? 2.25 : 1,
+          i === 0 ? red : chrome,
+          a,
+        );
+      }
+      for (const s of sides)
+        for (const t of sides)
+          rod([s * 3.5, 5, 0], [0, 5, t * 6], 0.75, t === 1 ? red : chrome);
+      cyl(0, 5, 0, 1.55, 1, c);
+    } else if (v === 4) {
+      cyl(0, 0.4, 0, 15, 5, c, 8);
+      cyl(0, 2.85, 0, 14, 0.95, carbon, 8);
+      patch(16, 5.2);
+      for (const s of sides)
+        for (const t of sides) screw(s * 8.7, 3.57, t * 8.7, 1.12);
+      for (const s of sides) rod([s * 3, 3.6, 9], [0, 3.6, 12], 0.62, c);
+      box(0, -2.2, 0, 20, 3, 19, dark, 0, 1.3);
+    } else {
+      box(0, 0, 0, w, 1.5, d, c, 0, 0.55);
+      box(0, -1.84, z0, w * 0.83, 2.4, w * 0.77, alloy, 0, 0.6);
+      patch(v>4?w*.69:v === 1 ? 12 : 11, 2.6);
+      if(v>=6)for(const side of sides){
+        box(side*(w*.5-1),1.15,0,1.2,1.5,d*.47,black);
+        cyl(side*(w*.5-1),2.08,0,.53,.54,gold,10);
+      }
+      if (v === 3) {
+        box(0, 1.5, 4, 5, 1.6, 3.4, black);
+        for (const sx of sides)
+          for (let i = 0; i < 3; i++)
+            box(
+              sx * (3.2 + i * 1.3),
+              1.5,
+              4,
+              0.82,
+              1.4,
+              2.45,
+              i ? ceramic : red,
+            );
+      }
+      for (const sx of sides) {
+        for (let i = 0; i < (v === 3 ? 7 : 4); i++)
+          cyl(sx * (w / 2 - 0.95), 0.78, i * 2 - 6, 0.54, 0.19, gold, 10);
+        box(sx * (w / 2 - 0.95), 1.35, -d * 0.5 + 3, 1.3, 1, 2, black);
+      }
     }
-    if (p.compass) box(0, -3.3, -2, 10, 4, 9, black);
+    const pins = p.compass ? 6 : 4;
+    box(0, 0, d * 0.5, pins * 1.55 + 1.3, 3.8, 3.3, ceramic, 0, 0.5);
+    for (let i = 0; i < pins; i++)
+      box(
+        (i - (pins - 1) * 0.5) * 1.55,
+        0,
+        d * 0.5 + 1.65,
+        0.83,
+        1.8,
+        0.45,
+        gold,
+      );
   } else if (p.k === "buzzer") {
     if (v === 2) {
       box(0, 0, 0, 13, 4, 21, blue, 0, 1.5);
-      box(0, 2, 6, 11, 4, 9, gold, 0, 1);
+      box(0, 2, 6, 11, 4, 9, factory(p), 0, 1);
+      box(3, 4.5, 6, 2, 1.6, 4, mint);
+      box(0, 0, 10, 7, 2.5, 5, ceramic, 0, 0.4);
       screw(-4, 4, 6);
     }
+    if (v === 1)
+      for (const side of sides)
+        rod([side * 2, 0, -2], [side * 2, -5, -2], 0.54, alloy);
     cyl(0, 4, -2, 6, 8, black);
+    ring(0, 6.85, -2, 5.98, 0.47, factory(p));
     ring(0, 8, -2, 4, 0.7, edge);
     cyl(0, 8, -2, 1.8, 0.45, carbon);
   } else if (p.k === "led") {
-    box(0, 0, 0, 9, 2, 54, carbon);
-    for (let j = -3; j <= 3; j++) {
-      box(0, 1.4, j * 7, 6, 1, 6, ceramic);
-      cyl(0, 2, j * 7, 2.48, 1, p.color, 12);
+    const n = [7, 6, 9, 8, 5, 10, 4, 11][v];
+    const pitch = 48 / n;
+    const radius = Math.min(pitch * 0.34, 3.2);
+    const twin = v === 1 || v === 4 || v === 6;
+    box(0, 0, 0, 9, 1.65, 54, v % 2 ? dark : carbon, 0, 0.75);
+    for (const side of sides) {
+      box(0, 0.92, side * 25.3, 5, 0.35, 1.72, gold);
+      box(side * 4.1, 1, 0, 0.39, 0.44, 47, v === 2 || v === 7 ? gold : alloy);
+    }
+    for (let i = 0; i < n; i++) {
+      const z = (i - (n - 1) * 0.5) * pitch;
+      box(
+        0,
+        1.37,
+        z,
+        6.9,
+        1,
+        Math.min(7, pitch * 0.84),
+        v === 3 ? black : ceramic,
+        0,
+        0.4,
+      );
+      if (twin)
+        for (const s of sides)
+          box(s * 1.56, 2, z, 2.48, 0.94, radius * 1.81, p.color, 0, 0.42);
+      else cyl(0, 2, z, radius, 1, p.color, v % 3 === 0 ? 16 : 6);
     }
   } else if (p.k === "paint") {
-    cyl(0, 0, 0, 12, 4, dark);
-    cyl(0, 3, 0, 11.7, 5, p.color);
-    ring(0, 5.53, 0, 9.9, 0.5, chrome);
+    const facets = [48, 6, 5, 8, 12, 36, 4, 10][v];
+    cyl(0, 0, 0, 12, 4, dark, facets);
+    cyl(0, 3, 0, 11.7, 5, p.color, facets);
+    cyl(0, 5.54, 0, 8, 0.22, edge, facets);
+    cyl(0, 5.68, 0, 7, 0.3, p.color, facets);
+    for (let i = 0; i <= v; i++)
+      box((i - 0.5 * v) * 1.17, 5.9, 0, 0.54, 0.25, 5, chrome, -0.32);
   } else if (p.k === "power") {
-    for (let i = 0; i < 6; i++)
+    const levels = [25, 100, 400, 800, 1000, 1600];
+    for (const [i, mw] of levels.entries()) {
+      const height = p.auto ? 14 : mw <= p.mw ? 4 + i * 4 : 2;
       box(
         i * 5 - 12.5,
+        height / 2,
         0,
+        3.5,
+        height,
+        5,
+        p.auto || mw <= p.mw ? factory(p) : edge,
         0,
-        3,
-        4 + i * 4,
-        4,
-        p.auto
-          ? blue
-          : p.mw >= [25, 100, 400, 800, 1000, 1600][i]
-            ? mint
-            : edge,
+        0.65,
       );
+    }
+    box(0, 0, 0, 33, 2, 8, dark, 0, 0.8);
+    if (p.auto)
+      for (const s of sides) rod([s * 13, 15, 0], [0, 23, 0], 1.56, blue);
   }
   return finish(p.k);
 }
-export function partModel(p) {
+// Inspection uses the worst affected corner of a motor or prop set.
+export function partModel(p, wear = {}) {
+  const losses = wear[p.k] || [0],
+    amount = Math.max(0, ...losses),
+    i = losses.indexOf(amount);
+  if (p.k === "frame" && (amount || wear.guards?.some(Boolean)))
+    return chassis(hardware({ frame: p.id }), wear).mesh;
+  if (p.k === "prop") return prop(p, null, amount, i);
+  return weather(cleanPart(p), p, amount, i);
+}
+function cleanPart(p) {
   if (p.id.endsWith("-off")) return new T.Group();
   switch (p.k) {
     case "fc":
@@ -840,62 +2032,59 @@ export function partModel(p) {
       return radio(p);
     case "motor":
       return motor(p);
-    case "prop":
-      return prop(p);
     case "frame":
     case "shape":
-      return chassis(hardware({ [p.k]: p.id }), {}).mesh;
+      return chassis(
+        hardware({ [p.k]: p.id }),
+        {},
+        null,
+        p.k === "shape" ? factory(p) : null,
+      ).mesh;
     default:
       return accessory(p);
   }
 }
-export function stackModel(i, base = 0, pair) {
+export function stackModel(i, base = Math.floor(i/3), wear = {}) {
+  const kitPair=stackKits[i];
   const g = new T.Group();
-  const slot = base * 3 + i;
-  pair ??= { fc: catalog.fc[slot], esc: catalog.esc[slot] };
   for (const [key, y] of [
     ["fc", 11],
     ["esc", 0],
   ]) {
-    const board = electronics(pair[key]);
-    board.scale.setScalar((pair?.[key]?.mount ?? 30) / 30);
+    const board = partModel(kitPair[key], wear);
     board.position.y = y;
     g.add(board);
   }
   const { cyl, screw, finish } = kit();
-  const offset = (pair?.fc?.mount ?? 30) / 2;
-  for (const x of [-offset, offset])
-    for (const z of [-offset, offset]) {
+  for (const x of [-15, 15])
+    for (const z of [-15, 15]) {
       cyl(x, 6, z, 1.4, 14, alloy);
       screw(x, 15, z, 2);
     }
-  const stripe = (catalog.fc.indexOf(pair.fc) % 7) + 1;
-  for (let i = 0; i < stripe; i++)
-    cyl(-offset * .75 + i*offset*.24, 7, -offset*.85, .78, 3.8, trims[stripe % 6]);
   g.add(finish("mounts"));
+  g.scale.setScalar(boardScale(kitPair.fc));
   return g;
 }
+const boardScale=board=>board.mount?board.mount/30:[.96,.78,.96,.54,.64,.96,.96][board.base];
 export function assembly(hw, installed, wear = {}) {
   const root = new T.Group(),
     { p, frame, base } = hw;
   root.name = "Assembly";
   if (!installed.has("frame")) return root;
-  const { mesh, hubs, width, deck, length, thick, arm } = chassis(hw, wear);
-  root.add(mesh);
+
   const finish = installed.has("paint") ? p.paint.color : null;
-  if (finish) {
-    for (const part of mesh.children)
-      if (
-        [...trims, 0xe0efff, red, mint, blue, gold].includes(
-          part.material.color.getHex(),
-        )
-      )
-        part.material.color.setHex(finish);
-  }
+  const { mesh, hubs, width, deck, length, thick, arm } = chassis(
+    hw,
+    wear,
+    finish,
+  );
+  root.add(mesh);
   const top = thick * 0.5,
     small = base === 3 || base === 4;
   const size = base === 3 ? 0.54 : base === 4 ? 0.64 : base === 1 ? 0.78 : 0.96;
   function add(obj, x, y, z, s = 1) {
+    if (["fc", "esc", "camera", "pack", "vtx"].includes(obj.name))
+      weather(obj, p[obj.name], wear[obj.name]?.[0]);
     obj.position.set(x, y, z);
     obj.scale.setScalar(s);
     root.add(obj);
@@ -903,9 +2092,9 @@ export function assembly(hw, installed, wear = {}) {
   }
   const leads = kit(),
     lamps = [];
-  if (installed.has("esc")) add(electronics(p.esc), 0, top + 2, 0, size);
+  if (installed.has("esc")) add(electronics(p.esc), 0, top + 2, 0, boardScale(p.esc));
   if (installed.has("fc"))
-    add(electronics(p.fc), 0, top + 2 + size * 9, 0, size);
+    add(electronics(p.fc), 0, top + 2 + boardScale(p.esc) * 9, 0, boardScale(p.fc));
   if (installed.has("vtx"))
     add(
       electronics(p.vtx),
@@ -949,7 +2138,7 @@ export function assembly(hw, installed, wear = {}) {
       leads.box(
         0,
         y + (bottom ? -1 : 1) * h,
-        hw.build.shift + z * length * 0.174,
+        z * length * 0.174,
         w + 2,
         1.6,
         Math.min(length * 0.078, 9),
@@ -959,7 +2148,7 @@ export function assembly(hw, installed, wear = {}) {
         leads.box(
           (side * w) / 2,
           y,
-          hw.build.shift + z * length * 0.174,
+          z * length * 0.174,
           2,
           2 * h,
           Math.min(length * 0.078, 9),
@@ -967,13 +2156,23 @@ export function assembly(hw, installed, wear = {}) {
         );
     }
   }
-  const parts = installed.has("motor") ? motor(p.motor) : null;
+  const hasMotor = installed.has("motor");
+  let healthyMotor;
   for (const { x, z, i } of hubs) {
     const a = Math.atan2(x, z),
       d = Math.hypot(x, z);
-    if (parts) {
-      const obj = add(parts.clone(), x, top, z);
-      if (wear.motor?.[i]) obj.rotation.z = 0.26;
+    if (hasMotor) {
+      const lost = wear.motor?.[i] || 0;
+      const obj = add(
+        lost
+          ? weather(motor(p.motor), p.motor, lost, i)
+          : (healthyMotor ??= motor(p.motor)).clone(),
+        x,
+        top,
+        z,
+      );
+      obj.userData.corner = i;
+      if (lost) obj.rotation.z = 0.06 + 0.42 * lost;
       if (installed.has("esc"))
         for (const t of [-1, 0, 1]) {
           const offset = arm * t * 0.18;
@@ -986,9 +2185,12 @@ export function assembly(hw, installed, wear = {}) {
         }
     }
     if (installed.has("prop")) {
-      const y =
-        top + (parts ? parseFloat(p.motor.name.slice(2)) * 0.72 + 7 : 2);
-      const obj = add(prop(p.prop, finish, wear.prop?.[i]), x, y, z);
+      const y = top + (hasMotor ? p.motor.statorHeight + 7 : 2);
+      const obj = add(prop(p.prop, finish, wear.prop?.[i], i), x, y, z);
+      obj.userData.corner = i;
+      obj.userData.bent = wear.motor?.[i] || 0;
+      obj.userData.loss = wear.prop?.[i] || 0;
+      if (obj.userData.bent) obj.rotation.z = 0.06 + 0.42 * obj.userData.bent;
       obj.rotation.y = i * 1.8 + 0.4;
       // Adjacent propellers have opposite handedness on a quad.
       if (i === 0 || i === 2) obj.scale.x *= -1;
@@ -1011,8 +2213,23 @@ export function assembly(hw, installed, wear = {}) {
   if ((installed.has("motor") && installed.has("esc")) || installed.has("pack"))
     root.add(leads.finish("loom"));
   if (lamps.length)
-    root.userData.lights = (mode, t) => {
+    root.userData.lights = (
+      mode,
+      t,
+      settings,
+      armed = false,
+      warning = false,
+    ) => {
       lamps.forEach((m, i) => {
+        const state = firmwareLED(settings, t, armed, warning, i);
+        if (state) {
+          if (state.hue != null) m.color.setHSL(state.hue, 1, 0.5);
+          else m.color.setHex(state.color);
+          m.emissive.copy(m.color);
+          m.emissiveIntensity = state.brightness * 1.6;
+          m.color.multiplyScalar(state.brightness);
+          return;
+        }
         m.emissive.setHex(p.led.color);
         if (mode === 3) m.emissive.setHSL((t * 0.45 + i * 0.2) % 1, 1, 0.5);
         const lit =
@@ -1025,15 +2242,5 @@ export function assembly(hw, installed, wear = {}) {
         m.color.setHex(lit ? p.led.color : dark);
       });
     };
-  // Color damage on affected components without changing the catalog assets.
-  for (const obj of root.children) {
-    if (
-      !["fc", "esc", "camera", "pack", "vtx"].includes(obj.name) ||
-      !wear[obj.name]?.[0]
-    )
-      continue;
-    for (const child of obj.children)
-      child.material.color.lerp(new T.Color(0x301717), 0.62);
-  }
   return root;
 }

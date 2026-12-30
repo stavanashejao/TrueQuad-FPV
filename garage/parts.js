@@ -1,3 +1,4 @@
+import { factory } from "./finishes.js";
 import { frames } from "../airframe.js";
 // All items are fictional game parts. Dimensions are class examples, not a
 // wiring, fit, power or compatibility guide for physical equipment.
@@ -28,6 +29,10 @@ export const groups = {
 };
 const db = Object.fromEntries(Object.keys(sections).map((k) => [k, []]));
 function add(k, id, name, price, g, details, stats = {}) {
+  if (k === "motor") {
+    stats.statorWidth = Number(name.slice(0, 2));
+    stats.statorHeight = parseFloat(name.slice(2));
+  }
   db[k].push({ k, id: k + "-" + id, name, price, g, details, ...stats });
 }
 const fleet = [
@@ -325,6 +330,9 @@ import { buildSpec } from "./construction.js";
 expand(db,add,frames);
 // Stable card IDs are based on catalogue order, independent of sorting in Shop.
 export const stacks = db.fc.map((fc,i) => fc.name + " · " + db.esc[i].current + " A");
+export const stackKits = db.fc.map((fc, index) => ({
+  fc, esc: db.esc[index], index, base: fc.base, name: stacks[index]
+}));
 export const catalog = db;
 export const byId = new Map(
   Object.values(db)
@@ -412,6 +420,10 @@ export function hardware(raw, setup = raw?.construction) {
       base,
       visual: {
         design: p.frame.design,
+        colors: Object.fromEntries(["frame","camera","pack","prop","motor","esc","fc","vtx","gps"]
+          .map(k => [k, factory(p[k]) ?? 0])),
+        cameraIndex: Number(p.camera.id.at(-1)),
+        gpsCase: p.gps.g ? (p.gps.generation==="M10"?1:3)+Number(p.gps.compass) : 0,
         video: p.vtx.type,
         motor: [1, 0.91, 1.09][+p.motor.id.at(-1)],
         lens: 0.81 + p.camera.fov * 0.001 + p.camera.g * 0.025,
