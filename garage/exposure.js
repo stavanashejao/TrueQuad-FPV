@@ -24,13 +24,13 @@ export function stop(s, part, reason, corner=0, smoke=true, damage=true) {
 export function exposure(s, d, h, idle) {
   if(!(h>0) || s.faultEvent) return;
   const b=s.hw?.build;
-  const rain=unit(s.weather.indoor ? 0 : s.director?.rain ?? 0);
+  const rain=unit(s.weather?.indoor ? 0 : s.director?.rain ?? 0);
   const ice=d.ambient<0 ? rain : 0;
   d.film += (rain-ice-d.film)*-Math.expm1(-h*(rain ? 2.5 : .45));
   d.ice += (ice-d.ice)*-Math.expm1(-h*(ice ? .7 : d.ambient>0 ? .25 : .016));
   // Approximate board surface temperature, with a thermal lag after a cold soak.
   d.surface += (d.ambient-d.surface)*-Math.expm1(-h/32);
-  const condensed = unit(((s.airState.dew ?? -100)-d.surface)/5);
+  const condensed = unit(((s.airState?.dew ?? -100)-d.surface)/5);
   const wetIn = (rain*.043 + .026*condensed)*(b?.ingress ?? 1);
   const dry = (1-rain)*(.012+unit((d.ambient-5)/45)*.022);
   d.wet=unit(d.wet+h*(wetIn*(1-d.wet)-dry*d.wet));
@@ -59,7 +59,7 @@ export function exposure(s, d, h, idle) {
       const motor=p.motor, nominal=4.2*motor.cells;
       const load=Math.abs(d.torque[i])*motor.kv*(Math.PI/30);
       // Ideal torque constant in SI is 60/(2*pi*KV). Include acceleration.
-      const overdrive=s.outputs[i]*s.volts/nominal;
+      const overdrive=s.outputs[s.rotors?.channel[i] ?? i]*s.volts/nominal;
       const currentScale=Math.max(2.5, motor.g*.28);
       d.motorDose[i]=dose(d.motorDose[i],Math.max(overdrive,load/(currentScale*2.8)),h);
       if(d.temp[i]>142 || d.motorDose[i]>.55)

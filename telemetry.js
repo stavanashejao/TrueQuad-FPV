@@ -122,7 +122,7 @@ function emptySample() {
     hotMotor: 0,
     escTemp: 0,
     vtxTemp: 0,
-    film:0, wet:0, ice:0, outside:0, dew:0, surface:0, rho:0, packLoad:0, leadLoad:0, railLoad:0, stopped:0,
+    film:0, wet:0, ice:0, outside:0, dew:0, surface:0, rho:0, packLoad:0, leadLoad:0, railLoad:0, stopped:0, stopReason:"",
     powerLimit: false,
     windX: 0,
     windY: 0,
@@ -225,7 +225,8 @@ export function sample(s, axis = 2, data = emptySample()) {
   data.packLoad=build ? 100*s.amps/(build.packLimit*s.o.capacity*.01) : 0;
   data.leadLoad=build ? 100*s.amps/build.leadLimit : 0;
   data.railLoad=build ? 100*build.regulator/build.rail : 0;
-  data.stopped=+(!!s.faultEvent);
+  data.stopped=Number(!!s.faultEvent);
+  data.stopReason=s.faultEvent?.reason ?? "";
   data.windX = s.wind.x;
   data.windY = s.wind.y;
   data.windZ = s.wind.z;
@@ -268,28 +269,28 @@ export function sample(s, axis = 2, data = emptySample()) {
   data.lift1 = s.thrust[0];
   data.q1 = 1000 * b.torque[0];
   data.flow1 = s.wake.externalFlow[0];
-  data.m1 = s.outputs[0] * 100;
+  data.m1 = s.outputs[s.rotors.channel[0]] * 100;
   data.r1 = s.rps[0] * 60;
   data.prop2 = 100 * s.damage[1];
   data.wear2 = 100 * s.motorDamage[1];
   data.lift2 = s.thrust[1];
   data.q2 = 1000 * b.torque[1];
   data.flow2 = s.wake.externalFlow[1];
-  data.m2 = s.outputs[1] * 100;
+  data.m2 = s.outputs[s.rotors.channel[1]] * 100;
   data.r2 = s.rps[1] * 60;
   data.prop3 = 100 * s.damage[2];
   data.wear3 = 100 * s.motorDamage[2];
   data.lift3 = s.thrust[2];
   data.q3 = 1000 * b.torque[2];
   data.flow3 = s.wake.externalFlow[2];
-  data.m3 = s.outputs[2] * 100;
+  data.m3 = s.outputs[s.rotors.channel[2]] * 100;
   data.r3 = s.rps[2] * 60;
   data.prop4 = 100 * s.damage[3];
   data.wear4 = 100 * s.motorDamage[3];
   data.lift4 = s.thrust[3];
   data.q4 = 1000 * b.torque[3];
   data.flow4 = s.wake.externalFlow[3];
-  data.m4 = s.outputs[3] * 100;
+  data.m4 = s.outputs[s.rotors.channel[3]] * 100;
   data.r4 = s.rps[3] * 60;
   return data;
 }
@@ -402,6 +403,10 @@ export function summary(rows, step = false) {
       ...rows.map((r) => Math.hypot(r.windX, r.windY, r.windZ)),
     ),
     rain: max("rain"),
+    travel: rows.at(-1).drift ?? 0,
+    peakAmps: max("amps"),
+    peakWet: max("wet"),
+    peakIce: max("ice"),
     clip: (100 * rows.filter((r) => r.clipped).length) / rows.length,
     overshoot: response.length
       ? Math.max(0, 100 * (Math.max(...response.map((r) => r.gyro)) / peak - 1))

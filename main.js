@@ -454,6 +454,7 @@ function openLab(log = null, compare = false) {
     },
     log,
     compare,
+    o.parts ? o : parkedBuild(),
   );
 }
 let onClose = () => {};

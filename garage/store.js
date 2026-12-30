@@ -251,7 +251,7 @@ export function setWear(s) {
   refreshProps(s);
 }
 // Persistent damage is tracked independently of scheduled faults and
-// instant practice repairs. Only actual collision increments enter the ledger.
+// instant practice repairs. Terminal electrical losses use the same ledger.
 export function logImpact(s, k, i, loss) {
   if (!s.ledger) return;
   if (k === "frame" && loss > 0.45) {

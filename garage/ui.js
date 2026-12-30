@@ -311,6 +311,8 @@ export function garage({
               x.k === "frame" && !x.details.includes(x.cells + "S")
                 ? x.cells + "S · " + x.details
                 : x.details;
+            const specs = x.k === "prop" ? detail.replace("polycarbonate", construction.blade[build.blade+1]) :
+              x.k === "motor" ? detail + " · " + x.diam + "″ class" : detail;
             const price = user.owned.includes(x.id)
               ? "Owned"
               : x.price
@@ -321,7 +323,7 @@ export function garage({
               .join(" · ");
             return button(
               "pick-" + x.id,
-              card(x.id, x.name, detail, summary, on),
+              card(x.id, x.name, specs, summary, on),
               on,
               "sku",
             );
@@ -430,8 +432,8 @@ export function garage({
       build=cleanBuild({...build,[key]:+e.target.value});
       const offset=root.querySelector(".shopBody").scrollTop;
       draw();
-      root.querySelector(".shopBody").scrollTop=offset;
-      root.querySelector('[data-build="'+key+'"]')?.focus({preventScroll:true});
+      document.querySelector("#shop .shopBody").scrollTop=offset;
+      document.querySelector('#shop [data-build="'+key+'"]')?.focus({preventScroll:true});
     };
     root.onclick = (e) => {
       const btn = e.target.closest("[data-step]");
@@ -496,7 +498,7 @@ export function garage({
         parts = fit({
           ...parts,
           fc: compatible("fc")[key].id,
-          esc: compatible("esc")[key].id,
+          esc: compatible("fc")[key].id.replace("fc-", "esc-"),
         });
         flashed = false;
       }
@@ -651,13 +653,14 @@ export function tuneAlternate({
         " · " +
         firmware[family],
       `<section id="altSettings" class="${family}"><header>${firmwareMenu(family)}</header>${coachMarkup(draft, issue)}<nav class="shopTabs" aria-label="Firmware settings">${pages.map((k) => button(k, k, group === k)).join("")}</nav><main>${
-        group === "GPS" || group === "OSD" || group === "Motors"
+        group === "GPS" || group === "OSD"
           ? featureTools(group, draft) + ext.markup([group])
           : group === "Virtual systems"
             ? ext.markup("other")
             : search
               ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><label>Simulated settings only<input id="editableOnly" type="checkbox"></label><div id="indexResults"></div>'
-              : (!ap && group === pages[0]
+              : (group === "Motors" ? featureTools(group, draft) + ext.markup([group]) : "") +
+                (!ap && group === pages[0]
                   ? matrix() +
                     `<label>Flight mode<select id="inavMode">${flightModes.map((name, i) => `<option value="${i}" ${selectedMode === i ? "selected" : ""}>${name}</option>`).join("")}</select></label>`
                   : "") +
@@ -689,7 +692,7 @@ export function tuneAlternate({
         extensions: ext.draft,
       });
     if (group === "Motors") root.querySelector("#rotorSetup").onclick = () =>
-      motorEditor(draft, navigation => (draft.navigation = navigation));
+      motorEditor({...draft, altTune:alternate(family, values)}, navigation => (draft.navigation = navigation));
     if (group === "GPS")
       root.querySelector("#gpsSetup").onclick = () =>
         gpsEditor(draft, (navigation) => Object.assign(draft, { navigation }));

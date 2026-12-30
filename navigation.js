@@ -37,7 +37,7 @@ export function navigation(raw) {
 }
 export function policy(o) {
   const f = family(o);
-  return o.navigation?.[f] ?? { require: false, min: fields[f][1], hdop: 140 };
+  return { require: false, min: fields[f][1], hdop: 140, ...o.navigation?.[f] };
 }
 export function gpsEditor(o, save) {
   const gps = receivers[Number(o.parts?.gps?.split("-")[1]) - 1];

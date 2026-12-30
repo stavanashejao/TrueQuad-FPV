@@ -174,6 +174,9 @@ export class HomeFlight {
     }
     const high=this.phase==="Climb" || this.phase==="Return";
     let target=high?this.top:final;
+    // The origin already includes the contact radius. Ask for a gentle
+    // crossing of that plane so the ordinary ground contact ends the flight.
+    if (!high && !r.final && distance < 1.6 && p.y < final + .5) target -= .12;
     if(!climbing && high && r.descent>0 && distance<r.descent) {
       const path=final+(this.top-final)*(distance/r.descent);
       target=Math.max(path, this.map.remaining(distance),final+1.5);

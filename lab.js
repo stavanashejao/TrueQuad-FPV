@@ -1,3 +1,5 @@
+import { workshopPair } from "./garage/comparison.js";
+import { byId } from "./garage/parts.js";
 import { assistant } from "./intelligence/panel.js";
 import { coach } from "./intelligence/coach.js";
 import { profile } from "./tuning/profile.js";
@@ -63,7 +65,10 @@ export function laboratory(
   apply,
   flightLog = null,
   compare = false,
+  equipped = null,
 ) {
+  let pairMode = "practice";
+  const craftName = o => byId.get(o.parts?.frame)?.name ?? frames[o.frame].name;
   const archived = !!flightLog;
   let baseline = { ...config },
     test = { ...config, lag: config.lag === 155 ? 100 : 155 },
@@ -99,7 +104,7 @@ export function laboratory(
     '<p class="fine">Synthetic · model estimates · 480 Hz · ' +
     (archived
       ? "Latest flight · Roll"
-      : "Acro · Same inputs and seed in both runs") +
+      : "Same pilot inputs · Weather trials use Level") +
     "</p>" +
     (compare
       ? '<div class="labTools"><label>Axis<select id="scenario">' +
@@ -123,7 +128,9 @@ export function laboratory(
           options(["Beginner", "Intermediate", "Advanced"]) +
           '</select></label><label>Scenario<select id="scenario">' +
           options(scenarios) +
-          '</select></label></div><details id="setup"><summary>Experiment B · Adjust physics</summary><div id="controls"></div><div class="choices">' +
+          '</select></label>' +
+          (equipped?.parts ? '<label>Aircraft<select id="labPair"><option value="practice">Practice models</option><option value="weather">My build · A / B conditions</option><option value="stock">Stock vs my build · same conditions</option></select></label>' : "") +
+          '</div><details id="setup"><summary>Experiment B · Adjust physics</summary><div id="controls"></div><div class="choices">' +
           button("restore", "Restore A") +
           button("capture", "Set B as A") +
           button("run", "Run A / B") +
@@ -166,6 +173,10 @@ export function laboratory(
     $("labMsg").textContent = t;
   };
   function edit() {
+    if ($("labPair")) $("labPair").value = pairMode;
+    const practice = pairMode === "practice";
+    for (const id of ["setup", "apply", "saveExp", "name"]) $(id).hidden = !practice;
+    if (!practice) return;
     const allowed = (k) => level === 2 || [basic, medium][level].includes(k);
     $("controls").innerHTML =
       '<p>TrueQuad controller exercises. Use B in Hangar selects TrueQuad and keeps stored Betaflight profiles. Only the B run changes. Choose Advanced for every effect. Camera settings apply when you fly.</p><label>Airframe<select id="model">' +
@@ -334,6 +345,20 @@ export function laboratory(
       : Math.round((scenario === 15 || scenario === 16 ? 0.68 : 0.275) / dt) -
         1;
     $("seek").max = runs[0].length - 1;
+    const interruptions = runs.flatMap((rows, i) => {
+      const fault = rows.find(r => r.stopped);
+      return fault ? [(i ? "B" : "A") + " · " + fault.stopReason +
+        " at " + fault.t.toFixed(3) + " s"] : [];
+    });
+    const failed = interruptions.length > 0;
+    $("metrics").hidden = failed;
+    $("coach").hidden = true;
+    if (failed) {
+      msg(interruptions.join(" · "));
+      $("diagnosis").textContent = "Traces freeze at a fault. Check the build before comparing tunes. Lab runs do not damage saved parts.";
+      draw();
+      return;
+    }
     const m = runs.map((r) => summary(r, !archived && scenario < 3));
     const fmt = (x) => (x === null ? "—" : x.toFixed(2));
     $("metrics").innerHTML =
@@ -353,6 +378,10 @@ export function laboratory(
         ["clip", "Limited %"],
         ["wake", "Peak wake %"],
         ["maxWind", "Peak wind m/s"],
+        ["travel", "End drift m"],
+        ["peakAmps", "Peak draw A"],
+        ["peakWet", "Peak wetness %"],
+        ["peakIce", "Peak ice %"],
         ["propLoss", "Peak prop loss %"],
         ["motorLoss", "Peak motor wear %"],
       ]
@@ -381,6 +410,20 @@ export function laboratory(
       "</tbody></table><small>— No qualifying step, sustained settling or nonzero reference.</small>";
     $("diagnosis").textContent =
       (archived ? "Flight · " : "Run B · ") + explain(m.at(-1));
+    if (!archived && scenario >= 21) {
+      const a = runs[0].at(-1), b = runs[1].at(-1);
+      const notes = [
+        "Wind moves the quad even with level sticks. Compare horizontal travel with wind and motor effort.",
+        "Thinner air changes lift at a given RPM. Compare density, RPM and current together.",
+        "Warmer air reduces cooling and changes density. Check ambient and motor temperature together.",
+        "Relative humidity affects density and dew point. A cooler surface can collect moisture. The dry trace uses a −100 °C display floor.",
+        "A cold pack can sag more under load. Check current alongside voltage before blaming the battery.",
+        "Ice adds rotor load and uneven lift. Compare individual RPM and lift with the ice trace.",
+        "A squall changes wind, rain and temperature together. Repeat with steady wind to isolate drift.",
+      ];
+      $("diagnosis").textContent = "Drift A " + a.drift.toFixed(2) + " m · B " + b.drift.toFixed(2) +
+        " m. " + notes[scenario - 21];
+    }
     if (compare || archived) {
       const box = $("coach");
       box.hidden = false;
@@ -472,7 +515,7 @@ export function laboratory(
       msg(
         name +
           " · " +
-          frames[test.frame].name +
+          craftName(test) +
           " · A reference defaults / B your tune · " +
           (changed.length
             ? changed.slice(0, 4).join(", ") +
@@ -500,16 +543,14 @@ export function laboratory(
     for (const [k, title] of Object.entries(switches))
       if (test[k] !== baseline[k])
         changes.push(title + (test[k] ? " on" : " off"));
-    runs.forEach((samples,i)=>{
-      const fault=samples.find(row=>row.stopped);
-      if(fault)changes.push((i?"B":"A")+" stopped at "+fault.t.toFixed(2)+" s · Subsequent values frozen");
-    });
+    if (pairMode === "weather") changes.push("Equipped hardware and tune in both runs");
+    if (pairMode === "stock") changes.push("A stock kit and preset · B fitted parts, wear and tune · Same conditions");
     msg(
       archived
         ? "Flight history · latest four seconds"
-        : frames[baseline.frame].name +
+        : craftName(baseline) +
             " / " +
-            frames[test.frame].name +
+            craftName(test) +
             " · " +
             scenarios[scenario] +
             " · " +
@@ -524,14 +565,14 @@ export function laboratory(
     const r = ++request;
     $("viewRun").hidden = true;
     msg("Simulating both aircraft…");
-    const payload = { scenario, amplitude, options: [baseline, test] };
+    const payload = { scenario, amplitude, options: [baseline, test], both: pairMode === "stock" };
     const fallback = () =>
       setTimeout(() => {
         if (r !== request || disposed) return;
         try {
           show({
             runs: payload.options.map((o, i) =>
-              record(o, payload.scenario, i === 1, payload.amplitude),
+              record(o, payload.scenario, payload.both || i === 1, payload.amplitude),
             ),
           });
         } catch (e) {
@@ -611,6 +652,27 @@ export function laboratory(
     };
     execute();
   } else {
+    function selectPair(mode) {
+      pairMode = mode;
+      if (mode === "practice") {
+        baseline = { ...config };
+        test = { ...config };
+      } else {
+        [baseline, test] = workshopPair(equipped, mode);
+      }
+      for (let i = 0; i < scenarios.length; i++) {
+        $("scenario").options[i].textContent = mode === "stock"
+          ? scenarios[i].replace("B only", "both").replace("B at", "both at")
+          : scenarios[i];
+      }
+    }
+    if ($("labPair")) $("labPair").onchange = e => {
+      selectPair(e.target.value);
+      if (scenario < 15 && pairMode !== "practice") scenario = 21;
+      $("scenario").value = scenario;
+      edit();
+      $("scenario").onchange();
+    };
     $("level").onchange = (e) => {
       level = +e.target.value;
       edit();
@@ -646,6 +708,7 @@ export function laboratory(
       execute();
     };
     $("factory").onclick = () => {
+      selectPair("practice");
       baseline = factory();
       test = { ...baseline };
       edit();
@@ -667,6 +730,7 @@ export function laboratory(
         b.className = "btn";
         b.textContent = "Load · " + s.name;
         b.onclick = () => {
+          selectPair("practice");
           baseline = validated(s.a, frames.length);
           test = validated(s.b, frames.length);
           scenario = s.scenario;
@@ -735,6 +799,7 @@ export function laboratory(
           }),
       );
       $("lessonRun").onclick = () => {
+        if (pairMode !== "practice") selectPair("practice");
         scenario = id;
         baseline = { ...factory(), frame: test.frame };
         test = field ? { ...baseline, [field]: value } : { ...baseline };

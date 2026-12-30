@@ -1001,7 +1001,7 @@ export async function enterGame({
         ? signal(distance / strength, tx ? tx.mhz / 1000 : o.band, blocked)
         : 0) *
       (sim.hw?.build.signal ?? 1) * sim.powertrain.videoScale *
-      (1 - 0.75 * (sim.ledger?.vtx[0] ?? 0));
+      (1 - 0.75 * (sim.ledger?.vtx[0] ?? 0)) * (1 - (sim.ledger?.camera[0] ?? 0));
     const videoTime = t + sim.powertrain.idleTime;
     const linkType = video?.vtx.type ?? "Analog";
     // Damage and heat affect the raw link. Digital recovery takes successive good samples.
@@ -1071,13 +1071,13 @@ export async function enterGame({
       (digital ? 0 : 0.09) + severity + heatLoss * (digital ? 0.6 : 0.32),
     );
     interference.style.opacity = camMode ? 0 : opacity;
-    const lost = !camMode && (sim.hw?.build.videoOK === false || (digital && signalPct < 12));
+    const lost = !camMode && (sim.hw?.build.videoOK === false || sim.ledger?.camera[0] >= 1 || (digital && signalPct < 12));
     interference.classList.toggle("videoLost", lost);
     const warning = $("videoWarning");
     warning.hidden = !lost;
     if (lost)
       warning.textContent =
-        (sim.hw?.build.videoOK === false ? "Camera / VTX mismatch" : tx?.mw === 0
+        (sim.hw?.build.videoOK === false ? "Camera / VTX mismatch" : sim.ledger?.camera[0] >= 1 ? "Camera damaged" : tx?.mw === 0
           ? "VTX off · Check virtual video power"
           : "Video signal lost") + " · Tap for chase view";
     if (opacity > 0 && !camMode) {
@@ -1292,6 +1292,7 @@ export async function enterGame({
           const lastPhase = home.phase;
           home.step(input, info);
           if(sim.faultEvent) {
+            recorder.push(sim);
             controller.vibrate(flightCue(0,sim.faultEvent));
             return end(sim.faultEvent.what);
           }

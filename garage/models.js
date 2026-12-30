@@ -838,12 +838,14 @@ export function stackModel(i, base = 0, pair) {
     ["esc", 0],
   ]) {
     const board = electronics(pair?.[key] ?? byId.get(key + "-" + base + "-" + i));
+    board.scale.setScalar((pair?.[key]?.mount ?? 30) / 30);
     board.position.y = y;
     g.add(board);
   }
   const { cyl, screw, finish } = kit();
-  for (const x of [-15, 15])
-    for (const z of [-15, 15]) {
+  const offset = (pair?.fc?.mount ?? 30) / 2;
+  for (const x of [-offset, offset])
+    for (const z of [-offset, offset]) {
       cyl(x, 6, z, 1.4, 14, alloy);
       screw(x, 15, z, 2);
     }
@@ -934,7 +936,7 @@ export function assembly(hw, installed, wear = {}) {
         leads.box(
           (side * w) / 2,
           y,
-          z * length * 0.174,
+          hw.build.shift + z * length * 0.174,
           2,
           2 * h,
           Math.min(length * 0.078, 9),

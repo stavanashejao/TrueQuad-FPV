@@ -598,7 +598,7 @@ export const switches = {
   heatOn: "Thermal response",
   sagOn: "Battery sag",
   antiWindup: "Integral protection",
-  damageOn: "Impact damage",
+  damageOn: "Impact damage and persistent fault wear",
 };
 export const fields = controls.flatMap((x) => x[1]);
 export const initial = Object.fromEntries([
