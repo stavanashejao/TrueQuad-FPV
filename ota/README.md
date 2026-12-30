@@ -24,7 +24,7 @@ The [release checks](../TESTS.md) include reconstruction of every file, a simula
 
 ## Using the updater
 
-The existing Android 1.4 installation needs a new APK once. It has no updater. On an updater-enabled installation use **Settings → Game updates → Check for updates**. The check contacts GitHub only when requested. It sends no account data, diagnostics, controller state or flight data. GitHub sees normal connection information including your IP address. A 404 means no compatible pack was found. Offline play requires no check.
+The existing Android 1.4 installation needs a new APK once. It has no updater. On an updater-enabled installation use **Settings → Game updates → Check for updates**. Android 1.7 Pack 2 also checks GitHub automatically on launch and return to the foreground unless a check, update or restart is already pending. Installation requires a tap. It sends no account data, diagnostics, controller state or flight data. GitHub sees normal connection information including your IP address. A 404 means no compatible pack was found. Offline play requires no check.
 
 Choose **Install changes** to download missing data. The displayed size counts missing bytes before compression, excluding the signed index and HTTPS overhead. **Restart game** tries the new content. If the game fails before its menu acknowledges startup, close it fully and relaunch to return to the last confirmed version. A working menu also offers **Restore bundled version**. Restoring changes files only. Keep saves backward compatible. A crash after confirmation will not trigger a rollback.
 

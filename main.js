@@ -1147,7 +1147,7 @@ function showUpdateState(value) {
   const label = {
     idle: "Check now",
     checking: "Checking…",
-    available: "Available",
+    available: "Update Available",
     installing: "Installing " + Math.floor(100 * done / Math.max(1, total)) + "%",
     staged: "Restart",
     current: "Up to date",
@@ -1175,12 +1175,31 @@ if (native && window.ApexUpdates) {
   updateButton.onclick = () => openUpdates(() => {});
   syncMenuUpdates();
 }
+let updateReady = false;
+function checkOnOpen() {
+  const api = window.ApexUpdates;
+  if (!updateReady || document.hidden || !api?.request) return;
+  const previous = api.status();
+  if (!/^(idle|current|unpublished|error) /.test(previous))
+    return syncMenuUpdates();
+  showUpdateState("checking");
+  api.request("check");
+  clearTimeout(updateTimer);
+  // The native worker may start after the bridge call returns.
+  let retries = 4;
+  function poll() {
+    if (api.status() === previous && retries-- > 0)
+      updateTimer = setTimeout(poll, 250);
+    else syncMenuUpdates();
+  }
+  updateTimer = setTimeout(poll, 250);
+}
 function openUpdates(back = settings) {
   const api = window.ApexUpdates;
   if (!api) return settings();
   panel(
     "Game updates",
-    '<p id="updateStatus" role="status"></p><div id="updateActions" class="choices"></div><h4>Optional downloads</h4><p>Check GitHub for signed game content. Only missing blocks download. Sizes are shown before compression. Changes to Android itself require a new APK.</p><p>Keep playing offline at any time. Restarting will end your current flight.</p>',
+    '<p id="updateStatus" role="status"></p><div id="updateActions" class="choices"></div><h4>Optional downloads</h4><p>The game checks GitHub on open. Choose when to install signed game content. Only missing blocks download. Sizes are shown before compression. Changes to Android itself require a new APK.</p><p>Keep playing offline at any time. Restarting will end your current flight.</p>',
     () => {
       syncMenuUpdates();
       back();
@@ -2079,8 +2098,13 @@ window.apexBack = () => {
 };
 if (native) {
   window.requestAnimationFrame(() =>
-    window.requestAnimationFrame(() => window.ApexUpdates?.ready()),
+    window.requestAnimationFrame(() => {
+      window.ApexUpdates?.ready();
+      updateReady = true;
+      checkOnOpen();
+    }),
   );
+  document.addEventListener("visibilitychange", checkOnOpen);
   ready = "Installed locally · No connection required";
   document.addEventListener("click", async (e) => {
     const a = e.target.closest(".photos a");

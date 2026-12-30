@@ -1,3 +1,5 @@
+<img src="public/icon192.png" width="76" align="right" alt="Orange TrueQuad drone">
+
 # TrueQuad FPV – Real Physics Drone Simulator
 
 ## Build it. Tune it. Fly it.
@@ -23,7 +25,7 @@ Here, you can afford to find out.
 | [![Red Canyon menu at sunset with Time Trial selected](docs/views/red-canyon.jpg)](docs/views/red-canyon.jpg) | [![Pacific Coast menu at midday with Water Rush selected](docs/views/pacific-coast.jpg)](docs/views/pacific-coast.jpg) |
 | Fly through ten gates in order. The timer starts on your first stick input. | Skim 350 m over the water below 5 m while keeping your speed above 18 km/h. |
 
-These screenshots show the **Flight parks** selection menu from the Android 1.6 game files. Each fictional park offers six modes, including Photo Run, Freestyle and Precision Landing. For terrain based on geographic data, choose [Real places](#flying-the-landscapes).
+These screenshots show the **Flight parks** selection menu from the Android 1.7 Pack 2 game files. Each fictional park offers six modes, including Photo Run, Freestyle and Precision Landing. For terrain based on geographic data, choose [Real places](#flying-the-landscapes).
 
 ## Why does the same turn feel different on two quads?
 
@@ -70,9 +72,9 @@ This is a game assist shared by the three controller models. It uses virtual coo
 
 **New in Android 1.7** · Install over 1.6 to keep your saved builds. This release fixes the black digital FPV view at launch, adds GPS Return to Home and includes a new drone launcher icon.
 
-**Android 1.7 · OTA Pack 1** replaces the old Q in the main menu with the orange drone launcher artwork. Choose **Game updates → Check for updates → Install changes → Restart game**.
+**Android 1.7 · OTA Pack 2** includes the orange drone menu icon and automatic update checks. To get this pack from the original APK or Pack 1, choose **Game updates → Check for updates → Install changes → Restart game** once.
 
-Tap **Game updates** in the main menu. The button shows the last known status, download progress or a restart prompt. Choose **Check for updates** to contact GitHub. You can close the panel while it installs and watch progress on the button.
+After that, opening or returning to the game checks GitHub for signed content. When a new pack is ready, **Update Available** appears on **Game updates**, as illustrated below. Tap to review the size and choose whether to install. The same button shows progress and when to restart.
 
 ![Game updates button with status in the main menu](docs/views/menu-updates.jpg)
 
@@ -82,7 +84,7 @@ Use Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView with
 2. **Build your first quad.** The workshop opens on a fresh install. Choose **Halo 3.5″ → Review build → Buy & equip**. Select **Betaflight → Flash virtually**, choose **Level** and tap **Equip & finish**. Returning pilots can open **Shop**.
 3. **Fly.** Choose **Fly → Flight parks → Alpine Valley → Free Flight → Start Flight**. Move a stick to begin. For a simpler practice area, try **Hangar → Open field**.
 
-Play offline after installation. The optional [update check](ota/README.md) contacts GitHub. Microphone access is optional for voice commands. If an update fails before the menu loads, close the app fully and reopen it. You can also choose **Restore bundled version** in **Game updates**.
+Play offline after installation. The [update check](ota/README.md) contacts GitHub automatically from Pack 2 onward. Downloads require your approval. Microphone access is optional for voice commands. If an update fails before the menu loads, close the app fully and reopen it. You can also choose **Restore bundled version** in **Game updates**.
 
 <details>
 <summary>Earlier Android releases and screenshots</summary>

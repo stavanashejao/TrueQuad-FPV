@@ -2450,6 +2450,7 @@ dialog.cameraPanel::backdrop {
   font-size: .93em;
   font-variant-numeric: tabular-nums;
 }
+#menuUpdates[data-state=available] strong {font-size: .83em}
 #menuUpdates:is([data-state=available],[data-state=staged],[data-state=error]) strong {
   color: #ffa06a;
 }
