@@ -79,7 +79,7 @@ test("Camera controls validate only lens fields and preserve unrelated flight se
     tilt: 65,
     fov: 25,
     view: 0,
-    video: 0,
+    video: 3,
     blur: 0,
     cameraVib: 0,
   });
@@ -242,4 +242,28 @@ test("Identical setups replay exactly. Changing the game preset alters measured 
   );
   assert.equal(u.clip, 0);
   assert.equal(v.clip, 0);
+});
+
+test("Owned models recover their own stack, video system and firmware after switching", () => {
+  const halo = fit({ frame: "frame-1", fc: "fc-1-2", vtx: "vtx-4" });
+  const a = purchase(account(), factory(), halo);
+  a.next.pending = false;
+  const tuned = {
+    ...a.equipped, bf: null,
+    altTune: alternate("inav", { mc_p_roll: 71 }),
+  };
+  const b = purchase(a.next, tuned, fit({frame: "frame-0"}));
+  b.next.pending = false;
+  const restored = account(JSON.parse(JSON.stringify(b.next)));
+  const back = purchase(restored, b.equipped, restored.models[halo.frame]);
+  assert.deepEqual(back.next.parts, halo);
+  assert.equal(back.equipped.altTune.values.mc_p_roll, 71);
+  assert.equal(back.equipped.video, 27);
+  assert.equal(back.equipped.autoVideo, true);
+  assert.equal(back.next.pending, false);
+  for (const vtx of catalog.vtx) {
+    const system = hardware({frame:"frame-0",vtx:vtx.id});
+    assert.equal(system.settings.video,vtx.delay);
+    assert.equal(system.p.camera.type,vtx.type);
+  }
 });

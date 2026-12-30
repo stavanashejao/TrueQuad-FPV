@@ -1,9 +1,4 @@
-import {
-  flightMode,
-  flightModes,
-  modeSettings,
-  stickLayout,
-} from "../flight-controls.js";
+import { flightMode } from "../flight-controls.js";
 import {
   createElement,
   Gauge,
@@ -30,7 +25,6 @@ import {
 import "@fontsource-variable/open-sans";
 import "./editor.css";
 import { controls, fields, switches } from "../settings.js";
-import { layouts, curves, layoutDescription } from "../sticks.js";
 import {
   current,
   versions,
@@ -169,13 +163,6 @@ const list = (id, label, items, val) =>
   '">' +
   options(items, val) +
   "</select></label>";
-const inputSel = (id, label, items, val) =>
-  list(
-    id,
-    label,
-    items.map((x, i) => [i, x.join(" · ")]),
-    val,
-  );
 const localRow = (o, [key, name, unit, , min, max, desc]) =>
   '<div class="localRow"><label>' +
   esc(name) +
@@ -210,58 +197,21 @@ function controller(o) {
       ["rate", "expo", "deadband", "rcLag", "jitter"].includes(k) &&
       !((o.bf || o.altTune) && basicKeys.includes(k)),
   );
-  return (
-    '<div class="bfColumns"><div>' +
-    box(
-      "Flight control",
-      '<button id="mapPad">Gamepad · Vibration, calibration & buttons</button><div class="bfNote">Gamepad settings save separately as you edit.</div>' +
-        list(
-          "assist",
-          "Flight control",
-          flightModes.map((m, i) => [i, m]),
-          flightMode(o),
-        ) +
-        (o.bf && flightMode(o) === 0
-          ? list(
-              "aid",
-              "Acro assistance",
-              [
-                [0, "Off"],
-                [2, "Acro Trainer"],
-              ],
-              o.aid || 0,
-            )
-          : "") +
-        (!o.assist
-          ? list(
-              "stickMode",
-              "Stick release",
-              layouts
-                .map((x, i) => [i, x.join(" · ")])
-                .slice(flightMode(o) === 2 ? 1 : 0),
-              stickLayout(o),
-            ) +
-            inputSel(
-              "throttleCenter",
-              "Throttle at center",
-              curves,
-              o.throttleCenter,
-            )
-          : "") +
-        "<p>" +
-        layoutDescription(stickLayout(o), o.assist, o.throttleCenter) +
-        "</p>",
-    ) +
-    "</div><div>" +
-    box(
-      "Stick response",
-      (o.altTune
-        ? '<div class="bfNote">Open your firmware editor from Hangar or Pause for rates and gains.</div>'
-        : o.bf
-          ? '<div class="bfNote">Use Rate Profile Settings for rates and Receiver for deadband.</div>'
-          : "") + selected.map((row) => localRow(o, row)).join(""),
-    ) +
-    "</div></div>"
+  const trainer =
+    o.bf && flightMode(o) === 0
+      ? list(
+          "aid",
+          "Acro assistance",
+          [
+            [0, "Off"],
+            [2, "Acro Trainer"],
+          ],
+          o.aid || 0,
+        )
+      : "";
+  return box(
+    "Advanced input",
+    trainer + selected.map((row) => localRow(o, row)).join(""),
   );
 }
 function quad(o) {
@@ -281,7 +231,10 @@ function quad(o) {
                 heading,
                 all
                   .filter(
-                    ([k]) => !((o.bf || o.altTune) && basicKeys.includes(k)),
+                    ([k]) =>
+                      !["tilt", "fov", "video", "cameraVib", "blur"].includes(
+                        k,
+                      ) && !((o.bf || o.altTune) && basicKeys.includes(k)),
                   )
                   .map((row) => localRow(o, row))
                   .join(""),
@@ -370,7 +323,6 @@ export function editor({
   config,
   start,
   show,
-  gamepad,
   save,
   cancel,
   onboarding = false,
@@ -828,10 +780,8 @@ export function editor({
         c = selected(banks, ver);
         use();
       } else if (id === "bfExpert") expert = e.checked;
-      else if (["assist", "stickMode", "throttleCenter", "aid"].includes(id)) {
-        if (id === "assist") Object.assign(o, modeSettings(+e.value));
-        else o[id] = +e.value;
-      } else return;
+      else if (id === "aid") o.aid = +e.value;
+      else return;
       render(true);
     };
     root.onclick = ({ target }) => {
@@ -862,10 +812,6 @@ export function editor({
         if (row.nextElementSibling?.classList.contains("bfHelp"))
           row.nextElementSibling.remove();
         else row.insertAdjacentHTML("afterend", help(c, el.dataset.help));
-        return;
-      }
-      if (id === "mapPad") {
-        gamepad(mount);
         return;
       }
       if (id === "bfSave") {

@@ -557,7 +557,7 @@ export const controls = [
         120,
         "Wider perspective changes apparent speed.",
       ],
-      ["video", "Video delay", "ms", 0, 0, 150, "Displays an older FPV pose."],
+      ["video", "Video delay", "ms", 3, 0, 150, "Displays an older FPV pose."],
       [
         "cameraVib",
         "Camera vibration",
@@ -635,7 +635,7 @@ export function validated(o, n) {
     if (k in result && ![0, 1, 2].includes(result[k])) result[k] = def;
   }
   if (![0, 1, 2, 3].includes(result.ledMode)) result.ledMode = 0;
-  for (const k of ["meter", "radioHud", "reflections"])
+  for (const k of ["meter", "radioHud", "hideSticks", "reflections"])
     if (k in result) result[k] = +!!result[k];
   delete result.latch;
   return result;

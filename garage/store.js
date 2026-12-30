@@ -15,10 +15,13 @@ const safeArray = (a) => losses().map((_, i) => clip(a?.[i]));
 // Tuning travels with an owned FC. Never apply arbitrary stored keys to
 // the simulation, and never replace a parked controller with a loaner tune.
 import { clean } from "../firmware/registry.js";
-function snapshot(o) {
+export function snapshot(o) {
   const bf = profile(o?.bf);
   return {
     bf,
+    ...(typeof o?.assist === "boolean"
+      ? { assist: o.assist, aid: [1, 2].includes(o.aid) ? o.aid : 0 }
+      : {}),
     extensions: clean(o?.extensions),
     altTune: bf ? null : alternate(o?.altTune?.family, o?.altTune?.values),
     banks: o?.banks
@@ -41,6 +44,8 @@ export function purchase(user, config, parts, repairs = []) {
   const pending = needsSetup(user, next.parts, repairs);
   if (previous && config.parts?.fc === previous.fc)
     next.tunes[previous.fc] = snapshot(config);
+  if (previous) next.models[previous.frame] = fit(previous);
+  next.models[next.parts.frame] = next.parts;
   const unchanged =
     previous &&
     config.parts &&
@@ -51,6 +56,7 @@ export function purchase(user, config, parts, repairs = []) {
   // Keep customized lens and video settings across unrelated purchases.
   if (config.parts?.camera === next.parts.camera) equipped.fov = config.fov;
   if (config.parts?.vtx === next.parts.vtx) equipped.video = config.video;
+  else equipped.autoVideo = true;
   const fc = next.parts.fc;
   if (pending) {
     delete next.tunes[fc];
@@ -85,6 +91,13 @@ export function account(raw) {
         .map((id) => [id, snapshot(raw.tunes[id])]),
     ),
     wear,
+    models: Object.fromEntries(
+      ids
+        .filter(
+          (id) => byId.get(id).k === "frame" && raw.models?.[id]?.frame === id,
+        )
+        .map((id) => [id, fit(raw.models[id])]),
+    ),
     credits:
       Number.isSafeInteger(raw?.credits) && raw.credits >= 0
         ? raw.credits

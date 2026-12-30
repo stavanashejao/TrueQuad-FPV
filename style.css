@@ -2404,14 +2404,14 @@ dialog.cameraPanel::backdrop {
   padding:5px 8px;
   box-shadow:0 2px 8px #0003;
 }
-#menuUpdates:not(:focus-visible,:hover,[data-state=available],[data-state=installing],[data-state=staged]) strong {
+#menuUpdates:not(:focus-visible,:hover,[data-state=available],[data-state=ready],[data-state=downloading],[data-state=restarting],[data-state=installing],[data-state=staged]) strong {
   clip-path:inset(50%);
 }
-#menuUpdates:is([data-state=available],[data-state=staged]) {
+#menuUpdates:is([data-state=available],[data-state=ready],[data-state=downloading],[data-state=restarting],[data-state=staged]) {
   background:var(--hot);
   border-color:#ffba82;
 }
-#menuUpdates:is([data-state=available],[data-state=staged]) strong {
+#menuUpdates:is([data-state=available],[data-state=ready],[data-state=downloading],[data-state=restarting],[data-state=staged]) strong {
   color:#ffbe8b;
   border:1px solid #ff995578;
 }

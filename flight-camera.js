@@ -4,6 +4,9 @@ import { fields } from "./settings.js";
 export const lensFields = fields.filter(([key]) =>
   ["tilt", "fov", "video", "cameraVib", "blur"].includes(key),
 );
+export function videoDelay(vtx) {
+  return vtx?.delay ?? 3; // Analog loaner, milliseconds.
+}
 export function cameraSettings(raw, fallback) {
   const result = {
     view: raw.view === 0 || raw.view === 1 ? raw.view : fallback.view,

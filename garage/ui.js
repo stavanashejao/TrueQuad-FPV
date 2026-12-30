@@ -62,7 +62,15 @@ const notes = {
     "Wear follows each owned part, even in storage. A replacement restores the selected set.",
 };
 const families = Object.keys(firmware);
-export function garage({ user, config, first, panel, save, repair = false }) {
+export function garage({
+  user,
+  config,
+  first,
+  panel,
+  save,
+  initialFrame,
+  repair = false,
+}) {
   let preview,
     ledMode = config.ledMode ?? 0;
   function dispose() {
@@ -114,13 +122,21 @@ export function garage({ user, config, first, panel, save, repair = false }) {
   let group = repair ? "Repairs" : "Airframe",
     category = repair ? "repair" : "frame",
     phase = user.pending ? 2 : 0;
-  let parts = fit(user.parts || { frame: "frame-" + config.frame }),
+  const selection = (frame) =>
+    user.parts?.frame === frame
+      ? user.parts
+      : user.models?.[frame] || { frame };
+  let parts = fit(
+      initialFrame
+        ? selection(initialFrame)
+        : user.parts || { frame: "frame-" + config.frame },
+    ),
     picked = !!user.parts || !first,
     repairs = [];
   let family, v, flashed, tune, controlMode;
   resetFirmware();
   let message = "";
-  const original = JSON.stringify(parts);
+  const original = JSON.stringify(config.parts);
   const label = (k) =>
     k === "bf" ? "Betaflight " + (family === "bf" ? v : current) : firmware[k];
   function draw() {
@@ -296,7 +312,11 @@ export function garage({ user, config, first, panel, save, repair = false }) {
       }
       if (act === "pick") {
         const before = parts;
-        parts = fit({ ...parts, [category]: key });
+        parts = fit(
+          category === "frame" && before.frame !== key
+            ? selection(key)
+            : { ...parts, [category]: key },
+        );
         if (category === "frame") picked = true;
         const also = Object.keys(parts).filter(
           (k) => k !== category && before[k] !== parts[k],
@@ -419,7 +439,7 @@ export function tuneAlternate({
     );
     const groups = [...new Set(items.map((x) => x.group))];
     panel(
-      (onboarding ? "04  /  Tune & equip · " : "") + firmware[family],
+      frames[config.frame].name + " · " + firmware[family],
       `<section id="altSettings" class="${family}"><header>${ap ? "CONFIG / TUNING" : "INAV · PID tuning"}</header><nav class="shopTabs" aria-label="Firmware settings">${pages.map((k) => button(k, k, group === k)).join("")}</nav><main>${
         group === pages[4]
           ? ext.markup()

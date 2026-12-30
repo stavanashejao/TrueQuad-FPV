@@ -165,6 +165,14 @@ The four props use the selected blade count and spin in opposing pairs at a deli
 
 [See the Halo 3.5″ menu](docs/views/menu.jpg)
 
+## In development · next Android build
+
+- **Tune** opens the selected model and shows its name. Saves are local. Each loaner has its own settings. The shop remembers the last equipped parts for each owned frame and the tune for each flight controller. A newly purchased controller still needs setup.
+- **Sticks & modes** has separate visibility controls for the two touch sticks and the gamepad display. Pause stays accessible when the sticks are hidden.
+- **Pause → Camera** shows the fitted video delay. Auto uses the transmitter profile, from 3–4 ms for analog to 8–27 ms for the digital options. These are game assumptions. Select Manual for 0–150 ms. Swapping transmitters restores Auto. Chase view bypasses FPV delay.
+- **Gamepad** lets you map individual direction buttons, throttle, yaw, direct mode selection, immediate reset and flip recovery. Assignments are optional. Each button has one action. Hold a direction to steer. The current stick release rules still apply. Flip recovery is a game assist for a nearly stationary, inverted quad on the ground. It keeps wear and battery state. A crash disarm requires a restart.
+- **Game updates** downloads signed game changes while the new Android app is open. Tap **Install update** on the menu to apply and restart. See [update behavior by Android version](ota/README.md).
+
 ## Change settings during flight
 
 The redesigned [pause menu](docs/views/flight-pause.jpg) is available in Android 1.8 and 1.7 Pack 3. Open it with the pause icon, **P** or the controller Menu button. [See the portrait layout](docs/views/flight-pause-portrait.jpg).
@@ -284,12 +292,12 @@ If the selected controller disconnects during flight, the game pauses. A reconne
 
 ### Flight vibration
 
-Open **Pause → More → Vibration**, **Settings → Gamepad** or **Pause → Gamepad**. Select your controller and tap **Test vibration**. Strength defaults to 75% and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
+In the next build, open **Settings → Gamepad** or **Pause → Gamepad**. Select your controller and tap **Test vibration**. Strength defaults to 100% for new controller profiles and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
 
-The phone strength defaults to 65%. The selected controller takes priority when its driver reports a usable actuator. Check **Vibrate phone and gamepad together** to enable both outputs. A muted controller still takes priority. If its driver reports an actuator but drops the request, use the dual setting to keep phone feedback.
+Phone strength starts at 90% in **Settings → Vibration**. Existing saved levels are preserved. The selected controller takes priority when its driver reports a usable actuator. Check **Vibrate phone and gamepad together** to enable both outputs. A muted controller still takes priority. If its driver reports an actuator but drops the request, use the dual setting to keep phone feedback.
 
 - Wake exposure and current thrust determine propwash pulse spacing and strength. Collisions interrupt these softer pulses.
-- Light contact gives a short tap. Faster hits last longer and use more of the strong motor. Damage adds a sharper pulse to the same hit. Water contact has a separate cue.
+- Branch brushes and small changes in acceleration give short, spaced taps. Faster hits last longer and use more of the strong motor. Damage adds a sharper pulse to the same hit. Water contact has a separate cue.
 - A simulated propeller or motor fault gives a brief shudder when it takes effect in flight. A fault applied while paused is felt when the simulation runs again. Repairs, canceled drills and replay are silent on the pad.
 - Nearby contact samples are combined to avoid sustained buzzing. Pausing, disconnecting, leaving flight or switching controllers cancels active feedback. A final crash pulse can finish on the results screen.
 

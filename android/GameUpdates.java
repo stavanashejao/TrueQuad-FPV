@@ -25,7 +25,7 @@ final class GameUpdates {
         context=c.getApplicationContext();
         restart=restartApp;
         worker.execute(()->{
-            try{store=new Updates(context.getFilesDir(),context.getAssets()::open);}
+            try{store=new Updates(context.getFilesDir(),context.getAssets()::open);if(store.readyToInstall())state="ready";}
             catch(Exception ex){state="unavailable";}
             if(!closed)start.run();
         });
@@ -63,21 +63,26 @@ final class GameUpdates {
     }
     @JavascriptInterface public void request(String action){
         if(store==null||closed||!busy.compareAndSet(false,true))return;
+        final String previous=state;
+        if("check".equals(action)&&!"ready".equals(previous)){state="checking";done=0;}
+        if("install".equals(action)&&"ready".equals(previous))state="installing";
         worker.execute(()->{
             try{
                 if("restore".equals(action)){
                     store.restore();
                     if(!closed)restart.run();
-                }else if("restart".equals(action)&&"staged".equals(state)){
-                    if(!closed)restart.run();
-                }else if("check".equals(action)&&!"staged".equals(state)){
-                    state="checking";done=0;
+                }else if("check".equals(action)&&!"ready".equals(previous)){
                     total=store.check(Updates.read(fetch(store.build()+".idx"),Updates.INDEX_LIMIT));
-                    state=total<0?"current":"available";
-                }else if("install".equals(action)&&"available".equals(state)){
-                    state="installing";
-                    store.stage(this::fetch,(n,m)->{done=n;total=m;});
-                    state="staged";
+                    if(total<0)state="current";
+                    else {
+                        state="downloading";
+                        store.prepare(this::fetch,(n,m)->{done=n;total=m;});
+                        state="ready";
+                    }
+                }else if("install".equals(action)&&"ready".equals(previous)){
+                    store.activate();
+                    state="restarting";
+                    if(!closed)restart.run();
                 }
             }catch(FileNotFoundException ex){
                 state="checking".equals(state)?"unpublished":"error";

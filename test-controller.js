@@ -106,3 +106,40 @@ test("Native snapshots, calibration UI, mapping persistence and no stuck inputs 
   assert(el("padStatus").textContent.includes("Waiting"));
   stop();
 });
+
+test("Directional mappings hold, cancel and release, discrete commands fire once", () => {
+  const c = new Controller(),
+    p = pad();
+  c.poll([p]);
+  for (const [index, action] of [
+    "up",
+    "down",
+    "left",
+    "right",
+    "acro",
+    "level",
+    "horizon",
+    "turtle",
+    "reset",
+  ].entries())
+    assign(c.profile, action, index);
+  p.buttons[0] = p.buttons[3] = 1;
+  assert.equal(c.poll([p]).directions.pitch, 1);
+  assert.equal(c.poll([p]).directions.roll, 1);
+  p.buttons[1] = p.buttons[2] = 1;
+  assert.equal(c.poll([p]).directions.pitch, 0);
+  assert.equal(c.poll([p]).directions.roll, 0);
+  p.buttons.fill(0);
+  c.poll([p]);
+  for (const [index, name] of [
+    "acro",
+    "level",
+    "horizon",
+    "turtle",
+    "reset",
+  ].entries()) {
+    p.buttons[index + 4] = 1;
+    assert.deepEqual(c.poll([p]).actions, [name]);
+    assert.deepEqual(c.poll([p]).actions, []);
+  }
+});

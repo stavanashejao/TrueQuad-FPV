@@ -88,6 +88,27 @@ def check(browser, fw, key, value):
     action("sticks")
     action("controlMode:2")
     action("response:0")
+    action("hideSticks:1")
+    assert page.locator("#steer").is_hidden()
+    action("hideSticks:0")
+    assert page.locator("#steer").is_visible()
+    action("close")
+    action("flightLens")
+    delay = page.locator('[data-lens="video"]')
+    assert delay.is_disabled()
+    default_delay = delay.input_value()
+    assert int(default_delay) > 0
+    click('[data-delay="manual"]')
+    delay.fill("43")
+    click("#lensApply")
+    assert build()["video"] == 43 and not build()["autoVideo"]
+    action("flightLens")
+    assert delay.input_value() == "43"
+    click('[data-delay="auto"]')
+    assert delay.input_value() == default_delay
+    click("#lensApply")
+    assert build()["autoVideo"]
+    action("sticks")
     action("close")
     assert "Horizon" in line.inner_text() and build()["response"] == 0
     for code in ["flightLens", "controller", "flightDisplay", "flightMix", "weather:2",

@@ -1,5 +1,13 @@
 # Signed game updates
 
+## Next Android build · source only
+
+Opening or returning to the app checks GitHub. The Android worker fetches missing blocks while the app is running. It verifies the signed index, blocks and assembled files, then saves a prepared snapshot. Closing the app during download can interrupt it. Verified blocks are reused on the next check.
+
+The menu icon shows progress and **Install update**. With a verified snapshot ready, one tap activates it and restarts the game. The app can also apply a prepared update offline. Reopening the app before tapping keeps the old game active. Failed trial launches roll back on the following start.
+
+The background preparation step needs the new Android wrapper. Older compatible wrappers running the updated menu will check automatically and wait for a tap before downloading, installing and restarting. Native changes always need a new APK.
+
 ## Android 1.8 and 1.7 Pack 3
 
 Android 1.8 bundles the new pause menu, live mode switches and stick response curves. On 1.7 open **Game updates → Check for updates → Install changes → Restart game** to receive the same game files via [signed Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx). Only changed content downloads. The installed Android version stays at 1.7.

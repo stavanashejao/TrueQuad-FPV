@@ -58,12 +58,17 @@ public final class UpdateTest {
         Updates resume=launch();
         long remaining=resume.check(one);
         expect(remaining>0&&remaining<delta);
-        resume.stage(name->{
+        resume.prepare(name->{
             expect(!downloaded.contains(name));downloaded.add(name);
             return fetch(name);
         },(n,m)->expect(n<=m&&m==remaining));
         expect(same(resume,"base","index.html")&&downloaded.size()==2);
+        Updates offline=launch();
+        expect(offline.version()==0&&offline.readyToInstall()&&offline.candidateVersion()==1);
+        expect(same(offline,"base","index.html"));
+        offline.activate();
         Updates trial=launch();
+        expect(!trial.readyToInstall());
         expect(same(trial,"base","unchanged.txt"));
         expect(trial.version()==1&&same(trial,"next","game-v2.js"));
         reject(()->trial.open("game.js"));

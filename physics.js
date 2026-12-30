@@ -165,7 +165,7 @@ export const factory = () => ({
   resolution: 0,
   reflections: 1,
   ledMode: 0,
-  radioHud: 1,
+  radioHud: 1, hideSticks: 0,
   refresh: 0,
   night: 1,
   color: 1,

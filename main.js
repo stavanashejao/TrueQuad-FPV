@@ -39,6 +39,7 @@ import { alternate, firmware } from "./garage/firmware.js";
 import { hardware } from "./garage/parts.js";
 import {
   account,
+  snapshot,
   settle,
   installedWear,
   earnings,
@@ -224,8 +225,43 @@ o.bf = profile(o.bf);
 o.altTune = o.bf ? null : alternate(o.altTune?.family, o.altTune?.values);
 // Keep a parked tune through practice flights and lab experiments. Treat
 // storage as untrusted and accept only the matching build and typed settings.
+// Loaner profiles are independent from the pilot's purchased controllers.
 function parkBuild() {
   if (o.parts) put("apex.parked", o);
+  else put("apex.loaner." + o.frame, o);
+}
+function loaner(frame) {
+  if (!o.parts && o.frame === frame) return o;
+  parkBuild();
+  const saved = read("apex.loaner." + frame, null);
+  const next = factory();
+  if (saved?.frame === frame && !saved.parts) {
+    for (const k of Object.keys(next))
+      if (typeof saved[k] === typeof next[k]) next[k] = saved[k];
+    Object.assign(next, snapshot(saved), { autoVideo: saved.autoVideo });
+  } else {
+    next.assist = o.assist;
+    next.aid = o.aid === 1 ? 1 : 0;
+  }
+  for (const key of [
+    "quality",
+    "resolution",
+    "reflections",
+    "refresh",
+    "night",
+    "radioHud",
+    "hideSticks",
+    "meter",
+    "sound",
+    "color",
+    "view",
+    "blur",
+    "response",
+    "stickMode",
+    "throttleCenter",
+  ])
+    next[key] = o[key];
+  return validated({ ...next, frame }, frames.length);
 }
 function parkedBuild() {
   if (o.parts || !user.parts) return null;
@@ -250,11 +286,11 @@ function parkedBuild() {
     refresh,
     night,
     radioHud,
+    hideSticks,
     meter,
     sound,
     color,
     view,
-    banks,
   } = o;
   return validated(
     {
@@ -275,11 +311,13 @@ function parkedBuild() {
       refresh,
       night,
       radioHud,
+      hideSticks,
       meter,
       sound,
       color,
       view,
-      banks,
+      banks: snapshot(parked).banks,
+      autoVideo: parked.autoVideo,
     },
     frames.length,
   );
@@ -290,6 +328,8 @@ function shop(repair = false) {
   garage({
     user,
     config: parkedBuild() || o,
+    initialFrame:
+      !first && !repair && !o.parts ? "frame-" + o.frame : undefined,
     first,
     panel,
     repair,
@@ -308,6 +348,7 @@ function shop(repair = false) {
         } catch {}
         throw new Error("Storage unavailable. Free space and try again.");
       }
+      if (!o.parts) parkBuild();
       user = next;
       o = options;
       first = next.pending;
@@ -422,7 +463,7 @@ function openLab(log = null, compare = false) {
         },
     (next) => {
       parkBuild();
-      o = { ...next, bf: null, banks: o.banks };
+      o = { ...next, bf: null, banks: undefined };
       close();
       hangar();
     },
@@ -722,7 +763,7 @@ const groups = [
     ],
   ],
   [
-    "Wind, atmosphere & video",
+    "Wind & atmosphere",
     [
       [
         "wind",
@@ -828,16 +869,23 @@ function stickOptions(inSettings = false) {
 }
 function tuneEditor(start, returnTo) {
   const back = returnTo || (game ? backToHub : hangar);
+  function applyTune(next) {
+    game?.configure(next);
+    o = next;
+    if (o.parts) {
+      user.tunes[o.parts.fc] = snapshot(o);
+      put("apex.garage", user);
+    } else parkBuild();
+    render();
+    back();
+  }
   if (o.altTune && start === "pid") {
     tuneAlternate({
       config: o,
       panel,
       back,
       save(next) {
-        game?.configure(next);
-        o = next;
-        render();
-        back();
+        applyTune(next);
       },
     });
     return;
@@ -845,13 +893,18 @@ function tuneEditor(start, returnTo) {
   editor({
     config: o,
     start,
-    gamepad: gamepadSettings,
     cancel: back,
     show(cancel) {
       panel(
-        start === "pid" && o.bf
-          ? "Betaflight · PID Tuning"
-          : "TrueQuad FPV  /  Virtual settings",
+        frames[o.frame].name +
+          " · " +
+          (start === "pid" && o.bf
+            ? "Betaflight"
+            : start === "quad"
+              ? "Quad & physics"
+              : start === "controller"
+                ? "Advanced input"
+                : "TrueQuad"),
         '<section id="tuneEditor"></section>',
         cancel,
         true,
@@ -870,10 +923,7 @@ function tuneEditor(start, returnTo) {
         throw new RangeError(
           "Prop disks overlap. Reduce diameter or increase wheelbase.",
         );
-      game?.configure(next);
-      o = next;
-      render();
-      back();
+      applyTune(next);
     },
   });
 }
@@ -925,11 +975,9 @@ function controlPanel() {
       "</p>" +
       responseChoices() +
       '<p class="modeHint">Soft and Balanced ease small pitch, roll and yaw inputs. Direct uses your original rates.</p>' +
-      grid(
-        shortcut(Gamepad2, "Gamepad", "controller"),
-        shortcut(Vibrate, "Vibration", "flightFeedback"),
-        shortcut(Radio, "Advanced", "flightPad"),
-      ) +
+      choices("Touch sticks", "hideSticks", [["Show"], ["Hide"]]) +
+      choices("Gamepad gimbals", "radioHud", [["Hidden"], ["Show in flight"]]) +
+      btn(icon(Radio, 18) + " Advanced input", "flightPad") +
       "</section><section>" +
       (o.assist ? "<h4>Stick release</h4>" : "") +
       stickOptions(true) +
@@ -1221,7 +1269,6 @@ function displayChoices() {
     ]) +
     choices("Night visibility", "night", [["Dim"], ["Moonlight"], ["Bright"]]) +
     choices("Color grade", "color", [["Natural"], ["Vivid"], ["Punch"]]) +
-    choices("Gamepad gimbals", "radioHud", [["Hidden"], ["Show in flight"]]) +
     choices("Frame counter", "meter", [["Hidden"], ["FPS + resolution"]])
   );
 }
@@ -1237,13 +1284,16 @@ function flightDisplay() {
 const updateButton = $("menuUpdates");
 function showUpdateState(value) {
   const [state, , , done, total] = value.split(" ");
+  const percent = Math.floor((100 * done) / Math.max(1, total));
   const label =
     {
+      ready: "Install update",
+      downloading: "Downloading " + percent + "%",
+      restarting: "Restarting…",
       idle: "Check now",
       checking: "Checking…",
       available: "Update Available",
-      installing:
-        "Installing " + Math.floor((100 * done) / Math.max(1, total)) + "%",
+      installing: "Installing…",
       staged: "Restart",
       current: "Up to date",
       unpublished: "No release",
@@ -1262,117 +1312,57 @@ function showUpdateState(value) {
     );
   }
 }
-let updateTimer;
+let updateTimer,
+  updateReady = false,
+  restartAfterInstall = false;
 function syncMenuUpdates() {
   clearTimeout(updateTimer);
-  if (!native || !window.ApexUpdates) return;
-  const value = window.ApexUpdates.status();
+  const api = window.ApexUpdates;
+  const value = api.status();
   showUpdateState(value);
-  if (/^(checking|installing) /.test(value))
-    updateTimer = setTimeout(syncMenuUpdates, 400);
+  const state = value.split(" ")[0];
+  // Older APKs combine staging and activation. Never start that operation
+  // without a tap. They need a second bridge request for the restart.
+  if (restartAfterInstall && state === "staged") {
+    restartAfterInstall = false;
+    showUpdateState("restarting");
+    api.request("restart");
+    return;
+  }
+  if (["error", "unavailable", "current", "unpublished"].includes(state))
+    restartAfterInstall = false;
+  if (
+    ["checking", "downloading", "installing"].includes(state) ||
+    restartAfterInstall
+  )
+    updateTimer = setTimeout(syncMenuUpdates, 350);
 }
-if (native && window.ApexUpdates) {
-  updateButton.hidden = false;
-  updateButton.onclick = () => openUpdates(() => {});
-  syncMenuUpdates();
-}
-let updateReady = false;
 function checkOnOpen() {
   const api = window.ApexUpdates;
   if (!updateReady || document.hidden || !api?.request) return;
-  const previous = api.status();
-  if (!/^(idle|current|unpublished|error) /.test(previous))
-    return syncMenuUpdates();
-  showUpdateState("checking");
-  api.request("check");
-  clearTimeout(updateTimer);
-  // The native worker may start after the bridge call returns.
-  let retries = 4;
-  function poll() {
-    if (api.status() === previous && retries-- > 0)
-      updateTimer = setTimeout(poll, 250);
-    else syncMenuUpdates();
-  }
-  updateTimer = setTimeout(poll, 250);
+  if (/^(idle|current|unpublished|error) /.test(api.status())) {
+    showUpdateState("checking");
+    api.request("check");
+    clearTimeout(updateTimer);
+    updateTimer = setTimeout(syncMenuUpdates, 350);
+  } else syncMenuUpdates();
 }
-function openUpdates(back = settings) {
-  const api = window.ApexUpdates;
-  if (!api) return settings();
-  panel(
-    "Game updates",
-    '<p id="updateStatus" role="status"></p><div id="updateActions" class="choices"></div><h4>Optional downloads</h4><p>The game checks GitHub on open. Choose when to install signed game content. Only missing blocks download. Sizes are shown before compression. Changes to Android itself require a new APK.</p><p>Keep playing offline at any time. Restarting will end your current flight.</p>',
-    () => {
-      syncMenuUpdates();
-      back();
-    },
-  );
-  clearTimeout(updateTimer);
-  const status = $("updateStatus"),
-    actions = $("updateActions");
-  let last;
-  function refresh() {
-    if (!status.isConnected || !dialog.open) return;
-    const value = api.status();
-    showUpdateState(value);
-    if (value !== last) {
-      last = value;
-      const [state, installed, next, done, total] = value.split(" ");
-      const msg = {
-        idle: "Ready to check.",
-        checking: "Checking for updates…",
-        available:
-          "Pack " +
-          next +
-          " available · " +
-          Math.ceil(total / 1024) +
-          " KiB of changes",
-        installing:
-          "Verifying and installing… " +
-          Math.floor((100 * done) / Math.max(1, total)) +
-          "%",
-        staged: "Update verified. Restart to try it.",
-        current: "Up to date.",
-        unpublished: "No update published for this Android version.",
-        error:
-          "Could not verify or install the update. Check your connection and free space, then retry.",
-        unavailable: "Update storage unavailable. Playing the bundled game.",
-      };
-      status.textContent =
-        (+installed ? "Pack " + installed : "Bundled game") +
-        " · " +
-        msg[state];
-      actions.replaceChildren();
-      function action(label, op) {
-        const button = document.createElement("button");
-        button.className = "btn";
-        button.textContent = label;
-        button.onclick = () => {
-          if (op === "restore" && !button.dataset.confirm) {
-            button.dataset.confirm = "yes";
-            button.textContent = "Confirm restore and restart";
-            return;
-          }
-          button.disabled = true;
-          setTimeout(() => {
-            button.disabled = false;
-          }, 1000);
-          api.request(op);
-        };
-        actions.append(button);
-      }
-      if (state === "available") action("Install changes", "install");
-      else if (state === "staged") action("Restart game", "restart");
-      else if (["idle", "current", "error", "unpublished"].includes(state))
-        action("Check for updates", "check");
-      if (
-        (+installed || state === "staged") &&
-        !["checking", "installing"].includes(state)
-      )
-        action("Restore bundled version", "restore");
-    }
-    setTimeout(refresh, 350);
-  }
-  refresh();
+if (native && window.ApexUpdates) {
+  updateButton.hidden = false;
+  updateButton.onclick = () => {
+    if (game || busy || restartAfterInstall) return;
+    const api = window.ApexUpdates;
+    const state = api.status().split(" ")[0];
+    if (state === "ready" || state === "available") {
+      restartAfterInstall = state === "available";
+      showUpdateState("installing");
+      api.request("install");
+      clearTimeout(updateTimer);
+      updateTimer = setTimeout(syncMenuUpdates, 250);
+    } else if (state === "staged") api.request("restart");
+    else checkOnOpen();
+  };
+  syncMenuUpdates();
 }
 function settings() {
   panel(
@@ -1385,9 +1375,6 @@ function settings() {
       shortcut(Monitor, "Graphics & FPS", "flightDisplay"),
       shortcut(Volume2, "Sound", "audioMix"),
       shortcut(CircleHelp, "Flight guide", "help"),
-      native && window.ApexUpdates
-        ? shortcut(Download, "Updates", "updates")
-        : "",
       native ? "" : shortcut(Expand, "Fullscreen", "full"),
       install ? shortcut(Download, "Install", "install") : "",
     ) +
@@ -1431,7 +1418,7 @@ function controls(back) {
       (o.assist ? "Level" : layouts[stickLayout(o)][0]) +
       "</h4><p>" +
       layoutDescription(stickLayout(o), o.assist, o.throttleCenter) +
-      "</p><h4>Keyboard or gamepad</h4><p>1/2/3 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up sticks and buttons under Settings → Gamepad.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, move a stick, then tap RTH or D-pad up to return and hold at launch altitude. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Real places use measured terrain with simulated vegetation. Flight parks are fictional. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Maps have a 2.2 km square flight area. Wind, aircraft and video reception are simulated.</p>" +
+      "</p><h4>Keyboard or gamepad</h4><p>1/2/3 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up buttons under Gamepad. Hold directions to steer. Flip upright works when inverted and nearly stationary on the ground. Reset immediately restarts the flight.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, move a stick, then tap RTH or D-pad up to return and hold at launch altitude. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Real places use measured terrain with simulated vegetation. Flight parks are fictional. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Maps have a 2.2 km square flight area. Wind, aircraft and video reception are simulated.</p>" +
       btn("Got it", "close", "primary"),
     back,
   );
@@ -1691,7 +1678,9 @@ function moreTools(s) {
     grid(
       shortcut(Drone, "Quad & physics", "quadTune"),
       shortcut(Wrench, "Damage & repairs", "damage"),
-      shortcut(Vibrate, "Vibration", "flightFeedback"),
+      s.sim.weather.indoor
+        ? ""
+        : shortcut(Vibrate, "Vibration", "flightFeedback"),
       shortcut(Gauge, "Live physics", "flightData"),
       s.recorder.cursor > 6 ? shortcut(Video, "Replay", "flightReplay") : "",
       o.bf || o.altTune
@@ -1794,7 +1783,13 @@ function finish(message, won, s) {
   );
 }
 async function launch() {
-  if (busy || first) return;
+  if (
+    busy ||
+    first ||
+    restartAfterInstall ||
+    ["installing", "restarting"].includes(updateButton.dataset.state)
+  )
+    return;
   if (o.sound) startAudio();
   if (!native && !launched && matchMedia("(pointer:coarse)").matches) {
     try {
@@ -1826,6 +1821,7 @@ async function launch() {
       id,
       mode,
       openPause,
+      onReset: launch,
       onModeChange(change) {
         Object.assign(o, change);
         put("apex.build", o);
@@ -2017,9 +2013,7 @@ document.addEventListener("click", async (e) => {
     case "flightFeedback":
       panel(
         "Vibration",
-        feedbackMarkup() +
-          "<p>Impacts, damage and propwash change the strength and rhythm. A gamepad with rumble takes priority. Open Gamepad to adjust strength and test it.</p>" +
-          btn("Done", "close", "primary"),
+        feedbackMarkup() + btn("Done", "close", "primary"),
         () => {
           controller.stopFeedback();
           backToHub();
@@ -2082,6 +2076,7 @@ document.addEventListener("click", async (e) => {
     case "restoreBuild": {
       const restored = parkedBuild();
       if (restored) {
+        parkBuild();
         o = restored;
         render();
         hangar();
@@ -2095,58 +2090,18 @@ document.addEventListener("click", async (e) => {
       render();
       break;
     case "frame":
-      if (o.parts) {
-        parkBuild();
-        const {
-          refresh,
-          night,
-          meter,
-          quality,
-          view,
-          color,
-          radioHud,
-          sound,
-          stickMode,
-          throttleCenter,
-          response,
-          aid,
-          assist,
-          banks,
-        } = o;
-        o = {
-          ...factory(),
-          refresh,
-          night,
-          meter,
-          quality,
-          view,
-          color,
-          radioHud,
-          sound,
-          stickMode,
-          throttleCenter,
-          response,
-          aid,
-          assist,
-          banks,
-        };
-      }
-    // Fall through to apply the loaner selection.
+      if (!frames[n]) break;
+      o = loaner(n);
+      render();
+      hangar();
+      break;
     case "assist":
     case "throttleCenter":
     case "stickMode":
       if (action === "assist") Object.assign(o, modeSettings(n));
       else o[action] = n;
-      if (
-        action === "frame" &&
-        frames[n].diam * 0.0254 * o.diameter >=
-          (frames[n].span * 0.001 * o.span) / Math.SQRT2
-      ) {
-        o.span = 100;
-        o.diameter = 100;
-      }
       hangar();
-      if (action !== "frame") dialog.scrollTop = oldScroll;
+      dialog.scrollTop = oldScroll;
       render();
       break;
     case "band":
@@ -2181,10 +2136,17 @@ document.addEventListener("click", async (e) => {
         ?.focus({ preventScroll: true });
       break;
     }
+    case "radioHud":
+    case "hideSticks":
+      game?.setDisplay({ [action]: n });
+      o[action] = n;
+      put("apex.build", o);
+      controlPanel();
+      dialog.scrollTop = oldScroll;
+      break;
     case "resolution":
     case "reflections":
     case "night":
-    case "radioHud":
     case "refresh":
     case "meter":
     case "color":
@@ -2220,9 +2182,6 @@ document.addEventListener("click", async (e) => {
       break;
     case "retry":
       launch();
-      break;
-    case "updates":
-      openUpdates();
       break;
     case "install":
       if (install) {

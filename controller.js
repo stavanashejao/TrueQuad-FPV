@@ -14,6 +14,19 @@ const actions = {
   camera: "FPV / chase",
   photo: "Take photo",
   restart: "Restart prompt",
+  reset: "Reset flight immediately",
+  turtle: "Flip upright on ground",
+  acro: "Select Acro",
+  level: "Select Level",
+  horizon: "Select Horizon",
+  up: "Pitch forward (hold)",
+  down: "Pitch back (hold)",
+  left: "Roll left (hold)",
+  right: "Roll right (hold)",
+  climb: "Throttle up (hold)",
+  descend: "Throttle down (hold)",
+  yawLeft: "Yaw left (hold)",
+  yawRight: "Yaw right (hold)",
   map: "Open map",
   home: "Return to Home / cancel",
   flightMode: "Cycle Acro / Level / Horizon",
@@ -57,6 +70,7 @@ export function defaults(p) {
     flightMode: 13,
     start: 7,
   };
+  for (const key in actions) map[key] ??= -1;
   for (const key in map) if (map[key] >= p.buttons.length) map[key] = -1;
   return {
     axes: [0, 1, 2, 3],
@@ -180,8 +194,8 @@ export class Controller {
   constructor() {
     this.rumble = new Rumble();
     this.phone = new Rumble();
-    const level = read("apex.phoneStrength", 65);
-    this.phoneStrength = Number.isFinite(level) ? clamp(level, 0, 100) : 65;
+    const level = read("apex.phoneStrength", 90);
+    this.phoneStrength = Number.isFinite(level) ? clamp(level, 0, 100) : 90;
     this.both = read("apex.dualFeedback", false) === true;
     this.profile = null;
     this.p = null;
@@ -264,6 +278,8 @@ export class Controller {
         ).includes(13)
           ? -1
           : fallback.buttons.flightMode;
+      for (const key in actions) this.profile.buttons[key] ??= -1;
+      this.buttonsReady = false;
       this.previous = down;
       this.neutral = false;
     }
@@ -272,13 +288,28 @@ export class Controller {
       this.neutral = true;
     this.edges = down.flatMap((b, i) => (b && !this.previous[i] ? [i] : []));
     this.previous = down;
+    const held = (name) => +!!down[this.profile.buttons[name]];
+    const directions = {
+      pitch: held("up") - held("down"),
+      roll: held("right") - held("left"),
+      lift: held("climb") - held("descend"),
+      yaw: held("yawRight") - held("yawLeft"),
+    };
+    if (!this.buttonsReady && !Object.values(directions).some(Boolean))
+      this.buttonsReady = true;
     const active = Object.keys(actions).filter((key) =>
       this.edges.includes(this.profile.buttons[key]),
     );
-    return { lost, data: this.neutral ? data : inputs(null), actions: active };
+    return {
+      lost,
+      data: this.neutral ? data : inputs(null),
+      actions: active,
+      directions: this.neutral && this.buttonsReady ? directions : undefined,
+    };
   }
   commit() {
     this.neutral = false;
+    this.buttonsReady = false;
     return save(profileKey(this.p), this.profile);
   }
 }
@@ -294,13 +325,11 @@ export function controllerPanel(root, source = controller, style = 1) {
     note = "";
   const find = (id) => root.querySelector("#" + id);
   root.innerHTML =
-    "<p>Pair your controller in Android Bluetooth settings, return here and press A. Release both sticks to activate flight input.</p>" +
+    "<p>Pair in Bluetooth settings, press A, then center both sticks.</p>" +
     (globalThis.ApexInput
       ? '<button class="btn" id="pair">Bluetooth settings</button>'
       : "") +
-    feedbackMarkup() +
-    '<label class="padLabel">Controller<select id="padSelect"></select></label><p id="padStatus" role="status"></p><div id="txMonitor"></div><p>Mode 2 · Calibrated axes after mapping, deadband and inversion. Top switches show buttons 0–7. In flight the ring tracks your pad and the dot shows the command after stick holds.</p><div id="config"></div>';
-  bindFeedback(root, source);
+    '<label class="padLabel">Controller<select id="padSelect"></select></label><p id="padStatus" role="status"></p><div id="txMonitor"></div><p>Ring · Pad input &nbsp; Dot · Stick command</p><div id="config"></div>';
   const radio = transmitter(find("txMonitor"), style);
   if (find("pair"))
     find("pair").onclick = () => globalThis.ApexInput.bluetooth();

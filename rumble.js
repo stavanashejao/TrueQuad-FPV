@@ -1,19 +1,22 @@
 // Feedback is a presentation effect. Never feed actuator state or wall time
 // back into the solver. These envelopes are game design, not force estimates.
-export const defaultStrength = 75;
+export const defaultStrength = 100;
 export const testCue = { strong: 0.8, weak: 0.6, duration: 220 };
 
 export function flightCue(speed, incident, water = false) {
-  if (water) return { strong: 0.85, weak: 0.48, duration: 250 };
+  if (water) return { strong: 1, weak: 1, duration: 250 };
   const damage = incident?.kind === "impact";
   const fault = incident?.kind === "fault" ? incident.loss : 0;
   if (damage) speed = Math.max(speed, incident.speed);
   if (!(speed > 0 || fault > 0)) return null;
-  const hit = Math.min(1, speed / 16);
+  const hit = Math.min(
+    1,
+    Math.sqrt(speed / 16) + (damage ? 0.28 * Math.sqrt(incident.loss || 0) : 0),
+  );
   if (fault > hit) {
     // A brief, high-frequency shudder, longer for a failed rotor.
     return {
-      strong: 0.22 + 0.42 * fault,
+      strong: 0.18 + 0.82 * fault,
       weak: 0.65 + 0.35 * fault,
       duration: Math.round(110 + 130 * fault),
     };
@@ -21,7 +24,7 @@ export function flightCue(speed, incident, water = false) {
   // Light taps favor the small motor. Impacts that cause wear add a rasp.
   return {
     strong: 0.12 + 0.88 * hit,
-    weak: Math.min(1, 0.27 + 0.47 * hit + (damage ? 0.26 : 0)),
+    weak: Math.min(1, 0.2 + 0.8 * hit + (damage ? 0.1 : 0)),
     duration: Math.round(45 + 190 * hit + (damage ? 50 : 0)),
   };
 }
@@ -96,10 +99,10 @@ export class Rumble {
     try {
       const output = actuator(p);
       if (!output) return false;
-      const strong = (cue.strong * strength) / 100,
-        weak = (cue.weak * strength) / 100,
+      const strong = cue.strong * (strength / 100),
+        weak = cue.weak * (strength / 100),
         duration = cue.duration;
-      this.until = now + Math.max(95, duration);
+      this.until = now + Math.max(cue.texture ? 65 : 95, duration);
       this.peak = peak;
       this.texture = !!cue.texture;
       let result;
@@ -172,16 +175,42 @@ export class AirFeedback {
     this.next = s.t + 0.025;
     if (!s.powered || !s.o.wakeOn) return null;
     const wake = Math.min(1, s.fx?.wash || 0);
-    if (wake < 0.12) return null;
+    if (wake < 0.035) return null;
     const load = Math.min(1, s.thrustVector.length() / (s.mass * 9.80665));
     if (load < 0.08) return null;
-    const magnitude = wake * Math.sqrt(load);
-    this.next = s.t + 0.32 - 0.19 * magnitude;
+    const magnitude = Math.sqrt(wake * load);
+    this.next = s.t + 0.27 - 0.15 * magnitude;
     return {
       texture: true,
-      strong: 0.07 + 0.32 * magnitude,
-      weak: 0.16 + 0.56 * magnitude,
-      duration: Math.round(23 + 49 * magnitude),
+      strong: 0.08 + 0.92 * magnitude,
+      weak: 0.18 + 0.82 * magnitude,
+      duration: Math.round(30 + 65 * magnitude),
+    };
+  }
+}
+
+// Short changes in world acceleration are felt as taps. Sample over 25 ms
+// rather than differentiating noisy gyro readings on every solver tick.
+export class BumpFeedback {
+  next = 0;
+  quietUntil = 0;
+  sample(s, foliage = 0) {
+    if (s.t < this.next) return null;
+    this.next = s.t + 0.025;
+    const a = s.acceleration;
+    const jump = this.last ? a.distanceTo(this.last) : 0;
+    if (!this.last) this.last = a.clone();
+    else this.last.copy(a);
+    if (s.t < this.quietUntil) return null;
+    const brush = foliage * Math.min(1, s.v.length() / 4);
+    if (brush < 0.008 && jump < 0.55) return null;
+    const force = Math.min(1, Math.max(brush, jump / 18));
+    this.quietUntil = s.t + 0.14;
+    return {
+      texture: true,
+      strong: 0.08 + 0.37 * force,
+      weak: 0.18 + 0.47 * force,
+      duration: Math.round(26 + force * 39),
     };
   }
 }

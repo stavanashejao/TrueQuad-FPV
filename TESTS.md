@@ -1,5 +1,12 @@
 # Verification and validation status
 
+## Model memory, controls and background downloads · source only
+
+- 159 Node tests passed. Production web integration passed, including switching loaners, retaining the tuned gain, opening the selected model in the shop, and a simulated Android bridge with no update dialog.
+- Mobile Chromium passed all three firmware cases with touch stick visibility, manual video delay, restore to Auto, cancelled drafts and resume.
+- Android Java sources compiled against API 36. The OTA tests passed including verification of prepared content after an offline relaunch, installation, interruption, rollback and rejection of invalid data.
+- No APK or OTA was released for these changes. Physical phone vibration, Bluetooth response and Android activity recreation remain unverified.
+
 ## In-flight tuning and control changes · Android 1.8 and 1.7 Pack 3
 
 - The Java updater reconstructed all 80 game files from both the original 1.7 APK and Pack 2. Each file matched the 1.8 APK. Signature, rollback and interrupted download checks passed.

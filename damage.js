@@ -133,7 +133,8 @@ export function impactDamage(s, n, v, w) {
     projection(2),
     projection(3),
   );
-  let maxSpeed = 0,
+  let loss = 0,
+    maxSpeed = 0,
     hit = [];
   for (let i = 0; i < 4; i++) {
     const gap = projection(i) - leading;
@@ -170,6 +171,11 @@ export function impactDamage(s, n, v, w) {
       (1 - 0.5 * protection);
     s.onLoss?.("prop", i, blade);
     s.onLoss?.("motor", i, bearing);
+    loss = Math.max(
+      loss,
+      add(s.propWear[i], blade) - s.propWear[i],
+      add(s.motorDamage[i], bearing) - s.motorDamage[i],
+    );
     s.propWear[i] = add(s.propWear[i], blade);
     s.motorDamage[i] = add(s.motorDamage[i], bearing);
     hit.push(short[i]);
@@ -181,5 +187,6 @@ export function impactDamage(s, n, v, w) {
   log(s, hit.join(" / ") + " · impact " + maxSpeed.toFixed(1) + " m/s", {
     kind: "impact",
     speed: maxSpeed,
+    loss,
   });
 }

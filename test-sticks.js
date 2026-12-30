@@ -283,3 +283,24 @@ function mountSticks() {
   );
   globalThis.document = dom.window.document;
 }
+
+test("Turtle recovery needs inverted ground contact and preserves wear and battery", async () => {
+  const { flipUpright } = await import("./flight-controls.js");
+  const s = new Flight(factory(), new Vector3(1, 4, 3), worlds[0]);
+  s.up.set(0, -1, 0);
+  s.q.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI);
+  assert(flipUpright(s, 0));
+  s.p.y = s.d * 0.52;
+  s.propWear[1] = 0.25;
+  s.energy = 0.6;
+  s.w.x = 10;
+  assert(flipUpright(s, 0));
+  s.w.x = 0;
+  assert.equal(flipUpright(s, 0), null);
+  assert.equal(s.up.y, 1);
+  assert.equal(s.energy, 0.6);
+  assert.equal(s.propWear[1], 0.25);
+  assert(flipUpright(s, 0));
+  s.step({});
+  assert(s.up.y > 0.99);
+});

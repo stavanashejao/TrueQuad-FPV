@@ -249,3 +249,31 @@ test("Menu uses blade meshes on all frames, counter-rotates diagonal pairs and a
       assert(!quad.rotation.equals(angle));
     }
 });
+
+test("Small bumps and foliage pulse, stronger wash and damage produce stronger cues", async () => {
+  const { BumpFeedback, AirFeedback } = await import("./rumble.js");
+  const b = new BumpFeedback();
+  const s = { t: 0, acceleration: new T.Vector3(), v: new T.Vector3(1, 0, 0) };
+  assert.equal(b.sample(s), null);
+  s.t = 0.04;
+  s.acceleration.x = 0.65;
+  assert(b.sample(s).texture);
+  s.t = 0.06;
+  assert.equal(b.sample(s), null);
+  s.t = 0.25;
+  assert(b.sample(s, 0.1).texture);
+  const wake = (wash) =>
+    new AirFeedback().sample({
+      ...s,
+      powered: true,
+      o: { wakeOn: true },
+      mass: 1,
+      thrustVector: new T.Vector3(0, 10, 0),
+      fx: { wash },
+    });
+  assert(wake(0.05).weak < wake(0.5).weak);
+  assert(wake(0.5).duration < wake(1).duration);
+  assert.equal(wake(1).strong, 1);
+  const wear = (loss) => flightCue(4, { kind: "impact", speed: 4, loss });
+  assert(wear(0.1).strong < wear(0.8).strong);
+});

@@ -1,10 +1,15 @@
 import { backupView, blankFrame } from "./backup-view.js";
 import { HomeFlight } from "./home.js";
 import { canStart } from "./firmware/flight.js";
-import { PoseBuffer, cameraSettings } from "./flight-camera.js";
+import { PoseBuffer, cameraSettings, videoDelay } from "./flight-camera.js";
 import { transmitter } from "./garage/radio.js";
 import { Pacer, grade, requestRate } from "./pacing.js";
-import { flightMode, modeSettings, stickLayout } from "./flight-controls.js";
+import {
+  flightMode,
+  flipUpright,
+  modeSettings,
+  stickLayout,
+} from "./flight-controls.js";
 import { attachSticks } from "./sticks.js";
 import { areas, loadSurvey, surveyPath } from "./survey.js";
 import { enterPass } from "./routes.js";
@@ -15,7 +20,7 @@ import { practice } from "./practice.js";
 import { Recorder, channels } from "./telemetry.js";
 import { graph } from "./scope.js";
 import { controller } from "./controller.js";
-import { flightCue, AirFeedback } from "./rumble.js";
+import { flightCue, AirFeedback, BumpFeedback } from "./rumble.js";
 import * as T from "three";
 import { FlightLog, lap, collect } from "./firmware/records.js";
 import { link, paint } from "./firmware/display.js";
@@ -77,6 +82,7 @@ export async function enterGame({
   conditions,
   finish,
   log,
+  onReset,
   onModeChange = () => {},
   rendererForTest,
 }) {
@@ -216,6 +222,13 @@ export async function enterGame({
   );
   let radius = sim.arm * 1.58;
   o = sim.o;
+  function resolveDelay() {
+    const ms = videoDelay(sim.hw?.p.vtx);
+    // Older builds stored just the effective delay. Preserve custom values.
+    o.autoVideo ??= o.video === ms || (!sim.hw && o.video === 0);
+    if (o.autoVideo) o.video = ms;
+  }
+  resolveDelay();
   sim.q.setFromAxisAngle(axis, startOption?.heading || 0);
   windField(sim, land.ground(start.x, start.z), Infinity, 0, 0);
   let drone = craft({ ...sim.f, blades: o.blades });
@@ -463,7 +476,7 @@ export async function enterGame({
   // Interpolate the two most recent integration poses. The render clock can
   // land between ticks on 90 Hz and variable-refresh displays. Never change
   // the physical pose or the telemetry to smooth out that sampling jitter.
-  const history = new PoseBuffer(sim, dt);
+  let history = new PoseBuffer(sim, dt);
   const blended = { p: V(), q: new T.Quaternion() };
 
   // Ease the Level camera offset separately from the physical attitude.
@@ -657,7 +670,7 @@ export async function enterGame({
   }
   function read(elapsed) {
     const key = (...names) => +names.some((n) => keys.has(n));
-    const { lost, actions, data } = controller.poll();
+    const { lost, actions, data, directions } = controller.poll();
     if (lost) {
       if (active) {
         credit(0, "Controller disconnected", "warning");
@@ -670,6 +683,25 @@ export async function enterGame({
       pauseOpen();
       return;
     }
+    if (actions.includes("reset") && onReset) {
+      pause();
+      onReset();
+      return;
+    }
+    if (actions.includes("turtle")) {
+      const message = flipUpright(sim, detect(sim.p, radius).floor);
+      if (message) credit(0, message, "warning");
+      else {
+        clear();
+        home.stop();
+        history = new PoseBuffer(sim, dt);
+        spins.fill(0);
+        contactTime = 0;
+        credit(0, "Quad upright");
+      }
+    }
+    for (const [index, name] of ["acro", "level", "horizon"].entries())
+      if (actions.includes(name)) changeMode(index);
     if (actions.includes("restart")) {
       $("restart").click();
       return;
@@ -684,13 +716,21 @@ export async function enterGame({
     if (actions.includes("camera")) toggleView();
     if (actions.includes("photo")) shoot();
     if (actions.includes("center")) sticks.center();
+    const held = (axis, keyboard) =>
+      clamp(keyboard + (directions?.[axis] || 0), -1, 1);
     const input = sticks.read(
       data,
       {
-        lift: key("KeyE", "ShiftLeft") - key("KeyQ", "ControlLeft"),
-        pitch: key("KeyW", "ArrowUp") - key("KeyS", "ArrowDown"),
-        roll: key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"),
-        yaw: key("KeyX") - key("KeyZ"),
+        lift: held(
+          "lift",
+          key("KeyE", "ShiftLeft") - key("KeyQ", "ControlLeft"),
+        ),
+        pitch: held("pitch", key("KeyW", "ArrowUp") - key("KeyS", "ArrowDown")),
+        roll: held(
+          "roll",
+          key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"),
+        ),
+        yaw: held("yaw", key("KeyX") - key("KeyZ")),
       },
       elapsed,
     );
@@ -708,7 +748,8 @@ export async function enterGame({
     }
     return input;
   }
-  const airFeedback = new AirFeedback();
+  const airFeedback = new AirFeedback(),
+    bumpFeedback = new BumpFeedback();
   let nextBeep = 0;
   function check(pointInfo, elapsed) {
     const { p, v, w } = sim,
@@ -722,7 +763,14 @@ export async function enterGame({
     }
     const brush = brushTree(sim, pointInfo, elapsed);
     if (brush !== null) {
-      controller.vibrate(flightCue(Math.min(4, brush), null));
+      const loss =
+        sim.incidents[0] !== incident ? (sim.incidents[0]?.loss ?? 0) : 0;
+      controller.vibrate(
+        flightCue(
+          Math.min(6, brush * (0.1 + pointInfo.density) + 25 * loss),
+          null,
+        ),
+      );
       effect("impact", Math.min(0.24, brush / 35));
     }
     const contactRadius = sim.d * 0.52;
@@ -760,7 +808,11 @@ export async function enterGame({
       if (height > contactRadius + 0.01) contactTime = 0;
     }
     if (!touching) {
-      const cue = airFeedback.sample(sim);
+      const bump = bumpFeedback.sample(
+        sim,
+        pointInfo.foliage ? pointInfo.density : 0,
+      );
+      const cue = airFeedback.sample(sim) || bump;
       if (cue) controller.vibrate(cue);
     }
     if (sim.director && sim.director.history[0] !== announced) {
@@ -1052,7 +1104,8 @@ export async function enterGame({
           "% LOSS</b>"
         : "") +
       "</div>";
-    $("hint").hidden = active;
+    $("sticks").hidden = !!o.hideSticks;
+    $("hint").hidden = active || !!o.hideSticks;
     if (!active)
       $("hint").textContent = matchMedia("(pointer:coarse)").matches
         ? o.assist
@@ -1359,13 +1412,17 @@ export async function enterGame({
         "color",
         "meter",
         "radioHud",
+        "hideSticks",
       ]) {
         const value = changes[key];
         if (
           Number.isInteger(value) &&
           value >= 0 &&
           value <=
-            (key === "meter" || key === "radioHud" || key === "reflections"
+            (key === "hideSticks" ||
+            key === "meter" ||
+            key === "radioHud" ||
+            key === "reflections"
               ? 1
               : 2)
         )
@@ -1388,6 +1445,7 @@ export async function enterGame({
       pace.reset();
       fpsLabel.hidden = !o.meter;
       if (o.meter) fpsLabel.textContent = "Measuring FPS";
+      $("sticks").hidden = !!o.hideSticks;
       if (!o.radioHud) radioRoot.hidden = true;
       filter = training ? grade(o.color) : "";
       oldCamera = -1;
@@ -1399,6 +1457,9 @@ export async function enterGame({
       if (running || closing)
         throw new Error("Pause before adjusting the camera.");
       const settings = cameraSettings(values, { ...o, view: camMode });
+      settings.autoVideo =
+        values.autoVideo ?? (values.video == null ? o.autoVideo : false);
+      if (settings.autoVideo) settings.video = videoDelay(sim.hw?.p.vtx);
       Object.assign(o, settings);
       camMode = settings.view;
       projection();
@@ -1423,6 +1484,7 @@ export async function enterGame({
       }
 
       o = sim.o;
+      resolveDelay();
       paintMode();
       spins.fill(0);
       radius = sim.arm * 1.58;

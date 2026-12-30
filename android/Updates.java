@@ -88,7 +88,7 @@ final class Updates {
     private final PublicKey signer;
     private final Snapshot base;
     private final Snapshot active;
-    private volatile Snapshot candidate;
+    private volatile Snapshot candidate, prepared;
     private boolean trial;
     private long highest;
     static void require(boolean ok) throws IOException {
@@ -157,14 +157,17 @@ final class Updates {
         active=trial?next:good==null?base:good;
         highest=Math.max(highest,active.sequence);
         Files.deleteIfExists(local("pending").toPath());
+        prepared=load("ready");
+        if(prepared!=null&&(prepared.sequence<=active.sequence||prepared.sequence<highest))prepared=null;
+        if(prepared==null)Files.deleteIfExists(local("ready").toPath());
         Set<String> keep=new HashSet<>();
-        for(Snapshot s:new Snapshot[]{active,good})if(s!=null)for(Entry e:s.files.values())keep.add(e.digest);
+        for(Snapshot s:new Snapshot[]{active,good,prepared})if(s!=null)for(Entry e:s.files.values())keep.add(e.digest);
         File[] list=root.listFiles();
         if(list!=null)for(File f:list)if(f.getName().matches("[a-f0-9]{64}")&&!keep.contains(f.getName()))f.delete();
     }
     int build(){return base.build;}
     long version(){return active.sequence;}
-    long candidateVersion(){Snapshot s=candidate;return s==null?0:s.sequence;}
+    long candidateVersion(){Snapshot s=prepared!=null?prepared:candidate;return s==null?0:s.sequence;}
     InputStream open(String path)throws IOException{
         Entry e=active.files.get(path);
         if(e==null)throw new FileNotFoundException();
@@ -175,7 +178,10 @@ final class Updates {
         write(local("good"),active.signed);
         trial=false;
     }
+    boolean readyToInstall(){return prepared!=null;}
     synchronized void restore()throws IOException{
+        Files.deleteIfExists(local("ready").toPath());
+        prepared=null;
         Files.deleteIfExists(local("pending").toPath());
         Files.deleteIfExists(local("good").toPath());
         trial=false;
@@ -225,6 +231,10 @@ final class Updates {
         return bytes;
     }
     synchronized void stage(Source remote,Progress progress)throws Exception{
+        prepare(remote,progress);
+        activate();
+    }
+    synchronized void prepare(Source remote,Progress progress)throws Exception{
         Snapshot next=candidate;
         require(next!=null);
         Set<String> missing=new HashSet<>();
@@ -249,11 +259,20 @@ final class Updates {
                 Files.move(tmp.toPath(),local(e.digest).toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             }finally{tmp.delete();}
         }
-        highest=next.sequence;
-        write(local("highest"),Long.toString(highest).getBytes(StandardCharsets.US_ASCII));
-        write(local("pending"),next.signed);
+        // A download must never start a trial boot. Only activate on a tap.
+        write(local("ready"),next.signed);
+        prepared=next;
         candidate=null;
         File[] list=root.listFiles();
         if(list!=null)for(File f:list)if(f.getName().startsWith("b-")||f.getName().endsWith(".part"))f.delete();
+    }
+    synchronized void activate()throws IOException{
+        Snapshot verified=load("ready");
+        if(prepared==null||verified==null||verified.sequence!=prepared.sequence||
+            verified.sequence<=active.sequence||verified.sequence<highest)throw new IOException("No verified update");
+        highest=verified.sequence;
+        write(local("highest"),Long.toString(highest).getBytes(StandardCharsets.US_ASCII));
+        Files.move(local("ready").toPath(),local("pending").toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        prepared=null;
     }
 }
