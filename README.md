@@ -1,15 +1,16 @@
 # TrueQuad FPV game updates
 
-The latest game content is [TrueQuad FPV 1.10](https://github.com/stavanashejao/TrueQuad-FPV/tree/v1.10). You can skip intermediate packs.
+The latest game content is [TrueQuad FPV 1.11](https://github.com/stavanashejao/TrueQuad-FPV/tree/v1.11). You can skip intermediate packs.
 
 | Installed Android app | Latest content for this build |
 | --- | --- |
-| 1.5 | Pack 3 |
-| 1.6 | Pack 2 |
-| 1.7 | Pack 5 |
-| 1.8 | Pack 2 |
-| 1.9 | Pack 1 |
-| 1.10 | Bundled |
+| 1.5 | Pack 4 |
+| 1.6 | Pack 3 |
+| 1.7 | Pack 6 |
+| 1.8 | Pack 3 |
+| 1.9 | Pack 2 |
+| 1.10 | Pack 1 |
+| 1.11 | Bundled |
 
 On older menus, open **Game updates → Check for updates → Install changes → Restart game**. Check in Settings if there is no update button on the main menu. On newer menus, tap the glowing download icon. Leave the game open until it finishes. The installed Android version stays the same.
 
