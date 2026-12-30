@@ -137,7 +137,7 @@ uniform vec4 rotorFlow;
     complete = false;
   const view = new T.Frustum(),
     projection = new T.Matrix4(),
-    cellBox = new T.Box3(),
+    rootBound = new T.Sphere(),
     lastEye = new T.Vector3(),
     lastView = new T.Quaternion();
   let fov, aspect;
@@ -194,32 +194,21 @@ uniform vec4 rotorFlow;
       }
       const n = counts[slot];
       if (!n) continue;
-      if (cam) {
-        // Include the full vertical growth volume, one metre of travel,
-        // blade tips and the maximum turn until the next upload.
-        const guard = 3 + off.distance * 0.11;
-        cellBox.min.set(
-          tx * span - guard,
-          p.y - drawRadius - guard,
-          tz * span - guard,
-        );
-        cellBox.max.set(
-          (tx + 1) * span + guard,
-          p.y + drawRadius + guard,
-          (tz + 1) * span + guard,
-        );
-        if (!view.intersectsBox(cellBox)) continue;
+      const start=slot*size;
+      // The shader shrinks a blade to zero at drawRadius. Skip its 24
+      // triangles in that case and outside the swept eye frustum, preserving
+      // the one metre and 5.2 degree reuse margins between buffer updates.
+      rootBound.radius=2.6+.092*(drawRadius+1);
+      for(let i=start;i<start+n;i++){
+        const k=i*16,c=rootBound.center;
+        c.set(cacheMatrices[k+12],cacheMatrices[k+13],cacheMatrices[k+14]);
+        if(c.distanceToSquared(p)>(drawRadius+1)**2||
+            (cam&&!view.intersectsSphere(rootBound))) continue;
+        const matrices=mesh.instanceMatrix.array,colors=mesh.instanceColor.array;
+        for(let j=0;j<16;j++)matrices[count*16+j]=cacheMatrices[k+j];
+        for(let j=0;j<3;j++)colors[count*3+j]=cacheColors[i*3+j];
+        count++;
       }
-      const start = slot * size;
-      mesh.instanceMatrix.array.set(
-        cacheMatrices.subarray(start * 16, (start + n) * 16),
-        count * 16,
-      );
-      mesh.instanceColor.array.set(
-        cacheColors.subarray(start * 3, (start + n) * 3),
-        count * 3,
-      );
-      count += n;
     }
     mesh.count = count;
     for (const attr of [mesh.instanceMatrix, mesh.instanceColor]) {

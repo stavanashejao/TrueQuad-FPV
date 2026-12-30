@@ -1,11 +1,19 @@
+import { lateral, passBy, rotorLayer } from "./soundfield.js";
 // Hz, seconds, metres and m/s. Rotor fundamentals come from the solver.
 // Harmonic balance, camera placement, reflections and levels are sound design.
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const pi = Math.PI;
-export function flightSound(
-  s,
-  { active, chase, floor, id, venue, distance = 0, occluded = false },
-) {
+export function flightSound(s, view) {
+  const {
+    active,
+    chase,
+    floor,
+    id,
+    venue,
+    distance = 0,
+    occluded = false,
+    right,
+  } = view;
   const height = Math.max(0, s.p.y - Math.max(0, floor));
   const speed = active ? s.air.length() : s.wind.length();
   const air = clamp(speed / 32);
@@ -52,7 +60,12 @@ export function flightSound(
       (1 + 0.16 * low),
     turbulence: motor * (0.055 + tip * 0.16 + wash * 0.25 + damage * 0.21),
     ground: low * motor,
-    pan: clamp((active ? s.air.x : 0) / 21, -0.7, 0.7),
+    traffic: passBy(s, view),
+    pan: clamp(
+      (active ? lateral(s.air, right) : -lateral(s.wind, right)) / 21,
+      -0.7,
+      0.7,
+    ),
     wind: (chase ? 0.74 : 1) * (0.28 * air + 0.27 * air * air),
     rushHz: 310 + 1760 * air,
     space:
@@ -145,7 +158,19 @@ export class FlightVoices {
     this.space = room(c, this.dry);
     this.tone = filter(c, this.dry, "lowpass", 3400);
     this.tone.connect(this.space.send);
-    this.rain = gain(c, bus.world);
+    this.world = gain(c, bus.world, 1);
+    this.rain = gain(c, this.world);
+    this.traffic = gain(c, this.world);
+    this.passPan = pan(c, this.traffic, 0);
+    this.hum = c.createOscillator();
+    this.hum.setPeriodicWave(
+      spectrum(c, [0, 0.64, 0.42, 0.14, 0.31, 0.06, 0.12, 0.09], 0.65),
+    );
+    this.hum.connect(this.passPan);
+    this.hum.start();
+    this.stoppable.push(this.hum);
+    this.wake = filter(c, this.passPan, "bandpass", 530, 0.61);
+    this.stoppable.push(loop(c, noise, this.wake, 1.7));
     this.wind = gain(c, bus.air);
     this.pan = pan(c, this.wind, 0);
     this.rush = filter(c, this.pan, "lowpass", 650);
@@ -180,6 +205,7 @@ export class FlightVoices {
       };
       const phase = [0, 1.37, 3.88, 1.84][i];
       return {
+        stereo,
         shaft: partial(
           rotor.shaft,
           [0, 0.93, 0.22, 0.15, 0.06, 0.02, 0.015, 0.05],
@@ -195,7 +221,35 @@ export class FlightVoices {
       };
     });
   }
+  attach(bank) {
+    const c = this.c;
+    const voice = (buffer, dest, offset) => {
+      const amp = gain(c, dest);
+      const src = loop(c, buffer, amp, offset);
+      this.stoppable.push(src);
+      return { amp, src };
+    };
+    if (!this.slip && bank.slip) this.slip = voice(bank.slip, this.pan, 0);
+    if (!this.sampled && bank.rotor) {
+      this.motors.forEach((channel, i) => {
+        channel.texture = voice(bank.rotor, channel.stereo, i * 1.193);
+        channel.last = 0;
+      });
+      this.sampled = true;
+    }
+  }
   set(m, t = this.c.currentTime) {
+    const a = m.traffic;
+    glide(this.traffic.gain, a?.level * 0.21 || 0, t, 0.09);
+    if (a) {
+      glide(this.passPan.pan, a.pan, t, 0.042);
+      glide(this.hum.frequency, a.hz, t, 0.045);
+      glide(this.wake.frequency, 4.5 * a.hz, t, 0.09);
+    }
+    if (this.slip) {
+      glide(this.slip.src.playbackRate, 0.66 + m.wind * 1.55, t, 0.1);
+      glide(this.slip.amp.gain, 0.53 + 0.54 * m.wash, t, 0.12);
+    }
     glide(this.dry.gain, m.tone, t, 0.058);
     glide(this.tone.frequency, m.pass, t);
     glide(this.space.send.gain, m.space, t, 0.09);
@@ -208,8 +262,16 @@ export class FlightVoices {
     glide(this.wind.gain, m.wind, t, 0.068);
     glide(this.pan.pan, m.pan, t, 0.095);
     glide(this.rush.frequency, m.rushHz, t);
-    this.motors.forEach(({ shaft, blade }, i) => {
-      const p = m.rotors[i];
+    this.motors.forEach((channel, i) => {
+      const { shaft, blade, texture } = channel,
+        p = m.rotors[i];
+      if (texture) {
+        const bed = rotorLayer(p, m);
+        const surge = Math.max(0, p.load - channel.last);
+        channel.last = p.load;
+        glide(texture.src.playbackRate, bed.rate, t, 0.021);
+        glide(texture.amp.gain, bed.gain * (1 + 0.6 * surge), t, 0.025);
+      }
       glide(shaft.src.frequency, p.shaft, t, 0.012);
       glide(blade.src.frequency, p.blade, t, 0.012);
       glide(shaft.amp.gain, (0.039 + 0.045 * p.fault) * p.load, t, 0.018);
@@ -225,13 +287,13 @@ export class FlightVoices {
   stop() {
     const t = this.c.currentTime;
     glide(this.dry.gain, 0, t, 0.014);
-    glide(this.rain.gain, 0, t, 0.014);
+    glide(this.world.gain, 0, t, 0.014);
     glide(this.wind.gain, 0, t, 0.014);
     for (const src of this.stoppable) src.stop(t + 0.1);
     // Break the reflection feedback paths once the tail is inaudible.
     this.stoppable[0].onended = () => {
       this.dry.disconnect();
-      this.rain.disconnect();
+      this.world.disconnect();
       this.wind.disconnect();
       this.tone.disconnect();
       for (const delay of this.space.taps) delay.disconnect();
@@ -282,6 +344,57 @@ export function cue(c, bus, noise, name, amount = 1, when = c.currentTime) {
         strike(440, 136, 0.12, 0.085, off);
       }
       break;
+    case "socket":
+      strike(730, 290, 0.08, 0.051);
+      strike(2120, 620, 0.15, 0.082, 0.044, 1.3);
+      break;
+    case "repair":
+      for (const off of [0, 0.043, 0.084])
+        strike(3100, 730, 0.15, 0.061, off, 1.06);
+      bell([740, 1109], 0.055);
+      break;
+    case "power":
+      strike(4500, 360, 0.19, 0.105, 0, 0.82);
+      bell([370, 554, 740], 0.06, 0.057);
+      break;
+    case "fuse":
+      strike(121, 41, 0.24, 0.16);
+      for (let i = 0; i < 11; i++)
+        strike(
+          6500 - 120 * i,
+          680 + 110 * i,
+          0.22 / (1 + 0.16 * i),
+          0.06 + i * 0.013,
+          0.012 * i * i,
+          0.77,
+          0.3 * Math.sin(i * 2),
+        );
+      strike(3100, 460, 0.23, 1.85, 0.055, 0.66);
+      break;
+    case "brush":
+      for (const off of [0, 0.036, 0.087])
+        strike(
+          4400,
+          760,
+          0.058 + 0.22 * strength,
+          0.15,
+          off,
+          1,
+          off * 7 - 0.32,
+        );
+      break;
+    case "branch":
+      strike(380, 107, 0.15 + 0.21 * strength, 0.18);
+      strike(2460, 442, 0.2 + 0.24 * strength, 0.21, 0.022, 1);
+      break;
+    case "gravel":
+      strike(225, 51, 0.063 + 0.3 * strength, 0.22);
+      strike(1660, 321, 0.095 + 0.23 * strength, 0.41, 0.03, 0.86);
+      break;
+    case "metal":
+      strike(1186, 1171, 0.104 * strength, 0.63, 0.012);
+      strike(1737, 1691, 0.093 * strength, 0.42, 0.026);
+    // fall through to the main impact
     case "impact":
       strike(155 + 82 * strength, 46, 0.084 + 0.38 * strength, 0.27);
       strike(

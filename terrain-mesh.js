@@ -83,7 +83,8 @@ export function distanceGeometry(fine, n, step = 6) {
 }
 // Only retain GPU index buffers for the current neighbourhood. Elevations
 // and normals stay authoritative on both sides of streaming boundaries.
-export function terrainDetail(root, n) {
+export function terrainDetail(root, n, distantMaterial=null) {
+  const material=root.material;
   const levels = [root, ...root.children].map((mesh) => {
     const g = mesh.geometry,
       box = g.boundingBox;
@@ -119,7 +120,7 @@ export function terrainDetail(root, n) {
         }
     }
     const far = distanceGeometry(g, n);
-    // groundFS always discards triangles entirely below the trough.
+    // The wave surface hides triangles entirely below the trough.
     // Keep the root visible because its children cover the other cells.
     if (mesh!==root && box.max.y < -.68 && mesh.material.isShaderMaterial)
       mesh.visible=false;
@@ -182,7 +183,14 @@ export function terrainDetail(root, n) {
       pending.length = 0;
       for (const tile of levels) {
         const { mesh, far, fine, shore } = tile;
+        // Unlike .visible, a layer mask excludes only this patch, never its
+        // children. The mirror and sun restore their full independent view.
+        tile.inView=view.intersectsBox(far.boundingBox);
+        mesh.layers.mask=tile.inView?1:0;
         tile.dist = distance(far.boundingBox);
+        if(distantMaterial) mesh.material=tile.dist>(362+680*quality/3)**2 ? distantMaterial : material;
+        // Prioritize occluders before distant ridges in the opaque pass.
+        mesh.renderOrder=2+Math.min(1.99,tile.dist/1e7);
         if (fine && tile.dist > (range + 70) ** 2) {
           pool.push(fine);
           tile.fine = null;
@@ -205,9 +213,18 @@ export function terrainDetail(root, n) {
         assign(pending[i]);
       return wet;
     },
-    coarse(on) {
-      for (const tile of levels)
+    coarse(on,mirror=null) {
+      for (const tile of levels) {
+        if(on && mirror){
+          tile.savedMaterial=tile.mesh.material;
+          tile.mesh.material=mirror;
+        }else if(!on && tile.savedMaterial){
+          tile.mesh.material=tile.savedMaterial;
+          tile.savedMaterial=null;
+        }
+        tile.mesh.layers.mask=on||tile.inView?1:0;
         if (tile.fine) tile.mesh.geometry = on ? tile.far : tile.fine;
+      }
     },
     allocated: () => allocated,
     dispose() {

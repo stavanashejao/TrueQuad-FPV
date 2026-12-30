@@ -1,3 +1,4 @@
+import {effect} from "../sound.js";
 import { cleanBuild, construction } from "./construction.js";
 import { report } from "./bench.js";
 import { bindHud } from "../firmware/hud.js";
@@ -92,6 +93,7 @@ export function garage({
     // Persist both records before showing the firmware chooser. An
     // interrupted first setup resumes at that chooser on the next launch.
     save(next, equipped, true);
+    effect("reward");
     user = next;
     config = equipped;
     first = user.pending;
@@ -484,6 +486,7 @@ export function garage({
           if (also.length)
             message = "Matched " + also.map((k) => sections[k]).join(", ");
         }
+        effect(category === "pack" ? "power" : "socket");
         if (before.fc !== parts.fc) flashed = false;
       }
 
@@ -514,6 +517,7 @@ export function garage({
           const next = checkout(user, user.parts, [key]);
           const restored = { ...config, wear: installedWear(next) };
           save(next, restored, true);
+          effect("repair");
           user = next;
           config = restored;
           message = "✓ Repaired · " + byId.get(key).name;
@@ -554,6 +558,7 @@ export function garage({
             return;
           } else if (!flashed) {
             flashed = true;
+            effect("power");
             message = "✓ Virtual flash complete · " + label(family);
           } else {
             finishSetup();

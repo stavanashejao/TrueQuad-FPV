@@ -111,6 +111,7 @@ export async function landscape(
   light = id,
   grade = 1,
   tier = graphics({ quality }),
+  parkOptions = {},
 ) {
   const { N, coords, heights, ground } = land;
   const world = worlds[id],
@@ -214,6 +215,8 @@ export async function landscape(
     dynamicSky: { value: 0 },
     cloudTravel: { value: new T.Vector2() },
     nightSky: { value: 0 },
+    skyMotion: { value: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches?0:1 },
+    aurora: { value: 0 },
     skyTint: { value: v(1, 1, 1) },
     rotorFlow: { value: new T.Vector4() },
     breeze: { value: new T.Vector2(world.speed, 0) },
@@ -292,7 +295,13 @@ export async function landscape(
   );
   // Occlude expensive material work with buildings and foreground props.
   for (const patch of [terrain,...terrain.children]) patch.renderOrder=2;
-  const levels = terrainDetail(terrain, N);
+  const horizonMaterial=land.real?null:new T.ShaderMaterial({
+    uniforms:shared, defines:{DISTANT_ONLY:1},vertexShader:groundVS,fragmentShader:groundFS,
+  });
+  const mirrorGround=land.real?null:new T.ShaderMaterial({
+    uniforms:shared, defines:{BELOW_WATER_VIEW:1},vertexShader:groundVS,fragmentShader:groundFS,
+  });
+  const levels = terrainDetail(terrain, N, horizonMaterial);
   terrain.name = "Terrain";
   scene.add(terrain);
   const waterTarget = new T.WebGLRenderTarget(
@@ -400,10 +409,10 @@ export async function landscape(
     if (actor) v.set(actor.position.x, actor.position.z, actor.cos, -actor.sin);
     else v.set(0, 0, 0, 0);
   }
-  function hideTransient() {
-    levels.coarse(true);
+  function hideTransient(depth=false) {
+    levels.coarse(true,depth?null:mirrorGround);
     forest.fine.visible = false;
-    forest.secondary(true);
+    forest.secondary(true,depth);
     for (const m of omit) {
       m.userData.savedVisible = m.visible;
       m.visible = false;
@@ -452,9 +461,9 @@ export async function landscape(
     renderer.setRenderTarget(atlas);
     // The shadow map spans the world. Camera-local detail has no place
     // in that cache and could imprint stale shadows after the camera moves.
-    hideTransient();
+    hideTransient(true);
     const transit = scene.children.filter(
-      (node) => node.name === "Moving transport" && node.visible,
+      (node) => (node.name === "Moving transport"||node.name==="Cliff depth"||node.userData.sighting) && node.visible,
     );
     for (const node of transit) node.visible = false;
     const previous = scene.overrideMaterial;
@@ -554,6 +563,8 @@ export async function landscape(
       depthOnly.dispose();
       details.dispose();
       levels.dispose();
+      horizonMaterial?.dispose();
+      mirrorGround?.dispose();
       forest.dispose();
       waterTarget.dispose();
       atlas?.dispose();
@@ -569,7 +580,8 @@ export async function landscape(
       illuminate(sim?.director, sim?.o?.night);
       const weather = sim?.director;
       shared.cloudTravel.value.set(weather?.windX ?? 0, weather?.windZ ?? 0);
-      shared.nightSky.value = weather ? clamp(-weather.sun * 4) : 0;
+      shared.nightSky.value = weather ? clamp(-weather.sun * 4) : (light===3?1:0);
+      shared.aurora.value = id===0 && parkOptions.aurora!==false && current.effects && current.quality>0 ? .82 : 0;
       const skySource = probe(sim?.director);
       shared.skyLight.value
         .copy(skySource.color)

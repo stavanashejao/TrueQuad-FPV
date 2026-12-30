@@ -147,7 +147,7 @@ export function atlas(el, run, onPick) {
       dot(run.home, "⌂", "#54ffda");
     }
     if (run.route) run.route.forEach((p,i)=>dot(p,String(i+1),"#8cf1cc"));
-    if(run.event)dot(run.event.anchor,"★",run.event.active?"#ffd082":"#98a1b5");
+    for(const event of run.events||[])dot(event.anchor,"★",event.active?"#ffd082":"#98a1b5");
     if(run.saved)run.saved.forEach((point,i)=>dot({x:point[0],z:point[2]},"B"+(i+1),"#c6b6fc"));
     if (run.waypoint) dot(run.waypoint, "+", "#fc963b");
     let [x, y] = center(sim.p);

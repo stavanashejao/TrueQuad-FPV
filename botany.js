@@ -254,7 +254,9 @@ varying vec2 leaflet;
 varying float bark,cavity,tips;
 void main(){
  vec3 N=normalize(cross(dFdx(world),dFdy(world)));
- vec4 leaf=texture2D(sprays,leaflet,-1.1);
+ vec4 leaf;
+ if(tips<.5 && bark<.5) leaf=texture2D(sprays,leaflet,-1.1);
+ else leaf=vec4(1.);
  if(tips>.5)leaf=vec4(texture2D(twig,leaflet,-1.75).rgb*vec3(.79,1.,1.09),texture2D(mask,leaflet,-1.65).r);
  vec3 c=pow(leaf.rgb,vec3(.81))*tint*cavity;
  if(bark>.5){

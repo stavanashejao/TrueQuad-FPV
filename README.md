@@ -4,7 +4,9 @@
 
 ## Build it. Tune it. Fly it.
 
-**Development build 1.12** · [Explore the parks and view test results](FLIGHT-PARKS-1.12.md). This branch adds 30 signature flights, 30 race circuits, a gate editor and a flight film viewer. Android frame pacing is under test. The APK links below still point to the public 1.11 release.
+**Development build 1.13** · [How flight audio works](FLIGHT-AUDIO-1.13.md) · [Explore the parks and performance tests](PARKS-DEVELOPMENT.md) · [1.12 missions and race circuits](FLIGHT-PARKS-1.12.md)
+
+Cut the throttle over Cascade Falls. Listen for each motor winding down, the wind rushing past the camera and the train passing below. Try 30 new freestyle lines, practice one race section at a time and use keyframes to film your run. Android frame pacing and sound are awaiting device tests. The public download links below point to 1.11.
 
 **How many props will you break before you nail that gap?**
 
@@ -288,7 +290,7 @@ The axis assignment follows [Spektrum's Mode 2 layout](https://my.spektrumrc.com
 
 Open **Settings → Sound** or use **Pause → Sound**. Master, music, motors, wind, environment and effects are saved locally. The speaker button mutes the whole mix. Select a track for repeat playback, or Auto to choose an opening track based on the location or activity and then cycle through the score. Music gets quieter during flight. Keep music at zero to focus on the motors.
 
-The instrumental score includes Summit Light, Slipstream and Tideline. Four synthetic ambience loops cover woods, dry wind, a freshwater shore and ocean surf. Flight sounds use the four actual simulated shaft speeds and blade count. Rotor harmonics and noise respond to load, damage, airflow, propwash, camera perspective and proximity to the ground. The gym has early reflections and no outdoor ambience. Web Audio synthesizes cues for the camera, gates, gaps, achievements, warnings, contacts and water. The sound design is illustrative. No microphone or network service is required in flight.
+Choose **Thrust Vector**, **Blue Hour**, **Summit Light**, **Slipstream** or **Tideline**. Four motor voices track shaft speed, blade count and load. Listen for propwash, the direction of the wind and traffic, the difference between brushing leaves and clipping a trunk, or the crackle of a failing component. These [generated and synthesized sounds](FLIGHT-AUDIO-1.13.md) play locally. The game needs no microphone or network service for the mix.
 
 ## Building an APK from source
 

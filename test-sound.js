@@ -67,10 +67,76 @@ test("Mix values are bounded. Music and ambience selections use local Opus asset
     ...tracks.map((t) => t.file),
     ...[0, 1, 2].flatMap((id) => ambience(id, 0)),
   ]);
-  assert.equal(names.size, 7);
+  assert.equal(names.size, 9);
   for (const n of names) {
     const asset = fs.readFileSync("public/audio/" + n + ".ogg");
     assert.equal(asset.toString("ascii", 0, 4), "OggS");
     assert(asset.includes("OpusHead"));
   }
+});
+
+import { passBy, rotorLayer, stems, samples, Impacts } from "./soundfield.js";
+test("Doppler and pan follow the nearby vehicle, orientation and airframe velocity", () => {
+  const s = sim(),
+    position = s.p.clone().add(new Vector3(26, 0, 0)),
+    velocity = new Vector3(-15, 0, 0);
+  const actor = { position, velocity, id: "coast-speedboat" };
+  const v = { ...fpv, actors: [actor], right: [1, 0, 0] };
+  s.v.set(10, 0, 0);
+  const approaching = passBy(s, v);
+  s.v.x = -10;
+  velocity.x = 15;
+  const departing = passBy(s, { ...v, right: [-1, 0, 0] });
+  assert(
+    approaching.hz > departing.hz && approaching.pan > 0 && departing.pan < 0,
+  );
+  assert.equal(passBy(s, { ...v, venue: 1 }), null);
+  position.x += 190;
+  assert.equal(passBy(s, v), null);
+  s.air.set(14, 0, 0);
+  assert(flightSound(s, { ...v, right: [-1, 0, 0] }).pan < 0);
+});
+test("Rotor texture pitch is continuous, follows live RPM and drops out on a shed prop", () => {
+  let last = 0;
+  for (let shaft = 0; shaft < 2000; shaft++) {
+    const p = { shaft, intact: 1, fault: 0, load: 1 },
+      m = { wash: 0, duct: false };
+    const a = rotorLayer(p, m);
+    assert(a.rate >= last && a.rate <= 2.221);
+    if (shaft > 0) assert(a.rate - last < 0.005);
+    if (shaft === 208) assert.equal(a.rate, 1);
+    if (shaft === 0) assert.equal(a.gain, 0);
+    assert.equal(rotorLayer({ ...p, intact: 0 }, m).gain, 0);
+    last = a.rate;
+  }
+});
+test("Offline sound bank, isolated impact cooldowns and finite tail budget", () => {
+  for (const n of stems)
+    assert(fs.readFileSync("public/audio/" + n + ".ogg").includes("OpusHead"));
+  const fake = {
+    createBufferSource() {
+      return {
+        playbackRate: {},
+        connect(a) {
+          return a;
+        },
+        start() {},
+        stop() {},
+      };
+    },
+    createGain() {
+      return { gain: { setTargetAtTime() {} }, connect() {} };
+    },
+  };
+  const f = new Impacts(
+    fake,
+    {},
+    Object.fromEntries(stems.map((n) => [n, {}])),
+  );
+  assert(f.trigger("brush", 1, 0));
+  assert(!f.trigger("brush", 1, 0.04));
+  assert(f.trigger("fuse", 1, 0.04));
+  for (let i = 1; i <= 12; i++) for (const k in samples) f.trigger(k, 0.5, i);
+  assert.equal(f.playing.size, 7);
+  assert.equal(autoTrack(2, 0), 4);
 });

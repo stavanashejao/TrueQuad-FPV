@@ -66,7 +66,7 @@ export function districts(scene, id, boxes, path) {
   rockCube.computeVertexNormals();
   const stone = [0x727b80, 0xad5935, 0x5b8086][id],
     steel = 0x364655;
-  let asphalt;
+  let asphalt, rockDepth, rockMaterial;
   if (id === 1) {
     const field = park.districts.find((p) => p.name === "Dust Bowl Circuit");
     const g = new T.RingGeometry(0.926, 1.074, 128, 1)
@@ -450,18 +450,35 @@ export function districts(scene, id, boxes, path) {
         b.main.geometry =
           d < [110, 220, 350, 500][quality] ** 2 ? rockCube : cube;
       b.main.visible = d < [750, 1300, 2200, 2800][quality] ** 2;
+      if(b.depth){
+        // Pre-fill depth for overlapping cliff shelves, including the
+        // waterfall wall, using the very same displaced mesh and matrices.
+        b.depth.visible=b.main.visible && b.main.geometry===rockCube;
+      }
       stream(b, "trim", b.detail, solid, d, [140, 265, 430, 600][quality]);
       stream(b, "glow", b.lights, lamp, d, [215, 380, 670, 820][quality]);
     }
   };
   update.bindSurfaces = (shared, vs, fs) => {
-    const natural = new T.ShaderMaterial({
+    const natural = rockMaterial=new T.ShaderMaterial({
       uniforms: shared,
       defines: { INSTANCED_ROCK: 1, STONE_ONLY: 1 },
       vertexShader: vs,
       fragmentShader: fs,
     });
-    for (const b of batches) if (b.natural) b.main.material = natural;
+    rockDepth=new T.ShaderMaterial({
+      defines:{INSTANCED_ROCK:1},vertexShader:vs,colorWrite:false,
+      fragmentShader:"void main(){gl_FragColor=vec4(0.);}"
+    });
+    for (const b of batches) if (b.natural) {
+      b.main.material = natural;
+      const front=b.depth=new T.InstancedMesh(rockCube,rockDepth,b.main.count);
+      front.name="Cliff depth";
+      front.instanceMatrix=b.main.instanceMatrix;
+      front.renderOrder=-3;
+      front.visible=false;
+      scene.add(front);
+    }
     if (asphalt) {
       asphalt.onBeforeCompile = (shader) => {
         shader.uniforms.wetness = shared.rain;
@@ -534,6 +551,8 @@ export function districts(scene, id, boxes, path) {
     };
   };
   update.dispose = () => {
+    rockDepth?.dispose();
+    rockMaterial?.dispose();
     lamp.dispose();
     rockCube.dispose();
   };

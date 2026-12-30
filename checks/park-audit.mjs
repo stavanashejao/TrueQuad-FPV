@@ -1,3 +1,5 @@
+import { spots } from "../parks/flow.js";
+import { parkEvents } from "../parks/events.js";
 // Content inventory and static sweeps. The gameplay tests in integration.js
 // also check the real forest, original approaches and all launch positions.
 import { Scene, Vector3 } from "three";
@@ -104,6 +106,19 @@ export function survey(id, land = makeLand(id)) {
     period: a.speed ? (Math.PI * 2) / a.speed : null,
   }));
   const inventory = {
+    freestyle: spots[id].map(({ id, name, area, pair }) => ({
+      id,
+      name,
+      area,
+      pair,
+    })),
+    events: parkEvents(scene, id, land.ground).map((e) => ({
+      id: e.key,
+      name: e.name,
+      site: e.site,
+      period: e.period,
+      anchor: e.anchor.toArray(),
+    })),
     starts,
     activities: activities[id].map(({ id, name, area, group, limit }) => ({
       id,

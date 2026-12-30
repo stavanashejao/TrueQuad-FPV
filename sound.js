@@ -1,3 +1,4 @@
+import { Impacts, stems } from "./soundfield.js";
 import {
   FlightVoices,
   cue,
@@ -10,6 +11,12 @@ export const tracks = [
   { name: "Summit Light", file: "summit", genre: "Cinematic · 1:24" },
   { name: "Slipstream", file: "slipstream", genre: "Drum & bass · 1:28" },
   { name: "Tideline", file: "tideline", genre: "Coastal house · 1:30" },
+  {
+    name: "Thrust Vector",
+    file: "vector",
+    genre: "Cinematic electronic · 1:18",
+  },
+  { name: "Blue Hour", file: "bluehour", genre: "Liquid drum & bass · 1:08" },
 ];
 export const mixDefaults = {
   master: 85,
@@ -34,7 +41,13 @@ export function mixSettings(raw = {}) {
   return m;
 }
 export function autoTrack(id, mode) {
-  return mode === 1 || mode === 4 ? 1 : mode === 2 ? 2 : id;
+  return id === 2 && mode === 0
+    ? 4
+    : mode === 1 || mode === 4
+      ? 1
+      : mode === 2
+        ? 2
+        : id;
 }
 export function ambience(id, venue) {
   return venue === 1
@@ -68,6 +81,13 @@ export function playing() {
     tracks[engine.target].name
   );
 }
+function trackForScene() {
+  return prefs.track
+    ? prefs.track - 1
+    : stage === "menu"
+      ? 3
+      : autoTrack(place, mode);
+}
 function report() {
   status(playing());
 }
@@ -98,10 +118,25 @@ class Mixer {
     this.score = gain(ctx, this.bus.music, 0.81);
     this.layers = [];
 
-    this.lastImpact = -1;
+    this.samples = {};
+    this.impacts = new Impacts(ctx, this.bus.effects, this.samples);
+    this.preload();
     this.target = autoTrack(place, mode);
     this.pending = null;
     this.current = null;
+  }
+  // A single queue per mixer. About 5 MiB decoded at 32 kHz. The procedural
+  // voices remain playable immediately and survive a missing sample.
+  async preload() {
+    const signal = new AbortController().signal;
+    for (const name of stems) {
+      try {
+        this.samples[name] = await this.load(name, signal);
+        this.voices?.attach(this.samples);
+      } catch {
+        /* keep the synthesized layer */
+      }
+    }
   }
   async load(name, signal) {
     const r = await fetch("/audio/" + name + ".ogg", { signal });
@@ -197,7 +232,7 @@ class Mixer {
       glide(this.bus[k].gain, gainAt(prefs[k]), t, 0.03);
     if (!enabled || !prefs.master || !prefs.music) this.stopMusic();
     else if (!this.current && !this.pending && !this.failed)
-      this.select(prefs.track ? prefs.track - 1 : autoTrack(place, mode));
+      this.select(trackForScene());
     if (!enabled || !prefs.master) this.clearWorld();
     report();
   }
@@ -236,7 +271,7 @@ class Mixer {
   }
   scene() {
     const was = this.choice;
-    this.choice = prefs.track ? prefs.track - 1 : autoTrack(place, mode);
+    this.choice = trackForScene();
     if (enabled && prefs.master && prefs.music && was !== this.choice)
       this.select(this.choice);
     glide(
@@ -253,7 +288,10 @@ class Mixer {
     this.lastUpdate = t;
     if (!this.bank) this.loadWorld();
     const m = flightSound(sim, view);
-    this.voices ??= new FlightVoices(this.c, this.bus, this.noise, m);
+    if (!this.voices) {
+      this.voices = new FlightVoices(this.c, this.bus, this.noise, m);
+      this.voices.attach(this.samples);
+    }
     this.voices.set(m, t);
     if (this.layers[0]) glide(this.layers[0].g.gain, m.bed * 0.7, t, 0.34);
     if (this.layers[1])
@@ -322,9 +360,6 @@ export function updateAudio(sim, view) {
 export function effect(name, amount = 1) {
   if (!engine || !enabled || hidden || !prefs.effects || !prefs.master) return;
   const c = engine.c;
-  if (name === "impact") {
-    if (c.currentTime - engine.lastImpact < 0.11) return;
-    engine.lastImpact = c.currentTime;
-  }
+  if (!engine.impacts.trigger(name, amount)) return;
   cue(c, engine.bus.effects, engine.noise, name, amount);
 }

@@ -1,3 +1,5 @@
+import {album} from "./parks/album.js";
+import {spots,courseCard,bestSectors} from "./parks/flow.js";
 import { editor as lineEditor,customRace,parkKey } from "./parks/lines.js";
 import { watch } from "./parks/film.js";
 import {
@@ -102,7 +104,7 @@ import {
   Expand,
 } from "lucide";
 import {parks} from "./parks/catalog.js";
-import {activities} from "./parks/activities.js";
+import {activities,allFlights} from "./parks/activities.js";
 import { worlds, tasks } from "./world";
 import { editor } from "./tuning/editor.js";
 import { coachKey,signature } from "./intelligence/flight-coach.js";
@@ -205,6 +207,10 @@ let id = read("apex.world", 0),
   busy = false,
   photos = [],
   launched = false;
+const storePhoto=album(photos,()=>{
+  const target=document.getElementById("recentShots");
+  if(target)target.innerHTML=photoCards();
+});
 const dialog = $("popup"),
   nav = [
     ["Fly", Compass],
@@ -396,6 +402,7 @@ function studio(){
       if(JSON.stringify(read(k,null))!==JSON.stringify(r.definition)){
           localStorage.setItem(k,JSON.stringify(r.definition));
           if(stats.races)delete stats.races[parkKey(id)];
+          if(stats.sectors)delete stats.sectors[parkKey(id)];
           put("apex.stats",stats);
       }
    }
@@ -404,12 +411,12 @@ function studio(){
    close();render();if(test)launch();
  });
 }
-let missionIndex=-1,rehearsal=false,raceIndex=-1;
-const mission=()=>!venue&&mode===0?activities[id][missionIndex]:null;
+let practiceGate=0,missionIndex=-1,rehearsal=false,raceIndex=-1;
+const mission=()=>!venue&&mode===0?allFlights[id][missionIndex]:null;
 function briefing(i){
- const a=activities[id][i],record=stats.missions?.[a.id];
+ const a=allFlights[id][i],record=stats.missions?.[a.id];
  panel(a.name,
-   '<section class="fieldBrief"><small>'+a.id+' · '+a.group+'</small><h2>'+a.area+'</h2><p>'+a.brief+'</p></section>'+
+   '<section class="fieldBrief"><small>'+(a.pair?"Acro":a.id)+' · '+a.group+'</small><h2>'+a.area+'</h2><p>'+a.brief+'</p></section>'+
    '<h4>Flight plan · '+a.limit+' seconds</h4>'+
    '<p>Move a stick to start. Follow the orange cue or view the route on Pause → Map. Manual return only. Landing ends the run.</p>'+
    (a.group==="Cinematography"||a.id==="A07"||a.id==="P10"?"<p>Use FPV. Centre the subject with a clear sight line. Keep 4–65 m away. A low camera tilt helps.</p>":"")+
@@ -421,9 +428,9 @@ function briefing(i){
 function missionList(){
  const groups=[...new Set(activities[id].map(a=>a.group))];
  return '<h4>Signature flights · '+activities[id].filter(a=>stats.missions?.[a.id]?.wins).length+' / 10</h4><div class="tagStrip">'+["All",...groups].map(g=>'<button aria-pressed="'+(g==="All")+'" data-filtergroup="'+g+'">'+g+'</button>').join("")+'</div><div class="fieldCards">'+activities[id].map((a,i)=>
-   btn('<small>'+a.id+' · '+a.group+'</small><strong>'+a.name+'</strong><span>'+a.area+(stats.missions?.[a.id]?.wins?' ✓':'')+'</span>',"brief:"+i,"fieldCard"+(mission()?.id===a.id?" selected":""))).join("")+"</div>";
+   btn('<small>'+(a.pair?"Acro":a.id)+' · '+a.group+'</small><strong>'+a.name+'</strong><span>'+a.area+(stats.missions?.[a.id]?.wins?' ✓':'')+'</span>',"brief:"+i,"fieldCard"+(mission()?.id===a.id?" selected":""))).join("")+"</div>";
 }
-const activityName=()=>myCircuit?myCircuit.name+(testLine?" · Test":""):mission()?mission().name+(rehearsal?" · Practice":""):mode===1&&raceIndex>=0?parks[id].races[raceIndex].name:tasks[mode][0];
+const activityName=()=>myCircuit?myCircuit.name+(testLine?" · Test":""):mission()?mission().name+(rehearsal?" · Practice":""):mode===1&&raceIndex>=0?parks[id].races[raceIndex].name+(testLine?" · Practice G"+(practiceGate+1):""):tasks[mode][0];
 let venue = 0;
 let light = id,
   launchIndex = 0;
@@ -463,7 +470,7 @@ function trip() {
         : "<p>Challenges use a fixed start. Choose Free Flight for more launch points.</p>") +
       (mode===0&&!mission()&&launchIndex>3?`<p>${starts[launchIndex]} · Face north · ${parks[id].starts[launchIndex-4].width*2} m main opening · 58 m approach</p>`:"")+
       (id===2&&mode===0&&!mission()&&parkOptions.traffic!==false?"<p>Ferry landing · From Pelican Platform fly south 250 m. Match the ship, settle on H and hold for 1.5 seconds.</p>":"")+
-      "<h4>Park options</h4>"+grid(...["guidance","wildlife","traffic","events"].map((k,i)=>shortcut([MapPin,Wind,Activity,Camera][i],["Guidance","Wildlife","Traffic","Sightings"][i],"parkOption:"+i,parkOptions[k]===false?"Off":"On")))+
+      "<h4>Park options</h4>"+grid(...["guidance","wildlife","traffic","events","aurora"].slice(0,id===0?5:4).map((k,i)=>shortcut([MapPin,Wind,Activity,Camera,Sun][i],["Guidance","Wildlife","Traffic","Sightings","Night aurora"][i],"parkOption:"+i,parkOptions[k]===false?"Off":"On")))+
       btn("Done", "close", "primary"),
     render,
   );
@@ -1163,6 +1170,7 @@ function selectMode(challenges = false) {
         })
         .join("") +
       (challenges?"":missionList())+
+      '<details class="spotList"><summary>Freestyle lines · '+spots[id].filter(t=>stats.missions?.[t.id]?.wins).length+' / 10</summary>'+spots[id].map((t,i)=>btn(icon(Drone)+'<span>'+t.area+'<small>'+t.name+(stats.missions?.[t.id]?.wins?' ✓':'')+'</small></span>'+icon(ChevronRight),'brief:'+(10+i),'rowbtn')).join("")+'</details>'+
       "<h4>Racing tools</h4>"+
       btn(icon(Timer)+" Circuit studio · Edit, test & share","studio")+
       grid(shortcut(Video,"PB ghost","shadow",parkOptions.ghost===false?"Off":"On"),
@@ -1492,9 +1500,10 @@ function pilot() {
     ["Peak AGL", Math.round(stats.peak) + " m"],
     ["Classic sights", stats.visits.filter(s=>worlds.some(w=>w.places.includes(s))).length + " / 12"],
     ["Park finds", (stats.expanded||[]).filter(x=>x!=="coast-deck-landing"&&!x.endsWith("-event")).length + " / "+ parks.reduce((n,p)=>n+p.districts.length+20,0)],
-    ["Signature flights",Object.values(stats.missions||{}).filter(s=>s.wins).length+" / 30"],
+    ["Signature flights",activities.flat().filter(t=>stats.missions?.[t.id]?.wins).length+" / 30"],
+    ["Freestyle lines",spots.flat().filter(t=>stats.missions?.[t.id]?.wins).length+" / 30"],
     ["Park races",Object.keys(stats.races||{}).filter(k=>!k.startsWith("custom-")).length+" / 30"],
-    ["Sightings",(stats.expanded||[]).filter(k=>k.endsWith("-event")).length+" / 3"],
+    ["Sightings",(stats.expanded||[]).filter(k=>k.endsWith("-event")).length+" / 10"],
     ["Gaps cleared", (stats.passes || []).length + " / "+parks.reduce((n,p)=>n+3+2*p.districts.length,0)],
   ];
   panel(
@@ -1507,7 +1516,7 @@ function pilot() {
       parks.map((p,i)=>'<div class="record"><b>'+worlds[i].name+'</b><small>'+
       (activities[i].some(a=>stats.missions?.[a.id]?.wins)?"✓ ":"○ ")+"First mission · "+
       (p.races.every(r=>stats.races?.[r.id])?"✓ ":"○ ")+"All races · "+
-      ((stats.expanded||[]).includes(p.id+"-event")?"✓ ":"○ ")+"Spotter</small></div>").join("")+
+      ((stats.expanded||[]).some(k=>k.startsWith(p.id+"-")&&k.endsWith("-event"))?"✓ ":"○ ")+"Spotter</small></div>").join("")+
       "<h4>Map records</h4>" +
       worlds
         .map(
@@ -1525,12 +1534,15 @@ function pilot() {
         )
         .join("") +
       gallery() +
-      "<p>Records are saved on this device. Photos last until you reload. Tap a photo to save it.</p>",
+      "<p>The last 16 photos are kept on this device when storage is available. Tap a photo to save a copy.</p>",
   );
 }
-function gallery() {
+function gallery(){
+  return '<section id="recentShots">'+photoCards()+'</section>';
+}
+function photoCards() {
   return photos.length
-    ? '<h4>Session gallery</h4><div class="photos">' +
+    ? '<h4>Recent photos</h4><div class="photos">' +
         photos
           .map(
             ([src, name]) =>
@@ -1588,6 +1600,8 @@ function save(s) {
   if(s.expanded)stats.expanded=[...new Set([...(stats.expanded||[]),...s.expanded])];
   if(s.win&&s.raceId){
     stats.races??={};
+    stats.sectors??={};
+    if(s.splits?.length)stats.sectors[s.raceId]=bestSectors(stats.sectors[s.raceId],s.splits);
     stats.races[s.raceId]=Math.min(stats.races[s.raceId]??Infinity,s.time);
   }else if (s.win&&!s.mission) {
     stats.wins[key] = true;
@@ -1642,7 +1656,7 @@ function openAtlas() {
   const estimate=dist=>report.travel>100&&consumed>.001?" · ~"+Math.ceil(100*consumed*dist/report.travel)+"% pack":"";
   const free=mode===0&&!data.route;
   if(free)data.saved=savedPins();
-  const event=data.event;
+  const events=data.events||[];
   const secret=(data.path.secrets||[]).find(s=>!data.visited.has(s.id));
   panel(
     current().name,
@@ -1653,7 +1667,9 @@ function openAtlas() {
         : "") +
       "</p>" +
       (free?
-       (event?btn("★ "+event.name+" · "+event.site+" · "+(event.active?"Live":"Starts in")+" "+Math.ceil(event.remaining)+" s","showEvent"):"")+
+       (events.length?'<details open><summary>Sightings · pin a location</summary>'+events.map((e,i)=>
+         '<div class="pinRow">'+btn("★ "+e.name+" · "+e.site+" · "+(e.nightOnly?"Night only":(e.active?"Live":"Starts in")+" "+Math.ceil(e.remaining)+" s"),i?"showEvent:"+i:"showEvent")+
+         (data.visited.has(e.key)?btn("Replay","replayEvent:"+i):"")+"</div>").join("")+"</details>":"")+
        '<details><summary>Bookmarks &amp; clues · '+data.saved.length+' / 8</summary>'+
        btn(data.waypoint?"Save current pin":"Save my position","savePin")+
        data.saved.map(([x,y,z],i)=>'<div class="pinRow">'+btn("B"+(i+1)+" · "+Math.round(x)+" E / "+Math.round(z)+" S · "+Math.round(y)+" m","viewPin:"+i)+btn("Remove","dropPin:"+i)+'</div>').join("")+
@@ -1933,12 +1949,11 @@ async function launch() {
       light:mode===1&&parks[id].races[raceIndex]?.night?3:light,
       conditions:mode===1&&(myCircuit||raceIndex>=0)?{mode:"off"}:conditions,
       launchIndex,
-      custom:myCircuit,testLine,raceIndex,missionIndex,rehearsal,parkOptions,records:stats.expanded,
+      custom:myCircuit,testLine,practiceGate:testLine&&!myCircuit?practiceGate:0,raceIndex,missionIndex,rehearsal,parkOptions,records:stats.expanded,
       finish,
       save,
       log: (blob, name) => {
-        photos.push([URL.createObjectURL(blob), name]);
-        if (photos.length > 16) URL.revokeObjectURL(photos.shift()[0]);
+        storePhoto(blob,name);
       },
     });
     busy = false;
@@ -2095,7 +2110,7 @@ document.addEventListener("click", async (e) => {
       trip();
       break;
     case "parkOption": {
-      const k=["guidance","wildlife","traffic","events"][n];
+      const k=["guidance","wildlife","traffic","events","aurora"][n];
       parkOptions[k]=parkOptions[k]===false;
       put("apex.parkOptions",parkOptions);
       trip();
@@ -2113,18 +2128,29 @@ document.addEventListener("click", async (e) => {
       break;
     case "mission":
     case "rehearse":
-      myCircuit=null;testLine=false;
+      myCircuit=null;testLine=false;onClose=()=>{};
       missionIndex=n; rehearsal=action==="rehearse";raceIndex=-1;mode=0;venue=0;launchIndex=0;
       close(); render();launch();
       break;
-    case "race":
-      myCircuit=null;testLine=false;
+    case "race":{
+      const r=parks[id].races[n];
+      panel(r.name,courseCard(r,stats.races?.[r.id],stats.sectors?.[r.id])+
+         btn("Select race","setRace:"+n,"primary")+
+         '<details><summary>Practice a section</summary><p>Launch from the mat and join at the selected gate. No XP, records or wear.</p><div class="gateSet">'+Array.from({length:10},(_,i)=>btn("G"+(i+1),"practiceGate:"+(n*10+i))).join("")+"</div></details>",()=>selectMode());
+      break;
+    }
+    case "practiceGate":
+    case "setRace":
+      myCircuit=null;testLine=action==="practiceGate";
+      practiceGate=testLine?n%10:0;
+      if(testLine)n=Math.floor(n/10);
+      onClose=()=>{};venue=0;
       missionIndex=-1;
       mode=1;
       raceIndex=n;
       launchIndex=0;
       close();
-      render();
+      render();if(testLine)launch();
       break;
     case "departure":
       launchIndex = n;
@@ -2354,13 +2380,18 @@ document.addEventListener("click", async (e) => {
     }
     case "viewPin":
     case "hintPin":
+    case "replayEvent":
     case "showEvent":{
       const d=game.info().atlas;
       if(action==="hintPin"){
         const h=d.path.secrets.find(s=>!d.visited.has(s.id));
         const p=d.path.destinations.find(p=>p.id+"-find"===h.id);
         game.pinPosition(p.p.toArray());
-      }else game.pinPosition(action==="showEvent"?d.event.anchor.toArray():savedPins()[n]);
+      }else if(action==="viewPin")game.pinPosition(savedPins()[n]);
+      else{
+        game.pinPosition(d.events[n||0].anchor.toArray());
+        if(action==="replayEvent")game.replayEvent(n);
+      }
       onClose=()=>game.resume();close();break;
     }
     case "pin":

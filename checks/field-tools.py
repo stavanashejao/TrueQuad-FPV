@@ -68,6 +68,18 @@ with sync_playwright() as pw:
     click(".filmBar .panelHead button:not([data-act])")
     assert page.evaluate('lastExport.format==="truequad-flight-film" && lastExport.frames.length>6')
     shot("film")
+    click(".filmOptions summary")
+    click(".filmOptions button")
+    page.select_option('[aria-label="Shot type"]',label="Orbit")
+    page.eval_on_selector(".scrub input","e=>{e.value=e.max;e.dispatchEvent(new Event('input'))}")
+    click(".filmOptions button")
+    page.select_option('[aria-label="Shot type"]',label="Keyframes")
+    click(".filmBar .panelHead button:not([data-act])")
+    data=page.evaluate("lastExport")
+    assert len(data["camera"])==2
+    page.locator(".filmOptions input").set_input_files(dict(name="park.json",mimeType="application/json",buffer=json.dumps(data).encode()))
+    page.wait_for_function("document.querySelector('.filmOptions output').textContent.startsWith('Imported')")
+    shot("director")
     act("close")
     act("close")
     act("atlas")
@@ -76,6 +88,7 @@ with sync_playwright() as pw:
     shot("bookmarks")
     act("dropPin:0")
     assert page.locator('[data-act="viewPin:0"]').count()==0
+    assert page.locator('[data-act^="showEvent"]').count()==4
     act("showEvent")
     page.locator("#popup").wait_for(state="hidden")
     print("Film, route filters, bookmarks and sighting pin passed",flush=True)

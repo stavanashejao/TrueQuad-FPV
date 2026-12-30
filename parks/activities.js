@@ -1,3 +1,4 @@
+import {spots,flowStages,Motion} from "./flow.js";
 // All dimensions are in metres, speeds in m/s, time in simulation seconds.
 // Geometry references are names, never indexes in a player's save.
 import { Vector3, Quaternion, Euler } from "three";
@@ -236,6 +237,7 @@ export const activities = courses.map((rows, k) =>
   })),
 );
 
+export const allFlights=activities.map((a,id)=>a.concat(spots[id]));
 const V = (...a) => new Vector3(...a);
 const tau = 2 * Math.PI;
 const clamp = (v, l, h) => Math.max(l, Math.min(h, v));
@@ -251,6 +253,7 @@ export function departure(task, path) {
 // Positions relative to a surveyed district. The same actor schedule drives
 // rendering, framing tests and the moving cue, including after pause.
 export function steps(task, path, ground, origin, practice = false) {
+  if(task.pair)return flowStages(task,path);
   const d = task.place || path.sites[0].p,
     k = task.park;
   const local = (x, y, z) => V(d.x + x, d.y + y, d.z + z);
@@ -493,6 +496,7 @@ const cross = (a, b, p, r) => {
 export class Attempt {
   constructor(task, path, ground, start, practice = false) {
     this.task = task;
+    this.motion=task.pair?new Motion():null;
     this.practice = practice;
     this.ground = ground;
     this.stages = steps(task, path, ground, start, practice);
@@ -506,6 +510,7 @@ export class Attempt {
     this.reset();
   }
   reset() {
+    this.motion?.clear();
     this.hold = 0;
     this.lost = 0;
     this.turn = 0;
@@ -521,7 +526,7 @@ export class Attempt {
   get label() {
     const s = this.current;
     if (!s) return "Complete";
-    const extra = s.frame
+    const extra = s.trick!==undefined ? " · "+(this.motion.hint||"Acro") : s.frame
       ? " " +
         (s.photo && this.hold >= s.seconds
           ? "• Shutter"
@@ -582,7 +587,9 @@ export class Attempt {
         clamp(sim.o.fov || 77, 35, 110) *
         Math.PI) /
       180;
-    if (direction.dot(sight) < Math.cos(angle)) return false;
+    const alignment=direction.dot(sight);
+    if (alignment < Math.cos(angle)) return false;
+    this.framingError=(1-alignment)/(1-Math.cos(angle));
     if (detect)
       for (let m = 1; m < dist - 1; m += Math.max(0.55, dist / 80)) {
         probe.copy(p).addScaledVector(sight, m);
@@ -624,8 +631,12 @@ export class Attempt {
     const margin = this.practice ? 1.45 : 1;
     let ok = false;
     if (s.gap) {
-      this.pass = enterPass(s.gap, from, p, this.pass);
+      this.pass = enterPass(s.gap, from, p, this.pass,(sim.arm||0)*1.58);
       ok = this.pass === 2;
+      if(s.exit&&ok&&sim.up.y<.72){this.pass=0;ok=false}
+    } else if(s.trick!==undefined){
+      ok=this.motion.tick(s,from,sim,dt,acro,this.practice);
+      if(ok && this.index===2 && t-this.splits[1]<=12)this.points+=60;
     } else if (s.deck) {
       this.hold = deck;
       ok = deck >= 1.5;
@@ -643,7 +654,7 @@ export class Attempt {
           (!s.turn || (v.length() > 2 && Math.abs(this.spin) > 0.11))
         ) {
           this.hold += elapsed;
-          this.penalty += Math.min(2, w.length()) * elapsed * 3;
+          this.penalty += (Math.min(2, w.length())*3+this.framingError*8)*elapsed;
         }
       } else if ((this.lost += elapsed) > (this.practice ? 1 : 0.4)) {
         this.hold = 0;

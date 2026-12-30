@@ -43,17 +43,25 @@ with sync_playwright() as pw:
         act('loc:'+str(i))
         click('#mode')
         assert page.locator('.fieldCard').count()==10
-        for j in range(10):
+        assert page.locator('.spotList button').count()==10
+        for j in range(20):
             act("brief:"+str(j))
             assert page.locator('.fieldBrief').is_visible()
             assert page.locator('[data-act="mission:'+str(j)+'"]').is_visible()
             assert page.locator('[data-act="rehearse:'+str(j)+'"]').is_visible()
             if j==0:shot('brief-'+str(i))
             act("challenges")
+
         shot("list-"+str(i))
+        for j in range(10):
+            act("race:"+str(j))
+            assert page.locator('.courseCard circle').count()==11
+            assert page.locator('.gateSet button').count()==10
+            if j==0: shot('preview-'+str(i))
+            act("close")
         act("close")
         print("briefings",i,flush=True)
-    for i,j in [(0,2),(1,6),(2,2)]:
+    for i,j in [(0,2),(1,6),(2,2),(0,10)]:
         act("loc:"+str(i))
         click('#mode')
         act("brief:"+str(j))
@@ -88,6 +96,16 @@ with sync_playwright() as pw:
         print("flight",i,flush=True)
         page.reload(wait_until='domcontentloaded')
         page.locator("#popup").wait_for(state="hidden")
+    act("loc:0")
+    click("#mode")
+    act("race:0")
+    act("practiceGate:4")
+    page.locator("#play").wait_for()
+    page.locator("#popup").wait_for(state="hidden")
+    assert page.locator("#viewport").is_visible()
+    shot("practice-gate")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#popup").wait_for(state="hidden")
     act('loc:1')
     click('#mode')
     act('companion')

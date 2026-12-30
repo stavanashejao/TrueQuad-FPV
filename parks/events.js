@@ -19,6 +19,7 @@ export function sceneEvent(scene, id) {
   const group = new T.Group();
   group.visible = false;
   group.name = name;
+  group.userData.sighting = true;
   scene.add(group);
   const models = [];
   function add(parent, geo, col, u, v, w, lit = false) {
@@ -149,6 +150,8 @@ export function sceneEvent(scene, id) {
   }
   return {
     key,
+    period,
+    duration,
     name,
     site,
     anchor,
@@ -196,4 +199,324 @@ export function sceneEvent(scene, id) {
       marker.copy(models[0].position);
     },
   };
+}
+
+// Extra free-flight vignettes. Each is one instanced draw call, updated
+// analytically only while in range. Local coordinates are in metres.
+const programme = [
+  [
+    ["rail", "Mountain express", "Alpine Station", 62, 18, 0, -76],
+    ["bike", "Downhill final", "Switchback Bowl", 74, 20, 0, 0],
+    [
+      "slide",
+      "Rockslide · follow green arrows",
+      "Boulder Run",
+      86,
+      16,
+      0,
+      -114,
+    ],
+  ],
+  [["rally", "Rally grid start", "Dust Bowl Circuit", 52, 16, 0, 69]],
+  [
+    ["storm", "Offshore squall", "Breakwater End", 105, 44, 250, 0],
+    ["ship", "Container ship arrival", "Pelican Platform", 115, 56, 260, 0],
+    ["stars", "Pier fireworks", "Ferris Pier", 72, 27, 0, -140],
+  ],
+];
+function vignette(scene, id, params, ground, quiet) {
+  const [kind, name, site, period, duration, dx, dz] = params,
+    park = parks[id];
+  const d = park.districts.find((p) => p.name === site);
+  const anchor = new T.Vector3(d.x + dx, id === 2 ? 0 : d.y, d.z + dz);
+  const seed = (park.seed + d.x + d.z) % period;
+  const cube = new T.BoxGeometry(),
+    material =
+      kind === "stars"
+        ? new T.MeshBasicMaterial()
+        : new T.MeshLambertMaterial();
+  const count = {
+    rail: 42,
+    bike: 24,
+    slide: 23,
+    rally: 35,
+    ship: 21,
+    storm: 56,
+    stars: 96,
+  }[kind];
+  const mesh = new T.InstancedMesh(cube, material, count);
+  mesh.visible = false;
+  mesh.userData.sighting = true;
+  mesh.name = name;
+  mesh.position.copy(anchor);
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  scene.add(mesh);
+  const obj = new T.Object3D(),
+    paint = new T.Color(),
+    marker = anchor.clone();
+  let index = 0;
+  function part(x, y, z, w, h, length, color, yaw = 0, roll = 0) {
+    obj.position.set(x, y, z);
+    obj.rotation.set(0, yaw, roll, "YXZ");
+    obj.scale.set(w, h, length);
+    obj.updateMatrix();
+    mesh.setMatrixAt(index, obj.matrix);
+    mesh.setColorAt(index++, paint.setHex(color));
+  }
+  function floor(x, z) {
+    return ground(x + anchor.x, z + anchor.z) - anchor.y;
+  }
+  const palette = [0xe74d28, 0x07b7c2, 0xf6bb36, 0x345d9a];
+  function phase(t) {
+    return (t + seed) % period;
+  }
+  return {
+    key: park.id + "-" + kind + "-event",
+    name,
+    site,
+    anchor,
+    marker,
+    kind,
+    period,
+    duration,
+    schedule(t, hour) {
+      const p = phase(t),
+        nightOnly = kind === "stars" && hour >= 6 && hour < 19;
+      return {
+        active: !nightOnly && p < duration,
+        nightOnly,
+        phase: p,
+        remaining: p < duration ? duration - p : period - p,
+      };
+    },
+    draw(t, eye, hour) {
+      const u = phase(t) / duration;
+      mesh.visible =
+        u < 1 &&
+        eye.distanceToSquared(anchor) < 720 ** 2 &&
+        !(kind === "stars" && hour >= 6 && hour < 19);
+      if (!mesh.visible) return;
+      index = 0;
+      const fade = Math.min(1, u * 12, (1 - u) * 12),
+        a = u * tau;
+      if (kind === "rail") {
+        // The train runs between two hills, along the north edge of the station.
+        part(0, 0.07, 1, 244, 0.15, 0.13, 0x55515a);
+        part(0, 0.07, -1, 244, 0.15, 0.13, 0x55515a);
+        for (let j = 0; j < 5; j++) {
+          const x = 350 * u - 142 - j * 13;
+          if (Math.abs(x) > 122) continue;
+          part(x, 1.75, 0, 12.7, 3.1, 3.3, 0xc63820);
+          part(x, 3.41, 0, 12.7, 0.23, 3.5, 0xe6e3d9);
+          for (let k = 0; k < 5; k++)
+            part(x - 4.8 + k * 2.4, 2.16, 0, 1.85, 1, 3.4, 0x1c3442);
+          part(x, 0.4, 0, 11, 0.53, 3.46, 0x28313a);
+        }
+      } else if (kind === "bike") {
+        for (let j = 0; j < 4; j++) {
+          const b = a - 0.2 * j,
+            x = 66 * Math.sin(b),
+            z = 61 * Math.cos(b),
+            y = floor(x, z);
+          part(x, y + 0.54, z, 1.26, 0.19, 0.28, palette[j], b);
+          for (const sign of [-1, 1])
+            part(
+              x + sign * 0.59 * Math.cos(b),
+              y + 0.28,
+              z - sign * 0.59 * Math.sin(b),
+              0.56,
+              0.56,
+              0.11,
+              0x181d24,
+              b,
+              b * 14,
+            );
+          part(x, y + 0.91, z, 0.53, 0.65, 0.38, palette[j], b, -0.46);
+          part(
+            x + 0.23 * Math.cos(b),
+            y + 1.32,
+            z - 0.23 * Math.sin(b),
+            0.34,
+            0.35,
+            0.38,
+            0xffebcd,
+            b,
+          );
+          part(
+            x + 0.47 * Math.cos(b),
+            y + 0.8,
+            z - 0.47 * Math.sin(b),
+            0.1,
+            0.12,
+            0.72,
+            0x282939,
+            b,
+          );
+        }
+      } else if (kind === "slide") {
+        for (let j = 0; j < 17; j++) {
+          const f = Math.min(1, Math.max(0, (u - 0.019 * j) * 1.57)),
+            x = 15 * Math.sin(j * 8.1) + 9 * f,
+            z = -25 + f * 67;
+          const r = (0.68 + (j % 3) * 0.52) * fade;
+          part(
+            x,
+            floor(x, z) + r * 0.51 + Math.abs(Math.sin(f * 13)) * (1 - f) * 6,
+            z,
+            r,
+            r * 1.1,
+            r * 1.3,
+            j % 2 ? 0x847264 : 0x604c3e,
+            j + f * 4,
+            f * 9,
+          );
+        }
+        for (let j = 0; j < 3; j++)
+          for (const side of [-1, 1])
+            part(
+              -29 - j * 5,
+              10 + side * 1.18,
+              34,
+              0.42,
+              4.2,
+              0.63,
+              0x54ff90,
+              0,
+              side * 0.76,
+            );
+      } else if (kind === "rally") {
+        for (let j = 0; j < 5; j++) {
+          const f = Math.max(0, (u - 0.14 - 0.025 * j) / 0.76),
+            x = Math.min(122, 184 * f * f) - 56 - 9 * j,
+            z = (j % 2) * 5,
+            y = floor(x, z);
+          part(x, y + 0.68, z, 4.23, 0.82, 2, palette[j % 4]);
+          part(x - 0.3, y + 1.36, z, 2.1, 0.72, 1.93, 0x263546);
+          for (const i of [-1, 1])
+            part(
+              x + i * 1.34,
+              y + 0.39,
+              z,
+              0.84,
+              0.81,
+              2.23,
+              0x202329,
+              0,
+              x * 1.5,
+            );
+          for (let k = 1; k <= 3; k++)
+            part(
+              x - 3 - k * 2,
+              y + k * 0.47,
+              z,
+              3 * f,
+              1.1 * k * f,
+              k * f,
+              0xc08854,
+              0,
+              0.3 * k,
+            );
+        }
+      } else if (kind === "ship") {
+        const z = 230 * (u - 0.65),
+          y = swell(anchor.x, anchor.z + z, t);
+        part(0, y + 1, z, 13, 6, 65, 0x273c56);
+        part(0, y + 0.15, z, 13.1, 0.74, 65.1, 0xdc4929);
+        part(0, y + 8, z - 24, 11, 8, 9, 0xece7de);
+        part(0, y + 10, z - 24, 11.4, 1, 9.4, 0x30404b);
+        for (let j = 0; j < 15; j++)
+          part(
+            4 * ((j % 3) - 1),
+            y + 6,
+            z - 13 + 9 * Math.floor(j / 3),
+            3.86,
+            4,
+            8.8,
+            palette[j % 4],
+          );
+        for (const side of [-1, 1])
+          part(
+            side * 9,
+            y + 0.34,
+            z - 36,
+            1.5,
+            0.22,
+            39,
+            0xbbebed,
+            -side * 0.18,
+          );
+      } else if (kind === "storm") {
+        // No screen flashes. A bank of dark clouds and a slanted rain curtain.
+        for (let j = 0; j < 14; j++) {
+          const x = 150 - 300 * u + 65 * Math.sin(9 * j),
+            z = 45 * Math.cos(j * 4.6);
+          part(x, 97 + (j % 4) * 8, z, 51, 24 * fade, 31, 0x475565, j, 0.09);
+          for (let k = 1; k < 4; k++)
+            part(
+              x + 8 * k,
+              80 - ((t * 28 + j * 31 + k * 17) % 67),
+              z + 3 * k,
+              0.22,
+              14 * fade,
+              0.22,
+              0x90adbd,
+              0,
+              -0.28,
+            );
+        }
+      } else {
+        for (let j = 0; j < 3; j++) {
+          const s = (u * 3 + j * 0.37) % 1;
+          for (let k = 0; k < 32; k++) {
+            const spread = Math.max(0, s - 0.25),
+              r = 41 * spread,
+              theta = k * 2.4;
+            const size = fade * (quiet ? 0.36 : 0.81) * (1 - s);
+            part(
+              (j - 1) * 53 + r * Math.cos(theta),
+              22 +
+                Math.min(1, s * 4) * 80 +
+                r * Math.sin(theta) -
+                48 * spread * spread,
+              r * Math.cos(k * 7),
+              size,
+              size * 2,
+              size,
+              [0xff963a, 0xffdf83, 0x43eaff][j],
+              k,
+              theta,
+            );
+          }
+        }
+      }
+      mesh.count = index;
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+      marker.copy(anchor);
+    },
+  };
+}
+export function parkEvents(scene, id, ground, quiet = false) {
+  const events = [
+    sceneEvent(scene, id),
+    ...programme[id].map((p) => vignette(scene, id, p, ground, quiet)),
+  ];
+  // Replay changes only this scenic clock. It never changes the world clock,
+  // vehicle physics, weather, rewards or a stored best time.
+  return events.map((e) => {
+    const original = e.schedule,
+      draw = e.draw;
+    let start = -Infinity;
+    const offset = e.period - original(0, 23).phase;
+    const playing = (t) => t >= start && t < start + e.duration;
+    const shift = (t) => (playing(t) ? t - start + offset : t);
+    return {
+      ...e,
+      schedule: (t, h) => original(shift(t), playing(t) ? 23 : h),
+      draw: (t, eye, h) => draw(shift(t), eye, playing(t) ? 23 : h),
+      replay(t) {
+        start = t;
+      },
+    };
+  });
 }

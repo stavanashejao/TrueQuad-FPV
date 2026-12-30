@@ -76,7 +76,7 @@ vec3 air(vec3 color,vec3 pos){
 }`;
 export const skySource = `
 uniform sampler2D sky;
-uniform float offset;
+uniform float offset,aurora,skyMotion;
 vec3 panorama(vec3 dir){
  vec2 uv=vec2(atan(dir.z,dir.x)/6.283185+offset,.5+asin(clamp(dir.y,-1.,1.))/3.141593);
  vec2 dx=dFdx(uv),dy=dFdy(uv);
@@ -86,7 +86,9 @@ vec3 panorama(vec3 dir){
   float cloud=cloudLayer(cameraPosition.xz+dir.xz*540./max(.09,dir.y));
   float rim=pow(max(dot(dir,sun),0.),12.);
   col=mix(col,vec3(.84,.85,.89)+vec3(.21,.12,.04)*rim-.28*rain,cloud*(.35+.58*rain));
-  if(nightSky>0.){
+ }
+ if(nightSky>0.){
+    float cloud=dynamicSky>.5?cloudLayer(cameraPosition.xz+dir.xz*540./max(.09,dir.y)):0.;
     vec2 st=uv*vec2(860.,430.);
     vec2 cell=floor(st);
     vec3 key=fract(cell.xyx*vec3(.1031,.103,.0973));
@@ -95,8 +97,29 @@ vec3 panorama(vec3 dir){
     star*=1.-smoothstep(.08,.39,length(fract(st)-.5));
     vec3 moon=normalize(vec3(-sun.x,.53,-sun.z));
     float disc=smoothstep(.99984,.99993,dot(moon,dir));
-    col=mix(col,vec3(.065,.11,.25)+(star*1.1+disc*1.8)*(1.-cloud)*(1.-rain),nightSky);
-  }
+    float dark=nightSky*(1.-cloud)*(1.-rain);
+    if(dynamicSky>.5)col=mix(col,vec3(.065,.11,.25),nightSky);
+    col+=(star*1.1+disc*1.8)*dark;
+    // View-direction curtains have no panorama seam. Quiet mode freezes
+    // the folds and omits meteors. Keep them behind the weather layer.
+    float waveTime=clock*skyMotion;
+    if(aurora>0. && dir.y>0.){
+      float a=dir.x*4.1+dir.z*2.7;
+      float fold=.43+.091*sin(a*2.+.1*waveTime)+.037*sin(a*5.1-.17*waveTime);
+      float h=dir.y-fold;
+      float band=smoothstep(-.06,.01,h)*exp(-max(h,0.)*7.5);
+      float rays=.69+.19*sin(79.*a+4.*sin(a*5.+waveTime*.2))+.12*sin(a*157.);
+      col+=mix(vec3(.065,.87,.52),vec3(.58,.13,.96),smoothstep(.025,.28,h))*band*rays*aurora*dark;
+    }
+    float age=mod(waveTime+13.,47.);
+    if(skyMotion>0.&&age<1.&&dir.y>.1){
+      vec3 path=normalize(vec3(-.65+age,.82-.4*age,-1.));
+      vec3 side=normalize(cross(path,vec3(1.,-.4,0.)));
+      float off=abs(dot(dir,side));
+      float along=dot(dir,cross(side,path));
+      float streak=(1.-smoothstep(.0006,.0035,off))*smoothstep(-.13,0.,along)*(1.-smoothstep(0.,.007,along));
+      col+=vec3(1.,.91,.78)*streak*sin(age*3.14159)*dark*step(.95,dot(dir,path));
+    }
  }
  col+=vec3(1.,.74,.42)*(.09*pow(max(dot(sun,dir),0.),55.)+.09*pow(max(dot(sun,dir),0.),2100.));
  float arc=pow(1.-max(0.,dir.y),5.);
@@ -131,7 +154,9 @@ uniform float extent,diameter;
 uniform vec3 skyLight;
 uniform int biome;
 
+// Flat launch pads and plazas have exactly one nonzero projection.
 vec3 crag(vec3 p,vec3 w){
+ if(w.y==1.)return texture2D(rock,p.xz).rgb;
  return texture2D(rock,p.zy).rgb*w.x+texture2D(rock,p.xy).rgb*w.z+texture2D(rock,p.xz).rgb*w.y;
 }
 // Screen derivatives recover a local surface gradient even at projection seams.
@@ -143,10 +168,15 @@ vec3 bumped(vec3 normal,vec3 p,float height){
  return normalize(normal*max(abs(det),1e-9)-grad);
 }
 void main(){
+ // The ocean surface completely covers everything below the trough.
+ // The reflected eye is underwater and must clip the lakebed.
+ #ifdef BELOW_WATER_VIEW
  if(pos.y<-.68)discard;
+ #endif
+
  float d=length(pos-cameraPosition);
  vec3 N=normalize(n);
- vec3 w=pow(abs(N),vec3(5.));
+ vec3 w=N*N; w=w*w*abs(N);
  w/=dot(w,vec3(1.));
  vec2 uv=pos.xz;
  float patchiness=texture2D(gravel,uv/91.).r-.45;
@@ -178,6 +208,7 @@ void main(){
       return;
     }
  }
+ #ifndef DISTANT_ONLY
  // Single tap parallax offset for near rock. Fade with distance and
  // grazing angle. Relief changes shading, never the surveyed flight mesh.
  vec3 surfacePos=pos;
@@ -191,8 +222,11 @@ void main(){
  vec3 fine=crag(surfacePos*.247,w);
  // Packed tangent normal XY and perceptual roughness. Tri-planar normal
  // perturbations use the same projections as the cliff colour textures.
- vec3 slopeXY=texture2D(rockSurface,surfacePos.xy*.247).rgb;
- vec3 slopeZY=texture2D(rockSurface,surfacePos.zy*.247).rgb;
+ vec3 slopeXY=vec3(0.),slopeZY=vec3(0.);
+ if(w.y!=1.){
+  slopeXY=texture2D(rockSurface,surfacePos.xy*.247).rgb;
+  slopeZY=texture2D(rockSurface,surfacePos.zy*.247).rgb;
+ }
  vec3 slopeXZ=texture2D(rockSurface,surfacePos.xz*.247).rgb;
  vec3 soil=texture2D(soilSurface,pos.xz/18.).rgb;
  vec3 rr=vec3(slopeZY.b,slopeXZ.b,slopeXY.b);
@@ -201,7 +235,8 @@ void main(){
  // Reconstruct limited high-frequency luminance from adjacent mip levels.
  if(fastShadow<.5&&d<43.){
    vec3 p=surfacePos*.247;
-   vec3 low=texture2D(rock,p.zy,1.5).rgb*w.x+texture2D(rock,p.xy,1.5).rgb*w.z+texture2D(rock,p.xz,1.5).rgb*w.y;
+   vec3 low=texture2D(rock,p.xz,1.5).rgb*w.y;
+   if(w.y!=1.)low+=texture2D(rock,p.zy,1.5).rgb*w.x+texture2D(rock,p.xy,1.5).rgb*w.z;
    float band=dot(fine-low,vec3(.299,.587,.114));
    vec3 coefficients=vec3(${learnedDetail.join(",")});
    float gain=dot(coefficients,vec3(band,clamp(band,-.035,.035),clamp(band,-.09,.09)));
@@ -219,15 +254,25 @@ void main(){
  vec3 stone=crag(stratum*vec3(.037,.053,.037),w)*.43+fine*.26+largeRock*.31;
  stone*=.68+.59*largeRock.g;
  stone*=clamp(1.+relief*.76,.61,1.34);
+ #ifdef STONE_ONLY
+ float nearDetail=0.,meadow=0.,shore=0.;
+ vec3 beach=vec3(0.),woodFloor=vec3(0.),field=vec3(0.);
+ if(biome!=1 && pos.y<310. && N.y>.22){
+  field=texture2D(gravel,uv/18.).rgb*.63+texture2D(gravel,mat2(.7,.71,-.71,.7)*uv*.178).rgb*.37;
+  if(d<41.)field=mix(field,texture2D(leafFloor,uv*.48+vec2(bend,patchiness)*.053).rgb*vec3(1.,1.08,.84),.69*(1.-smoothstep(6.,41.,d)));
+ }
+ #else
  vec3 field=texture2D(gravel,uv/18.).rgb*.63+texture2D(gravel,mat2(.7,.71,-.71,.7)*uv*.178).rgb*.37;
  float nearDetail=1.-smoothstep(6.,41.,d);
  vec3 woodFloor=texture2D(leafFloor,uv*.48+vec2(bend,patchiness)*.053).rgb;
  field=mix(field,woodFloor*(biome==1?vec3(1.):vec3(1.,1.08,.84)),.69*nearDetail);
  vec3 beach=texture2D(sand,uv/8.3).rgb;
  float steepness=N.y+patchiness*.16+grit*.23;
- float stripe=sin(stratum.y*.72)+.44*sin(stratum.y*3.1);
+
  float meadow=smoothstep(.64,.92,steepness);
  float shore=1.-smoothstep(.1,biome==2?6.:2.1,pos.y+patchiness*2.);
+ #endif
+ float stripe=sin(stratum.y*.72)+.44*sin(stratum.y*3.1);
  if(biome==1){
   stone*=vec3(1.06,.87,.78)*(.99+.075*stripe);
   field*=vec3(1.42,1.42,1.37);
@@ -295,6 +340,9 @@ void main(){
  c=mix(c,skyTint*vec3(.44,.6,.76),moisture*grazing*.56);
  if(extent==0.)c=mix(c,distant,coarseBlend);
  gl_FragColor=vec4(air(c,pos),1.);
+ #else
+ gl_FragColor=vec4(air(distant,pos),1.);
+ #endif
 }`;
 export const oceanFS =
   lightingGLSL +

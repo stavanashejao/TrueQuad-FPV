@@ -48,14 +48,21 @@ export function exploration(id, sites, river, start) {
   return { gaps, launches };
 }
 
-export function enterPass(gap, previous, current, state) {
-  // A reversal, leaving the aperture or starting inside can't earn a pass.
-  const { p, w, h, d } = gap;
-  if (Math.abs(current.x - p.x) > w || Math.abs(current.y - p.y) > h) return 0;
-  const a = previous.z - p.z,
-    b = current.z - p.z;
-  if (a >= d && b < d) state = 1;
-  if (a <= -d && b > -d) state = -1;
-  if (state && state * b <= -d) return 2;
-  return Math.abs(b) > d ? 0 : state;
+export function enterPass(gap, previous, current, state, radius=0) {
+  // Clip the swept segment at both faces, then test both ends of the
+  // interior segment. A path can cross the two planes in one step.
+  const {p,d}=gap, w=gap.w-radius,h=gap.h-radius;
+  const a=previous.z-p.z, b=current.z-p.z;
+  const valid=(u)=> Math.abs(previous.x+(current.x-previous.x)*u-p.x)<=w &&
+      Math.abs(previous.y+(current.y-previous.y)*u-p.y)<=h;
+  if(!state){
+    if(a>=d&&b<d)state=1;
+    else if(a<=-d&&b>-d)state=-1;
+    else return 0;
+  }
+  if(state*(b-a)>1e-8)return 0;
+  const entry=state*a>d?(state*d-a)/(b-a):0;
+  const leaving=state*b<=-d;
+  if(!valid(entry)||!valid(leaving?(-state*d-a)/(b-a):1))return 0;
+  return leaving?2:state;
 }

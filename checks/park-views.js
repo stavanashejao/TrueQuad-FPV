@@ -34,6 +34,7 @@ globalThis.capturePark = async (id) => {
     [
       ["waterfall", [120, 127, 1429], [158, 116, 1370], 10, "breeze"],
       ["train", [-65, 48, 143], [0, 31, 109], 17, "breeze"],
+      ["aurora", [30, 390, 280], [90, 476, 110], 23, "breeze"],
       ["glacier", [-670, 816, -1430], [-642, 693, -1770], 7, "mist"],
     ],
     [
@@ -81,7 +82,7 @@ globalThis.capturePark = async (id) => {
     };
     const high = draw(2);
     await window.keepView(name, high);
-    if (name === "ferry" || name === "industrial" || name === "waterfall") {
+    if (name === "aurora" || name === "ferry" || name === "industrial" || name === "waterfall") {
       // Hold the scene and all reflection/shadow caches fixed. Change one
       // shader input at a time and verify restoration of the exact pixels.
       const u = scene.getObjectByName("Sky").material.uniforms;
@@ -123,6 +124,11 @@ globalThis.capturePark = async (id) => {
         }
         if (!pixels) throw Error(name + " no pixel response to " + key);
         console.log("pixels", name, key, pixels);
+      }
+      if (name === "aurora") {
+        compare("Alpine curtain", u.aurora, "value", 0);
+        compare("star field", u.nightSky, "value", 0);
+        continue;
       }
       compare("grade", u.vibrance, "value", 0);
       compare("mist", u.mist, "value", 0.96);

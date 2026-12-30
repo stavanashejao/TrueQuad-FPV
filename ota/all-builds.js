@@ -119,6 +119,10 @@ function extract(version, root, tools) {
     ?.split(" ")[0];
   const bytes = run("git", ["show", ref + ":" + apk], { encoding: null });
   check(hash(bytes) === digest, "APK checksum mismatch " + version);
+  return unpack(version, root, tools, apk, bytes);
+}
+
+function unpack(version, root, tools, apk, bytes) {
   const src = path.join(root, version);
   fs.mkdirSync(src);
   const file = path.join(src, apk);
@@ -187,6 +191,22 @@ function runAll() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "truequad-all-"));
   try {
     const apks = versions.map((v) => extract(v, tmp, tools));
+    // A previously distributed test build can predate its public branch.
+    // Pin the exact file, then apply all the same Android identity checks.
+    for (const extra of process.argv.slice(4)) {
+      const match = extra.match(
+        /^([0-9]+\.[0-9]+(?:\.[0-9]+)?)=([0-9a-f]{64})=(.+)$/,
+      );
+      check(match, "Expected version=sha256=path for test baseline");
+      const [, version, digest, file] = match;
+      check(
+        !apks.some((apk) => apk.version === version),
+        "Duplicate baseline " + version,
+      );
+      const bytes = read(file);
+      check(hash(bytes) === digest, "Test APK checksum mismatch " + version);
+      apks.push(unpack(version, tmp, tools, "test.apk", bytes));
+    }
     const builds = new Set(apks.map((x) => x.build));
     check(builds.size === apks.length, "Duplicate Android build");
     const old = path.join(tmp, "old"),

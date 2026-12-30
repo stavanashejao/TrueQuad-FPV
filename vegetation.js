@@ -260,11 +260,13 @@ export function vegetation(
     bin.bounds.expandByPoint(new T.Vector3(x, y, z));
     bin.list.push(entry);
   }
-  // Static base forests use spatial bins. Higher orders are compacted into
-  // two draw calls around the camera. No placement changes with quality.
+  // One compact draw per topology instead of one draw per 144 m cell.
+  // Never depend on the main eye when filling the mirror and sun buffers.
   const bins = [];
+  const population=items.length+shrubs.length;
   for (const { bounds, list } of chunks.values()) {
-    const mesh = new T.InstancedMesh(distant, leaf, list.length);
+    const matrices = new Float32Array(16*list.length);
+    const colors = new Float32Array(3*list.length);
     list.forEach(([x, y, z, h], i) => {
       const small = h < 3.5;
       const width = small ? 0.47 + random() * 0.52 : 0.165 + random() * 0.123;
@@ -272,26 +274,67 @@ export function vegetation(
       m.makeScale(seed, h, width);
       list[i].width = width;
       m.setPosition(x, y, z);
-      mesh.setMatrixAt(i, m);
+      m.toArray(matrices,16*i);
       const lum = 0.49 + random() * 0.38;
-      mesh.setColorAt(
-        i,
-        col.setRGB(
+      col.setRGB(
           lum * (id === 1 ? 1.63 : 0.81 + random() * 0.31),
           lum * (id === 1 ? 0.97 : 0.9 + random() * 0.13),
           lum * (id === 1 ? 0.76 : 0.86 + random() * 0.23),
-        ),
-      );
+      ).toArray(colors,3*i);
     });
-    mesh.boundingSphere = bounds
-      .expandByScalar(32)
-      .getBoundingSphere(new T.Sphere());
-    // Keep compact source transforms on CPU. Only visible cells attach
-    // to the scene. Retire stale GPU buffers well behind the flight.
-    mesh.matrixAutoUpdate = false;
-    mesh.visible = false;
-    bins.push({ mesh, bounds, list, near: false, resident: false });
+    bins.push({ matrices,colors, bounds:bounds.expandByScalar(32), list, near: false, resident:false });
   }
+  const sunLeaf = new T.ShaderMaterial({
+    uniforms:local, vertexShader:botanicalVS, side:T.DoubleSide, colorWrite:false,
+    fragmentShader:`
+      uniform sampler2D sprays;
+      varying vec2 leaflet;
+      varying float bark;
+      void main() {
+        if(bark<.5 && texture2D(sprays,leaflet,-1.1).a<.59)discard;
+        gl_FragColor=vec4(1.);
+      }`
+  });
+  sunLeaf.allowOverride=false;
+  // Allocate only the active neighbourhood. Capacity grows geometrically and
+  // is reused after fast turns, teleports, graphics changes and loops.
+  function pool(geometry,name) {
+    let mesh;
+    function grow(n) {
+      if(mesh && mesh.instanceMatrix.count>=n)return;
+      const capacity=Math.min(population,Math.max(256,2**Math.ceil(Math.log2(n))));
+      const next=new T.InstancedMesh(geometry,leaf,capacity);
+      next.setColorAt(0,col);
+      next.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      next.instanceColor.setUsage(T.DynamicDrawUsage);
+      next.name=name;
+      next.frustumCulled=false;
+      next.matrixAutoUpdate=false;
+      next.count=0;
+      next.visible=false;
+      if(mesh){ group.remove(mesh); mesh.dispose(); }
+      mesh=next;
+      group.add(mesh);
+    }
+    return {get mesh(){return mesh;},grow};
+  }
+  const crowns=[pool(distant,"Distant forest"),pool(levels[0],"Near forest")];
+  const secondary=pool(distant,"Forest silhouettes");
+  const append=(dst,bin,i)=>{
+    const a=dst.instanceMatrix.array,b=dst.instanceColor.array,k=dst.count++;
+    for(let j=0;j<16;j++)a[16*k+j]=bin.matrices[16*i+j];
+    for(let j=0;j<3;j++)b[3*k+j]=bin.colors[3*i+j];
+  };
+  const flush=(dst)=>{
+    dst.visible=dst.count>0;
+    if(!dst.visible)return;
+    for(const attr of [dst.instanceMatrix,dst.instanceColor]){
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0,dst.count*attr.itemSize);
+      attr.needsUpdate=true;
+    }
+  };
+  let secondaryDirty=true,residents=0;
   const detail = levels.slice(1).map((geometry, j) => {
     const batch = new T.InstancedMesh(geometry, leaf, j ? 320 : 2800);
     batch.frustumCulled = false;
@@ -317,10 +360,24 @@ export function vegetation(
     stones,
     group,
     fine,
-    secondary(on) {
-      // Preserve silhouettes when rendering the mirror and sun depth.
-      for (const b of bins)
-        if (b.near) b.mesh.geometry = on ? distant : levels[0];
+    secondary(on,depth=false) {
+      for(const {mesh} of crowns)if(mesh)mesh.visible=!on&&mesh.count>0;
+      if(on&&secondaryDirty){
+        secondary.grow(residents);
+        const dst=secondary.mesh;
+        dst.count=0;
+        for(const bin of bins)if(bin.resident){
+          dst.instanceMatrix.array.set(bin.matrices,16*dst.count);
+          dst.instanceColor.array.set(bin.colors,3*dst.count);
+          dst.count+=bin.list.length;
+        }
+        flush(dst);
+        secondaryDirty=false;
+      }
+      if(secondary.mesh){
+        secondary.mesh.material=depth?sunLeaf:leaf;
+        secondary.mesh.visible=on&&secondary.mesh.count>0;
+      }
     },
     clearLaunch(site) {
       mat = site;
@@ -367,50 +424,50 @@ export function vegetation(
       );
       last.copy(p);
       for (const batch of detail) batch.count = 0;
-      for (const bin of bins) {
-        const { mesh, bounds, list } = bin;
-        const d = bounds.distanceToPoint(p);
-        mesh.visible = d < cutoff;
-        if (mesh.visible && !bin.resident) {
-          group.add(mesh);
-          bin.resident = true;
-        } else if (bin.resident && d > cutoff + 185) {
-          group.remove(mesh);
-          mesh.dispose();
-          bin.resident = false;
+      let farCount=0,nearCount=0;
+      for(const bin of bins){
+        const d=bin.bounds.distanceToPoint(p);
+        const visible=d<cutoff;
+        if(bin.resident!==visible)secondaryDirty=true;
+        bin.resident=visible;
+        bin.near=d<reach;
+        bin.hasDetail=d<=reach+6;
+        if(visible){
+          if(bin.near)nearCount+=bin.list.length;
+          else farCount+=bin.list.length;
         }
-        bin.near = d < reach;
-        mesh.geometry = bin.near ? levels[0] : distant;
-        if (d > reach + 6 || !frustum.intersectsBox(bounds)) continue;
-        for (let i = 0; i < list.length; i++) {
-          const [x, y, z, h] = list[i];
-          const dist =
-            (x - p.x) ** 2 + (y + 0.47 * h - p.y) ** 2 + (z - p.z) ** 2;
-          if (dist > (reach + 6) ** 2) continue;
-          boundsSphere.center.set(x, y + 0.47 * h, z);
-          boundsSphere.radius = 1.1 * h + 4.1 + 0.09 * Math.sqrt(dist);
-          if (!frustum.intersectsSphere(boundsSphere)) continue;
-          mesh.getMatrixAt(i, m);
-          mesh.getColorAt(i, col);
-          for (let j = 0; j < 2; j++) {
-            const dst = detail[j];
-            if (j && dist > (reach * 0.225 + 6) ** 2) break;
-            if (dst.count >= dst.instanceMatrix.count) continue;
-            dst.setMatrixAt(dst.count, m);
-            dst.setColorAt(dst.count++, col);
+      }
+      residents=nearCount+farCount;
+      crowns[0].grow(farCount);
+      crowns[1].grow(nearCount);
+      for(const {mesh} of crowns)mesh.count=0;
+      for(const bin of bins){
+        if(!bin.resident)continue;
+        const base=crowns[+bin.near].mesh;
+        const list=bin.list;
+        // Conservative per-tree swept volume covers wind, sway and the
+        // four metre / five degree window before the next compaction.
+        for(let i=0;i<list.length;i++){
+          const e=list[i],h=e[3], c=boundsSphere.center;
+          c.set(e[0],e[1]+.47*h,e[2]);
+          const dist=c.distanceToSquared(p);
+          boundsSphere.radius=(h<3.5?1.95:1.1)*h+4.2+.09*Math.sqrt(dist);
+          if(!frustum.intersectsSphere(boundsSphere))continue;
+          append(base,bin,i);
+          if(!bin.hasDetail||dist>(reach+6)**2)continue;
+          for(let j=0;j<2;j++){
+            if(j&&dist>(reach*.225+6)**2)break;
+            const dst=detail[j];
+            if(dst.count<dst.instanceMatrix.count)append(dst,bin,i);
           }
         }
       }
-      for (const dst of detail) {
-        for (let attr of [dst.instanceMatrix, dst.instanceColor]) {
-          attr.clearUpdateRanges();
-          attr.addUpdateRange(0, Math.max(1, dst.count) * attr.itemSize);
-          attr.needsUpdate = true;
-        }
-      }
+      for(const {mesh} of crowns)flush(mesh);
+      for(const dst of detail)flush(dst);
     },
     dispose() {
-      for (const { mesh, resident } of bins) if (resident) mesh.dispose();
+      for(const batch of [...crowns,secondary])batch.mesh?.dispose();
+      sunLeaf.dispose();
       distant.dispose();
       for (const g of levels) g.dispose();
       leaf.dispose();

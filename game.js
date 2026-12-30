@@ -1,4 +1,4 @@
-import { sceneEvent } from "./parks/events.js";
+import { parkEvents } from "./parks/events.js";
 import { checkLine } from "./parks/lines.js";
 import { PaceLine } from "./parks/pace-line.js";
 import { Take } from "./parks/film.js";
@@ -40,7 +40,7 @@ import {FrameLog} from "./parks/metrics.js";
 import {graphics,finishPass} from "./parks/graphics.js";
 import {traffic,swell,deckDwell} from "./parks/traffic.js";
 import {raceLine,crossed,gateNormal} from "./parks/race.js";
-import {activities, Attempt, departure} from "./parks/activities.js";
+import {allFlights as activities, Attempt, departure} from "./parks/activities.js";
 import {parkLife} from "./parks/life.js";
 import {loadPark} from "./parks/load.js";
 import {parks,inside} from "./parks/catalog.js";
@@ -97,7 +97,7 @@ export async function enterGame({
   openAtlas,
   venue = 0,
   launchIndex = 0,
-  custom=null,testLine=false,raceIndex = -1, missionIndex=-1, rehearsal=false,
+  custom=null,testLine=false,practiceGate=0,raceIndex = -1, missionIndex=-1, rehearsal=false,
   parkOptions = {},
   records = [],
   light = id,
@@ -127,8 +127,14 @@ export async function enterGame({
   const weather = training?.weather || worlds[id],
     land = training?.land || await loadPark(id),
     path = training?.path || course(id, land.ground);
-  const race=!venue&&mode===1?custom||parks[id].races[raceIndex]:null;
+  let race=!venue&&mode===1?custom||parks[id].races[raceIndex]:null;
   if(race)path.markers=race.gates||raceLine(race);
+  if(race&&testLine&&practiceGate>0&&!custom){
+    const full=path.markers,start=V(race.place.x,race.place.y,race.place.z+58);
+    practiceGate=Math.min(full.length-1,practiceGate);
+    race={...race,normals:full.map((_,i)=>gateNormal(full,i,start)).slice(practiceGate)};
+    path.markers=full.slice(practiceGate);
+  }
   const task=!venue&&mode===0?activities[id][missionIndex]:null;
   const startOption = task?departure(task,path):race ? {p:V(race.place.x,race.place.y,race.place.z+58),heading:0} : mode === 0 ? path.launches?.[launchIndex] : null;
   if (startOption) path.start = startOption.p;
@@ -145,11 +151,13 @@ export async function enterGame({
   let photographing=false;
   const world =
     training?.world ||
-    (await landscape(scene, id, land, o.quality, path, light, o.color,tier));
+    (await landscape(scene, id, land, o.quality, path, light, o.color,tier,parkOptions));
   const stuff = training?.stuff || landmarks(scene, id, land.ground, path);
   const fleet=(!venue&&mode===0&&(task||parkOptions.traffic!==false))?traffic(scene,id,path):null;
   const life=fleet?parkLife(scene,id,fleet,land.ground):null;
-  const event=!venue&&mode===0&&!task&&parkOptions.events!==false?sceneEvent(scene,id):null;
+  const events=!venue&&mode===0&&!task&&parkOptions.events!==false?
+    parkEvents(scene,id,land.ground,matchMedia("(prefers-reduced-motion: reduce)").matches):[];
+  const eventInfo=event=>({...event,...event.schedule(sim.t+skyTime,sim.director?.hour??(light===3?23:14))});
   world.prepare?.(stuff);
   const recorder = new Recorder(),
     pace = new Pacer(o.refresh);
@@ -243,7 +251,7 @@ export async function enterGame({
       throw error;
     }
   }
-  const paceLine=race?new PaceLine(scene,race,markers,site,parkOptions):null;
+  const paceLine=race&&!(testLine&&practiceGate)?new PaceLine(scene,race,markers,site,parkOptions):null;
   const start = V(site.x, site.y, site.z);
   const sim = new Flight(o, start, weather);
   const take=new Take();
@@ -469,7 +477,7 @@ export async function enterGame({
       achieved,
       visited,
       sights,
-      event:event&&{...event,...event.schedule(sim.t+skyTime)},
+      event:events.length?eventInfo(events[0]):null,events:events.map(eventInfo),
       waypoint,route:attempt?.stages.map(x=>x.p),
       photo: world.photo,
     },
@@ -543,7 +551,8 @@ export async function enterGame({
     if (closing) return;
     closing = true;
     pause();
-    if (won) effect("win");
+    if (sim.faultEvent?.smoke) effect("fuse");
+    else if (won) effect("win");
     else if (message === "Water contact") effect("splash");
     else if (message === "Soft landing") effect("land");
     else if (message !== "Severe impact") effect("warning");
@@ -743,7 +752,7 @@ export async function enterGame({
       photographing=true;draw();photographing=false;
       photograph(weather.name + " · " + sim.t.toFixed(1) + " s");
       if(attempt?.won)return end(task.name+" complete",true);
-      credit(0, "Photo saved to session gallery");
+      credit(0, "Photo added to recent photos");
       return;
     }
     if (!active || home.phase) return;
@@ -916,7 +925,7 @@ export async function enterGame({
           null,
         ),
       );
-      effect("impact", Math.min(0.24, brush / 35));
+      effect("brush", Math.min(1, brush / 13));
     }
     const contactRadius = sim.d * 0.52;
     if (!lifted && height > contactRadius + 0.14) lifted = true;
@@ -940,7 +949,11 @@ export async function enterGame({
         controller.vibrate(flightCue(impact, event));
       if (sim.hw?.p.buzzer.g > 1 && event) effect("warning");
       touching = true;
-      if (impact > 0.4) effect("impact", Math.min(1, impact / 14));
+      if (impact > 0.4) {
+        const surfaceSound = pointInfo.trunk ? "branch" : pointInfo.actor ? "metal" :
+          !pointInfo.hit && impact < 6 ? "gravel" : "impact";
+        effect(surfaceSound, Math.min(1, impact / 14));
+      }
       if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
         credit(0, "Impact · " + impact.toFixed(1) + " m/s");
       if (impact > 16) return end("Severe impact");
@@ -1008,6 +1021,7 @@ export async function enterGame({
     }
     if(attempt){
       const before=attempt.index;
+      if(attempt.motion&&(pointInfo.hit||touching))attempt.motion.clear();
       const key=attempt.current?.actor;
       if(key){life.subjects[key].pose(sim.t);attempt.updateTarget(life.subjects)}
       attempt.tick(sim,lastPosition,elapsed,settled,detectMap,flightMode(o)===0);
@@ -1015,7 +1029,7 @@ export async function enterGame({
       if(attempt.won)return end(task.name+" complete",true);
       if(attempt.index!==before){attempt.updateTarget(life.subjects);credit(0,attempt.label,"gate")}
     }else if (mode === 0) {
-      if(event&&!visited.has(event.key)&&event.anchor.distanceToSquared(p)<180**2&&event.schedule(sim.t+skyTime).active){
+      for(const event of events)if(!visited.has(event.key)&&event.anchor.distanceToSquared(p)<180**2&&event.schedule(sim.t+skyTime,sim.director?.hour??(light===3?23:14)).active){
         visited.add(event.key);
         credit(75,event.name+" spotted","reward");
       }
@@ -1031,7 +1045,7 @@ export async function enterGame({
           continue;
         }
         if (achieved.has(gap.name)) continue;
-        passStates[i] = enterPass(gap, lastPosition, p, passStates[i]);
+        passStates[i] = enterPass(gap, lastPosition, p, passStates[i],radius);
         if (passStates[i] === 2) {
           achieved.add(gap.name);
           if (sights[pin] === gap) pin = -1;
@@ -1071,7 +1085,7 @@ export async function enterGame({
         : side >= 0 && previous < 0 && p.distanceTo(pos) < 7) {
         if (sim.ext) lap(sim.ext, sim.t);
         ring.group.visible = false;
-        credit(testLine?0:30, "Gate " + (step + 1)+(paceLine?.split(sim.t)??""), "gate");
+        credit(testLine?0:30, "Gate " + (practiceGate+step + 1)+(paceLine?.split(sim.t)??""), "gate");
         step++;
         previous = -1;
         if (step === markers.length) return end("Time trial complete", true);
@@ -1253,7 +1267,7 @@ export async function enterGame({
               (waypoint
                 ? "Your pin"
                 : sights.find((s) => s.p === sight)?.name || ""),
-          (race?race.name+" · ":"")+"Gate " + min(markers.length, step + 1) + " / "+markers.length,
+          (race?race.name+" · ":"")+"Gate " + (practiceGate+min(markers.length, step + 1)) + " / "+(practiceGate+markers.length),
           Math.floor(low) + " / 350 m  ·  Below 5 m, above 18 km/h",
           sites[step]?.name || "Complete",
           flightMode(o) !== 0
@@ -1272,7 +1286,7 @@ export async function enterGame({
             policy(o).min +
             " sats" +
             (Number.isFinite(sim.hdop) ? " · HDOP " + sim.hdop.toFixed(1) : "")
-          : attempt?attempt.label:"Ready  ·  " + weather.name;
+          : attempt?attempt.label:testLine&&!custom?"Practice · Join gate "+(practiceGate+1):"Ready  ·  " + weather.name;
     $("toast").hidden = t > toastTime || !toastTime;
     const flightStatus = [
       visible(o,"mode") && (home.phase ? "RTH" : o.assist ? "LEVEL" :
@@ -1361,7 +1375,7 @@ export async function enterGame({
     life?.draw(state.t+phase,cam.position);
     paceLine?.draw(state.t,!!film);
     flock?.(state.t + phase, state);
-    event?.draw(state.t+phase,cam.position);
+    for(const event of events)event.draw(state.t+phase,cam.position,state.director?.hour??(light===3?23:14));
     stuff.update?.(state);
     stuff.updateDistricts?.(cam.position,o.quality,state.director?.hour??(light===3?23:14));
     stuff.blades.forEach(
@@ -1545,6 +1559,9 @@ export async function enterGame({
         credit(0, "Low battery", "warning");
       }
       updateAudio(sim, {
+        listener: cam.position,
+        right: cam.matrixWorld.elements,
+        actors: fleet?.actors,
         active,
         chase: camMode === 1,
         id,
@@ -1605,9 +1622,9 @@ export async function enterGame({
         webView:navigator.userAgent
       });
     },
-    showFilm(t,shot,fixed) {
+    showFilm(t,shot,fixed,film=take) {
       if(running||mapDraw)throw Error("Pause the 3D flight to view a film");
-      const state=take.at(t,sim);
+      const state=film.at(t,sim);
       const {p,q}=state;
       drone.position.copy(p);
       drone.quaternion.copy(q).multiply(turn);
@@ -1633,6 +1650,10 @@ export async function enterGame({
       cam.updateMatrixWorld();
       renderWorld(performance.now(),state,shot);
       return {eye:cam.position.clone(),volts:state.volts};
+    },
+    replayEvent(i){
+      const event=events[i];
+      if(event&&visited.has(event.key)&&!running)event.replay(sim.t+skyTime);
     },
     endFilm() {
       oldCamera=-1;projection();pace.mirror=-Infinity;

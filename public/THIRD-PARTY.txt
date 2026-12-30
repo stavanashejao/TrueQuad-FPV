@@ -315,7 +315,10 @@ mesa, lake and breaker soundscapes were generated for this project using
 OpenAI Sound. Music levels were matched and the ends faded. Environmental
 loops were filtered, leveled and crossfaded before local Opus encoding.
 They are illustrative soundscapes and do not document the actual locations.
-The remaining voices and effects are synthesized by the game.
+Thrust Vector, Blue Hour, rotor, slip, timber, brush, smash, fuse and plunge
+were also generated with OpenAI Sound for this game. Audio was edited,
+filtered, mixed and encoded locally. The flight model drives pitch, load,
+direction and movement. Remaining game effects are synthesized in Web Audio.
 
 === @fontsource-variable/open-sans ===
 Copyright 2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans)

@@ -50,6 +50,30 @@ with ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Handler,directory=str
     page.wait_for_function("parseFloat(document.querySelector('#stats div:nth-child(2) strong')?.textContent)>3")
     page.keyboard.up("e")
     assert page.locator("#viewport").is_visible()
+    print("Airborne",flush=True)
+    click("#snap")
+    print("Snapshot taken",flush=True)
+    # Wait for the JPEG write transaction to commit, even when an earlier poll returned a Promise.
+    for _ in range(75):
+        if page.evaluate("""async () => {
+      const req=indexedDB.open("truequad-photos");
+      return new Promise(ok=>{req.onsuccess=()=>{
+        const db=req.result, tx=db.transaction("shots"), n=tx.objectStore("shots").getAll();
+        tx.oncomplete=()=>{db.close();ok(n.result.length===1&&n.result[0].blob.size>0)};
+      }})
+        }"""):
+            break
+        page.wait_for_timeout(120)
+    else:
+        raise AssertionError("No JPEG committed")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#popup").wait_for(state="hidden")
+    print("Stored and reloaded",flush=True)
+    click('[data-act="nav:3"]')
+    page.locator("#recentShots img").wait_for(state="attached", timeout=15000)
+    page.eval_on_selector("#recentShots img","img=>img.decode()")
+    assert page.eval_on_selector("#recentShots img","img=>img.naturalWidth>0")
+    print('Local JPEG gallery survived an offline restart',flush=True)
     assert not errors, errors
     print("Offline web reload, saved build and Pacific Coast takeoff passed",flush=True)
     browser.close()
