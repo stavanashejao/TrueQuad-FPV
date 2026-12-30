@@ -6,6 +6,7 @@ import { account, checkout, purchase, quote, settle, snapshot } from "./garage/s
 import { catalog, fit, hardware } from "./garage/parts.js";
 import { cleanBuild } from "./garage/construction.js";
 import { workshopPair } from "./garage/comparison.js";
+import { siteLoad } from "./garage/site.js";
 import { staticBench } from "./garage/bench.js";
 import { rotorMap } from "./garage/rotors.js";
 import { plan, returns } from "./return-profile.js";
@@ -159,4 +160,15 @@ test("Workshop comparisons run isolated copies of the real fitted quad", () => {
     assert(!result.at(-1).stopped && summary(result).travel > 2);
     assert.equal(JSON.stringify(s.o), before);
   }
+});
+
+test("Weather preview uses fitted mass, density and quadratic wind drag", () => {
+  const s = rig({ frame: "frame-1", pack: "pack-1-3" }, { construction: { layup: 2 } });
+  const light = siteLoad(s.o, { speed: 4 }, null, 30);
+  const strong = siteLoad(s.o, { speed: 8 }, null, 30);
+  assert.equal(light.rho, s.rho);
+  assert.equal(light.mass, s.mass);
+  assert.equal(strong.drag, light.drag * 4);
+  assert.equal(siteLoad(s.o, { speed: 8, indoor: true }).drag, 0);
+  assert(siteLoad(s.o, { speed: 8, alt: 2500 }).rho < strong.rho);
 });

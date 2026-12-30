@@ -58,7 +58,6 @@ const names = [
     "Racing",
     "Large cruiser",
   ];
-export const stacks = ["F405 · BLHeli_S", "F722 · AM32", "H743 · AM32 Pro"];
 fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
   const small = base === 3,
     mini = base === 4,
@@ -324,6 +323,8 @@ for (const [i, [name, color]] of [
 import { expand } from "./fleet.js";
 import { buildSpec } from "./construction.js";
 expand(db,add,frames);
+// Stable card IDs are based on catalogue order, independent of sorting in Shop.
+export const stacks = db.fc.map((fc,i) => fc.name + " · " + db.esc[i].current + " A");
 export const catalog = db;
 export const byId = new Map(
   Object.values(db)

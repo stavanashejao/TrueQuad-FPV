@@ -4,7 +4,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { hardware, byId } from "./parts.js";
+import { hardware, catalog } from "./parts.js";
 import { frames } from "../airframe.js";
 
 const tau = 2 * Math.PI;
@@ -24,6 +24,12 @@ const dark = 0x101823,
 const trims = [orange, 0x2fcfed, 0xb2ef21, 0xc291fe, 0xfe4063, 0xffbd23];
 const sides = [-1, 1];
 const index = (p) => Number(p.id.split("-").at(-1)) || 0;
+// The additional families have distinct anodized trim and propeller finishes.
+function accentFor(p) {
+  const part = p.series ? Number(p.series.slice(6)) : Number(p.id.match(/extra(\d+)/)?.[1] ?? index(p));
+  const offset = { motor:3, prop:7, pack:1, gps:5, fc:4, esc:2 }[p.k] ?? 0;
+  return new T.Color().setHSL(((part * .618034 + offset * .113 + index(p) * .17) % 1), .77, .49).getHex();
+}
 const chipColors = [0x153637, 0x152442, 0x351a35];
 const up = new T.Vector3(0, 1, 0);
 function shopMaterial(color) {
@@ -124,7 +130,7 @@ function chassis(hw, wear) {
     large = base === 6,
     long = large || base === 2,
     duct = model.duct;
-  const trim = v
+  const trim = p.frame.series ? accentFor(p.frame) : v
     ? trims[(base + v) % trims.length]
     : [orange, orange, mint, 0xe0efff, blue, red, gold][base];
   const width = [42, 36, 47, 24, 27, 35, 56][base];
@@ -367,7 +373,7 @@ function electronics(p) {
     vtx = p.k === "vtx";
   const sz = rx ? 12 : vtx ? (p.g > 10 ? 30 : 22) : 36;
   const d = rx ? 20 : vtx ? sz * 1.16 : sz;
-  const color = chipColors[v % 3];
+  const color = p.id.includes("extra") ? new T.Color(accentFor(p)).multiplyScalar(.22).getHex() : chipColors[v % 3];
   box(0, 0, 0, sz, 1.7, d, color, 0, 0.75);
   if (!rx)
     for (const x of sides)
@@ -483,13 +489,13 @@ function electronics(p) {
   return finish(p.k);
 }
 function motor(p) {
-  const { box, cyl, ring, rod, finish } = kit(),
+  const { cyl, ring, rod, put, finish } = kit(),
     v = index(p),
-    c = (p.cells === 1 ? [mint, gold, 0xce68fa] : [orange, blue, 0xeb3656])[v];
+    c = p.series ? accentFor(p) : (p.cells === 1 ? [mint, gold, 0xce68fa] : [orange, blue, 0xeb3656])[v];
   const r = Number(p.name.slice(0, 2)) * 0.5 + 1.9;
   const h = parseFloat(p.name.slice(2)) * 0.72 + 2;
   cyl(0, 1, 0, r, 2, dark);
-  cyl(0, h * 0.52 + 1, 0, r * 0.55, h, carbon);
+  cyl(0, h * 0.48 + 1, 0, r * 0.55, h * .89, carbon);
   for (let j = 0; j < 12; j++) {
     const t = (j * tau) / 12;
     cyl(
@@ -497,25 +503,33 @@ function motor(p) {
       h * 0.5 + 1,
       Math.sin(t) * r * 0.74,
       r * 0.17,
-      h * 0.91,
+      h * 0.76,
       copper,
       9,
     );
   }
-  cyl(0, h * 0.81 + 1, 0, r * 1.01, h * 0.42, c);
+  // Open bell with isolated spoke and winding surfaces. The old closed
+  // cylinder placed two coplanar discs across the winding detail.
+  const spokeCount = p.series ? 4 + (Number(p.series.slice(6)) + 2*v) % 5 : 5 + v;
+  const skirt = h * (v === 1 ? .32 : .42);
+  put(new T.CylinderGeometry(r*.96, r*1.01, skirt, 32, 1, true),
+    c, 0, 1 + h - skirt * .5, 0);
+  ring(0, h*.58 + 1, 0, r*.97, r*.038, c);
+  cyl(0, h*.5 + 1, 0, r*.58, h*.86, edge);
   ring(0, h * 0.61 + 1, 0, r, 0.42, dark);
   ring(0, h + 1, 0, r * 0.96, r * 0.08, edge);
-  for (let j = 0; j < 5 + v; j++) {
-    const a = (j * tau) / (5 + v);
+  for (let j = 0; j < spokeCount; j++) {
+    const a = (j * tau) / spokeCount;
+    const b = a + (v === 1 ? -.49 : .27);
     rod(
       [Math.sin(a) * r * 0.96, h + 1, Math.cos(a) * r * 0.96],
-      [0, h + 2, 0],
-      r * 0.113,
-      dark,
+      [Math.sin(b) * r * .24, h + 2, Math.cos(b) * r * .24],
+      r * (v === 1 ? .085 : .106),
+      v === 2 ? dark : c,
       6,
     );
   }
-  cyl(0, h + 1, 0, r * 0.34, 3.5, c);
+  cyl(0, h + 1, 0, r * 0.34, 3.5, v === 1 ? dark : c);
   ring(0, h + 2.8, 0, r * 0.27, 0.32, trims[p.base % 6]);
   cyl(0, h + 3.1, 0, r * 0.14, 6, alloy);
   return finish("motor");
@@ -526,7 +540,7 @@ function prop(p, accent, loss = 0) {
     v = index(p);
   const c = loss
     ? 0xbf6533
-    : (accent ?? [0xff5530, 0x27d5bb, 0xca48f0, 0x219aff][v]);
+    : (accent ?? (p.series ? accentFor(p) : [0xff5530, 0x27d5bb, 0xca48f0, 0x219aff][v]));
   // A swept, twisted foil with closed rounded leading & trailing edges.
   for (let j = 0; j < p.blades; j++) {
     const length = r * (1 - Math.min(1, Math.max(0, loss * p.blades - j)));
@@ -578,7 +592,7 @@ function pack(p) {
   const w = (n === 1 ? 16 : n === 2 ? 24 : 36) * scale,
     l = (n === 1 ? 74 : 77) * scale;
   const h = (n === 1 ? 10 : n * 6.3) * scale,
-    c = [0xff5625, 0x26cceb, 0xf9db35, 0x20bf93][v];
+    c = p.series ? accentFor(p) : [0xff5625, 0x26cceb, 0xf9db35, 0x20bf93][v];
   if (ion) {
     const cols = Math.ceil(n / 2),
       r = w / (2 * cols);
@@ -761,13 +775,17 @@ function accessory(p) {
     v = index(p);
   if (p.k === "gps") {
     const w = (p.compass ? 23 : 16) + (v>4?3:0);
-    box(0, 0, 0, w, 4, w, v <= 2 ? dark : 0x143655, 0, 1.5);
+    box(0, 0, 0, w, 4, w, v > 4 ? accentFor(p) : v <= 2 ? dark : 0x143655, 0, 1.5);
     box(0, 3, 0, w * 0.84, 4, w * 0.84, ceramic, 0, 1.4);
     box(0, 5, 0, w * 0.7, 0.32, w * 0.7, 0xc48e63);
     cyl(1, 5.4, 1, 1.12, 0.61, chrome);
     box(0, 0, w * 0.5, 10, 4, 3, chrome);
     for (let i = 0; i < 5; i++)
       box(i * 1.6 - 3.2, 0, w * 0.5 + 1.7, 0.7, 2, 0.5, gold);
+    if (v > 4) {
+      for (let j = 0; j < v - 2; j++) box(-w*.35 + j*w*.14, 5.32, -w*.28, w*.075, .2, 1.4, gold);
+      if (v % 2 === 0) box(0, -2.8, 0, w+2, 1.2, w+2, alloy, 0, .45);
+    }
     if (p.compass) box(0, -3.3, -2, 10, 4, 9, black);
   } else if (p.k === "buzzer") {
     if (v === 2) {
@@ -833,11 +851,13 @@ export function partModel(p) {
 }
 export function stackModel(i, base = 0, pair) {
   const g = new T.Group();
+  const slot = base * 3 + i;
+  pair ??= { fc: catalog.fc[slot], esc: catalog.esc[slot] };
   for (const [key, y] of [
     ["fc", 11],
     ["esc", 0],
   ]) {
-    const board = electronics(pair?.[key] ?? byId.get(key + "-" + base + "-" + i));
+    const board = electronics(pair[key]);
     board.scale.setScalar((pair?.[key]?.mount ?? 30) / 30);
     board.position.y = y;
     g.add(board);
@@ -849,6 +869,9 @@ export function stackModel(i, base = 0, pair) {
       cyl(x, 6, z, 1.4, 14, alloy);
       screw(x, 15, z, 2);
     }
+  const stripe = (catalog.fc.indexOf(pair.fc) % 7) + 1;
+  for (let i = 0; i < stripe; i++)
+    cyl(-offset * .75 + i*offset*.24, 7, -offset*.85, .78, 3.8, trims[stripe % 6]);
   g.add(finish("mounts"));
   return g;
 }

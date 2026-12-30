@@ -40,21 +40,10 @@ import names from "./names.json" with { type: "json" };
 const button = (key, text, selected = false, cls = "") =>
   `<button type="button" class="${cls}" data-step="${key}" aria-pressed="${selected}">${text}</button>`;
 const money = (x) => x.toLocaleString("en-US") + " cr";
-// Class thumbnails are fallbacks. Turntable uses fitted 3D geometry.
-function thumbnail(id) {
-  if (id.startsWith("stack-")) return "stack-"+(+id.slice(6)%3);
-  const x=byId.get(id);
-  if (x?.series || id.includes("extra")) {
-    if(x.k==="frame") return "frame-"+x.base;
-    return x.k+"-"+x.base+"-"+(x.chemistry==="Li-ion"?3:+x.id.at(-1));
-  }
-  if(x?.k==="gps" && +id.slice(4)>4) return "gps-"+(+id.slice(4)-4);
-  return id;
-}
 const picture = (id) =>
   id.endsWith("-off")
     ? '<div class="noPart" aria-hidden="true">∅</div>'
-    : `<img src="/parts/${thumbnail(id)}.png" decoding="async" alt="">`;
+    : `<img src="/parts/${id}.png" decoding="async" alt="">`;
 const required = [
   "frame",
   "motor",
@@ -207,7 +196,7 @@ export function garage({
             )
               return null;
             return {
-              id: "stack-" + index,
+              id: "stack-" + catalog.fc.indexOf(p.fc),
               k: "stack",
               index,
               name: p.fc.name + " · " + p.esc.current + " A",
@@ -284,7 +273,7 @@ export function garage({
             return button(
               "stack-" + i,
               card(
-                "stack-" + i,
+                "stack-" + catalog.fc.indexOf(s),
                 s.name + " · " + pair[1].current + " A",
                 pair[1].details,
                 money(

@@ -152,8 +152,10 @@ function editWeather(source) {
     sim,
     options: o,
     base: sim?.weather ?? worlds[id],
-    save(n, time) {
-      game?.changeWeather(n, time);
+    save(n, time, air) {
+      game?.changeWeather(n, time, air);
+      Object.assign(o, air);
+      put("apex.build", o);
       conditions = n;
       put("apex.weather", conditions);
       render();

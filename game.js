@@ -1433,8 +1433,9 @@ export async function enterGame({
     setResponse(value) {
       if ([0, 1, 2].includes(value)) o.response = value;
     },
-    changeWeather(options, hour) {
+    changeWeather(options, hour, air) {
       if (running || closing) throw new Error("Pause before changing weather.");
+      if (air) Object.assign(sim.o, air);
       sim.director = scenario(
         options,
         biome,

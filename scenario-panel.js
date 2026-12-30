@@ -12,6 +12,8 @@ import {
 } from "lucide";
 import { fronts, directorOptions, clock, sunAt, Director } from "./director.js";
 import { corners, short, faults } from "./damage.js";
+import { siteLoad } from "./garage/site.js";
+import { controls } from "./settings.js";
 import "./scenario-panel.css";
 const icon = (name, size = 20) =>
   createElement(name, { width: size, height: size, "stroke-width": 1.8 })
@@ -83,6 +85,7 @@ export function weatherEditor({
   base,
   options,
 }) {
+  const fields = controls[0][1];
   const c = directorOptions(config);
   const from = sim?.director;
   const startHour = from?.hour;
@@ -105,8 +108,14 @@ export function weatherEditor({
  <label id="wxSpan">Change every<input type="number" id="wxInterval" min="10" max="120" step="1" value="${c.interval}" aria-label="Change interval in seconds"><small>10–120 seconds</small></label>
  <label>Weather strength <output id="wxPct"></output><input type="range" min="10" max="100" id="wxStrength" value="${c.strength}"></label>
  <label>Scenario seed<span class="wxSeed"><input id="wxSeed" type="number" min="1" max="999999" value="${c.seed}"><button type="button" id="wxNew" aria-label="New seed">${icon(RefreshCw, 17)}</button></span></label></div>
- <small>Offline simulation · No live forecasts. Wind scale and direction follow Quad tuning. Indoor air stays still.</small>
+ <small>Virtual weather · Indoor air stays still.</small>
  </div>
+ <details><summary>Wind and air</summary>
+ <div class="wxForm">${fields.map(([key,label,unit,,min,max,description]) =>
+   '<label>'+label+' <output id="airRead-'+key+'"></output><input type="range" data-air="'+key+
+   '" min="'+min+'" max="'+max+'" step="1" value="'+options[key]+'"><small>'+description+'</small></label>').join("")}</div>
+ <button type="button" id="wxDefaults">Reset wind and air</button></details>
+ <div class="wxLive" id="wxLoad" aria-live="polite"></div>
  ${from ? timeline(from.history, true) : ""}
  <output role="alert" id="wxError"></output>
  <button class="primary" id="wxApply">${sim ? "Apply & return to pause" : "Save conditions"}</button>
@@ -126,6 +135,14 @@ export function weatherEditor({
       seed: +$("Seed").value,
       interval: +$("Interval").value,
     });
+  const sliders = [...root.querySelectorAll("[data-air]")];
+  function values() {
+    return Object.fromEntries(sliders.map(el => [el.dataset.air, Number(el.value)]));
+  }
+  $("Defaults").onclick = () => {
+    sliders.forEach((el, i) => { el.value = fields[i][3]; });
+    preview();
+  };
   function preview() {
     const n = next(),
       sky = new Director(n);
@@ -137,9 +154,18 @@ export function weatherEditor({
     $("Pct").value = n.strength + "%";
     for (const b of root.querySelectorAll("[data-front]"))
       b.setAttribute("aria-pressed", String(b.dataset.front === c.start));
-    const speed = options.windOn
-      ? (sky.speed * base.speed * options.wind) / 100
-      : 0;
+    const params = values();
+    for (const [key,,unit] of fields)
+      root.querySelector("#airRead-" + key).value = params[key] + " " + unit;
+    const load = siteLoad({...options, ...params}, base, n.mode === "off" ? null : sky, sim?.p.y);
+    const { speed, temperature, rho, weight, drag, tilt } = load;
+    $("Load").innerHTML = "<strong>Virtual airframe · " + Math.round(load.mass*1000) +
+      " g</strong><span>" + temperature.toFixed(1) + " °C · " + rho.toFixed(3) + " kg/m³ · " +
+      speed.toFixed(1) + " m/s mean</span><span>Body drag " + drag.toFixed(2) + " N · " +
+      Math.round(100*drag/weight) + "% of weight · " + tilt.toFixed(1) + "° equivalent tilt</span>" +
+      "<small>At rest in the mean map wind. Gusts, obstacles, rotor drag and firmware overrides can change the result.</small>" +
+      (load.wet ? "<span>" + (temperature < 0 ? "Ice can build up unevenly on the rotors." :
+        "Rain can load the blades and reach exposed boards.") + "</span>" : "");
     $("Preview").textContent =
       [
         speed.toFixed(1) + " m/s mean",
@@ -174,13 +200,26 @@ export function weatherEditor({
         }
       }
     // Preserve the current clock when only the weather changes.
-    save(n, from && n.hour === elapsed ? startHour : undefined);
+    save(n, from && n.hour === elapsed ? startHour : undefined, values());
     close();
   };
   preview();
 }
 export function healthReport(s) {
   const warnings = [];
+  const d = s.powertrain;
+  if (d.ice > .01) warnings.push("Ice adds torque demand and uneven lift. Repeat in dry cold air.");
+  if (d.wet > .1) warnings.push("Moisture has reached the board. Compare a coated build in the same weather.");
+  if (s.faultEvent) {
+    const cause = s.faultEvent.reason;
+    warnings.push(/overvoltage|starting voltage/.test(cause)
+      ? "Compare the fitted pack and board cell ranges. An adapter changes mounting only."
+      : /connector|overload|burnout/.test(cause)
+        ? "Compare the load traces in Physics Lab. Try a different combination before replacing the same part."
+        : /prop|duct|Hub/.test(cause)
+          ? "Check the rotor clearance and hub choice in Shop."
+          : s.faultEvent.loss ? "Open Repairs to replace failed parts." : "Check the fitted equipment in Shop.");
+  }
   if (Math.max(...s.damage) > 0)
     warnings.push(
       "Blade loss reduces lift and torque on the affected side. Compare individual thrust with RPM.",
@@ -221,7 +260,8 @@ export function healthReport(s) {
    })
    .join("")}</div>
  <small>RPM and thrust show the last simulated step. Changes take effect on resume.</small>
- <small>Frame wear ${pct(s.frameDamage)} · ${s.o.damageOn ? "Impact damage on" : "New impact damage off"}</small>
+ <small>Frame wear ${pct(s.frameDamage)} · ${s.o.damageOn ? "Damage on" : "New damage off"}</small>
+ <small>Wetness ${pct(d.wet)} · Ice ${pct(d.ice)} · ESC ${Math.round(d.esc)} °C · VTX ${Math.round(d.vtx)} °C</small>
  ${warnings.length ? "<p>" + warnings.join(" ") + "</p>" : ""}
  ${s.o.fault ? "<small>Includes the configured front-left fault of " + s.o.fault + "%.</small>" : ""}
  ${timeline(s.incidents)}
@@ -243,7 +283,7 @@ export function damageEditor({
     "Damage & repairs",
     `<section id="damagePanel" class="fieldKit">
  ${healthReport(s)}
- <label class="impactChoice"><input type="checkbox" id="impactToggle" ${s.o.damageOn ? "checked" : ""}> Damage from new impacts</label>
+ <label class="impactChoice"><input type="checkbox" id="impactToggle" ${s.o.damageOn ? "checked" : ""}> Save new impact and fault damage</label>
  ${
    drills
      ? `
