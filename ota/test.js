@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { plan, releases } from "./all-builds.js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -47,6 +49,82 @@ try {
   pack(next, wrong, 7, 0, pub);
   pack(next, tmp + "/wrong", 7, 1, priv, wrong + "/baseline.idx");
   fs.copyFileSync(tmp + "/wrong/7.idx", feed + "/7.idx");
+  // One target for a skipped legacy pack, a first update and a current APK.
+  assert.deepEqual(
+    releases(
+      [
+        "a refs/heads/android-1.4",
+        "b refs/tags/v1.5",
+        "c refs/heads/android-1.5",
+        "d refs/heads/android-1.10",
+        "e refs/tags/v1.9",
+        "f refs/heads/android-2.0",
+      ].join("\n"),
+    ),
+    ["1.5", "1.9", "1.10", "2.0"],
+  );
+  assert.throws(() => releases("refs/heads/android-1.4"), /No published/);
+  const multi = tmp + "/multi",
+    previous = tmp + "/previous",
+    current = tmp + "/current";
+  fs.mkdirSync(previous);
+  const src = tmp + "/first-game";
+  fs.mkdirSync(src);
+  fs.writeFileSync(src + "/index.html", "old");
+  pack(src, tmp + "/first-base", 8, 0, pub);
+  pack(next, current, 9, 0, pub);
+  fs.copyFileSync(feed + "/6.idx", previous + "/6.idx");
+  function prepare(build, baseDir, from = previous, destination = multi) {
+    return plan({
+      target: next,
+      base: baseDir,
+      build,
+      feed: from,
+      output: destination,
+      key: priv,
+    });
+  }
+  // A repeat of the latest pack must keep its bytes and sequence.
+  assert.equal(prepare(6, base).sequence, 2);
+  assert(
+    fs
+      .readFileSync(previous + "/6.idx")
+      .equals(fs.readFileSync(multi + "/6.idx")),
+  );
+  assert.equal(prepare(8, tmp + "/first-base").sequence, 1);
+  assert.equal(prepare(9, current).sequence, 0);
+  assert(!fs.existsSync(multi + "/9.idx"));
+  assert.throws(() => prepare(6, wrong), /Incompatible index/);
+  const broken = tmp + "/broken";
+  fs.mkdirSync(broken);
+  const damaged = fs.readFileSync(previous + "/6.idx");
+  damaged[damaged.length - 2] ^= 1;
+  fs.writeFileSync(broken + "/6.idx", damaged);
+  assert.throws(() => prepare(6, base, broken), /Invalid signature/);
+  const later = tmp + "/later";
+  const original = fs.readFileSync(next + "/index.html");
+  fs.appendFileSync(next + "/index.html", " updated");
+  const scheduled = [
+    [6, base],
+    [8, tmp + "/first-base"],
+    [9, current],
+  ];
+  assert.deepEqual(
+    scheduled.map(([id, dir]) => prepare(id, dir, multi, later).sequence),
+    [3, 2, 1],
+  );
+  const shared = createHash("sha256")
+    .update(fs.readFileSync(next + "/index.html"))
+    .digest("hex");
+  for (const [id] of scheduled)
+    assert(
+      fs.readFileSync(later + "/" + id + ".idx", "ascii").includes(shared),
+    );
+  assert(fs.existsSync(later + "/objects/" + shared));
+  fs.writeFileSync(next + "/index.html", original);
+  console.log(
+    "Multi-build OTA discovery, sequences, skipped versions, signature checks and unchanged targets passed",
+  );
   if (fs.existsSync("dist/index.html")) {
     const out = tmp + "/assets",
       copy = tmp + "/copy",

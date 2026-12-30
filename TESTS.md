@@ -1,6 +1,23 @@
 # Verification and validation status
 
-## Android 1.9 and Android 1.8 Pack 1
+## Android 1.9 game content on previous releases
+
+- The published APKs for 1.5 through 1.9 passed the Android signer and release checksum checks. Their embedded baselines were used directly.
+- The 1.5–1.8 releases contain identical update engine source. Its Java implementation installed the downloaded public packs and compared all 68 game assets byte for byte with 1.9. We checked 155 block downloads across the two repository addresses and the four public indexes.
+- Each of these starting states passed. Reopening the confirmed update and checking again returned current.
+
+| APK | Starting states | End state |
+| --- | --- | --- |
+| 1.5 | Bundled, Pack 1 | Pack 2 |
+| 1.6 | Bundled | Pack 1 |
+| 1.7 | Bundled, Packs 1, 2 and 3 | Pack 4 |
+| 1.8 | Bundled, Pack 1 | Pack 1 |
+| 1.9 | Bundled | Bundled |
+
+- Mobile Chromium with a simulated Android update bridge went from the original 1.7 menu through Pack 4 to the 1.9 menu, retaining the selected build and starting an automatic check. This checks the UI separately from the Java reconstruction. No physical phone was used.
+- The multi-build planner discovered all five APKs. A second pass made no changes to the live feed snapshot. The OTA regression suite uses temporary keys to test separate pack numbers, a changed file shared across builds, signature failures and baseline mismatches.
+
+## Android 1.9 build checks
 
 - All 175 Node tests passed. Production integration exercised six game modes, two practice venues, twelve park starts, GPS gating, lift-off, pause, thermal video effects and control feedback.
 - Mobile Chromium exercised firmware-specific pause and resume, draft isolation, persistence, GPS setup, moving a compass instrument and the reduced-motion menu. The ready update state used a simulated native bridge.

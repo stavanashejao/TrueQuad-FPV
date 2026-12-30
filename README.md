@@ -76,7 +76,17 @@ This is a game assist shared by the three controller models. It uses virtual coo
 
 ![The in-flight pause menu](docs/views/flight-pause.jpg)
 
-**Already on Android 1.8?** Open **Game updates → Check for updates → Install changes → Restart game** for signed **Pack 1**. This delivers the 1.9 game content and leaves the installed Android version at 1.8. Older versions need the APK for this release.
+**Already playing on Android 1.5–1.8?** Get the 1.9 game content directly. Open **Game updates → Check for updates → Install changes → Restart game**. On some older builds, Game updates is under Settings. A newer menu may show a glowing download icon instead. Tap it and keep the game open.
+
+| Your installed app | [Signed game update](ota/README.md) |
+| --- | --- |
+| 1.5 | Pack 2 |
+| 1.6 | Pack 1 |
+| **1.7** | **Pack 4** |
+| 1.8 | Pack 1 |
+| 1.9 | Included in the app |
+
+You can skip earlier packs. Android still shows your original app version after an OTA. For example, 1.7 with Pack 4 has the 1.9 game content. If you just checked, allow a few minutes for GitHub caches to refresh. Versions 1.4 and earlier need a one-time APK update.
 
 **Android 1.9** checks for future signed packs when you open or return to the game. The app downloads changes in the background while open. When the icon pulses, tap **Install update** to apply and restart. Install the APK for the new Android updater itself.
 

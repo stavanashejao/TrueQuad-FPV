@@ -1,48 +1,30 @@
 # Signed game updates
 
-## Android 1.9 and 1.8 Pack 1
+## Current game content · TrueQuad FPV 1.9
 
-[Install Android 1.9](../README.md#android-download) for the new Android download worker. On **1.8** use **Game updates → Check for updates → Install changes → Restart game** for [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx). Build 9 receives the game files only. The 64 compressed blocks and 8,595-byte signed index total 545,675 bytes before transport overhead. SHA-256 of the index is `e58542497380f67a9c9d3593970abab380fc57dc66834023b569b8513d027137`. The 1.7 and 1.5 feeds retain their previous versions.
+You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 4** and **1.8 Pack 1** contain identical game files. The installed Android version stays the same.
 
-### How Android 1.9 updates
+| Installed APK | Build | Current game content | Bytes from a fresh installation |
+| --- | --- | --- | ---: |
+| 1.5 | 6 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 893,476 |
+| 1.6 | 7 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 841,285 |
+| 1.7 | 8 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 554,732 |
+| 1.8 | 9 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 545,675 |
+| 1.9 | 10 | Bundled | 0 |
 
-Opening or returning to the app checks GitHub. The Android worker fetches missing blocks while the app is running. It verifies the signed index, blocks and assembled files, then saves a prepared snapshot. Closing the app during download can interrupt it. Verified blocks are reused on the next check.
+Transfer sizes include compressed blocks and the signed index, before HTTPS overhead. Previous packs can reduce the download. The in-game size on older versions is measured before compression. Index links are for inspection only.
 
-The menu icon shows progress and **Install update**. With a verified snapshot ready, one tap activates it and restarts the game. The app can also apply a prepared update offline. Reopening the app before tapping keeps the old game active. Failed trial launches roll back on the following start.
+## Installing an update
 
-The background preparation step needs the new Android wrapper. Older compatible wrappers running the updated menu will check automatically and wait for a tap before downloading, installing and restarting. Native changes always need a new APK.
+1. From the original 1.7 menu, tap **Game updates → Check for updates**. Look in **Settings** on 1.5 or 1.6. Android 1.7 Pack 2 and later game content checks automatically on launch or return to the app.
+2. If offered, tap **Install changes**, let it finish, then **Restart game**. On a newer menu tap the glowing download icon and keep the app open while it updates. GitHub may temporarily serve a previous index. If the game still reports the old pack, try again after a few minutes.
+3. Look for **Flight parks** and **Tune → GPS** in the 1.9 content. Installing the [new APK](../README.md#android-download) is optional for 1.5–1.8 game updates. Install it over the existing app for Android-specific improvements. Versions 1.4 and earlier have no OTA client.
 
-## Android 1.8 and 1.7 Pack 3
+### What the app can update
 
-Android 1.8 bundles the new pause menu, live mode switches and stick response curves. On 1.7 open **Game updates → Check for updates → Install changes → Restart game** to receive the same game files via [signed Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx). Only changed content downloads. The installed Android version stays at 1.7.
+Android 1.9 checks GitHub on open and on return. It downloads changed blocks in the background while open and verifies them before enabling **Install update**. Tapping the icon activates prepared content and restarts the app. Prepared updates also work offline. Older Android wrappers wait for a tap to download and install. A game pack cannot replace the Android updater, permissions, launcher or other native code.
 
-## TrueQuad FPV 1.7
-
-Pack 1 replaces the Q in the game header with the launcher drone. Open **Game updates → Check for updates → Install changes → Restart game**. The updater shows 91 KiB before compression. Five compressed blocks plus the signed index total 40,574 bytes.
-
-Build 8 includes the new main-menu Game updates button with status. Tap it to open the update panel. Checking for new content is optional. Install the [current APK](../README.md#android-download) for the new launcher name and icon. The following Pack 1 instructions apply only to Android 1.5.
-
-## Android 1.5 · Pack 1
-
-Install the [Android 1.5 APK](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/android-1.5/Apex-FPV-1.5.apk) once. If already installed, go directly to **Settings → Game updates → Check for updates → Install changes → Restart game**. Check this page again in the game for **Pack 1**. The Android version remains 1.5.
-
-Pack 1 adds [Virtual systems](../VIRTUAL-SYSTEMS.md), revised controller behavior and analog and digital video effects. In Android 1.5, synthetic logs can be copied as JSON. Browser downloads and the newer native file picker are separate export paths.
-
-| Release detail | Value |
-| --- | --- |
-| Supported package | `games.apexfpv.valleys` versionCode 6, content sequence 1 |
-| Distribution | [Signed index](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/6.idx) and 65 compressed blocks |
-| Transfer from the bundled build | 547,208 bytes of compressed data plus a 9,212-byte index before HTTPS overhead |
-| Size displayed in the game | 1,492 KiB before compression |
-| Signed index SHA-256 | `74a24caee3271f4a55e42d9d2ef4b3891b1bbe18d2fc2c43d604c524d5400242` |
-
-The [release checks](../TESTS.md) include reconstruction of every file, a simulated interruption and rollback. Physical phone testing remains outstanding.
-
-## Using the updater
-
-The existing Android 1.4 installation needs a new APK once. It has no updater. On an updater-enabled installation use **Settings → Game updates → Check for updates**. Android 1.7 Pack 2 also checks GitHub automatically on launch and return to the foreground unless a check, update or restart is already pending. Installation requires a tap. It sends no account data, diagnostics, controller state or flight data. GitHub sees normal connection information including your IP address. A 404 means no compatible pack was found. Offline play requires no check.
-
-Choose **Install changes** to download missing data. The displayed size counts missing bytes before compression, excluding the signed index and HTTPS overhead. **Restart game** tries the new content. If the game fails before its menu acknowledges startup, close it fully and relaunch to return to the last confirmed version. A working menu also offers **Restore bundled version**. Restoring changes files only. Keep saves backward compatible. A crash after confirmation will not trigger a rollback.
+No account, diagnostics, flight data or controller state is sent. GitHub receives normal connection information, including the IP address. Offline play does not depend on a successful check. If a trial fails before its menu acknowledges startup, fully close the app and reopen it to restore the last confirmed content. A crash after confirmation cannot trigger this recovery. Keep game saves backward compatible.
 
 The Android shell, key, permissions, WebView integration and any other native changes require an APK. The updater handles the packaged game, including JavaScript, styles, audio, terrain and images. No APK, DEX or native library transport is provided. A heavily rebuilt game may still need a large download. The browser edition updates independently using a service worker that reuses identical files and activates after the old clients close.
 
@@ -61,20 +43,23 @@ export APEX_OTA_PUBLIC="$PWD/update-public.pem"
 
 Back in the checkout, follow the [Android build instructions](../README.md#building-an-apk-from-source). The build embeds **only** the public key and the original asset index. Archive `build/ota-assets/baseline.idx` and `build/ota-assets/update.der` together for each released versionCode. Do not regenerate them from later source. Use a new versionCode for each new APK. Losing the private key requires distributing a new APK.
 
-## Preparing a content update
+## Preparing a content update for every supported APK
 
-With the exact archived baseline and its adjacent public key, the same signing key and a clean production web build, choose a strictly increasing sequence per Android build. The following example uses versionCode 6 and a subsequent sequence. Check the published sequence before choosing a number.
+The distribution repository keeps one `android-X.Y` branch per published version, containing the exact signed APK and matching `-SHA256.txt` file. Keep these branches and the public `ota` branch. The tool checks published version tags and release branches from 1.5 onward. Missing APKs, unknown indexes, duplicate builds, wrong identities or a changed feed stop preparation before any publication. A distributor with a different signing identity must configure its own certificate fingerprint and app ID in [all-builds.js](all-builds.js).
+
+Run this in a trusted release checkout with Git, Node 24, unzip, tar, Android Build Tools, Java 21 and either javac or the ECJ compiler. Keep release keys outside the checkout. Set `TOOLS` to the Android Build Tools directory and `APEX_OTA_KEY` to the external OTA private key. For a simultaneous APK release, the new APK already includes the game. Publish its versioned branch to register the baseline for all future packs.
 
 ```sh
 npm ci
 npm run verify
 npm run test:ota
-export APEX_OTA_KEY="$HOME/apex-update-keys/update-private.pem"
-export APEX_OTA_BASE="$HOME/released-bases/6/baseline.idx"
-node ota/package.js dist build/feed 6 2
+npm run ota:all -- dist build/ota-feed
+git -C build/ota-feed status --short
 ```
 
-The packager makes local files only. Publish only after testing and release approval. The configured feed reads `6.idx` and `objects/<sha256>` from the public `ota` branch. Keep earlier objects available for clients in progress. Publish objects before the index or together in an atomic commit. Include the corresponding source and license notices with distributions. Do not put credentials or private keys on that branch.
+Use a fresh worktree path for each run. The planner verifies the published APK, package ID, version, APK signer, embedded baseline, pinned OTA key and signed previous index. It creates one independent sequence per installed version, shares identical compressed blocks and leaves an already current build untouched. [VerifyFeed.java](VerifyFeed.java) tests each bundled installation and its previous update, including restart, confirmation and another check. No game files are published by preparation.
+
+With release authorization, review the version table, include the corresponding source and licenses, and update the feed README. Commit changed indexes, shared objects and release information together on the feed worktree. Push with `git -C build/ota-feed push origin HEAD:refs/heads/ota`. Never force-push or remove old objects. A racing change requires a fresh run. Verify the index and missing blocks using each version’s actual URL without redirects. Android 1.5 and 1.6 use the original `apex-fpv` URL. Later apps use `TrueQuad-FPV`. Test reconstruction from those public files before reporting success.
 
 - The signed index includes the SHA-256 fingerprint of the exact APK baseline, build number, sequence, final file set and digests. Unchanged files reference the embedded index. The client accepts only the embedded RSA key and verifies SHA256withRSA before applying file entries.
 - Content-defined blocks of up to 64 KiB allow reuse across renames and insertions. Each feed snapshot can service skipped versions. It omits all blocks present in the original APK. The client also skips any blocks present in the current version or verified partial downloads. Compression is per block. A tiny edit can require an entire block.

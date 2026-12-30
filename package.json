@@ -9,6 +9,7 @@
     "test": "node --test test*.js",
     "verify": "npm test && npm run build && node integration.js",
     "check-source": "npm test && node integration.js --source",
+    "ota:all": "node ota/all-builds.js",
     "test:ota": "node ota/test.js"
   },
   "dependencies": {
