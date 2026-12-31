@@ -1,11 +1,13 @@
-**Arm on the mat. Brush a branch. Feel the difference between a toothpick and a ten-inch build.**
+### Try a lighter quad
 
-- Arm and disarm in flight view. Check the arm status before raising throttle.
-- Yaw control is steadier. Light builds have revised acceleration and descent drag. Analog and digital video hold up better near launch.
-- Light impacts cause less damage. Guards protect props, and impact direction and part material affect wear. Fault reports explain likely causes and what to check next.
-- Cross a park boundary and you have 20 seconds to return. A crash that leaves the quad unable to fly ends the session.
-- All 36 expansion parks now have full HD menu backgrounds.
+Fly the Quill in Level, start a descent and release the stick. Smaller builds now arrest excess sink sooner. Hover trim accounts for the receiver threshold and throttle curve. Acro and Horizon still use manual throttle. The simulator models drag from the fitted props and body while gravity stays the same across builds.
 
-Install the signed APK over your existing installation to keep local progress. Android 1.5 through 1.16 can also use Game updates for the same game content. Android 1.7 gets Pack 11. The OTA keeps the installed APK version.
+### Fly after dark
 
-These are simulator models. Physical Android performance and device installation have not been verified in this release environment.
+Visit Neon Nights on High or Ultra. Enable **Particles & camera effects** and toggle **Emissive bloom** to see light spill around signs and windows. Optional motion blur starts above 60 km/h. The 39 parks share updated lighting, instancing and textured surfaces with normal and roughness detail.
+
+### Verification
+
+479 automated tests passed. The [flight study](https://github.com/stavanashejao/TrueQuad-FPV/blob/v1.18/game/FLIGHT-LOADING.md) covers 87 frame and controller combinations. [Graphics comparisons](https://github.com/stavanashejao/TrueQuad-FPV/blob/v1.18/game/FLIGHT-LIGHTING.md) include slower software-rendered frames. Android device performance and sustained 60/120 FPS remain unverified.
+
+Install the signed APK over the existing app to keep local saves. Android 1.5 through 1.17 players can also open **Game updates** and install the signed content update. Android 1.7 receives Pack 12. The installed version number stays unchanged after an OTA. The APK uses the existing test signing identity.
