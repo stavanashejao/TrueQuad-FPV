@@ -1,5 +1,11 @@
 # Verification and validation status
 
+## TrueQuad FPV 1.16
+
+- 449 automated tests passed with no skips. Production integration checks covered menu selection, controls, flight, pause and disposal. The [park row check](checks/park-strip.py) tested 39 selections online and offline, touch scrolling, keyboard, wheel, retries, delayed downloads, rotation and reload in Chromium. The [offline check](checks/compact-install.py) tested the installed web app and flight after an offline reload. With the Android asset origin emulated, all 36 bundled expansion layouts opened without network requests for map packs.
+- Android build 18 passed signing and alignment checks. All 484 game assets matched the production output. The OTA reconstruction check covered 12 published APK baselines and 49 previously published packs, with restart, confirmation and a repeat check.
+- See [scenery tests](docs/scenery.md) for the renderer checks. Software WebGL cannot establish sustained Android frame rates. Installation, rendering speed, storage pressure and rollback on physical phones remain unverified.
+
 ## TrueQuad FPV 1.14
 
 - 408 automated tests passed with zero skips. The production integration exercised all three parks, six modes, touch and keyboard input, the update bridge, thermal interference, haptic events and pause controls. The gallery ran on software WebGL. The touch viewport check switched a 3″ setup from 99° to 45° and back, then verified a 150 m game limit and six wind levels in portrait and landscape.

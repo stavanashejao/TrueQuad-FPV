@@ -1,23 +1,24 @@
 # Signed game updates
 
-## Current game content · TrueQuad FPV 1.15
+## Current game content · TrueQuad FPV 1.16
 
-You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 9** and **1.8 Pack 6** contain identical game files. The installed Android version stays the same.
+You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 10** and **1.8 Pack 7** contain identical game files. The installed Android version stays the same.
 
 | Installed APK | Build | Current game content | Bytes from a fresh installation |
 | --- | --- | --- | ---: |
-| 1.5 | 6 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 16,539,379 |
-| 1.6 | 7 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 16,491,139 |
-| 1.7 | 8 | [Pack 9](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 16,204,586 |
-| 1.8 | 9 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 16,204,586 |
-| 1.9 | 10 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 16,210,267 |
-| 1.10 | 11 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/11.idx) | 16,204,587 |
-| 1.11 | 12 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/12.idx) | 5,103,472 |
-| 1.12 | 13 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/13.idx) | 4,598,635 |
-| 1.13 | 14 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/14.idx) | 1,420,505 |
-| 1.13.1 | 15 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/15.idx) | 1,420,505 |
-| 1.14 | 16 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/16.idx) | 1,420,505 |
-| 1.15 | 17 | Bundled | 0 |
+| 1.5 | 6 | [Pack 8](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 19,241,052 |
+| 1.6 | 7 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 19,192,812 |
+| 1.7 | 8 | [Pack 10](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 18,906,260 |
+| 1.8 | 9 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 18,906,259 |
+| 1.9 | 10 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 18,911,940 |
+| 1.10 | 11 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/11.idx) | 18,906,260 |
+| 1.11 | 12 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/12.idx) | 7,805,145 |
+| 1.12 | 13 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/13.idx) | 7,300,308 |
+| 1.13 | 14 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/14.idx) | 4,122,451 |
+| 1.13.1 | 15 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/15.idx) | 4,122,451 |
+| 1.14 | 16 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/16.idx) | 4,122,451 |
+| 1.15 | 17 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/17.idx) | 3,945,863 |
+| 1.16 | 18 | Bundled | 0 |
 
 Transfer sizes include compressed blocks and the signed index, before HTTPS overhead. Previous packs can reduce the download. The in-game size on older versions is measured before compression. Index links are for inspection only.
 
@@ -25,7 +26,7 @@ Transfer sizes include compressed blocks and the signed index, before HTTPS over
 
 1. From the original 1.7 menu, tap **Game updates → Check for updates**. Look in **Settings** on 1.5 or 1.6. Android 1.7 Pack 2 and later game content checks automatically on launch or return to the app.
 2. If offered, tap **Install changes**, let it finish, then **Restart game**. On a newer menu tap the glowing download icon and keep the app open while it updates. GitHub may temporarily serve a previous index. If the game still reports the old pack, try again after a few minutes.
-3. Check **Pause → Camera** for **By size** and **Manual FOV**. Install the [latest APK](../README.md#android-download) over the existing app for Android-specific improvements, including display mode selection on versions before 1.12. Versions 1.4 and earlier require the APK.
+3. Swipe the **Flight parks** row past Pacific Coast to see Neon Nights and the other expansion parks. Install the [latest APK](../README.md#android-download) over the existing app for Android-specific improvements, including display mode selection on versions before 1.12. Versions 1.4 and earlier require the APK.
 
 ### What the app can update
 

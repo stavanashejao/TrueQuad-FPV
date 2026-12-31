@@ -1,6 +1,6 @@
 # TrueQuad FPV scenery pass
 
-This is a local graphics revision. The 36 expansion layouts and three original parks keep their collision grids, activity routes, pilot saves, aircraft setup and physics. New geometry is visual. For example, the outer edge of a rounded rock can differ slightly from its simpler collision box. Do not use a preview to measure physical clearance.
+In TrueQuad FPV 1.16, the 36 expansion layouts and three original parks keep their collision grids, activity routes, pilot saves, aircraft setup and physics. New geometry is visual. For example, the outer edge of a rounded rock can differ slightly from its simpler collision box. Do not use a preview to measure physical clearance.
 
 ## What changed
 
