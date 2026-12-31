@@ -303,3 +303,24 @@ export function damagedIdle(quad, wear, span) {
       quad.rotation.z += amount * 0.032 * Math.sin(t * 16) * dissipate(t);
   };
 }
+
+// Compose menu-style motion over the pilot's orbit without accumulating drift.
+// The shop uses 100 mm per scene unit. Keep the bob proportional to the frame.
+export function benchIdle(root, span, direction) {
+  const sway = new T.Euler(0, 0, 0, "ZXY");
+  const offset = new T.Quaternion();
+  const props = root.children[0].children
+    .filter(part => part.name === "prop" && !part.userData.bent && !part.userData.loss)
+    .map(part => ({part, start:part.rotation.y, sign:-direction[part.userData.corner]}));
+  return (orientation, seconds, angle, amount, fittingProps) => {
+    root.position.y = amount * span * 0.00025 * Math.sin(2.1 * seconds);
+    sway.set(
+      amount * 0.035 * Math.sin(1.35 * seconds),
+      amount * 0.12 * Math.sin(0.76 * seconds),
+      amount * 0.044 * Math.sin(1.71 * seconds),
+    );
+    root.quaternion.copy(orientation).multiply(offset.setFromEuler(sway));
+    if (!fittingProps)
+      for (const {part, start, sign} of props) part.rotation.y = start + sign * angle;
+  };
+}

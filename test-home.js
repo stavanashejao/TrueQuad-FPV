@@ -32,12 +32,13 @@ test("Every digital link resolves stored auto power with a live RF output and co
     const parts = fit({ frame: "frame-0", vtx: vtx.id, power: vtx.powers ? undefined : "power-auto" });
     const { p } = hardware(parts);
     assert.equal(p.camera.type, vtx.type);
-    assert.equal(!!p.power.auto, vtx.type !== "Analog");
+    assert.equal(p.power.auto, true);
+    if (vtx.powers) assert.equal(p.power.mw, Math.min(...vtx.powers));
     assert(p.power.mw > 0);
     const s = fly("bf", parts);
     s.powertrain.idle(s, 0.05, 0);
     assert(s.powertrain.rf > 0);
-    if (p.power.auto) assert.equal(s.powertrain.videoWatts, vtx.id==="vtx-5" ? 6.3 : vtx.id==="vtx-6" ? 5 : 4.8);
+    if (!vtx.powers) assert.equal(s.powertrain.videoWatts, vtx.id==="vtx-5" ? 6.3 : vtx.id==="vtx-6" ? 5 : 4.8);
     s.step();
     assert(s.powertrain.rf > 0);
   }

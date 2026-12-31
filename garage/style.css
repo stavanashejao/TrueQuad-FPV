@@ -1098,3 +1098,13 @@ dialog.workshop:has(#shop) {width:min(1136px,96vw);border:1px solid #405267;back
 #shop .repairCard .worn {width:100%; flex:1}
 #shop .repairCard .inspectDamage {min-height:38px; width:100%; background:#1b2d3d; border:1px solid #3b5065; border-radius:9px; font-size:12px; color:#def2ff}
 #shop .repairCard .inspectDamage[aria-pressed=true] {border-color:#64e6dc; color:#91fff6}
+
+#shop .txSteps {
+  min-width:0; margin:14px 0 0; padding:10px;
+  border:1px solid #426460; border-radius:12px; background:#10252b;
+}
+#shop .txSteps legend {color:#c3fff5; padding:0 6px; font-weight:600; font-size:14px}
+#shop .txSteps div {display:flex; flex-wrap:wrap; gap:6px}
+#shop .txSteps button {flex:auto; padding:6px 8px; background:#182432; min-height:44px}
+#shop .txSteps button[aria-pressed=true] {background:#bdebe5; color:#0b2227}
+#shop .txSteps small {margin-top:7px; color:#b6ccce}

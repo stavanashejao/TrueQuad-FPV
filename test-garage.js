@@ -84,7 +84,7 @@ test("Catalog dependencies, pricing and atomic checkout", () => {
       }
   }
   for (const x of byId.values()) {
-    assert.equal(fit({[x.k]:x.id})[x.k], x.id);
+    assert.equal(fit({[x.k]:x.id, ...(x.k === "power" && !x.auto ? {vtx:catalog.vtx.find(v=>v.powers?.includes(x.mw)).id} : {})})[x.k], x.id);
     if(!heard.has(x.id)) assert.match(x.id,/^(fc|esc)-extra/);
   }
   const u = account(),

@@ -1,5 +1,6 @@
 import { finishPass } from "../parks/graphics.js";
-import { fitting } from "./motion.js";
+import { rotorLayout } from "./rotors.js";
+import { benchIdle, fitting } from "./motion.js";
 import { reflectAssembly } from "./optics.js";
 import * as T from "three";
 import { assembly, partModel, stackModel } from "./models.js";
@@ -238,7 +239,7 @@ export function turntable() {
     }
     if (queue.length) job = requestAnimationFrame(next);
   }
-  let animation, installation;
+  let animation, installation, idle, phase = 0, time = 0, sway = 0;
   const observer = new ResizeObserver(paint);
   observer.observe(canvas);
   canvas.addEventListener("webglcontextrestored", paint);
@@ -252,6 +253,7 @@ export function turntable() {
       inspect = null,
       damage = [],
       fittedKind = null,
+      config = {},
     ) {
       cancelAnimationFrame(job);
       cancelAnimationFrame(animation);
@@ -312,6 +314,18 @@ export function turntable() {
         canvas.dataset.frame = hw.p.frame.id;
         lastKey = key;
       }
+      const layout = rotorLayout(config);
+      if (fittedKind === "prop") phase = 0;
+      if (!inspect) {
+        for (const part of object.children[0].children) {
+          if (part.name !== "prop") continue;
+          const i = part.userData.corner;
+          part.rotation.y = i * 1.8 + 0.4;
+          part.scale.x = -Math.sign(layout.props[i]) * Math.abs(part.scale.x);
+          part.rotation.x = Math.abs(layout.props[i]) === 2 ? Math.PI : 0;
+        }
+      }
+      idle = inspect ? null : benchIdle(object, hw.frame.span, layout.direction);
       ruler = el.querySelector(".modelRuler");
       el.classList.add("interactive");
       el.querySelector(".modelSlot").replaceChildren(canvas);
@@ -358,13 +372,14 @@ export function turntable() {
       resize();
       if (
         installation ||
-        (!reduced.matches && mode && object.userData.lights)
+        (!reduced.matches && (idle || (mode && object.userData.lights)))
       ) {
         const started = performance.now();
         let previous = -Infinity;
         function animate(now) {
           if (!canvas.isConnected) return;
-          if (installation || now - previous >= 40) {
+          if (installation || now - previous >= 32) {
+            const dt = T.MathUtils.clamp((now - (Number.isFinite(previous) ? previous : started)) / 1000, 0, 0.08);
             previous = now;
             if (
               installation &&
@@ -375,6 +390,14 @@ export function turntable() {
               installation = null;
               delete canvas.dataset.fitting;
             }
+            if (idle) {
+              const fittingProps = installation && fittedKind === "prop";
+              const moving = !expanded && !pointers.size && !reduced.matches;
+              sway += ((moving ? 1 : 0) - sway) * (1 - Math.exp(-dt * 10));
+              time += dt;
+              if (!fittingProps) phase = (phase + dt * Math.PI * 0.8) % (2 * Math.PI);
+              idle(orientation, time, phase, reduced.matches ? 0 : sway, fittingProps);
+            }
             if (mode)
               object.userData.lights?.(mode, reduced.matches ? 0 : now / 1000);
             if ((component || expanded) && zoom > 2)
@@ -383,7 +406,7 @@ export function turntable() {
           }
           if (
             !reduced.matches &&
-            (installation || (mode && object.userData.lights))
+            (idle || installation || (mode && object.userData.lights))
           )
             animation = requestAnimationFrame(animate);
         }

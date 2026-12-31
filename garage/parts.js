@@ -25,7 +25,7 @@ export const groups = {
   Airframe: ["frame", "shape", "paint", "led"],
   Powertrain: ["motor", "prop", "pack"],
   Stack: ["stack", "fc", "esc"],
-  Video: ["vtx", "power", "camera"],
+  Video: ["vtx", "camera"],
   Control: ["rx", "radio", "gps", "buzzer"],
 };
 const db = Object.fromEntries(Object.keys(sections).map((k) => [k, []]));
@@ -251,7 +251,7 @@ for (const [i, [name, type, g, delay, powers]] of [
 for (const mw of [25, 100, 400, 800, 1000, 1600])
   add("power", mw, mw + " mW", 0, 0, "Analog · " + mw / 1000 + " W", { mw });
 // Keep the saved ID. Auto selects a model, never a zero-power transmitter.
-add("power", "auto", "Digital link", 0, 0, "Automatic simulation", {
+add("power", "auto", "Auto", 0, 0, "Automatic simulation", {
   auto: true,
   mw: 100,
 });
@@ -364,7 +364,7 @@ export function options(k, parts) {
         (x.type !== "DJI" || +x.id.slice(-1) === +parts.vtx.slice(-1) + 1)
       );
     if (k === "power")
-      return vtx.powers ? !x.auto && vtx.powers.includes(x.mw) : x.auto;
+      return x.auto || vtx.powers?.includes(x.mw);
     if (k === "radio") return x.link === byId.get(parts.rx).link;
     return true;
   });
@@ -376,15 +376,24 @@ export function fit(raw = {}) {
   for (const k in sections) {
     const list = options(k, parts);
     const chosen = byId.get(raw?.[k]);
-    // Never silently change a deliberate mismatch. Only fill absent slots.
+    // Power is a transmitter setting. Migrate incompatible legacy choices
+    // without silently changing physical parts such as a mismatched camera.
+    if (k === "power") {
+      parts.power = list.includes(chosen) ? chosen.id : "power-auto";
+      continue;
+    }
     parts[k] = (chosen?.k === k ? chosen : list[0]).id;
   }
   return parts;
 }
 export function resolve(raw) {
-  return Object.fromEntries(
+  const p = Object.fromEntries(
     Object.entries(fit(raw)).map(([k, id]) => [k, byId.get(id)]),
   );
+  // Analog Auto uses the lowest advertised step unless firmware takes control.
+  if (p.power.auto && p.vtx.powers)
+    p.power = { ...p.power, mw: Math.min(...p.vtx.powers) };
+  return p;
 }
 const stock = Object.create(null);
 export function hardware(raw, setup = raw?.construction) {

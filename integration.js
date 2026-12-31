@@ -109,10 +109,21 @@ click('[data-step="chem-Li-ion"]');
 assert(document.querySelector('[data-step="pick-pack-1-3"][aria-pressed=true]'));
 click('[data-step="chem-LiPo"]');
 click('[data-step="group-Video"]');
+assert(!document.querySelector('[data-step="category-power"]'));
+assert(!document.querySelector(".txSteps"));
+for (const [index, steps] of [[0,["Auto","25 mW","100 mW","400 mW","1 W"]],[1,["Auto","25 mW","400 mW","800 mW","1.6 W"]]]) {
+  click('[data-step="pick-vtx-'+index+'"]');
+  assert.deepEqual(Array.from(document.querySelectorAll(".txSteps button"), b=>b.textContent), steps);
+  assert.equal(document.querySelector(".txSteps [aria-pressed=true]").textContent,"Auto");
+  click('[data-step="output-power-'+(index?1600:1000)+'"]');
+  assert.equal(document.querySelector(".txSteps [aria-pressed=true]").textContent,steps.at(-1));
+}
 click('[data-step="pick-vtx-4"]');
+assert(!document.querySelector(".txSteps"));
 click('[data-step="next"]');
 click('[data-step="next"]');
 const purchased = JSON.parse(localStorage.getItem("apex.garage"));
+assert.equal(purchased.parts.power,"power-auto");
 assert(purchased.pending && purchased.owned.includes("frame-1"));
 assert.equal(purchased.builds["frame-1"].lead,2);
 click('[data-step="fw-inav"]');

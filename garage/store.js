@@ -128,7 +128,7 @@ export function purchase(user, config, parts, repairs = []) {
 }
 export function account(raw) {
   const ids = Array.isArray(raw?.owned)
-    ? raw.owned.filter((id) => byId.has(id))
+    ? raw.owned.filter((id) => byId.has(id) && byId.get(id).k !== "power")
     : [];
   const parts = raw?.parts ? fit(raw.parts) : null;
   const wear = {};
@@ -171,6 +171,7 @@ export function quote(user, parts, repair = []) {
   const ids = Object.values(fit(parts));
   for (const id of ids) {
     const item = byId.get(id);
+    if (item.k === "power") continue;
     if (!user.owned.includes(id)) {
       cost += item.price;
       cart.push(item);
@@ -207,7 +208,7 @@ export function checkout(user, draft, repairs = []) {
   const next = account(user);
   next.parts = parts;
   if (!unlimited) next.credits -= cost;
-  next.owned = Array.from(new Set([...next.owned, ...Object.values(parts)]));
+  next.owned = Array.from(new Set([...next.owned, ...Object.values(parts).filter(id => byId.get(id).k !== "power")]));
   for (const { item } of damage)
     if (repairs.includes(item.id)) {
       delete next.wear[item.id];

@@ -4,7 +4,9 @@
 
 Start with an empty bench. Pick a frame card to see its bare structure. Add individual components or install both boards with a stack. The preview, running mass and price follow fitted slots. A radio is handheld, so choosing it opens its own view. Select **Quad** to return. Drag to rotate, pinch to zoom, or use the arrow keys and plus or minus. **Scale** compares different frames at a shared scale. **Inspect** expands the turntable.
 
-Unpurchased drafts are retained per frame while the workshop remains open. Already purchased models open with their equipment restored. **Fill & review** is a shortcut for the remaining required slots. Check the rows marked **Auto** before confirming. Returning to editing preserves the original partial selection. Suggestions can change for empty slots. Manually fitted equipment stays installed, even when it creates a conflict. Power, finish and geometry adjust existing components. Optional accessories have a **None** choice.
+Unpurchased drafts are retained per frame while the workshop remains open. Already purchased models open with their equipment restored. **Fill & review** is a shortcut for the remaining required slots. Check the rows marked **Auto** before confirming. Returning to editing preserves the original partial selection. Suggestions can change for empty slots. Manually fitted equipment stays installed, even when it creates a conflict. Finish and geometry adjust existing components. Optional accessories have a **None** choice.
+
+Open **Video → Video transmitter** and pick a transmitter. Digital models manage power automatically. Analog models offer **Auto** plus their own simulated power levels. Auto uses the lowest supported level by default. An enabled firmware video override takes priority during flight. The power choice stays with the saved build. Switching transmitters starts the new model in Auto. Old, unsupported power choices also fall back to Auto.
 
 **All parts** opens the full catalog. Use **Matched** to narrow the suggestions and check the virtual bench before buying. The 29 frames span 1.2 to 12 inches. There are 48 motor sets, 52 prop sets, 56 packs, 29 flight controllers, 29 ESCs and 29 paired stacks, plus accessories. All are illustrative game packages. Dimensions, cell options and performance values are unsuitable for physical fit, purchase or electrical decisions.
 
@@ -14,7 +16,7 @@ The shop builds original Three.js meshes in millimeters. The monitor and phone l
 
 ## Inspect wear
 
-Fitting parts triggers a short movement in the 3D view. Watch the props spin down or the battery contacts spark. A damaged board or pack can spark on the menu, with smoke at higher wear. These are visual cues for simulated wear. They do not measure heat or predict an electrical fire.
+Fitting parts triggers a short movement in the 3D view. Watch the props spin down to a slow idle or the battery contacts spark. The quad floats gently until you drag it or expand the view. Damaged rotors stay still. Reduced motion disables automatic movement. A damaged board or pack can spark on the menu, with smoke at higher wear. These are visual cues for simulated wear. They do not measure heat or predict an electrical fire.
 
 In **Repairs**, tap **Inspect damage** to isolate a part. Tap **View quad** to return to the assembly. Tapping the main card replaces that part immediately and retains wear on other parts. A replacement leaves the construction and motor settings intact. Check those settings if a fault repeats.
 

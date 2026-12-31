@@ -57,7 +57,8 @@ const required = [
   "rx",
   "radio",
 ];
-const keys = Object.keys(sections);
+const keys = Object.keys(sections).filter(k => k !== "power");
+const powerLabel = (x) => x.auto ? "Auto" : x.mw >= 1000 ? x.mw / 1000 + " W" : x.mw + " mW";
 function card(id, name, detail, price, on) {
   return `<div class="partPhoto">${picture(id)}${on ? "<em>✓</em>" : ""}</div><strong>${name}</strong><span>${detail}</span><small>${price}</small>`;
 }
@@ -67,7 +68,7 @@ const notes = {
     "KV changes motor speed. More blades increase loading. Larger packs add mass.",
   Stack: "A stack fits both boards. Check both voltage ranges.",
   Video:
-    "Match camera, transmitter and power. Mismatches can interrupt the picture.",
+    "Match the camera to the transmitter for a clear picture.",
   Control:
     "Match receiver and radio protocols. Bluetooth mapping is independent.",
   Repairs: "Tap a damaged part to repair it immediately.",
@@ -332,6 +333,11 @@ export function garage({
           })
           .join("");
       }
+      const power = category === "vtx" && slots.has("vtx") && p.vtx.powers
+        ? `<fieldset class="txSteps"><legend>What power should this VTX use?</legend>
+           <div>${[byId.get("power-auto"), ...p.vtx.powers.map(mw => byId.get("power-" + mw))]
+             .map(x => button("output-" + x.id, powerLabel(x), x.id === parts.power)).join("")}</div>
+           <small>${p.vtx.name} · Auto uses ${Math.min(...p.vtx.powers)} mW${config.extensions?.[family]?.video ? " · Firmware controls output in flight" : ""}</small></fieldset>` : "";
       const effects =
         category === "led" && p.led.color
           ? `<h3>Light pattern</h3><div class="shopSub">${["Static", "Flash", "Sequence", "Rainbow"].map((name, i) => button("pattern-" + i, name, ledMode === i)).join("")}</div>`
@@ -342,7 +348,7 @@ export function garage({
           : "";
       const filter = !repairing && category !== "frame" && category !== "build"
         ? button("filter",matched ? "Matched ✓" : "All parts",matched,"matchFilter") : "";
-      stage = `<div class="shopTabs">${tabs}</div><div class="shopSub">${sub}${filter}</div>${packs}${effects}<p>${packs ? (p.pack.chemistry === "Li-ion" ? "Extra capacity, more voltage sag under load." : "Lower resistance for stronger throttle bursts.") : notes[group]}</p><div class="skuGrid">${cards}</div>`;
+      stage = `<div class="shopTabs">${tabs}</div><div class="shopSub">${sub}${filter}</div>${packs}${effects}${power}<p>${packs ? (p.pack.chemistry === "Li-ion" ? "Extra capacity, more voltage sag under load." : "Lower resistance for stronger throttle bursts.") : notes[group]}</p><div class="skuGrid">${cards}</div>`;
       if(editing && picked && !missing.length) stage += report(hw);
       next = repairing
         ? repair
@@ -357,10 +363,11 @@ export function garage({
       stage = report(hw) + `<h3>Fitted parts</h3><p>${cart.length} new items. ${missing.length ? "Matched " + missing.length + " remaining slots. " : ""}Tap a part to change it.</p><div class="receipt">${Object.entries(
         p,
       )
+        .filter(([k]) => k !== "power")
         .map(([k, x]) =>
           button(
             "category-" + k,
-            `<small>${sections[k]}${missing.includes(k) ? " · Auto" : ""}</small><span>${x.name}</span><b>${user.owned.includes(x.id) ? "Owned" : money(x.price)}</b>`,
+            `<small>${sections[k]}${missing.includes(k) ? " · Auto" : ""}</small><span>${x.name}${k === "vtx" && x.powers ? " · " + powerLabel(p.power) : ""}</span><b>${user.owned.includes(x.id) ? "Owned" : money(x.price)}</b>`,
           ),
         )
         .join("")}</div>`;
@@ -417,7 +424,7 @@ export function garage({
           wear,
           ledMode,
           slots,
-          inspect, repairing ? damage : [], fittedKind,
+          inspect, repairing ? damage : [], fittedKind, config,
         );
     } catch (err) {
       console.warn("3D shop preview unavailable", err);
@@ -449,7 +456,7 @@ export function garage({
       if (act === "view" && repairing) {
         inspect = inspect?.id === key ? null : damage.find(d => d.item.id === key)?.item;
       } else if (act === "inspect") inspect = inspect ? null : item;
-      else if (!["pick", "chem", "stack", "pattern"].includes(act))
+      else if (!["pick", "chem", "stack", "pattern", "output"].includes(act))
         inspect = null;
       if (act === "filter") matched=!matched;
       if (act === "group") {
@@ -461,6 +468,9 @@ export function garage({
         phase = 0;
         category = key;
         group = key==="build" ? "Airframe" : groupsList.find((k) => groups[k]?.includes(key));
+      }
+      if (act === "output" && category === "vtx" && p.vtx.powers) {
+        parts = fit({...parts, power: key});
       }
       if (act === "pick") {
         const before = parts;
@@ -474,8 +484,9 @@ export function garage({
         } else {
           const draft = { ...parts, [category]: key };
           // Refresh suggestions only. Preserve already installed components.
-          for(const k of ["camera","power","radio"])
+          for(const k of ["camera","radio"])
             if(k!==category && !fittedSlots.has(k)) delete draft[k];
+          if (category === "vtx" && key !== before.vtx) draft.power = "power-auto";
           parts = fit(draft);
           fittedSlots.add(category);
           if (category === "radio") inspect = byId.get(key);
@@ -572,6 +583,14 @@ export function garage({
       const motion = act === "pick" ? category : act === "stack" ? "stack" :
         act === "chem" ? "pack" : act === "pattern" ? "led" : null;
       draw(motion && !parts[motion]?.endsWith("-off") ? motion : null);
+      if ((act === "pick" && category === "vtx") || act === "output") {
+        const prompt = document.querySelector("#shop .txSteps");
+        if (prompt) {
+          prompt.scrollIntoView?.({block:"nearest"});
+          prompt.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+          return;
+        }
+      }
       if (phase === 0) {
         const tabs = document.querySelector("#shop .shopTabs"),
           sub = document.querySelector("#shop .shopSub");

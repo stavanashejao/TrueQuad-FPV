@@ -133,8 +133,18 @@ export function selectionPairs() {
         if (Object.keys(a).some(k => k in b)) continue;
         const selected = { ...a, ...b };
         const installed = fit(selected);
-        for (const k in selected) if (installed[k] !== selected[k])
-          throw new Error("Replaced a fitted item " + selected[k]);
+        for (const k in selected) {
+          // The legacy inventory included power cards. Unsupported steps
+          // must migrate to Auto while physical components stay untouched.
+          let expected = selected[k];
+          if (k === "power") {
+            const tx = catalog.vtx.find(v => v.id === installed.vtx);
+            if (!tx.powers?.some(mw => "power-" + mw === expected))
+              expected = "power-auto";
+          }
+          if (installed[k] !== expected)
+            throw new Error("Unexpected selection for " + selected[k]);
+        }
         count++;
       }
     }
