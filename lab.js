@@ -1,3 +1,4 @@
+import {drivePanel} from "./drive-panel.js";
 import {rotorPanel} from "./rotor-panel.js";
 import { workshopPair } from "./garage/comparison.js";
 import { byId } from "./garage/parts.js";
@@ -90,7 +91,7 @@ export function laboratory(
     memoryTime = 0,
     scale = 1,
     request = 0;
-  let closeStudies;
+  let closeStudies, closeDrive;
   let stopAssistant = () => {};
   let amplitude = 0.48;
   if (compare) {
@@ -191,12 +192,15 @@ export function laboratory(
         test.frame,
       ) +
       "</select></label>" +
-      (test.frame === 5 && !test.parts
+      (test.personalDrive
+        ? button("removeDrive", "Remove my motor fit · " + test.personalDrive.lag + " ms")
+        : button("importDrive","My real quad · Import CSV")) +
+      (test.frame === 5 && !test.parts && !test.personalDrive
         ? '<label><input type="checkbox" id="fawkesDrive" ' +
           (test.fawkesDrive ? "checked" : "") +
           '> Fawkes motor response</label><p>Estimated from a flight log. Assumes a 5″ airframe and 3.7 V per cell. Compare RPM after a throttle change.</p>'
         : "") +
-      (test.frame === 1 && !test.parts
+      (test.frame === 1 && !test.parts && !test.personalDrive
         ? '<button type="button" class="btn" id="vxReference">Try VX3.5 log-fit motor response</button><label><input type="checkbox" id="vxDrive" ' +
           (test.vxDrive ? "checked" : "") +
           "> VX3.5 motor response</label><label><input type=checkbox id=neuralLag " +
@@ -257,8 +261,26 @@ export function laboratory(
             .join("") +
           "</div></details>"
         : "");
+    if ($("importDrive")) $("importDrive").onclick = () => {
+      closeDrive?.();
+      closeDrive = drivePanel({...frames[test.frame],index:test.frame}, drive => {
+        test.personalDrive = drive;
+        test.learnedFlow = test.fawkesDrive = test.vxDrive = test.neuralLag = false;
+        test.kv = test.lag = test.brake = test.propMass = test.pitch = 100;
+        key = "rpm";
+        $("channel").value = Object.keys(channels).indexOf(key);
+        edit();
+        execute();
+      });
+    };
+    if ($("removeDrive")) $("removeDrive").onclick = () => {
+      test.personalDrive = null;
+      edit();
+      execute();
+    };
     $("model").onchange = (e) => {
       test.frame = +e.target.value;
+      test.personalDrive = null;
       test.fawkesDrive = false;
       test.learnedFlow = test.vxDrive = test.neuralLag = false;
       edit();
@@ -558,6 +580,8 @@ export function laboratory(
       );
     if (!!test.neuralLag !== !!baseline.neuralLag)
       changes.push(test.neuralLag ? "Learned lag" : "Fixed lag");
+    if (JSON.stringify(test.personalDrive ?? null) !== JSON.stringify(baseline.personalDrive ?? null))
+      changes.push(test.personalDrive ? "My motor fit" : "Stock drive");
     if (!!test.fawkesDrive !== !!baseline.fawkesDrive)
       changes.push(test.fawkesDrive ? "Fawkes drive" : "Stock drive");
     if (!!test.vxDrive !== !!baseline.vxDrive)
@@ -849,6 +873,7 @@ export function laboratory(
   }
   return () => {
     disposed = true;
+    closeDrive?.();
     closeStudies?.();
     stopAssistant();
     worker?.terminate();

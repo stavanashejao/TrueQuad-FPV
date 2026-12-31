@@ -224,14 +224,19 @@ export function airframe(opt, hw) {
   if (hw) model.tau = Math.max(.002,Math.min(.45,model.tau));
   // One craft's measured response is opt-in and never used for a custom build.
   model.bend = 0;
-  if (opt.fawkesDrive && !hw && opt.frame === 5) {
+  if (opt.personalDrive && !hw && opt.personalDrive.frame === opt.frame && opt.personalDrive.error < opt.personalDrive.hold && opt.personalDrive.rpmPerVolt * 4.2 * f.cells / f.rpm >= .45 && opt.personalDrive.rpmPerVolt * 4.2 * f.cells / f.rpm <= 1.7) {
+    const drive = opt.personalDrive;
+    model.maxSpin *= drive.rpmPerVolt * 4.2 * f.cells / f.rpm;
+    model.tau *= drive.lag / f.lag;
+    model.bend = drive.bend;
+  } else if (opt.fawkesDrive && !hw && opt.frame === 5) {
     // Fawkes 122732. Effective loaded RPM at an assumed 3.7 V/cell.
     // The log omits pack voltage, so speed scale and sag are confounded.
     model.maxSpin *= (19970.658 * 4.2) / (3.7 * f.rpm);
     model.tau *= 52.828464 / f.lag;
     model.bend = 0.629291;
   }
-  if (opt.vxDrive && !hw && opt.frame === 1) {
+  else if (opt.vxDrive && !hw && opt.frame === 1) {
     model.bend = 0.422332904;
     model.maxSpin *= 2598.61059 / (f.rpm / (4.2 * f.cells));
     model.tau *= 38.0387238 / f.lag;

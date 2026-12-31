@@ -1641,6 +1641,19 @@ function save(s) {
   }
   put("apex.stats", stats);
 }
+function practiceNotes(p) {
+  if (!p) return "";
+  const suggestion = p.clipping > .05*p.seconds
+    ? "Try the same line with gentler stick changes. Compare time at the motor limit."
+    : p.wash > .1*p.seconds
+    ? "Try moving forward through the descent. Compare wake exposure."
+    : p.loss > 1
+    ? "If you intended a level turn, try a shallower bank and compare height loss."
+    : "Repeat a figure eight. Compare left and right turns while keeping height steady.";
+  return `<details><summary>Practice review · ${p.seconds.toFixed(1)} s</summary>
+  <p>Motor limit ${p.clipping.toFixed(2)} s · Wake exposure above 18% ${p.wash.toFixed(2)} s</p>
+  <p>${p.turns} sustained banks${p.turns ? " · Largest drop from entry "+p.loss.toFixed(1)+" m":""}</p><p>${suggestion}</p></details>`;
+}
 function summary(s) {
   return (
     "<h4>" +
@@ -1854,7 +1867,7 @@ function flightData(s) {
   const f = s.sim;
   panel(
     "Flight data",
-    summary(s) +
+    summary(s) + practiceNotes(s.practice) +
       overview(f) +
       instrumentsPanel(s, btn) +
       "<p>" +
@@ -1905,7 +1918,7 @@ function finish(message, won, s) {
   panel(
     message,
     (s.sim.faultEvent?.smoke ? '<div class="magicSmoke" aria-hidden="true"><i></i><i></i><i></i></div>' : '') +
-      summary(s) +
+      summary(s) + practiceNotes(s.practice) +
       overview(s.sim) +
       instrumentsPanel(s, btn) +
       (s.sim.incidents.length || s.sim.damage.some(Boolean)

@@ -605,6 +605,7 @@ export const initial = Object.fromEntries([
   ...fields.map(([k, , , v]) => [k, v]),
   ...Object.keys(switches).map((k) => [k, true]),
 ]);
+import { cleanDrive } from "./personal-drive.js";
 import { clean } from "./firmware/registry.js";
 import { navigation } from "./navigation.js";
 import { cleanLayout } from "./firmware/layout.js";
@@ -626,8 +627,9 @@ export function validated(o, n) {
   for (const key in switches) result[key] = result[key] !== false;
   if (!Number.isInteger(result.frame) || result.frame < 0 || result.frame >= n)
     result.frame = 0;
-  result.fawkesDrive = result.frame === 5 && !result.parts && o.fawkesDrive === true;
-  result.vxDrive = result.frame === 1 && !result.parts && o.vxDrive === true;
+  result.personalDrive = result.parts ? null : cleanDrive(o.personalDrive, result.frame);
+  result.fawkesDrive = !result.personalDrive && result.frame === 5 && !result.parts && o.fawkesDrive === true;
+  result.vxDrive = !result.personalDrive && result.frame === 1 && !result.parts && o.vxDrive === true;
   result.learnedFlow =
     result.frame === 1 && !result.parts && o.learnedFlow === true;
   result.neuralLag = result.vxDrive && o.neuralLag === true;

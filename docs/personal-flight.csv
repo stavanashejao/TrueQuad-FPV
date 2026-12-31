@@ -1,0 +1,4 @@
+log,model,windows,scored_ticks,roll_rmse_dps,pitch_rmse_dps,yaw_rmse_dps,command_roll_rmse_dps,command_pitch_rmse_dps,command_yaw_rmse_dps,throttle_rmse,recorded_roll_rms,recorded_pitch_rms,recorded_yaw_rms
+fawk1.bbl,personal,44,21120,4.35653,4.19902,2.52389,0.07666,0.06127,0.07113,0.00091,23.62349,12.85052,24.04299
+fawk2.bbl,personal,39,18720,8.09218,8.11975,5.30689,0.28163,0.43670,0.21571,0.00107,33.23557,30.12878,33.26011
+fawk3.bbl,personal,62,29760,8.24158,9.02914,3.98804,0.58828,0.62755,0.08465,0.00083,45.59023,55.25215,29.94309

@@ -64,28 +64,31 @@ export function rate(c, x, u) {
     r = c[x + "_rc_rate"],
     s = c[x + "_srate"],
     e = c[x + "_expo"] / 100,
-    v = u * (1 - e + e * a * a),
-    superGain = 1 / Math.max(0.01, 1 - (a * s) / 100),
     limit = c[x + "_rate_limit"];
-  let y = {
-    ACTUAL: 10 * u * (r + Math.max(0, s - r) * a * (1 - e + e * a ** 4)),
-    BETAFLIGHT:
-      2 *
-      (r + 14.54 * Math.max(0, r - 200)) *
-      u *
-      (1 - e + e * a ** 3) *
-      superGain,
-    KISS: 2 * r * v * superGain,
-    RACEFLIGHT: 10 * r * v * (1 + (a * s) / 100),
-    QUICK:
-      (2 * r * (c.quickrates_rc_expo === "ON" ? v : u)) /
-      Math.max(
-        0.01,
-        1 -
-          (c.quickrates_rc_expo === "ON" ? a : Math.abs(v)) *
-            (1 - (2 * r) / Math.max(1, 2 * r, 10 * s)),
-      ),
-  }[c.rates_type];
+  if (c.rates_type === "ACTUAL") {
+    const y = 10 * u * (r + Math.max(0, s - r) * a * (1 - e + e * a ** 4));
+    return clamp(y, -limit, limit);
+  }
+  const v = u * (1 - e + e * a * a);
+  const superGain = 1 / Math.max(0.01, 1 - (a * s) / 100);
+  let y;
+  switch (c.rates_type) {
+    case "BETAFLIGHT":
+      y = 2 * (r + 14.54 * Math.max(0, r - 200)) * u * (1 - e + e * a ** 3) * superGain;
+      break;
+    case "KISS":
+      y = 2 * r * v * superGain;
+      break;
+    case "RACEFLIGHT":
+      y = 10 * r * v * (1 + (a * s) / 100);
+      break;
+    case "QUICK": {
+      const expo = c.quickrates_rc_expo === "ON";
+      const gain = 1 - (2 * r) / Math.max(1, 2 * r, 10 * s);
+      y = (2 * r * (expo ? v : u)) / Math.max(0.01, 1 - (expo ? a : Math.abs(v)) * gain);
+      break;
+    }
+  }
   return clamp(y, -limit, limit);
 }
 // Scope is defined by the tagged firmware, slots are local game saves.

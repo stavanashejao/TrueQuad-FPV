@@ -68,7 +68,13 @@ function outcrops(scene, stones, shared) {
       });
     bins.get(key).matrices.push(...m.matrix.elements);
   }
-  for (const b of bins.values()) b.matrices = new Float32Array(b.matrices);
+  // Cache the transform-dependent part of each conservative bound.
+  for (const b of bins.values()) {
+    const src = b.matrices = new Float32Array(b.matrices);
+    b.radii = new Float64Array(src.length / 16);
+    for (let j=0; j<src.length; j+=16)
+      b.radii[j/16] = 1.41*Math.hypot(src[j+8],src[j+9],src[j+10]);
+  }
   const bounds=new T.Sphere(),frustum=new T.Frustum(),vp=new T.Matrix4();
   const prevQ=new T.Quaternion();
   const rocks = new T.InstancedMesh(
@@ -97,7 +103,7 @@ function outcrops(scene, stones, shared) {
       const src=b.matrices,dst=rocks.instanceMatrix.array;
       for(let j=0;j<src.length;j+=16){
         const c=bounds.center.set(src[j+12],src[j+13],src[j+14]);
-        bounds.radius=1.05+.03*c.distanceTo(p)+1.41*Math.hypot(src[j+8],src[j+9],src[j+10]);
+        bounds.radius=1.05+.03*c.distanceTo(p)+b.radii[j/16];
         if(!depth&&!frustum.intersectsSphere(bounds))continue;
         for(let k=0;k<16;k++)dst[i++]=src[j+k];
       }
@@ -644,65 +650,66 @@ export async function landscape(
       details.update(cam.position, current);
       particles(sim, current);
       forest.update(cam, current.vegetation);
-      rockBatches(cam,current.quality);
       if (tier.shadow && (!atlas || bakedSun.dot(sun) < 0.995)){
         rockBatches(cam,current.quality,null,true);
         bake(renderer);
-        rockBatches(cam,current.quality);
       }
-      selectCliffs?.(cam);
-      const reflections = wet && current.water > 0;
-      water.material.uniforms.reflecting.value =
-        reflections && mirrorReady ? 1 : 0;
-      if (!reflections || !active) return;
-      // The mirrored layer is a cache, including its own view/projection.
-      // Avoid the pass when the entire viewing cone is above the water.
-      const diagonal = Math.atan(
-        Math.tan((cam.fov * Math.PI) / 360) * Math.hypot(1, cam.aspect),
-      );
-      if (
-        cam.position.y > 0 &&
-        -cam.matrixWorld.elements[9] > Math.sin(diagonal)
-      )
-        return;
-      // Static camera: reuse the projected reflection briefly. Never skip a
-      // changed projection, time reversal or a fast pass.
-      if(mirrorReady && t>=lastMirrorTime && t-lastMirrorTime<.125 &&
-        cam.fov===lastMirrorFov && cam.aspect===lastMirrorAspect &&
-        cam.position.distanceToSquared(lastMirror)<.0025 &&
-        Math.abs(cam.quaternion.dot(lastRotation))>.999999)return;
-      lastMirror.copy(cam.position);
-      lastRotation.copy(cam.quaternion);
-      lastMirrorFov=cam.fov;lastMirrorAspect=cam.aspect;lastMirrorTime=t;
-      mirrorCam.copy(cam);
-      mirrorCam.position.y *= -1;
-      mirrorCam.quaternion.x *= -1;
-      mirrorCam.quaternion.z *= -1;
-      mirrorCam.updateMatrixWorld(true);
-      mirrorVP.multiplyMatrices(
-        mirrorCam.projectionMatrix,
-        mirrorCam.matrixWorldInverse,
-      );
-      water.visible = false;
-      // Apply the display grade once, on the final water surface.
-      const amount = shared.vibrance.value;
-      shared.vibrance.value = 0;
-      renderer.setRenderTarget(waterTarget);
-      // Reflections only need the base forest. The additional near-camera
-      // branches and streamed grass would otherwise be submitted twice.
-      rockBatches(cam,current.quality,mirrorCam);
-      hideTransient();
+      // Select the main view once, after any secondary pass has finished.
       try {
-        renderer.render(scene, mirrorCam);
-        mirrorReady = true;
-        water.material.uniforms.reflecting.value = 1;
+        const reflections = wet && current.water > 0;
+        water.material.uniforms.reflecting.value =
+          reflections && mirrorReady ? 1 : 0;
+        if (!reflections || !active) return;
+        // The mirrored layer is a cache, including its own view/projection.
+        // Avoid the pass when the entire viewing cone is above the water.
+        const diagonal = Math.atan(
+          Math.tan((cam.fov * Math.PI) / 360) * Math.hypot(1, cam.aspect),
+        );
+        if (
+          cam.position.y > 0 &&
+          -cam.matrixWorld.elements[9] > Math.sin(diagonal)
+        )
+          return;
+        // Static camera: reuse the projected reflection briefly. Never skip a
+        // changed projection, time reversal or a fast pass.
+        if(mirrorReady && t>=lastMirrorTime && t-lastMirrorTime<.125 &&
+          cam.fov===lastMirrorFov && cam.aspect===lastMirrorAspect &&
+          cam.position.distanceToSquared(lastMirror)<.0025 &&
+          Math.abs(cam.quaternion.dot(lastRotation))>.999999)return;
+        lastMirror.copy(cam.position);
+        lastRotation.copy(cam.quaternion);
+        lastMirrorFov=cam.fov;lastMirrorAspect=cam.aspect;lastMirrorTime=t;
+        mirrorCam.copy(cam);
+        mirrorCam.position.y *= -1;
+        mirrorCam.quaternion.x *= -1;
+        mirrorCam.quaternion.z *= -1;
+        mirrorCam.updateMatrixWorld(true);
+        mirrorVP.multiplyMatrices(
+          mirrorCam.projectionMatrix,
+          mirrorCam.matrixWorldInverse,
+        );
+        water.visible = false;
+        // Apply the display grade once, on the final water surface.
+        const amount = shared.vibrance.value;
+        shared.vibrance.value = 0;
+        renderer.setRenderTarget(waterTarget);
+        // Reflections only need the base forest. The additional near-camera
+        // branches and streamed grass would otherwise be submitted twice.
+        rockBatches(cam,current.quality,mirrorCam);
+        hideTransient();
+        try {
+          renderer.render(scene, mirrorCam);
+          mirrorReady = true;
+          water.material.uniforms.reflecting.value = 1;
+        } finally {
+          restoreTransient();
+          renderer.setRenderTarget(null);
+          shared.vibrance.value = amount;
+          water.visible = true;
+        }
       } finally {
-        restoreTransient();
-        selectCliffs?.(cam);
         rockBatches(cam,current.quality);
-        renderer.setRenderTarget(null);
-        shared.vibrance.value = amount;
-        water.visible = true;
+        selectCliffs?.(cam);
       }
     },
   };

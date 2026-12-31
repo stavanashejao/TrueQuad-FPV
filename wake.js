@@ -34,6 +34,9 @@ export class Wake {
     this.amplitude = new Float64Array(4);
     this.hubs = Array.from({ length: 4 }, () => new V());
     this.shed = false;
+    this.nearby = new Array(this.samples.length);
+    this.nearbyCount = 0;
+    this.prepared = NaN;
   }
   start(t) {
     this.shed = t + 1e-9 >= this.next;
@@ -55,13 +58,17 @@ export class Wake {
     seg.vi = vi;
     seg.source = i;
   }
-  // Moving down a rotor wake near its convection speed increases the overlap
-  // with old samples. Crossflow and rapid changes in attitude move it away.
-  encounter(i, p, t, up, vi, h, localEnvelope, cross = true) {
+  // All four hubs share the same vertical rejection test. Only carry
+  // packets that could intersect at least one hub into the inner loop.
+  prepare(t) {
     const d = this.d;
-    let own = 0,
-      other = 0,
-      air = 0;
+    let low = Infinity, high = -Infinity;
+    for (const hub of this.hubs) {
+      low = Math.min(low, hub.y);
+      high = Math.max(high, hub.y);
+    }
+    this.prepared = t;
+    this.nearbyCount = 0;
     for (const seg of this.samples) {
       const age = t - seg.t;
       if (age > history || age < period * 1.5 || seg.vi < 0.08) continue;
@@ -79,6 +86,29 @@ export class Wake {
         seg.spread = (1 + ratio) ** 2;
         seg.evaluated = t;
       }
+      const offset = -seg.wind.y * age + seg.distance * seg.dir.y;
+      const bottom = low - seg.p.y + offset;
+      const top = high - seg.p.y + offset;
+      const nearest = Math.max(0, bottom, -top);
+      if (nearest * nearest <= 12 * seg.radius2 + 1e-10)
+        this.nearby[this.nearbyCount++] = seg;
+    }
+  }
+  // Moving down a rotor wake near its convection speed increases the overlap
+  // with old samples. Crossflow and rapid changes in attitude move it away.
+  encounter(i, p, t, up, vi, h, localEnvelope, cross = true) {
+    const d = this.d;
+    let own = 0,
+      other = 0,
+      air = 0;
+    const prepared = this.prepared === t && this.hubs[i] === p;
+    const list = prepared ? this.nearby : this.samples;
+    const count = prepared ? this.nearbyCount : list.length;
+    if (!prepared) this.prepare(t);
+    for (let index = 0; index < count; index++) {
+      const seg = list[index];
+      if (seg.evaluated !== t) continue;
+      const age = t - seg.t;
       const distance = seg.distance;
       const y = p.y - seg.p.y - seg.wind.y * age + distance * seg.dir.y;
       // A packet already beyond the outer kernel vertically cannot

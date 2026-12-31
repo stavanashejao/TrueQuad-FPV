@@ -338,7 +338,7 @@ export function controllerPanel(root, source = controller, style = 1) {
     (globalThis.ApexInput
       ? '<button class="btn" id="pair">Bluetooth settings</button>'
       : "") +
-    '<label class="padLabel">Controller<select id="padSelect"></select></label><p id="padStatus" role="status"></p><div id="txMonitor"></div><p>Ring · Pad input &nbsp; Dot · Stick command</p><div id="config"></div>';
+    '<label class="padLabel">Controller<select id="padSelect"></select></label><p id="padStatus" role="status"></p><output id="padAge"></output><div id="txMonitor"></div><p>Ring · Pad input &nbsp; Dot · Stick command</p><div id="config"></div>';
   const radio = transmitter(find("txMonitor"), style);
   if (find("pair"))
     find("pair").onclick = () => globalThis.ApexInput.bluetooth();
@@ -514,12 +514,21 @@ export function controllerPanel(root, source = controller, style = 1) {
       chosen = "";
     }
   };
+  let nextAge = 0;
   function tick(now) {
     if (!root.isConnected) return;
     const list = devices();
     const names = JSON.stringify(list.map((d) => [d.index, d.id]));
     source.poll(list);
     const p = source.p;
+    if (!p || now >= nextAge) {
+      const age = performance.now() - p?.timestamp;
+      const label = p?.timestamp > 0 && age >= 0 && age < 60000
+        ? "Last browser input update · " + Math.round(age) + " ms ago" : "";
+      const out = find("padAge");
+      if(out.textContent!==label)out.textContent=label;
+      nextAge=now+200;
+    }
     if (names !== options) {
       menu.replaceChildren();
       for (const d of list) {

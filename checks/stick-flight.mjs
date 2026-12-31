@@ -5,6 +5,15 @@ import { Vector3 } from "three";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { basename } from "node:path";
+import { fitDrive } from "../personal-drive.js";
+const personalDrive = process.env.DRIVE_CSV
+  ? fitDrive(readFileSync(process.env.DRIVE_CSV, "utf8"), {
+      frame: 5,
+      poles: 14,
+      cells: 6,
+      voltage: 3.7,
+    }).drive
+  : null;
 const axes = ["roll", "pitch", "yaw"];
 const slots = [2, 0, 1];
 function settings(file) {
@@ -154,11 +163,15 @@ for (const file of process.argv.slice(2)) {
     }
   }
   assert(windows.length > 0);
-  for (const [model, extra] of Object.entries({
-    legacy: { packetMode: 0 },
-    receiver: { packetMode: 2 },
-    fitted: { packetMode: 2, fawkesDrive: true },
-  })) {
+  for (const [model, extra] of Object.entries(
+    personalDrive
+      ? { personal: { packetMode: 2, personalDrive } }
+      : {
+          legacy: { packetMode: 0 },
+          receiver: { packetMode: 2 },
+          fitted: { packetMode: 2, fawkesDrive: true },
+        },
+  )) {
     const sums = new Float64Array(10);
     let ticks = 0;
     for (const start of windows) {

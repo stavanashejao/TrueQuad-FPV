@@ -6,7 +6,7 @@ import { Take } from "./parks/film.js";
 import {applyHud,visible} from "./firmware/hud.js";
 import { positionCue } from "./firmware/placement.js";
 import { backupView, blankFrame } from "./backup-view.js";
-import { FlightCoach, signature } from "./intelligence/flight-coach.js";
+import { PracticeCoach, FlightCoach, signature } from "./intelligence/flight-coach.js";
 import { skyMask, policy } from "./navigation.js";
 import { gpsPacket } from "./firmware/sensors.js";
 import { launchSite, launchScene } from "./launch.js";
@@ -245,7 +245,7 @@ export async function enterGame({
       pauseOpen();
     }else lastTap=e;
   }
-  let lastStats, graphTick = 0,
+  let statsLayout, speedValue, altitudeValue, minor, lastMinor, graphTick = 0,
     contactTime = 0;
   const rings = mode === 1 ? buildGates(scene, markers,race) : [];
   const detectMap = collisionGrid(stuff.boxes, world, land, pad);
@@ -335,6 +335,7 @@ export async function enterGame({
     stuff.boxes, world.items,
   );
   let lifted=false,settled=0,deckAward=false;
+  const practiceCoach = new PracticeCoach();
   let coach = new FlightCoach();
   const returnButton = $("returnHome");
   function toggleHome() {
@@ -504,6 +505,7 @@ export async function enterGame({
     take:!mapDraw&&take.total>1?take:null,
     performance:o.meter?timings.report():null,
     observation: coach.issue,
+    practice: practiceCoach.summary(),
     graphOpen: !live.hidden,
     firmwareLog,
     view: camMode,
@@ -1269,13 +1271,14 @@ export async function enterGame({
       $("homeAction").textContent = caption;
     returnButton.setAttribute("aria-pressed", String(!!home.phase));
     const heatLoss = 1 - sim.powertrain.videoScale;
-    $("link").textContent =
+    const linkText =
       (tx ? tx.mhz + " MHz · " : "") +
       "VTX " +
       signalPct +
       "% · RC " + Math.round(sim.rxQuality*100) + "%" +
       (heatLoss > 0 ? " · " + Math.round(sim.powertrain.vtx) + "°C" : "");
-    $("bat").textContent =
+    if ($("link").textContent !== linkText) $("link").textContent = linkText;
+    let batteryText =
       (sim.meter.absent ? "NO BAT · " : sim.ext?.rejected || sim.rxQuality===0 ? "RX LOST · " : "") +
       (
         (sim.meter.display ?? sim.volts) /
@@ -1320,16 +1323,17 @@ export async function enterGame({
       const frame = Math.floor((t+sim.powertrain.idleTime)*24);
       interference.style.backgroundPosition = (frame*137%317)+"px "+(frame*173%293)+"px";
     }
-    if (sim.crashStopped) $("bat").textContent += " · MOTORS STOPPED";
-    else if (sim.tune?.leveling) $("bat").textContent += " · RECOVERY";
+    if (sim.crashStopped) batteryText += " · MOTORS STOPPED";
+    else if (sim.tune?.leveling) batteryText += " · RECOVERY";
     if (sim.powertrain.thermalLimit) {
       const b = sim.powertrain;
       const hot = [];
       if (b.videoScale < 1) hot.push("VTX");
       if (b.escScale < 1) hot.push("ESC");
       if (Math.max(...b.temp) > 70) hot.push("MOTOR");
-      $("bat").textContent += " · " + hot.join(" + ") + " HOT";
+      batteryText += " · " + hot.join(" + ") + " HOT";
     }
+    if ($("bat").textContent !== batteryText) $("bat").textContent = batteryText;
     $("objective").textContent = attempt?task.name+" · "+Math.ceil(attempt.limit-t)+" s":tasks[mode][0] + "  /  " + t.toFixed(1) + " s";
     $("progress").textContent = active
       ? attempt?attempt.label:[
@@ -1377,13 +1381,29 @@ export async function enterGame({
       visible(o,"damage") && Math.max(...sim.damage,...sim.motorDamage)>.001 &&
         `<b style="color:#ffb775">PROP ${Math.round(100*Math.max(...sim.damage))}% · MOTOR ${Math.round(100*Math.max(...sim.motorDamage))}% LOSS</b>`,
     ].filter(Boolean);
-    const stats=(visible(o,"speed")?`<div><strong>${Math.round(3.6*sim.v.length())}</strong> km/h</div>`:"")+
-      (visible(o,"altitude")?`<div><strong>${alt.toFixed(1)}</strong> m AGL</div>`:"")+
-      (lines.length?`<div class="minor">${lines.join("<br>")}</div>`:"");
-    if (lastStats !== stats) {
-      $("stats").innerHTML = stats;
-      lastStats = stats;
+    // Retain HUD nodes while only the numbers are changing.
+    const speedOn = visible(o,"speed"), heightOn = visible(o,"altitude");
+    const layout = (speedOn ? 1 : 0) | (heightOn ? 2 : 0) | (lines.length ? 4 : 0);
+    if (layout !== statsLayout) {
+      const panel = $("stats");
+      panel.innerHTML = (speedOn ? "<div><strong></strong> km/h</div>" : "") +
+        (heightOn ? "<div><strong></strong> m AGL</div>" : "") +
+        (lines.length ? '<div class="minor"></div>' : "");
+      const values = panel.querySelectorAll("strong");
+      speedValue = speedOn && values[0];
+      altitudeValue = heightOn && values[speedOn ? 1 : 0];
+      minor = panel.querySelector(".minor");
+      lastMinor = null;
+      statsLayout = layout;
     }
+    if (speedValue) {
+      const speed = String(Math.round(3.6*sim.v.length()));
+      if (speedValue.textContent !== speed) speedValue.textContent = speed;
+    }
+    if (altitudeValue && altitudeValue.textContent !== alt.toFixed(1))
+      altitudeValue.textContent = alt.toFixed(1);
+    const text = lines.join("<br>");
+    if (minor && text !== lastMinor) minor.innerHTML = lastMinor = text;
     $("sticks").hidden = !!o.hideSticks;
     $("hint").hidden = active || !!o.hideSticks || home.blocked;
     if (!active)
@@ -1578,6 +1598,7 @@ export async function enterGame({
         check(info, dt);
         recorder.push(sim);
         coach.observe(sim);
+        practiceCoach.observe(sim, lifted && !home.phase && !info.hit);
         if (sim.ext && !closing) {
           collect(sim);
           firmwareLog.push(sim, true);

@@ -739,6 +739,7 @@ export class Flight {
         .applyQuaternion(this._q);
       drive.axial[i] = flow.y + w.z * rx - w.x * rz + this.wake.externalFlow[i];
     }
+    if (o.wakeOn) this.wake.prepare(t);
     drive.solve(
       this,
       dt,

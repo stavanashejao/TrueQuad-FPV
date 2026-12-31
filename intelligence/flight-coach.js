@@ -202,3 +202,47 @@ export function bindCoach(root, o, issue) {
     }
   });
 }
+
+// 60 samples/s from the fixed 480 Hz clock. Count continuous upright banks
+// separately so an inverted trick or an automatic return can't span two turns.
+export class PracticeCoach {
+  samples = 0;
+  clipped = 0;
+  wash = 0;
+  bank = 0;
+  turns = 0;
+  loss = 0;
+  observe(s, manual) {
+    if (!manual) {
+      this.bank = 0;
+      return;
+    }
+    if (s.tick % 8) return;
+    this.samples++;
+    if (s.clipped) this.clipped++;
+    if (s.fx?.wash > 0.18) this.wash++;
+    const { x, y, z, w } = s.q;
+    const tilt = 2 * (x * y + z * w);
+    if (Math.abs(tilt) < 0.3 || s.up.y < 0.5) {
+      this.bank = 0;
+      return;
+    }
+    if (!this.bank || tilt * this.side < 0) {
+      this.start = s.p.y;
+      this.side = tilt;
+      this.bank = 0;
+    }
+    if (++this.bank === 30) this.turns++;
+    if (this.bank >= 30) this.loss = Math.max(this.loss, this.start - s.p.y);
+  }
+  summary() {
+    if (this.samples < 60) return null;
+    return {
+      seconds: this.samples / 60,
+      clipping: this.clipped / 60,
+      wash: this.wash / 60,
+      turns: this.turns,
+      loss: this.loss,
+    };
+  }
+}
