@@ -57,7 +57,7 @@ export function parseLine(id, text) {
       Math.max(Math.abs(x), Math.abs(z)) > park.half - r - 2 ||
       y < r ||
       y + r > park.ceiling ||
-      r < 2 ||
+      r < (park.schema ? 1 : 2) ||
       r > 12 ||
       Math.abs(angle) > 70
     )
@@ -67,7 +67,7 @@ export function parseLine(id, text) {
           " position, radius (2–12 m) or rotation (±70°).",
       );
     const p = new T.Vector3(x, y, z);
-    if (prior.distanceTo(p) < 5 || prior.distanceTo(p) > 450)
+    if (prior.distanceTo(p) < (park.schema ? 2 : 5) || prior.distanceTo(p) > (park.schema ? park.half*2.85 : 450))
       throw Error("Use 5–450 m spacing at gate " + (i + 1));
     prior = p;
     return g.slice();
@@ -147,7 +147,7 @@ export function editor(id, initial, panel, back, save) {
    <label>Start pad · facing north<select id="linePad">${park.races.map((r) => '<option value="' + r.id + '" ' + (r.id === line.pad ? "selected" : "") + ">" + r.place.name + "</option>").join("")}</select></label>
    <label>Gate<select id="lineGate">${line.gates.map((_, i) => "<option " + (selected === i ? "selected" : "") + ' value="' + i + '">' + (i + 1) + (i === line.gates.length - 1 ? " · Finish" : "") + "</option>").join("")}</select></label>
    <div class="lineFields">${["East m", "Altitude m", "South m", "Radius m", "Yaw offset °"].map((t, i) => "<label>" + t + '<input type="number" step="any" value="' + g[i] + '"></label>').join("")}</div>
-   <div class="lineActions"><button id="insert">Insert</button><button id="cut">Remove</button><button id="undo">Undo</button></div>
+   <div class="lineActions"><button id="insert">Insert</button><button id="cut">Remove</button><button id="duplicate">Duplicate</button><button id="earlier">Move earlier</button><button id="later">Move later</button><button id="undo">Undo</button></div>
    <p role="alert"></p>
    <button class="primary" id="lineTest">Test flight</button><button class="btn" id="lineSave">Save circuit</button>
    <details><summary>Local route code</summary><p>Copy to share. Paste another route here and import to edit it. Saving replaces this park’s circuit.</p><textarea maxlength="4096" aria-label="Route code" rows="4"></textarea><button class="btn" id="importLine">Import</button></details></div>`,
@@ -234,6 +234,22 @@ export function editor(id, initial, panel, back, save) {
       selected = Math.min(selected, line.gates.length - 1);
       draw();
     };
+    el("duplicate").disabled = line.gates.length >= 24;
+    el("duplicate").onclick = () => {
+      checkpoint();
+      line.gates.splice(++selected, 0, g.slice());
+      draw();
+    };
+    for (const [key, delta] of [["earlier", -1], ["later", 1]]) {
+      const target = selected + delta;
+      el(key).disabled = !line.gates[target];
+      el(key).onclick = () => {
+        checkpoint();
+        [line.gates[target], line.gates[selected]] = [g, line.gates[target]];
+        selected = target;
+        draw();
+      };
+    }
     el("insert").disabled = line.gates.length >= 24;
     el("insert").onclick = () => {
       checkpoint();

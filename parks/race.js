@@ -134,6 +134,7 @@ export function gateNormal(route, i, start) {
     .normalize();
 }
 export function raceLine(race) {
+  if(race.gates)return race.gates;
   const { x, y, z, style } = race.place;
   const high = [
     "factory",

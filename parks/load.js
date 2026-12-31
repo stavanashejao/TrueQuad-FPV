@@ -4,7 +4,7 @@ import { size } from "./terrain.js";
 // One request per launch. No worker writes to a live scene. If the WebView
 // refuses module workers (local assets), the same generator runs inline.
 export async function loadPark(id) {
-  if (typeof Worker === "undefined") return makeLand(id);
+  if (id>=3 || typeof Worker === "undefined") return makeLand(id);
   let worker;
   try {
     worker = new Worker(new URL("./generate.js", import.meta.url), {

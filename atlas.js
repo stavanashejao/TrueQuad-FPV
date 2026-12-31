@@ -38,13 +38,13 @@ export function atlas(el, run, onPick) {
       let col =
         y <= 0
           ? mixrgb("#143c52", "#429fa3", clamp(1 + y / 29))
-          : mixrgb(colors[id][n], colors[id][n + 1], a - n).map(
+          : mixrgb(colors[parks[id].biome??id][n], colors[parks[id].biome??id][n + 1], a - n).map(
               (c) => c * relief,
             );
       pixels.data.set([...col, 255], (j * w + i) * 4);
     }
   ctx.putImageData(pixels, 0, 0);
-  if (run.photo) {
+  if (run.photo && areas[id]) {
     const size = run.photo.width,
       span = (size * 2 * HALF) / areas[id].width;
     ctx.globalAlpha = 0.83;
@@ -107,7 +107,7 @@ export function atlas(el, run, onPick) {
     ctx.fillStyle = "white";
     ctx.font = "bold 16px sans-serif";
     ctx.fillText("N ↑", 17, 27);
-    const length = zoom > 4 ? 100 : zoom > 2 ? 250 : 500;
+    const length = id>=3 ? ([500,250,100,50,25,10,5,2,1].find(n=>n*zoom<=HALF*.54)??1) : zoom > 4 ? 100 : zoom > 2 ? 250 : 500;
     ctx.fillRect(20, 458, (length * w * zoom) / (2 * HALF), 3);
     ctx.fillText(length + " m", 20, 450);
     if (mode === 1 || run.route) {
@@ -117,13 +117,13 @@ export function atlas(el, run, onPick) {
       ctx.stroke();
     }
     if (mode === 5) dot(path.pad, "H", "#ff8a41");
-    if (points)
+    if (points && (id<3 || mode!==0))
       path.sites.forEach((s, i) =>
         dot(s.p, i + 1, found.has(s.name) ? "#76f9be" : "#fff3dc"),
       );
     if (points && mode === 0)
       path.destinations.forEach((d, i) =>
-        dot(d.p, i + 5, run.visited.has(d.id) ? "#76f9be" : "#f4cd85"),
+        dot(d.p, i + (id>=3?1:5), run.visited.has(d.id) ? "#76f9be" : "#f4cd85"),
       );
     if (mode === 0)
       path.gaps.forEach(

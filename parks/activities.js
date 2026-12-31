@@ -253,6 +253,7 @@ export function departure(task, path) {
 // Positions relative to a surveyed district. The same actor schedule drives
 // rendering, framing tests and the moving cue, including after pause.
 export function steps(task, path, ground, origin, practice = false) {
+  if(task.stages)return task.stages;
   if(task.pair)return flowStages(task,path);
   const d = task.place || path.sites[0].p,
     k = task.park;

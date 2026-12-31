@@ -74,7 +74,7 @@ export function flowStages(task, path) {
       label: names[n],
       trick: n,
       place: d,
-      p: new Vector3(d.x, d.y + d.rise + 9, d.z + (i ? 18 : -18)),
+      p: new Vector3(d.x, d.y + d.rise + (d.trickRise ?? 9), d.z + (i ? 1 : -1) * (d.trickReach ?? 18)),
     })),
     gate(true),
   ];

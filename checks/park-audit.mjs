@@ -158,4 +158,5 @@ if (
   const results = parks.map((_, id) => survey(id));
   console.log(JSON.stringify(results, null, 2));
   if (results.some((x) => x.issues.length)) process.exitCode = 1;
+  if(process.argv.includes("--compact"))await import("./compact-audit.mjs");
 }

@@ -183,6 +183,48 @@ public final class Player extends Activity {
     @Override public void onDestroy(){if(updates!=null)updates.close();if(pad!=null)pad.close();if(web!=null)web.destroy();super.onDestroy();}
 
     final class PhotoExport {
+        // One bounded in-memory recording. No filesystem paths are accepted.
+        private byte[] clip;
+        private int written;
+        @JavascriptInterface public synchronized boolean beginClip(int size) {
+            clip=null;
+            written=0;
+            if(size<4 || size>20000000)return false;
+            clip=new byte[size];
+            return true;
+        }
+        @JavascriptInterface public synchronized boolean appendClip(String encoded) {
+            if(clip==null || encoded==null || encoded.length()>65536)return false;
+            try {
+                byte[] chunk=Base64.decode(encoded,Base64.NO_WRAP);
+                if(chunk.length==0 || chunk.length>clip.length-written)return false;
+                System.arraycopy(chunk,0,clip,written,chunk.length);
+                written+=chunk.length;
+                return true;
+            }catch(IllegalArgumentException e){return false;}
+        }
+        @JavascriptInterface public synchronized boolean finishClip() {
+            final byte[] data=clip;
+            clip=null;
+            if(data==null || written!=data.length || data[0]!=26 || data[1]!=69 ||
+               data[2]!=(byte)0xdf || data[3]!=(byte)0xa3)return false;
+            runOnUiThread(()->{
+                if(isFinishing() || isDestroyed())return;
+                if(pending!=null){
+                    Toast.makeText(Player.this,"Finish saving the previous file first",Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                pending=data;
+                Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("video/webm").putExtra(Intent.EXTRA_TITLE,"truequad-flight.webm");
+                try {startActivityForResult(intent,9);}
+                catch(android.content.ActivityNotFoundException ex){
+                    pending=null;
+                    Toast.makeText(Player.this,"No file picker available",Toast.LENGTH_SHORT).show();
+                }
+            });
+            return true;
+        }
         // A local, user-selected document. No filesystem path comes from the game.
         @JavascriptInterface public void saveTelemetry(String json) {
             if(json==null || json.length()>6000000 || !json.startsWith("{\"synthetic\":true,")) return;
@@ -225,8 +267,15 @@ public final class Player extends Activity {
         if(request!=9)return;
         byte[] bytes=pending; pending=null;
         if(result!=RESULT_OK || bytes==null || intent==null || intent.getData()==null)return;
-        try(OutputStream out=getContentResolver().openOutputStream(intent.getData())) {
-            if(out!=null)out.write(bytes);
-        }catch(IOException | SecurityException ex){Toast.makeText(this,"Could not save file",Toast.LENGTH_SHORT).show();}
+        final Uri target=intent.getData();
+        if(!"content".equals(target.getScheme()))return;
+        new Thread(()->{
+            try(OutputStream out=getContentResolver().openOutputStream(target)) {
+                if(out==null)throw new IOException();
+                out.write(bytes);
+            }catch(IOException | RuntimeException ex){
+                runOnUiThread(()->Toast.makeText(this,"Could not save file",Toast.LENGTH_SHORT).show());
+            }
+        },"TrueQuad export").start();
     }
 }

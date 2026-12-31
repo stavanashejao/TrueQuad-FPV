@@ -1,3 +1,5 @@
+import {models} from "./expansion/plan.js";
+import {scenery} from "./expansion/scene.js";
 import { selectLens, mountOffset, setParkLimit } from "./envelope.js";
 import { parkEvents } from "./parks/events.js";
 import { checkLine } from "./parks/lines.js";
@@ -134,7 +136,9 @@ export async function enterGame({
   const weather = training?.weather || worlds[id],
     land = training?.land || await loadPark(id),
     path = training?.path || course(id, land.ground);
-  let race=!venue&&mode===1?custom||parks[id].races[raceIndex]:null;
+  const compact=venue ? undefined : models.get(id);
+  const local=compact?scenery(scene,compact,light,{...parkOptions,speed:missionIndex<0&&mode===0?parkOptions.speed:1,traffic:missionIndex>=0||parkOptions.traffic!==false}):null;
+  let race=!venue&&mode===1?custom||parks[id].races[compact?Math.max(0,raceIndex):raceIndex]:null;
   if(race)path.markers=race.gates||raceLine(race);
   if(race&&testLine&&practiceGate>0&&!custom){
     const full=path.markers,start=V(race.place.x,race.place.y,race.place.z+58);
@@ -142,31 +146,31 @@ export async function enterGame({
     race={...race,normals:full.map((_,i)=>gateNormal(full,i,start)).slice(practiceGate)};
     path.markers=full.slice(practiceGate);
   }
-  const task=!venue&&mode===0?activities[id][missionIndex]:null;
-  const startOption = task?departure(task,path):race ? {p:V(race.place.x,race.place.y,race.place.z+58),heading:0} : mode === 0 ? path.launches?.[launchIndex] : null;
+  const task=!venue&&mode===0?(compact?[...compact.tasks,...compact.tricks]:activities[id])[missionIndex]:null;
+  const startOption = task?.start??(task?departure(task,path):race ? {p:V(race.place.x,race.place.y,race.place.z+58),heading:0} : mode === 0 ? path.launches?.[launchIndex] : null);
   if (startOption) path.start = startOption.p;
   const gaps = mode === 0 && !task ? path.gaps || [] : [],
     achieved = new Set(),
     passStates = new Int8Array(gaps.length);
   const extra=mode===0&&!venue?path.destinations:[];
   const visited=new Set(records);
-  const sights = [...path.sites, ...gaps,...extra], guides=[...path.sites,...extra];
-  const flock = training || parkOptions.wildlife===false ? null : wildlife(scene, id, land, path);
+  const sights = compact?[...extra,...gaps]:[...path.sites, ...gaps,...extra], guides=compact?extra:[...path.sites,...extra];
+  const flock = compact || training || parkOptions.wildlife===false ? null : wildlife(scene, id, land, path);
   const { sites, pad, markers } = path;
   let tier=graphics(o);
   const lens=renderer?finishPass(renderer):null;
   let photographing=false;
   const world =
-    training?.world ||
+    local?.world || training?.world ||
     (await landscape(scene, id, land, o.quality, path, light, o.color,tier,parkOptions));
-  const stuff = training?.stuff || landmarks(scene, id, land.ground, path);
-  const sea = venue ? null : new WaterField(id, land.ground);
+  const stuff = local?.stuff || training?.stuff || landmarks(scene, id, land.ground, path);
+  const sea = venue || (compact&&!compact.spec.water) ? null : new WaterField(compact?compact.spec.biome:id, land.ground);
   let displaySea = sea;
   const surfaceAt = (x,z,t) => displaySea.height(x,z,t);
-  const fleet=(!venue&&mode===0&&(task||parkOptions.traffic!==false))?traffic(scene,id,path,surfaceAt):null;
-  const life=fleet?parkLife(scene,id,fleet,land.ground,surfaceAt):null;
+  const fleet=(!compact&&!venue&&mode===0&&(task||parkOptions.traffic!==false))?traffic(scene,id,path,surfaceAt):null;
+  const life=local?.life??(fleet?parkLife(scene,id,fleet,land.ground,surfaceAt):null);
   const events=!venue&&mode===0&&!task&&parkOptions.events!==false?
-    parkEvents(scene,id,land.ground,matchMedia("(prefers-reduced-motion: reduce)").matches,surfaceAt):[];
+    local?.events??parkEvents(scene,id,land.ground,matchMedia("(prefers-reduced-motion: reduce)").matches,surfaceAt):[];
   const eventInfo=event=>({...event,...event.schedule(sim.t+skyTime,sim.director?.hour??(light===3?23:14))});
   world.prepare?.(stuff);
   const recorder = new Recorder(),
@@ -249,7 +253,8 @@ export async function enterGame({
     contactTime = 0;
   const rings = mode === 1 ? buildGates(scene, markers,race) : [];
   const detectMap = collisionGrid(stuff.boxes, world, land, pad);
-  const site = launchSite(
+  const site = compact ? {x:path.start.x,z:path.start.z,y:path.start.y+.025,ground:path.start.y,heading:0,
+    pilot:V(path.start.x+1.1,path.start.y,path.start.z+1.55)} : launchSite(
     path.start,
     land.ground,
     detectMap,
@@ -321,6 +326,7 @@ export async function enterGame({
     const result = detectMap(p, r);
     if (Math.hypot(p.x - site.x, p.z - site.z) < 0.57)
       result.floor = Math.max(result.floor, site.y);
+    if(local)return life.probe(p,r,sim.t+skyTime,result);
     if(!fleet)return result;
     return life.probe(p,r,sim.t+skyTime,fleet.probe(p,r,sim.t+skyTime,result));
   };
@@ -362,7 +368,7 @@ export async function enterGame({
   const radioRoot = $("flightRadio");
   const radio = transmitter(radioRoot, sim.hw?.p.radio.style ?? 1, true);
   radioRoot.hidden = true;
-  const biome = venue ? 3 : id;
+  const biome = venue ? 3 : compact?.spec.biome??id;
   sim.director = scenario(conditions, biome, weather.indoor);
   sim.water = sea;
   sea?.update(sim,true);
@@ -423,7 +429,7 @@ export async function enterGame({
     lastPosition = start.clone(),
     uiTime = 0;
   let pin =
-      mode === 0 && startOption && launchIndex
+      !compact && mode === 0 && startOption && launchIndex
         ? launchIndex<=3 ? sites.length + launchIndex - 1 : sights.findIndex(s=>s.name===startOption.name)
         : -1,
     waypoint = null,
@@ -501,7 +507,7 @@ export async function enterGame({
   }
   const info = () => ({
     time: sim.t,
-    filmMeta:{park:parks[id].id,revision:parks[id].revision,seed:parks[id].seed,weatherSeed:sim.director?.options?.seed,venue,mode,mission:task?.id,race:race?.id},
+    filmMeta:{trafficRate:compact?(missionIndex<0&&mode===0?parkOptions.speed||1:1):undefined,park:parks[id].id,revision:parks[id].revision,seed:parks[id].seed,weatherSeed:sim.director?.options?.seed,venue,mode,mission:task?.id,race:race?.id},
     take:!mapDraw&&take.total>1?take:null,
     performance:o.meter?timings.report():null,
     observation: coach.issue,
@@ -519,9 +525,9 @@ export async function enterGame({
     found: found.size,
     raceId:race?.id,testLine,splits:paceLine?.splits,
     mission:attempt?.result(sim,travel),
-    expanded:[...visited],
+    expanded:compact?[...visited].filter(k=>!k.endsWith("-main")&&!k.endsWith("-slot")):[...visited],
     step,
-    passes: [...achieved],
+    passes: compact?gaps.filter(g=>achieved.has(g.name)).map(g=>g.id):[...achieved],
     returning: home.phase,
     gpsStatus: home.label(),
     gpsReady: active && home.ready,
@@ -604,7 +610,7 @@ export async function enterGame({
     if (!closing) controller.stopFeedback();
     running = false;
     cancelAnimationFrame(frame);
-    audioScene("pause", id, mode, venue);
+    audioScene("pause", compact?.spec.biome??id, mode, venue);
     clear();
   }
   function pauseOpen() {
@@ -651,14 +657,14 @@ export async function enterGame({
     firstFrame = true;
     running = true;
     pace.reset();
-    audioScene("flight", id, mode, venue);
+    audioScene("flight", compact?.spec.biome??id, mode, venue);
     then = performance.now();
     frame = requestAnimationFrame(loop);
   }
   function dispose() {
     pause();
     if (closing) controller.stopFeedback();
-    audioScene("menu", id, mode);
+    audioScene("menu", compact?.spec.biome??id, mode);
     modes.onclick = null;
     returnButton.onclick = null;
     scope.onclick = null;
@@ -849,7 +855,7 @@ export async function enterGame({
     if (!running || venue || (mode !== 0 && mode !== 3)) return;
     if (mode === 0) {
       if(attempt&&(!active||home.phase||!attempt.shutter(sim,detectMap))){
-        credit(0,attempt.current?.photo?"Hold the hiker in frame":"Follow the activity cue");return;
+        credit(0,attempt.current?.photo?"Hold the subject in frame":"Follow the activity cue");return;
       }
       photographing=true;draw();photographing=false;
       photograph(weather.name + " · " + sim.t.toFixed(1) + " s");
@@ -863,12 +869,12 @@ export async function enterGame({
       aim = point.copy(p).project(cam);
     if (
       dist > 145 ||
-      dist < 15 ||
+      dist < (compact?3:15) ||
       aim.z > 1 ||
       Math.abs(aim.x) > 0.3 ||
       Math.abs(aim.y) > 0.32
     ) {
-      credit(0, "Center the marker at 15–145 m");
+      credit(0, compact?"Center the marker at 3–145 m":"Center the marker at 15–145 m");
       return;
     }
     const photoName = sites[step].name;
@@ -1070,12 +1076,14 @@ export async function enterGame({
       if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
         credit(0, "Impact · " + impact.toFixed(1) + " m/s");
       if (impact > 16) return end("Severe impact");
-      if(lifted&&speed<=2.5&&!home.phase&&!pointInfo.hit&&!pointInfo.actor&&attempt?.land(sim))
-        return end(task.name+" complete",true);
+      if(lifted&&speed<=2.5&&!home.phase&&!pointInfo.hit&&!pointInfo.actor&&attempt?.land(sim)){
+        if(attempt.won)return end(task.name+" complete",true);
+        lifted=false;contactTime=0;credit(0,attempt.label,"gate");
+      }
       if (lifted && !pointInfo.actor && !pointInfo.hit && sim.ext?.landing(impact, sim))
         return end("Landing disarm");
       if (lifted && !pointInfo.actor && !pointInfo.hit && speed < 2.5 && sim.up.y > 0.88) {
-        if (!home.phase && mode === 5 && pointInfo.padDist < 3)
+        if (!home.phase && mode === 5 && pointInfo.padDist < (compact?1:3))
           return end("Precision landing", true);
         contactTime += elapsed;
         if (contactTime > 0.12) return end("Soft landing");
@@ -1142,7 +1150,7 @@ export async function enterGame({
       if(attempt.won)return end(task.name+" complete",true);
       if(attempt.index!==before){attempt.updateTarget(life.subjects);credit(0,attempt.label,"gate")}
     }else if (mode === 0) {
-      for(const event of events)if(!visited.has(event.key)&&event.anchor.distanceToSquared(p)<180**2&&event.schedule(sim.t+skyTime,sim.director?.hour??(light===3?23:14)).active){
+      for(const event of events)if(!visited.has(event.key)&&event.anchor.distanceToSquared(p)<(compact?Math.min(22,compact.spec.u):180)**2&&event.schedule(sim.t+skyTime,sim.director?.hour??(light===3?23:14)).active){
         visited.add(event.key);
         credit(75,event.name+" spotted","reward");
       }
@@ -1162,32 +1170,32 @@ export async function enterGame({
         if (passStates[i] === 2) {
           achieved.add(gap.name);
           if (sights[pin] === gap) pin = -1;
-          credit(120, gap.name + " cleared", "gap");
+          if(!compact||!visited.has(gap.id))credit(120, gap.name + " cleared", "gap");
         }
       }
       if(extra.length){
         if(pin>=0 && extra.includes(sights[pin]) && sights[pin].p.distanceToSquared(p)<45**2)pin=-1;
         for(const place of nearSights){
-          if(Math.abs(p.x-place.x)>45 || place.p.distanceToSquared(p)>45**2 || visited.has(place.id))continue;
+          if(Math.abs(p.x-place.x)>45 || place.p.distanceToSquared(p)>(compact?Math.min(14,compact.spec.u):45)**2 || visited.has(place.id))continue;
           visited.add(place.id);
           credit(75,"Discovered "+place.name);
         }
         for(const secret of nearSecrets){
-          if(secret.p.distanceToSquared(p)>5**2 || visited.has(secret.id))continue;
+          if(secret.p.distanceToSquared(p)>(compact?Math.min(2,compact.spec.u*.3):5)**2 || visited.has(secret.id))continue;
           visited.add(secret.id);
           credit(125,"Found "+secret.name);
         }
       }
       for (let place of sites) {
-        if (sites[pin] === place && place.p.distanceTo(p) < (venue ? 3 : 45))
+        if (sites[pin] === place && place.p.distanceTo(p) < (venue ? 3 : compact?Math.min(14,compact.spec.u):45))
           pin = -1;
         if (
           !found.has(place.name) &&
-          place.p.distanceTo(p) < (venue ? 3 : 45)
+          place.p.distanceTo(p) < (venue ? 3 : compact?Math.min(14,compact.spec.u):45)
         ) {
           found.add(place.name);
-          credit(75, "Discovered " + place.name);
-          if (found.size === sites.length) credit(100, "All landmarks found");
+          if(!compact)credit(75, "Discovered " + place.name);
+          if (!compact&&found.size === sites.length) credit(100, "All landmarks found");
         }
       }
     } else if (mode === 1) {
@@ -1425,7 +1433,7 @@ export async function enterGame({
     if(!active&&highRoute&&!home.blocked){
       $("toast").textContent="Route above "+Math.floor(sim.climbLimit)+" m limit · Try a larger quad";
       $("toast").hidden=false;
-    } else if (max(abs(p.x), abs(p.z)) > limit-max(100,sim.v.length()*4) || high) {
+    } else if (max(abs(p.x), abs(p.z)) > limit-(compact?min(limit*.22,max(3,sim.v.length()*2)):max(100,sim.v.length()*4)) || high) {
       const direction = abs(p.x)>abs(p.z) ? p.x>0?"west":"east" : p.z>0?"north":"south";
       $("toast").textContent = high?(sim.climbLimit?"Climb limit · "+Math.floor(sim.climbLimit)+" m above launch":"Ceiling · Descend"):"Map edge · Turn "+direction;
       $("toast").hidden = false;
@@ -1516,7 +1524,7 @@ export async function enterGame({
   let filmCursor=null;
   function filmAudio(on){
     filmCursor=null;
-    if(!running)audioScene(on?"film":"pause",id,mode,venue);
+    if(!running)audioScene(on?"film":"pause",compact?.spec.biome??id,mode,venue);
   }
   let idleSeconds = 0;
   function loop(now) {
@@ -1677,7 +1685,7 @@ export async function enterGame({
       updateAudio(sim, {
         listener: cam.position,
         right: cam.matrixWorld.elements,
-        actors: fleet?.actors,
+        actors: local?.life.actors??fleet?.actors,
         active,
         chase: camMode === 1,
         id,
@@ -1767,7 +1775,7 @@ export async function enterGame({
       cam.updateMatrixWorld();
       renderWorld(performance.now(),state,shot);
       if(audible){
-        updateAudio(state,{listener:cam.position,right:cam.matrixWorld.elements,actors:fleet?.actors,
+        updateAudio(state,{listener:cam.position,right:cam.matrixWorld.elements,actors:local?.life.actors??fleet?.actors,
           active:true,chase:shot!=="FPV",id,venue,floor:land.ground(p.x,p.z),distance:cam.position.distanceTo(p)});
         // Scrubbing is quiet. A stalled render cannot burst an entire tape of cues.
         const since=Math.max(filmCursor??t-.05,t-.25);

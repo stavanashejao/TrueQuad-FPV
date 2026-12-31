@@ -1,4 +1,6 @@
 import {packetProfile} from "./rf.js";
+import {library,mount,unload,installed} from "./expansion/library.js";
+import {catalog,models,profile as parkProfile} from "./expansion/plan.js";
 import {album} from "./parks/album.js";
 import {spots,courseCard,bestSectors} from "./parks/flow.js";
 import { editor as lineEditor,customRace,parkKey } from "./parks/lines.js";
@@ -191,7 +193,8 @@ function editDamage() {
   });
 }
 let mix = mixSettings(read("apex.mix", {}));
-let id = read("apex.world", 0),
+const restoredWorld=read("apex.world",0);
+let id = [0,1,2].includes(restoredWorld)?restoredWorld:0,
   mode = read("apex.mode", 0),
   o = validated({ ...factory(), ...read("apex.build", {}) }, frames.length),
   stats = read("apex.stats", {
@@ -432,7 +435,7 @@ function briefing(i){
 }
 function missionList(){
  const groups=[...new Set(activities[id].map(a=>a.group))];
- return '<h4>Signature flights · '+activities[id].filter(a=>stats.missions?.[a.id]?.wins).length+' / 10</h4><div class="tagStrip">'+["All",...groups].map(g=>'<button aria-pressed="'+(g==="All")+'" data-filtergroup="'+g+'">'+g+'</button>').join("")+'</div><div class="fieldCards">'+activities[id].map((a,i)=>
+ return '<h4>Signature flights · '+activities[id].filter(a=>stats.missions?.[a.id]?.wins).length+' / '+activities[id].length+'</h4><div class="tagStrip">'+["All",...groups].map(g=>'<button aria-pressed="'+(g==="All")+'" data-filtergroup="'+g+'">'+g+'</button>').join("")+'</div><div class="fieldCards">'+activities[id].map((a,i)=>
    btn('<small>'+(a.pair?"Acro":a.id)+' · '+a.group+'</small><strong>'+a.name+'</strong><span>'+a.area+(stats.missions?.[a.id]?.wins?' ✓':'')+'</span>',"brief:"+i,"fieldCard"+(mission()?.id===a.id?" selected":""))).join("")+"</div>";
 }
 const activityName=()=>myCircuit?myCircuit.name+(testLine?" · Test":""):mission()?mission().name+(rehearsal?" · Practice":""):mode===1&&raceIndex>=0?parks[id].races[raceIndex].name+(testLine?" · Practice G"+(practiceGate+1):""):tasks[mode][0];
@@ -444,7 +447,7 @@ function objective(i = mode) {
   return myCircuit?"Cross "+myCircuit.gates.length+" gates in order. "+(testLine?"Test run · no XP or wear.":""):mission()?.brief??tasks[i][2];
 }
 function trip() {
-  const starts = ["Original start", ...openings[id],...parks[id].starts.map(s=>s.name)];
+  const starts = models.get(id)?.spec.starts.map(d=>d.name)??["Original start", ...openings[id],...parks[id].starts.map(s=>s.name)];
   const label = (name, act, chosen) =>
     btn(
       icon(chosen ? Check : MapPin, 18) + name,
@@ -453,8 +456,9 @@ function trip() {
     );
   panel(
     current().name,
+    (id>=3?'<p>'+parks[id].region+' · '+parks[id].side+' × '+parks[id].side+' m · '+parks[id].challenge+'</p><div class="choices">'+btn('Start flight','startCompact','primary')+btn('Activities','challenges')+btn('All parks','library')+btn('Free flight traffic · '+(parkOptions.speed||1)+'×','compactSpeed')+(parks[id].room?btn('Use Midge 1.6″ loaner','indoorLoaner'):'')+'</div><img style="width:100%;max-height:145px;object-fit:cover" src="/art/compact/'+(id-2)+'.jpg" alt="">':
     '<div class="tripPhoto" style="background-image:url(/art/worlds.png);background-size:100% 300%;background-position:50% ' +
-      id * 50 + '%"><span>Flight park</span></div>' +
+      (id<3?id:parks[id].biome) * 50 + '%"><span>Flight park</span></div>') +
       weatherButton(0) +
       (conditions.mode !== "off"
         ? "<p>Choosing a static sky below turns off the director.</p>"
@@ -473,7 +477,7 @@ function trip() {
             .join("") +
           "</div>"
         : "<p>Challenges use a fixed start. Choose Free Flight for more launch points.</p>") +
-      (mode===0&&!mission()&&launchIndex>3?`<p>${starts[launchIndex]} · Face north · ${parks[id].starts[launchIndex-4].width*2} m main opening · 58 m approach</p>`:"")+
+      (id<3&&mode===0&&!mission()&&launchIndex>3?`<p>${starts[launchIndex]} · Face north · ${parks[id].starts[launchIndex-4].width*2} m main opening · 58 m approach</p>`:"")+
       (id===2&&mode===0&&!mission()&&parkOptions.traffic!==false?"<p>Ferry landing · From Pelican Platform fly south 250 m. Match the ship, settle on H and hold for 1.5 seconds.</p>":"")+
       "<h4>Park options</h4>"+grid(...["guidance","wildlife","traffic","events","aurora"].slice(0,id===0?5:4).map((k,i)=>shortcut([MapPin,Wind,Activity,Camera,Sun][i],["Guidance","Wildlife","Traffic","Sightings","Night aurora"][i],"parkOption:"+i,parkOptions[k]===false?"Off":"On")))+
       btn("Done", "close", "primary"),
@@ -555,7 +559,7 @@ function render() {
   selectLens(o,fittedFrame(),custom);
   let w = current();
   configureAudio(o.sound, mix);
-  if (!game) audioScene("menu", id, mode);
+  if (!game) audioScene("menu", parks[id].biome??id, mode);
   $("sound").setAttribute(
     "aria-label",
     o.sound ? "Mute sound" : "Enable sound",
@@ -563,8 +567,11 @@ function render() {
   $("sound").setAttribute("aria-pressed", String(!!o.sound));
   $("sound").innerHTML = icon(o.sound ? Volume2 : VolumeX, 22);
   $("cover").style.filter = grade(o.color);
-  $("cover").className = ["alpine", "canyon", "coast"][id];
-  const front = conditions.mode !== "off" ? new Director(conditions, id) : null;
+  $("cover").className = ["alpine", "canyon", "coast"][parks[id].biome??id];
+  $("cover").style.backgroundSize=id>=3?"cover":"";
+  $("cover").style.backgroundImage=id>=3?"linear-gradient(90deg,#08112091,transparent),url(/art/compact/"+(id-2)+".jpg)":"";
+  $("openMaps").textContent=id>=3?"Change ↗":"All 39 ↗";
+  const front = conditions.mode !== "off" ? new Director(conditions, parks[id].biome??id) : null;
   $("place").innerHTML =
     '<div class="location">' +
     icon(MapPin, 18) +
@@ -592,7 +599,7 @@ function render() {
       : flightModes[flightMode(o)]) +
     icon(ChevronRight, 16) +
     "</button>";
-  $("cards").innerHTML = worlds
+  $("cards").innerHTML = worlds.slice(0,3)
     .map(
       (x, i) =>
         '<button title="' +
@@ -618,7 +625,7 @@ function render() {
     activityName() +
     "</span>" +
     icon(ChevronDown);
-  put("apex.world", id);
+  put("apex.world", id<3?id:parks[id].id);
   put("apex.mode", mode);
   put("apex.build", o);
 }
@@ -1157,6 +1164,8 @@ function selectMode(challenges = false) {
       tasks
         .map(([name, k, desc], i) => {
           if (challenges && !i) return "";
+          if(id>=3&&i===2&&!parks[id].water)return "<p>Water Rush unavailable · No open water course</p>";
+          if(id>=3&&i===3)desc="Centre each sight at 3–145 m and tap the shutter.";
           let won =
               stats.wins[id + "-" + i],
             status = won
@@ -1179,7 +1188,7 @@ function selectMode(challenges = false) {
         })
         .join("") +
       (challenges?"":missionList())+
-      '<details class="spotList"><summary>Freestyle lines · '+spots[id].filter(t=>stats.missions?.[t.id]?.wins).length+' / 10</summary>'+spots[id].map((t,i)=>btn(icon(Drone)+'<span>'+t.area+'<small>'+t.name+(stats.missions?.[t.id]?.wins?' ✓':'')+'</small></span>'+icon(ChevronRight),'brief:'+(10+i),'rowbtn')).join("")+'</details>'+
+      '<details class="spotList"><summary>Freestyle lines · '+spots[id].filter(t=>stats.missions?.[t.id]?.wins).length+' / '+spots[id].length+'</summary>'+spots[id].map((t,i)=>btn(icon(Drone)+'<span>'+t.area+'<small>'+t.name+(stats.missions?.[t.id]?.wins?' ✓':'')+'</small></span>'+icon(ChevronRight),'brief:'+(activities[id].length+i),'rowbtn')).join("")+'</details>'+
       "<h4>Racing tools</h4>"+
       btn(icon(Timer)+" Circuit studio · Edit, test & share","studio")+
       grid(shortcut(Video,"PB ghost","shadow",parkOptions.ghost===false?"Off":"On"),
@@ -1522,19 +1531,23 @@ function controls(back) {
   );
 }
 function pilot() {
+  const discoveries=stats.expanded||[];
+  const total=i=>catalog.reduce((sum,m)=>sum+parkProfile[m.profile][i],0);
+  const wins=(list,kind)=>list.slice(0,3).flat().filter(t=>stats.missions?.[t.id]?.wins).length+
+    Object.keys(stats.missions||{}).filter(key=>key.startsWith("tq.")&&key.includes("."+kind)&&stats.missions[key].wins&&new RegExp("\\."+kind+"[0-9]+$").test(key)).length;
   let values = [
     ["XP", stats.xp],
     ["Flight time", (stats.time / 60).toFixed(1) + " min"],
     ["Distance", (stats.travel / 1000).toFixed(2) + " km"],
     ["Top speed", Math.round(stats.speed * 3.6) + " km/h"],
     ["Peak AGL", Math.round(stats.peak) + " m"],
-    ["Classic sights", stats.visits.filter(s=>worlds.some(w=>w.places.includes(s))).length + " / 12"],
-    ["Park finds", (stats.expanded||[]).filter(x=>x!=="coast-deck-landing"&&!x.endsWith("-event")).length + " / "+ parks.reduce((n,p)=>n+p.districts.length+20,0)],
-    ["Signature flights",activities.flat().filter(t=>stats.missions?.[t.id]?.wins).length+" / 30"],
-    ["Freestyle lines",spots.flat().filter(t=>stats.missions?.[t.id]?.wins).length+" / 30"],
-    ["Park races",Object.keys(stats.races||{}).filter(k=>!k.startsWith("custom-")).length+" / 30"],
-    ["Sightings",(stats.expanded||[]).filter(k=>k.endsWith("-event")).length+" / 10"],
-    ["Gaps cleared", (stats.passes || []).length + " / "+parks.reduce((n,p)=>n+3+2*p.districts.length,0)],
+    ["Classic sights", stats.visits.filter(s=>worlds.slice(0,3).some(w=>w.places.includes(s))).length + " / 12"],
+    ["Park finds", discoveries.filter(x=>x!=="coast-deck-landing"&&!x.endsWith("-event")).length+" / "+(parks.slice(0,3).reduce((n,p)=>n+p.districts.length+20,0)+total(1)+total(3))],
+    ["Signature flights",wins(activities,"m")+" / "+(30+total(6))],
+    ["Freestyle lines",wins(spots,"line")+" / "+(30+total(5))],
+    ["Park races",Object.keys(stats.races||{}).filter(k=>!k.startsWith("custom-")).length+" / "+(30+total(4))],
+    ["Sightings",discoveries.filter(k=>k.endsWith("-event")).length+" / "+(10+2*catalog.length)],
+    ["Gaps cleared", (stats.passes || []).length + " / "+(parks.slice(0,3).reduce((n,p)=>n+3+2*p.districts.length,0)+total(2))],
   ];
   panel(
     "Pilot log",
@@ -1725,7 +1738,7 @@ function openAtlas() {
         .sort((a,b)=>a.dist-b.dist)
         .map(({s,i,dist})=>{
           const j=data.path.gaps.indexOf(s);
-          const code=s.w?(j<3?String.fromCharCode(65+j):"G"+(j+1)):i<4?i+1:i-data.path.gaps.length+1;
+          const code=s.w?(j<3?String.fromCharCode(65+j):"G"+(j+1)):id>=3||i<4?i+1:i-data.path.gaps.length+1;
           const done=data.found.has(s.name)||data.achieved.has(s.name)||data.visited.has(s.id);
           return btn(code+" · "+s.name+(done?" ✓":"")+"<small>"+ Math.round(dist)+" m"+estimate(dist)+
             (s.w?" · "+(2*s.w).toFixed(1)+" × "+(2*s.h).toFixed(1)+" m clear · N / S":"")+"</small>",
@@ -2002,7 +2015,7 @@ async function launch() {
       light:mode===1&&parks[id].races[raceIndex]?.night?3:light,
       conditions:mode===1&&(myCircuit||raceIndex>=0)?{mode:"off"}:conditions,
       launchIndex,
-      custom:myCircuit,testLine,practiceGate:testLine&&!myCircuit?practiceGate:0,raceIndex,missionIndex,rehearsal,parkOptions,records:stats.expanded,
+      custom:myCircuit,testLine,practiceGate:testLine&&!myCircuit?practiceGate:0,raceIndex,missionIndex,rehearsal,parkOptions,records:id>=3?[...(stats.expanded||[]),...(stats.passes||[])]:stats.expanded,
       finish,
       save,
       log: (blob, name) => {
@@ -2210,6 +2223,13 @@ document.addEventListener("click", async (e) => {
       close();
       render();if(testLine)launch();
       break;
+    case "indoorLoaner":
+      o=loaner(3);render();trip();break;
+    case "compactSpeed":
+      parkOptions.speed=parkOptions.speed===.5?.75:parkOptions.speed===.75?1:.5;
+      put("apex.parkOptions",parkOptions);trip();break;
+    case "startCompact":
+      if(!game&&id>=3){onClose=()=>{};close();launch()}break;
     case "departure":
       launchIndex = n;
       trip();
@@ -2217,7 +2237,15 @@ document.addEventListener("click", async (e) => {
     case "challenges":
       selectMode(true);
       break;
+    case "library":
+      if(!game)await library(panel,(i,model)=>{
+        unload(); if(model)mount(model);
+        id=i;mode=0;venue=0;missionIndex=raceIndex=-1;myCircuit=null;testLine=false;launchIndex=0;
+        light=model?.spec.light??id;onClose=()=>{};close();render();trip();
+      },id);
+      break;
     case "loc":
+      unload();
       myCircuit=null;testLine=false;
       missionIndex=-1;raceIndex=-1;
       id = n;
@@ -2512,7 +2540,10 @@ window.addEventListener("keydown", (e) => {
   if (game || dialog.open || busy) return;
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
     myCircuit=null;testLine=false;missionIndex=-1;raceIndex=-1; launchIndex=0;
-    id = (id + (e.key === "ArrowLeft" ? 2 : 1)) % 3;
+    const cycle=[0,1,2,...catalog.filter(m=>models.has(m.n+2)).map(m=>m.n+2)];
+    id=cycle[(cycle.indexOf(id)+(e.key==="ArrowLeft"?-1:1)+cycle.length)%cycle.length];
+    light=parks[id].light??id;
+    if(mode===2&&id>=3&&!parks[id].water)mode=0;
     render();
   }
   if (e.code === "Space" && e.target.tagName !== "BUTTON") {
@@ -2521,6 +2552,16 @@ window.addEventListener("keydown", (e) => {
   }
 });
 render();
+const resumeMap = catalog.find(m=>m.id===restoredWorld);
+if(resumeMap&&!first){
+ const snapshot=previewRevision;
+ installed(resumeMap).then(model=>{
+   if(previewRevision!==snapshot||game||busy||dialog.open)return;
+   id=mount(model);light=model.spec.light;
+   if(mode===2&&!model.spec.water)mode=0;
+   render();
+ }).catch(()=>{});
+}
 if (first) shop();
 // Also cover test pulses in settings and the last impact on the results screen.
 window.addEventListener("blur", () => controller.stopFeedback());

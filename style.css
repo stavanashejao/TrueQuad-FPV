@@ -1780,12 +1780,12 @@ dialog.labPanel {
 #liveSelect {
   min-height: 28px;
 }
-#mapLabel {
+#mapTitle {
   display: flex;
   gap: 6px;
   letter-spacing: 0;
 }
-#mapLabel button,
+#mapTitle button,
 .conditions {
   display: inline-flex;
   align-items: center;
@@ -1796,10 +1796,10 @@ dialog.labPanel {
   font-weight: 650;
   color: white;
 }
-#mapLabel button {
+#mapTitle button {
   font-size: 13px;
 }
-#mapLabel button.chosen,
+#mapTitle button.chosen,
 .travelGrid .live {
   background: #fa611c;
   color: white;
@@ -1812,7 +1812,7 @@ dialog.labPanel {
   max-width: 100%;
 }
 .conditions:hover,
-#mapLabel button:hover {
+#mapTitle button:hover {
   border-color: #ff9853;
 }
 .travelGrid {
@@ -1871,11 +1871,11 @@ dialog.labPanel {
     );
 }
 @media (max-height: 550px), (max-width: 740px) {
-  #mapLabel button {
+  #mapTitle button {
     font-size: 11px;
     padding: 6px 10px;
   }
-  #mapLabel {
+  #mapTitle {
     margin-bottom: 6px;
   }
   .conditions {
@@ -1893,12 +1893,12 @@ dialog.labPanel {
   .locations {
     position: relative;
   }
-  #mapLabel {
+  #mapTitle {
     position: absolute;
     bottom: 100%;
     left: 0;
   }
-  #mapLabel button {
+  #mapTitle button {
     min-height: 27px;
   }
 }

@@ -435,7 +435,7 @@ export function collisionGrid(boxes, landscape, land, pad) {
       density = 0,
       trunk = false;
     let padDist = Math.hypot(pad.x - x, pad.z - z);
-    if (padDist < 5) floor = pad.y;
+    if (padDist < (land.ground.compact ? .65 : 5)) floor = pad.y;
     for (const [bx, by, bz, w, h, d, tree] of grid.get(
       key(Math.floor(x / size), Math.floor(z / size)),
     ) || []) {

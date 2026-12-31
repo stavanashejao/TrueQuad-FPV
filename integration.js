@@ -1094,6 +1094,31 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   } else g.dispose();
 }
 assert.equal(saved, 8);
+const {catalog,compile,models}=await import("./expansion/plan.js")
+const {parks:registry}=await import("./parks/catalog.js")
+for (const meta of catalog) {
+ const id=meta.n+2
+ const model=compile(meta,JSON.parse(fs.readFileSync("map-packs/"+meta.id+".json")))
+ models.set(id,model)
+ registry[id]=model.spec
+ worlds[id]={...meta,indoor:model.spec.room,az:.1,roughness:.04,speed:model.spec.room?0:2}
+ for (const mode of [0,1,3,4,5,...(meta.water?[2]:[]),-1,-2]) {
+  let ended
+  const g=await enterGame({o:{...factory(),sound:false,quality:0,frame:model.spec.room?3:0},id,
+   mode:Math.max(0,mode),light:meta.light,venue:0,missionIndex:mode===-1?0:mode===-2?model.tasks.length:-1,
+   rendererForTest:spy,log(){},save(){},openPause(){},finish(reason){ended=reason}})
+  const advance=n=>{while(n--&&callback){now+=1000/60;callback(now)}}
+  advance(2)
+  window.dispatchEvent(new window.KeyboardEvent("keydown",{code:"KeyE"}))
+  advance(7)
+  window.dispatchEvent(new window.KeyboardEvent("keyup",{code:"KeyE"}))
+  assert(!ended&&g.info().time>0&&Number.isFinite(g.info().sim.p.y),meta.id+" "+mode+" "+ended)
+  g.pause();g.resume();advance(1)
+  g.dispose()
+ }
+ models.delete(id);delete worlds[id];delete registry[id]
+ console.log("Compact start, input, pause, disposal",meta.id)
+}
 console.log(
   "All game modes advanced under touch and keyboard input, camera toggle, pause, resume and exit. Render spy calls",
   draws,

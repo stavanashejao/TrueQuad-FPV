@@ -228,6 +228,7 @@ export function restoreFilm(data, meta) {
     data.version !== 1 ||
     JSON.stringify(data.weatherKeys) !== JSON.stringify(weatherKeys) ||
     !data.meta ||
+    (data.meta.trafficRate ?? 1) !== (meta.trafficRate ?? 1) ||
     ["park", "revision", "seed", "venue"].some(
       (k) => data.meta[k] !== meta[k],
     ) ||
@@ -237,7 +238,7 @@ export function restoreFilm(data, meta) {
     !Array.isArray(keys) ||
     keys.length > 32
   )
-    throw Error("Open a flight film from this park and revision.");
+    throw Error("Use the same park, revision and traffic speed as the film.");
   const tape = new Take();
   const numbers = (row, n) =>
     Array.isArray(row) &&
@@ -468,7 +469,8 @@ export function watch(panel, dialog, game, back) {
     ["video/webm;codecs=vp8,opus", "video/webm"].find((m) =>
       MediaRecorder.isTypeSupported(m),
     );
-  video.hidden = !!globalThis.ApexPhotos || !mime || !canvas.captureStream;
+  const bridge = globalThis.ApexPhotos;
+  video.hidden = (bridge && !bridge.beginClip) || !mime || !canvas.captureStream;
   function stopVideo() {
     if (recorder?.state === "recording") recorder.stop();
     clearTimeout(deadline);
@@ -497,11 +499,19 @@ export function watch(panel, dialog, game, back) {
         stream.getTracks().forEach((track) => track.stop());
         recorder = null;
         video.textContent = "Record WebM";
-        if (parts.length)
-          download(
-            URL.createObjectURL(new Blob(parts, { type: "video/webm" })),
-            "truequad-flight.webm",
-          );
+        if (!parts.length || bytes > 20000000) {
+          msg.textContent = "Clip empty or too large. Try a shorter take.";
+          return;
+        }
+        const blob = new Blob(parts, { type: "video/webm" });
+        if (!bridge) {
+          download(URL.createObjectURL(blob), "truequad-flight.webm");
+          return;
+        }
+        video.disabled = true;
+        exportClip(bridge, blob)
+          .catch(() => { msg.textContent = "Recording unavailable. Save poses instead."; })
+          .finally(() => { video.disabled = false; });
       };
       r.start(500);
       video.textContent = "Stop recording";
@@ -567,4 +577,22 @@ export function watch(panel, dialog, game, back) {
     paint();
   };
   paint();
+}
+
+export async function exportClip(bridge, blob) {
+  if (!bridge.beginClip(blob.size)) throw Error("Invalid clip length");
+  try {
+    const step = 49152;
+    for (let offset = 0; offset < blob.size; offset += step) {
+      const bytes = new Uint8Array(await blob.slice(offset, offset + step).arrayBuffer());
+      let raw = "";
+      for (let i = 0; i < bytes.length; i += 4096)
+        raw += String.fromCharCode(...bytes.subarray(i, i + 4096));
+      if (!bridge.appendClip(btoa(raw))) throw Error("Clip transfer failed");
+    }
+    if (!bridge.finishClip()) throw Error("Invalid WebM");
+  } catch (err) {
+    bridge.beginClip(0);
+    throw err;
+  }
 }

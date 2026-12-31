@@ -1,0 +1,46 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import json, base64, sys
+from PIL import Image, ImageDraw
+
+out = Path(sys.argv[1])
+out.mkdir(exist_ok=True, parents=True)
+catalog = json.load(open("expansion/catalog.json"))
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(
+        executable_path="/usr/bin/chromium",
+        args=[
+            "--enable-unsafe-swiftshader",
+            "--use-gl=angle",
+            "--use-angle=swiftshader",
+            "--disable-dev-shm-usage",
+        ],
+    )
+    page = browser.new_page()
+    page.on("pageerror", lambda e: print(e, flush=True))
+    page.on(
+        "console",
+        lambda m: (
+            print("ERROR", m.text[:500], file=sys.stderr) if m.type == "error" else None
+        ),
+    )
+    page.goto("http://localhost:5184/checks/compact.html")
+    page.wait_for_function("!!window.capture")
+    for i, m in enumerate(catalog):
+        result = page.evaluate("i=>window.capture(i)", i)
+        for j, img in enumerate(result.pop("views")):
+            (out / f"{i+1:02}-{j}.jpg").write_bytes(base64.b64decode(img.split(",")[1]))
+        print(i + 1, json.dumps(result), flush=True)
+    browser.close()
+sheet = Image.new("RGB", (1840, 12 * 145), "#0a1825")
+d = ImageDraw.Draw(sheet)
+for i, m in enumerate(catalog):
+    x = (i // 12) * 612
+    y = (i % 12) * 145
+    d.text((x + 5, y + 4), f"{i+1:02}   {m['name']}", fill="#f5d076")
+    for j in range(3):
+        sheet.paste(
+            Image.open(out / f"{i+1:02}-{j}.jpg").resize((200, 114)),
+            (x + 5 + j * 201, y + 21),
+        )
+sheet.save(out / "sheet.jpg", quality=92)

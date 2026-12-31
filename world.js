@@ -1,3 +1,4 @@
+import {models} from "./expansion/plan.js";
 import {extendRoute} from "./parks/districts.js";
 import {parks} from "./parks/catalog.js";
 import {cell,coordinate,size,heightsFor} from "./parks/terrain.js";
@@ -170,6 +171,10 @@ export function elevation(id, x, z) {
   return a;
 }
 export function makeLand(id, raw, prepared) {
+  if(models.has(id)){
+    const ground=models.get(id).ground;
+    return {ground,N:ground.N,coords:ground.coords,heights:ground.heights,real:false};
+  }
   const N=raw?504:size(id);
   const coords=Array.from({length:N+1},(_,i)=>{
     const k=i-N/2;
@@ -198,6 +203,7 @@ export function makeLand(id, raw, prepared) {
   return { real: !!raw, N, heights, coords, ground };
 }
 export function course(id, ground) {
+  if(models.has(id))return {...models.get(id).path};
   const start = new V(0, 19, 240);
   let markers = [
     [-3, 17, 199],
