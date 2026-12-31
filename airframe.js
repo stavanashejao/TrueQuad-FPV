@@ -229,6 +229,8 @@ export function airframe(opt, hw) {
     model.maxSpin *= drive.rpmPerVolt * 4.2 * f.cells / f.rpm;
     model.tau *= drive.lag / f.lag;
     model.bend = drive.bend;
+    // Scale specific thrust separately from the unobserved torque coefficient.
+    model.staticCT = model.ct *= drive.liftFactor ?? 1;
   } else if (opt.fawkesDrive && !hw && opt.frame === 5) {
     // Fawkes 122732. Effective loaded RPM at an assumed 3.7 V/cell.
     // The log omits pack voltage, so speed scale and sag are confounded.

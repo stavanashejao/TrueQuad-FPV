@@ -1,4 +1,4 @@
-// Replay decoded high-resolution Fawkes commands, never measured rates.
+// Replay decoded Fawkes commands, never measured rates.
 import { Flight, factory, rad, dt } from "../physics.js";
 import { current } from "../tuning/profile.js";
 import { Vector3 } from "three";
@@ -14,6 +14,10 @@ const personalDrive = process.env.DRIVE_CSV
       voltage: 3.7,
     }).drive
   : null;
+// Freeze a separately screened lift correction before scoring further flights.
+const liftFactor = Number(process.env.CHECK_LIFT);
+if (liftFactor)
+  assert(personalDrive && liftFactor >= 0.65 && liftFactor <= 1.55);
 const axes = ["roll", "pitch", "yaw"];
 const slots = [2, 0, 1];
 function settings(file) {
@@ -23,8 +27,10 @@ function settings(file) {
       .match(new RegExp("^H " + k + ":([^\\n]+)", "m"))[1]
       .split(",")
       .map(Number);
+  const high = field("blackbox_high_resolution")[0];
+  assert(high === 0 || high === 1);
+  const scale = high ? 10 : 1;
   for (const [name, value] of Object.entries({
-    blackbox_high_resolution: 1,
     rates_type: 3,
     rc_smoothing_rx_smoothed: 150,
     thr_expo: 0,
@@ -92,12 +98,14 @@ function settings(file) {
   }
   return {
     bf,
+    scale,
     divisors: axes.map(
-      (a) => 10 * (500 - field(a === "yaw" ? "yaw_deadband" : "deadband")[0]),
+      (a) =>
+        scale * (500 - field(a === "yaw" ? "yaw_deadband" : "deadband")[0]),
     ),
   };
 }
-function samples(file, divisors) {
+function samples(file, divisors, scale) {
   const [head, ...rows] = readFileSync(file, "utf8").trim().split("\n");
   const fields = head.split(",").map((s) => s.trim());
   const indices = [
@@ -125,10 +133,10 @@ function samples(file, divisors) {
         roll: r / divisors[0],
         pitch: p / divisors[1],
         yaw: y / divisors[2],
-        throttle: t / 10000 - 1,
+        throttle: t / (1000 * scale) - 1,
       },
-      target: [sr / 10, sp / 10, sy / 10],
-      gyro: [gr / 10, gp / 10, gy / 10],
+      target: [sr / scale, sp / scale, sy / scale],
+      gyro: [gr / scale, gp / scale, gy / scale],
       throttle: st / 1000,
     };
   });
@@ -138,8 +146,8 @@ console.log(
   "log,model,windows,scored_ticks,roll_rmse_dps,pitch_rmse_dps,yaw_rmse_dps,command_roll_rmse_dps,command_pitch_rmse_dps,command_yaw_rmse_dps,throttle_rmse,recorded_roll_rms,recorded_pitch_rms,recorded_yaw_rms",
 );
 for (const file of process.argv.slice(2)) {
-  const { bf, divisors } = settings(file);
-  const rows = samples(file.replace(/\.bbl$/, ".01.csv"), divisors);
+  const { bf, divisors, scale } = settings(file);
+  const rows = samples(file.replace(/\.bbl$/, ".01.csv"), divisors, scale);
   const windows = [];
   let start = 1;
   for (let i = 1; i < rows.length; i++) {
@@ -165,7 +173,17 @@ for (const file of process.argv.slice(2)) {
   assert(windows.length > 0);
   for (const [model, extra] of Object.entries(
     personalDrive
-      ? { personal: { packetMode: 2, personalDrive } }
+      ? {
+          personal: { packetMode: 2, personalDrive },
+          ...(liftFactor
+            ? {
+                twin: {
+                  packetMode: 2,
+                  personalDrive: { ...personalDrive, liftFactor },
+                },
+              }
+            : {}),
+        }
       : {
           legacy: { packetMode: 0 },
           receiver: { packetMode: 2 },

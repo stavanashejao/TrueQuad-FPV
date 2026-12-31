@@ -1,0 +1,544 @@
+id,status,duration,n,rpm,va,acc,rc,track
+0130c2d136b405c387cc924a58fe08f0833a4b6c.1,motion,64.66,64616,True,True,True,True,9.507
+0130c2d136b405c387cc924a58fe08f0833a4b6c.2,motion,69.38,69331,True,True,True,True,7.72
+0130c2d136b405c387cc924a58fe08f0833a4b6c.3,motion,41.28,41257,True,True,True,True,7.441
+0130c2d136b405c387cc924a58fe08f0833a4b6c.4,motion,37.19,37166,True,True,True,True,9.853
+056fde6633ad26ed776e2924f84239bf283c13e1.1,excluded,,,,,,,
+056fde6633ad26ed776e2924f84239bf283c13e1.2,excluded,,,,,,,
+056fde6633ad26ed776e2924f84239bf283c13e1.3,short or insufficient motion,4.4,4389,,,,,
+056fde6633ad26ed776e2924f84239bf283c13e1.4,short or insufficient motion,4.69,4687,,,,,
+056fde6633ad26ed776e2924f84239bf283c13e1.5,short or insufficient motion,4.89,4886,,,,,
+0651f82e83ca622020868ec6b4953a298d5fe2c4.1,excluded,,,,,,,
+0651f82e83ca622020868ec6b4953a298d5fe2c4.2,excluded,,,,,,,
+0651f82e83ca622020868ec6b4953a298d5fe2c4.3,short or insufficient motion,4.4,4389,,,,,
+0651f82e83ca622020868ec6b4953a298d5fe2c4.4,short or insufficient motion,4.69,4687,,,,,
+0651f82e83ca622020868ec6b4953a298d5fe2c4.5,short or insufficient motion,4.89,4886,,,,,
+0651f82e83ca622020868ec6b4953a298d5fe2c4.6,motion,4.41,4405,True,True,True,True,44.782
+0651f82e83ca622020868ec6b4953a298d5fe2c4.7,short or insufficient motion,2.16,2159,,,,,
+0651f82e83ca622020868ec6b4953a298d5fe2c4.8,short or insufficient motion,8.77,8752,,,,,
+0651f82e83ca622020868ec6b4953a298d5fe2c4.9,excluded,,,,,,,
+0651f82e83ca622020868ec6b4953a298d5fe2c4.10,short or insufficient motion,10.48,10463,,,,,
+0651f82e83ca622020868ec6b4953a298d5fe2c4.11,short or insufficient motion,12.73,12703,,,,,
+07a68d15f8288ffc6c205dbfa0c5d0469442135e.1,excluded,,,,,,,
+07f4a3dc5007da237dfc38790df3e722c32ce553.1,motion,38.46,77084,False,True,True,True,73.26
+07f4a3dc5007da237dfc38790df3e722c32ce553.2,motion,115.4,231308,False,True,True,True,21.167
+07f4a3dc5007da237dfc38790df3e722c32ce553.3,motion,103.53,207510,False,True,True,True,20.356
+0970bc2f52a22b3cefe7bb3447fa3e123ccfcac2.1,motion,243.31,246629,True,True,True,True,34.062
+0aca9feb8416d2b0edeb6fe0d5e3e69ee0e98d8b.1,short or insufficient motion,2.48,4893,,,,,
+0aca9feb8416d2b0edeb6fe0d5e3e69ee0e98d8b.2,excluded,,,,,,,
+0aca9feb8416d2b0edeb6fe0d5e3e69ee0e98d8b.3,excluded,,,,,,,
+0aca9feb8416d2b0edeb6fe0d5e3e69ee0e98d8b.4,motion,106.05,208984,True,True,True,True,7.412
+0aedba8d49de068675ae081b7fc115542dee8ed1.1,motion,51.86,103723,True,False,True,True,17.587
+0c0a449d6b05ea5f1b8be27df1226461cf91ed45.1,motion,6.51,6557,True,True,True,True,57.721
+0c0a449d6b05ea5f1b8be27df1226461cf91ed45.2,motion,16.25,16369,True,True,True,True,13.689
+0c0a449d6b05ea5f1b8be27df1226461cf91ed45.3,short or insufficient motion,9.65,9716,,,,,
+0c0a449d6b05ea5f1b8be27df1226461cf91ed45.4,motion,14.74,14849,True,True,True,True,8.935
+0c0a449d6b05ea5f1b8be27df1226461cf91ed45.5,motion,17.48,17605,True,True,True,True,4.9
+0c0a449d6b05ea5f1b8be27df1226461cf91ed45.6,motion,26.78,26968,True,True,True,True,5.707
+0c0a449d6b05ea5f1b8be27df1226461cf91ed45.7,short or insufficient motion,7.91,7969,,,,,
+0c0a449d6b05ea5f1b8be27df1226461cf91ed45.8,motion,151.23,152416,True,True,True,True,3.453
+0dd2af2ba4fc7341efc75e9ffd5c0f3398ec5523.1,motion,118.59,239607,True,False,True,True,6.791
+0df2f0a9e68a31adc898798b71d1790d9c63e4df.1,motion,20.48,20475,False,True,True,True,37.552
+13261800ccb825e56d716023d680fa0dc1cab28f.1,motion,10.68,21396,True,False,True,True,3.258
+14f88422695656e95632d01da4788e3e6598f109.1,duplicate,26.78,26968,True,True,True,True,5.707
+14f88422695656e95632d01da4788e3e6598f109.2,short or insufficient motion,7.91,7969,,,,,
+19dbac1f94a4198d6f910c0da72e4fb0960505e3.1,uncertain source,,,,,,,
+1a9a7cc45807bd433438294eb46f211a7d697745.1,motion,253.58,507783,True,True,True,True,14.238
+1bab2ea45f66398106b43c3af3f2b064c01d1419.1,motion,48.95,49253,True,True,True,True,9.321
+1bab2ea45f66398106b43c3af3f2b064c01d1419.2,motion,74.98,75441,True,True,True,True,41.843
+1bab2ea45f66398106b43c3af3f2b064c01d1419.3,motion,41.07,41326,True,True,True,True,50.53
+1bab2ea45f66398106b43c3af3f2b064c01d1419.4,motion,11.0,11072,True,True,True,True,72.739
+1bab2ea45f66398106b43c3af3f2b064c01d1419.5,motion,11.18,11246,True,True,True,True,26.212
+1bab2ea45f66398106b43c3af3f2b064c01d1419.6,motion,62.69,63082,True,True,True,True,22.064
+1bab2ea45f66398106b43c3af3f2b064c01d1419.7,excluded,,,,,,,
+1bab2ea45f66398106b43c3af3f2b064c01d1419.8,motion,156.92,157947,True,True,True,True,1.905
+1fb478e8819089f58bb4f9f4842fe4b1e2acb5b3.1,motion,32.49,31873,False,True,True,True,12.047
+22205d0bd3ad6b3aa093b0dea0b09231cc0fd099.1,motion,26.71,53445,True,False,True,True,19.498
+223d5f8a0e38061a1f01dfc54ed136bc3cd3f75d.1,motion,163.53,326731,False,True,True,True,12.727
+22fbd69056af93f502e28656064c72e243b6c4de.1,short or insufficient motion,3.73,7351,,,,,
+22fbd69056af93f502e28656064c72e243b6c4de.2,short or insufficient motion,0.98,1927,,,,,
+22fbd69056af93f502e28656064c72e243b6c4de.3,motion,79.9,157457,True,True,True,True,90.662
+25c025d2a5754d5a78f50423298a8498140a7144.1,uncertain source,116.59,184384,True,True,True,True,4.673
+265b2bacb2e98ae04bc3270c04f83a4189b9dde2.1,motion,49.12,96803,True,True,True,True,71.377
+27371830c8a878f6e643e5f0005061927bf071c4.1,motion,129.18,130938,True,True,True,True,9.393
+279de24f7744e0822473622fcee9e2e53d1fd9df.1,motion,88.39,89389,False,True,True,True,5.242
+289ec682b9c0fc95a663cab6abc2dd493ae0b6af.1,excluded,,,,,,,
+289ec682b9c0fc95a663cab6abc2dd493ae0b6af.2,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.1,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.2,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.3,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.4,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.5,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.6,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.7,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.8,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.9,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.10,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.11,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.12,excluded,,,,,,,
+2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0.13,excluded,,,,,,,
+2d59c61eada19914b17e191c45bb1afa36b6f65f.1,excluded,,,,,,,
+2d59c61eada19914b17e191c45bb1afa36b6f65f.2,excluded,,,,,,,
+2d59c61eada19914b17e191c45bb1afa36b6f65f.3,motion,46.62,11615,False,True,True,True,67.626
+2e123f352041374478d14a9aabfac626155478c8.1,motion,300.98,602761,True,True,True,True,12.197
+2f5c1aaccca104e1a4ccdccb4725f7703cb4413f.1,excluded,,,,,,,
+2fe7ba366d2e1ac7588b168a9e6a9ec1c9664a8e.1,short or insufficient motion,6.52,6573,,,,,
+30696f368ae0acf51737c09b0c85ff59e890edcc.1,excluded,,,,,,,
+316bf7f51744fd98ae6f44faf41dd01f5e11c9e6.1,motion,270.81,274485,True,True,True,True,14.193
+324c32beeccf31e178c4ea0df561121fc137a47e.1,excluded,,,,,,,
+328ff5d70e2843ae39b15195112da47cfe746db0.1,motion,49.08,98257,True,False,True,True,22.639
+332bc9522516312217f155be56c23731bc8754fa.1,motion,68.21,68364,True,True,True,True,17.444
+332bc9522516312217f155be56c23731bc8754fa.2,motion,65.17,65316,True,True,True,True,43.443
+332bc9522516312217f155be56c23731bc8754fa.3,motion,66.43,66582,True,True,True,True,16.793
+3346a564741cea579d83895e3e11306844436eee.1,excluded,,,,,,,
+3386f4522319d05733a7ee842cc4e7f09ffb0931.1,excluded,,,,,,,
+3386f4522319d05733a7ee842cc4e7f09ffb0931.2,excluded,,,,,,,
+3386f4522319d05733a7ee842cc4e7f09ffb0931.3,excluded,,,,,,,
+3386f4522319d05733a7ee842cc4e7f09ffb0931.4,motion,37.57,37674,False,True,True,True,4.764
+3386f4522319d05733a7ee842cc4e7f09ffb0931.5,excluded,,,,,,,
+3386f4522319d05733a7ee842cc4e7f09ffb0931.6,excluded,,,,,,,
+3386f4522319d05733a7ee842cc4e7f09ffb0931.7,excluded,,,,,,,
+3386f4522319d05733a7ee842cc4e7f09ffb0931.8,motion,57.83,58019,False,True,True,True,2.111
+3386f4522319d05733a7ee842cc4e7f09ffb0931.9,motion,176.97,177539,False,True,True,True,4.837
+33a3047a81f0dbb8727fe21122dcdd88c13770f4.1,uncertain source,,,,,,,
+33c98e79de3b4a75ad91529c504960ca8a12dd9b.1,motion,92.47,182237,True,True,True,True,27.379
+33c98e79de3b4a75ad91529c504960ca8a12dd9b.2,motion,35.89,70721,True,True,True,True,12.191
+33e2b6788c591ba8874b3d5c641b28c6771d30f7.1,motion,17.41,23841,False,True,True,True,1.766
+33e2b6788c591ba8874b3d5c641b28c6771d30f7.2,motion,16.18,22148,False,True,True,True,2.097
+33e2b6788c591ba8874b3d5c641b28c6771d30f7.3,motion,92.81,127032,False,True,True,True,4.667
+33e2b6788c591ba8874b3d5c641b28c6771d30f7.4,motion,235.49,322315,False,True,True,True,12.093
+3473fed41327e4cd203ddfc1ee0995c69b1ca78c.1,excluded,,,,,,,
+3473fed41327e4cd203ddfc1ee0995c69b1ca78c.2,excluded,,,,,,,
+3473fed41327e4cd203ddfc1ee0995c69b1ca78c.3,short or insufficient motion,4.4,4389,,,,,
+3473fed41327e4cd203ddfc1ee0995c69b1ca78c.4,short or insufficient motion,4.69,4687,,,,,
+354bdc4eb8f15e6478759855049d2a8b3cdc0bf1.1,motion,208.16,415787,False,True,True,True,8.112
+39ab7666871fac98fdfd299f31cdd748b2fbbf51.1,excluded,,,,,,,
+39ab7666871fac98fdfd299f31cdd748b2fbbf51.2,excluded,,,,,,,
+3a054f35df328b2b79d08ef52aacdfce60d9a6e8.1,short or insufficient motion,42.96,137513,,,,,
+3b30c86598f5f7be9393bc6ed1ac9507d69959b9.1,excluded,,,,,,,
+3ba5895840742faa70805e7231f597b06cde7ad0.1,motion,5.52,5570,False,True,True,True,14.626
+3ba5895840742faa70805e7231f597b06cde7ad0.2,short or insufficient motion,24.61,24801,,,,,
+3ba5895840742faa70805e7231f597b06cde7ad0.3,short or insufficient motion,5.89,5935,,,,,
+3ba5895840742faa70805e7231f597b06cde7ad0.4,short or insufficient motion,10.96,11047,,,,,
+3e2c7fa07d386abff78a4db0da945432d91e7921.1,motion,302.4,306482,True,True,True,True,8.186
+3fd5408063d8746791aca42ffb4a498ac5a72729.1,motion,344.33,349020,True,True,True,True,13.332
+423acf349b3194e76947d5cd253549f891e1aeb5.1,short or insufficient motion,9.22,18436,,,,,
+42aa87b2bdfa65f890af80f13336ae608cfd172b.1,motion,168.13,335954,False,True,True,True,15.578
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.1,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.2,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.3,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.4,motion,145.53,72455,False,True,True,True,5.242
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.5,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.6,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.7,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.8,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.9,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.10,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.11,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.12,motion,5.73,2858,False,True,True,True,5.866
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.13,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.14,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.15,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.16,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.17,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.18,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.19,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.20,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.21,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.22,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.23,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.24,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.25,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.26,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.27,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.28,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.29,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.30,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.31,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.32,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.33,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.34,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.35,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.36,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.37,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.38,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.39,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.40,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.41,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.42,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.43,excluded,,,,,,,
+42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853.44,excluded,,,,,,,
+43e415f4070105dde3665637b30278284ef1ec1d.1,excluded,,,,,,,
+43e415f4070105dde3665637b30278284ef1ec1d.2,motion,49.98,24893,False,True,True,True,12.257
+445ef838832f6d643ec2f469b6980d622976e228.1,motion,112.0,223747,False,True,True,True,14.878
+446cbb3c700745d934b482bb2597c0f2f93e988e.1,excluded,,,,,,,
+46780dafe7c7438a5d4b9ee00a00df1b3f2b5a78.1,motion,18.38,18375,False,True,True,True,34.76
+46cde33fedd271d1c7bd511ff8dafc1564f45ca9.1,excluded,,,,,,,
+46cde33fedd271d1c7bd511ff8dafc1564f45ca9.2,excluded,,,,,,,
+46cde33fedd271d1c7bd511ff8dafc1564f45ca9.3,short or insufficient motion,4.4,4389,,,,,
+46cde33fedd271d1c7bd511ff8dafc1564f45ca9.4,short or insufficient motion,4.69,4687,,,,,
+46cde33fedd271d1c7bd511ff8dafc1564f45ca9.5,short or insufficient motion,4.89,4886,,,,,
+46cde33fedd271d1c7bd511ff8dafc1564f45ca9.6,duplicate,4.41,4405,True,True,True,True,44.782
+46cde33fedd271d1c7bd511ff8dafc1564f45ca9.7,short or insufficient motion,2.16,2159,,,,,
+46cde33fedd271d1c7bd511ff8dafc1564f45ca9.8,short or insufficient motion,8.77,8752,,,,,
+46cde33fedd271d1c7bd511ff8dafc1564f45ca9.9,excluded,,,,,,,
+46cde33fedd271d1c7bd511ff8dafc1564f45ca9.10,short or insufficient motion,10.48,10463,,,,,
+4720b7bb7fd92fc0777ed09e68361187a38ad40c.1,motion,11.57,11573,False,True,True,True,18.456
+4720b7bb7fd92fc0777ed09e68361187a38ad40c.2,motion,22.58,22579,False,True,True,True,5.86
+48371414a41025955d771cbc047fd2723a96110f.1,motion,115.51,233395,True,False,True,True,16.899
+4bda362df15899d910e879d27dcf3f9ad2a4915a.1,motion,22.08,21507,False,True,True,True,31.123
+4d199c0a4054f99ce57ff6d32ace5e4f851fd244.1,motion,283.4,280236,True,False,True,True,4.97
+4eea1d139c741997394ef878d6600f43091e08be.1,motion,29.01,28923,True,True,True,True,14.486
+4f03439110bd032d3105b22e0a7f2bf19dd4bbf6.1,motion,42.9,85853,True,False,True,True,18.08
+50de7c9b149bdd6f957633803ccfdd75c1bfd6c0.1,motion,6.82,13666,True,False,True,True,1.523
+50e9f10320e5739ae42d1f24570ef774a1074f1f.1,excluded,,,,,,,
+50e9f10320e5739ae42d1f24570ef774a1074f1f.2,excluded,,,,,,,
+5122a79fe64de250c2ef27b9c45333973dfc51c3.1,motion,174.77,353134,True,False,True,True,17.493
+5192e60902b3346ad90cfe8002e125b1ee9c1fb4.1,motion,203.93,411941,True,False,True,False,10.168
+520320ba774f0dd4d66c6f6ff246838f88224dc8.1,excluded,,,,,,,
+520320ba774f0dd4d66c6f6ff246838f88224dc8.2,excluded,,,,,,,
+520320ba774f0dd4d66c6f6ff246838f88224dc8.3,short or insufficient motion,11.61,11652,,,,,
+52598976d2fc5e57d13e5f9b107c02fef0091e55.1,motion,19.48,19474,False,True,True,True,38.551
+526d393e7708e5a7e63e3483dfbb1686522d3d08.1,motion,90.26,88996,True,True,True,True,12.557
+526d393e7708e5a7e63e3483dfbb1686522d3d08.2,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.3,short or insufficient motion,5.06,4979,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.4,short or insufficient motion,2.17,2134,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.5,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.6,short or insufficient motion,3.83,3773,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.7,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.8,short or insufficient motion,3.39,3339,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.9,short or insufficient motion,2.42,2386,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.10,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.11,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.12,motion,5.25,5168,True,True,True,True,26.886
+526d393e7708e5a7e63e3483dfbb1686522d3d08.13,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.14,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.15,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.16,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.17,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.18,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.19,short or insufficient motion,2.74,2698,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.20,short or insufficient motion,4.35,4286,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.21,short or insufficient motion,5.5,5416,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.22,short or insufficient motion,3.07,3021,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.23,short or insufficient motion,2.04,2006,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.24,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.25,short or insufficient motion,1.78,1750,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.26,motion,4.54,4473,True,True,True,True,14.606
+526d393e7708e5a7e63e3483dfbb1686522d3d08.27,excluded,,,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.28,motion,153.69,151462,True,True,True,True,47.425
+526d393e7708e5a7e63e3483dfbb1686522d3d08.29,motion,15.78,15535,True,True,True,True,21.324
+526d393e7708e5a7e63e3483dfbb1686522d3d08.30,motion,24.83,24459,True,True,True,True,10.574
+526d393e7708e5a7e63e3483dfbb1686522d3d08.31,motion,65.47,64491,True,True,True,True,11.24
+526d393e7708e5a7e63e3483dfbb1686522d3d08.32,short or insufficient motion,1.65,1629,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.33,motion,46.02,45338,True,True,True,True,17.46
+526d393e7708e5a7e63e3483dfbb1686522d3d08.34,short or insufficient motion,2.74,2704,,,,,
+526d393e7708e5a7e63e3483dfbb1686522d3d08.35,motion,37.73,37174,True,True,True,True,10.783
+52bb963a2cb383ca1571bc112ccc4d4606fa0b24.1,excluded,,,,,,,
+542aabc86d95d4f33c2f6c466f4f5a6abaddbadc.1,uncertain source,103.84,207737,True,True,True,True,5.626
+549241859387eb8561025207a3268ba9d69c4f0b.1,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.2,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.3,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.4,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.5,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.6,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.7,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.8,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.9,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.10,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.11,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.12,motion,69.97,520342,False,False,True,True,
+549241859387eb8561025207a3268ba9d69c4f0b.13,excluded,,,,,,,
+549241859387eb8561025207a3268ba9d69c4f0b.14,excluded,,,,,,,
+54fe9e161ccdb077bcae309839db317dbdddf7cd.1,excluded,,,,,,,
+55ee31001186f1b7cbfc3a56cd47a5d304e793bf.1,motion,67.03,132079,True,True,True,True,30.124
+574acf60a95f03e8a8984463b2f87c82567e1c20.1,motion,343.65,348316,True,True,True,True,14.05
+582d3cb4096b3d11bf56c05a2d817cccd7fb0b4b.1,motion,274.25,276954,True,False,True,True,3.057
+586198771be11977b2ec8b0511d328143c0b80d8.1,motion,21.38,21375,False,True,True,True,35.123
+5992b445f596c75cd57f5220b24dabf4c0470c9b.1,motion,254.19,257084,False,True,True,True,4.863
+59e2f817a06ce2d1535ebe08a175c6284c282d06.1,motion,86.2,169902,True,True,True,True,14.999
+5c5c03651cc2c31104f5da9acc75da8a1731c821.1,excluded,,,,,,,
+5c5c03651cc2c31104f5da9acc75da8a1731c821.2,duplicate,49.98,24893,False,True,True,True,12.257
+5cf412c91eed688b3e0151889467d394909783f2.1,motion,156.26,158034,False,True,True,True,4.84
+5e504214c856b54a14f285ab2551b6d68b892d44.1,excluded,,,,,,,
+5e504214c856b54a14f285ab2551b6d68b892d44.2,motion,4.61,9104,False,True,True,True,23.892
+612d613c2d6bb5b733ef1194fc08ad1d51b177a9.1,motion,16.28,16274,False,True,True,True,34.321
+62b2ca59b684749e097aaec94c83bfd33c0d9b49.1,motion,18.98,75947,False,True,True,True,14.047
+6420bd9726fb218fc189e80c623de45202ecf357.1,motion,128.24,128274,True,True,True,True,21.949
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.1,excluded,,,,,,,
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.2,excluded,,,,,,,
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.3,short or insufficient motion,4.4,4389,,,,,
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.4,short or insufficient motion,4.69,4687,,,,,
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.5,short or insufficient motion,4.89,4886,,,,,
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.6,duplicate,4.41,4405,True,True,True,True,44.782
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.7,short or insufficient motion,2.16,2159,,,,,
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.8,short or insufficient motion,8.77,8752,,,,,
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.9,excluded,,,,,,,
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.10,short or insufficient motion,10.48,10463,,,,,
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.11,short or insufficient motion,12.73,12703,,,,,
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.12,short or insufficient motion,4.98,4970,,,,,
+655809f91bb7ba8f6cdaec451fe403db53b6bdae.13,short or insufficient motion,3.08,3071,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.1,short or insufficient motion,19.41,19459,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.2,short or insufficient motion,2.96,2965,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.3,short or insufficient motion,5.92,5940,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.4,excluded,,,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.5,short or insufficient motion,3.16,3169,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.6,motion,16.02,16058,True,True,True,True,23.889
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.7,motion,7.24,7252,True,True,True,True,7.353
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.8,motion,5.31,5325,True,True,True,True,21.277
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.9,short or insufficient motion,17.49,17515,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.10,short or insufficient motion,10.72,10727,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.11,short or insufficient motion,3.21,3218,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.12,short or insufficient motion,7.29,7310,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.13,short or insufficient motion,6.94,6959,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.14,short or insufficient motion,8.45,8469,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.15,short or insufficient motion,1.92,1927,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.16,short or insufficient motion,20.85,20901,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.17,short or insufficient motion,9.28,9300,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.18,short or insufficient motion,1.62,1629,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.19,excluded,,,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.20,motion,5.56,5577,True,True,True,True,8.297
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.21,motion,16.86,16900,True,True,True,True,11.874
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.22,short or insufficient motion,3.17,3179,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.23,motion,12.52,12545,True,True,True,True,191.693
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.24,motion,20.77,20819,True,True,True,True,55.225
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.25,motion,10.32,10343,True,True,True,True,104.58
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.26,motion,12.01,12036,True,True,True,True,47.869
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.27,motion,27.32,27380,True,True,True,True,97.827
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.28,motion,5.16,5167,True,True,True,True,18.921
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.29,excluded,,,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.30,short or insufficient motion,2.98,2987,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.31,short or insufficient motion,5.26,5268,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.32,motion,7.71,7731,True,True,True,True,29.016
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.33,short or insufficient motion,3.21,3218,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.34,excluded,,,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.35,motion,9.35,9376,True,True,True,True,24.538
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.36,short or insufficient motion,5.03,5039,,,,,
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.37,motion,4.9,4908,True,True,True,True,37.331
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.38,motion,13.6,13628,True,True,True,True,65.242
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.39,motion,6.94,6956,True,True,True,True,34.925
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.40,motion,39.89,39989,True,True,True,True,5.611
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.41,motion,77.62,77805,True,True,True,True,57.462
+655f6b57e047c8c61c1c84fe283c6290746ed8b2.42,motion,7.12,7136,True,True,True,True,5.586
+683ec1c11639ae80f31136f69201b9c5fd53a681.1,motion,127.91,252051,True,True,True,True,10.533
+688c962b9c611f5020a306f7e109d765cdbd4221.1,motion,170.88,173196,True,True,True,True,16.707
+68a9cf923f87f34f36221217310ab15f066ee6b1.1,motion,109.77,109814,True,True,True,True,9.651
+68e251d4ab32963666976b0afeac3b61750b3263.1,motion,39.6,39481,True,True,True,True,9.29
+698f2f818220b0bede51a4f102444d8d7f0fe4fd.1,excluded,,,,,,,
+698f2f818220b0bede51a4f102444d8d7f0fe4fd.2,excluded,,,,,,,
+6ac427a677e4c573101a6949fedc5882cd9dae68.1,motion,36.79,117746,False,True,True,True,10.677
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.1,uncertain source,,,,,,,
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.2,uncertain source,40.29,40442,True,True,True,True,19.961
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.3,uncertain source,,,,,,,
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.4,uncertain source,57.31,57532,True,True,True,True,20.718
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.5,uncertain source,109.17,109679,True,True,True,True,4.124
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.6,uncertain source,13.34,13402,True,True,True,True,10.398
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.7,uncertain source,5.51,5531,,,,,
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.8,uncertain source,6.77,6803,True,True,True,True,21.545
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.9,uncertain source,40.56,40746,True,True,True,True,50.264
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.10,uncertain source,29.53,29671,True,True,True,True,5.12
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.11,uncertain source,17.5,17588,True,True,True,True,18.126
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.12,uncertain source,28.86,28991,True,True,True,True,22.29
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.13,uncertain source,,,,,,,
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.14,uncertain source,3.65,3671,,,,,
+6e774a3485bf89abea6132e2e28ed50fd40caa1b.15,uncertain source,17.41,17491,True,True,True,True,9.029
+72cf7466263298781bc59fb38f1ae4c0f618ed90.1,motion,48.85,97741,True,False,True,True,17.141
+750cda62f5ba2a9aa36455f58a07d5c6157c2e2d.1,motion,386.21,391468,True,True,True,True,10.095
+77501799a9748db32212be9a3f2ba08b296649c1.1,motion,65.91,16420,False,True,True,True,126.889
+77501799a9748db32212be9a3f2ba08b296649c1.2,motion,88.99,22168,False,True,True,True,93.385
+77501799a9748db32212be9a3f2ba08b296649c1.3,motion,130.02,32387,False,True,True,True,8.321
+78e96912177d61162aa9b61392be0a15a84d29d1.1,motion,117.23,236869,True,False,True,True,12.67
+7a7d15612a4d379fec4d637f2fdf3028907229c7.1,motion,40.84,81734,True,False,True,True,17.478
+7b8b0c937fc9c96eaf5c790d5ef86fc8d74f8d9e.1,motion,23.19,23175,False,True,True,True,30.034
+7ca881a8b0fc64f2fecb30800a023d4ac4c9a3ca.1,motion,162.74,325079,False,True,True,True,19.509
+7d1a638f54df5438f601fcad54f2227b90970800.1,excluded,,,,,,,
+7d1a638f54df5438f601fcad54f2227b90970800.2,excluded,,,,,,,
+7d1a638f54df5438f601fcad54f2227b90970800.3,excluded,,,,,,,
+7d1a638f54df5438f601fcad54f2227b90970800.4,excluded,,,,,,,
+7d239979167906ef37742d7364221a1183f1a621.1,motion,165.22,165154,False,True,True,True,12.545
+7da0a17f90fa677f1fda882bd9282f45effab652.1,motion,14.48,14474,False,True,True,True,27.067
+8057079c140a07153eb447922c32ec8e4423957a.1,short or insufficient motion,1.16,4638,,,,,
+81533abb216a2cd2d21722bfce45c4573973eb4d.1,excluded,,,,,,,
+81533abb216a2cd2d21722bfce45c4573973eb4d.2,excluded,,,,,,,
+81533abb216a2cd2d21722bfce45c4573973eb4d.3,excluded,,,,,,,
+81ae27bcbe23376519a6c1513a396c1122b577a2.1,motion,14.88,14626,False,True,True,True,22.189
+821e9f5a8270aa0970b600fde2a7e2d726b134f9.1,motion,246.83,493462,True,True,True,True,13.504
+8253e89b4ff88774a6fb197cdb8dbfe266b92910.1,short or insufficient motion,-5.92,59151,,,,,
+86db37654eaac0efcbd6ccd4b0841f05d4cc40e3.1,short or insufficient motion,4.32,4352,,,,,
+87619b9ac996604d6cabebc05ea9eda5f22314b9.1,motion,284.93,569611,True,True,True,True,11.674
+877cfcd854f01c147799aff2cc48251d6d272f26.1,motion,341.62,346270,True,True,True,True,14.494
+8907af0ad769b31f6d12f10cd01263248ab2e260.1,motion,45.39,45831,True,False,True,True,3.496
+89d5718db16ba6f56667c215e2d5f294db4a6d4e.1,motion,15.56,31104,False,True,True,True,24.496
+89d5718db16ba6f56667c215e2d5f294db4a6d4e.2,motion,174.11,347890,False,True,True,True,11.876
+8deb99028cac98a86523489bad8c65c0b1df319a.1,motion,17.02,16774,False,True,True,True,5.414
+8fbe77dbb46116f9cbb1d8ed1f3b8bc4401fa01c.1,short or insufficient motion,1.38,5532,,,,,
+8fcb4f56bc1345fd9b28b14c666ffa8840c574e5.1,motion,54.23,108709,False,True,True,True,74.134
+8fcb4f56bc1345fd9b28b14c666ffa8840c574e5.2,motion,148.96,298563,False,True,True,True,17.418
+93771df44cf6ca0c6b7b77389684c9ffeb3b99f1.1,short or insufficient motion,10.01,19832,,,,,
+93cf8d46f06588ec40c9f0e2a1b6b08348b621b4.1,motion,94.45,186127,True,True,True,True,14.794
+944b889ccdfe51189ecf344c262d9c0748621307.1,duplicate,14.74,14849,True,True,True,True,8.935
+944b889ccdfe51189ecf344c262d9c0748621307.2,duplicate,17.48,17605,True,True,True,True,4.9
+94796e924f173371b80d014f494b8965052de8f9.1,motion,93.77,184799,True,True,True,True,10.101
+94ffdeee1e8516b034976be313302fa78142e2ff.1,motion,5.1,8262,True,True,True,True,3.59
+9abb7670c429e932561d0cb574603e96699b6a8d.1,motion,133.84,66640,False,True,True,True,4.484
+9abedd68858bd0f0bed3634c0dc5a02e752a2292.1,motion,16.68,16673,False,True,True,True,41.146
+9affb35157667564cbd82a8e5edebf347c40c3a7.1,motion,60.96,61439,False,True,True,True,35.721
+9f291694e5f5fef0697352201235f5b9b2fe9ef9.1,short or insufficient motion,6.8,6810,,,,,
+9f291694e5f5fef0697352201235f5b9b2fe9ef9.2,excluded,,,,,,,
+9f291694e5f5fef0697352201235f5b9b2fe9ef9.3,short or insufficient motion,4.57,4578,,,,,
+9f776041e38d027c184b41fe69091242dd150068.1,motion,158.14,158200,True,True,True,True,9.002
+9f8b73cae8dac67fb40cfca09f9f85c8a4cad0cf.1,motion,89.64,176678,True,True,True,True,41.921
+9fe2d8c60e13ee43458b5a1ceb1b0b2765648e96.1,motion,85.96,169415,True,True,True,True,16.957
+a04f166aaa4100692617d3c3e48664bcba3a87be.1,motion,373.77,378814,True,True,True,True,9.175
+a1766dc090dd4cf6318e0f2d42f37fc12c4773c3.1,motion,56.27,55827,True,True,True,True,45.378
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.1,excluded,,,,,,,
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.2,excluded,,,,,,,
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.3,duplicate,6.82,13666,True,False,True,True,1.523
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.4,duplicate,10.68,21396,True,False,True,True,3.258
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.5,excluded,,,,,,,
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.6,motion,8.75,17528,True,False,True,True,3.273
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.7,excluded,,,,,,,
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.8,excluded,,,,,,,
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.9,excluded,,,,,,,
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.10,excluded,,,,,,,
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.11,excluded,,,,,,,
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.12,excluded,,,,,,,
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.13,excluded,,,,,,,
+a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c.14,excluded,,,,,,,
+a2e8871a847105ecd59054278ad771ee988d92d1.1,motion,81.05,324357,False,True,True,True,6.057
+a3a10f08e1e327ae82de27b175ac724103b0e352.1,motion,356.24,287394,True,True,True,True,5.104
+a5da4af52aaaeae35574ea57c07e01387721df87.1,motion,149.94,299577,False,True,True,True,12.012
+a7c99135fc0325c7590b388e040f16976d40f7df.1,motion,195.11,195144,True,True,True,True,11.391
+a85e5ae8dc1ec87148d66f9e8433811a476eb3b4.1,motion,36.19,36186,False,True,True,True,5.109
+a9f481a750ab1b99d7c8b81c7c910add994465a2.1,motion,34.84,68684,True,True,True,True,53.5
+a9f481a750ab1b99d7c8b81c7c910add994465a2.2,excluded,,,,,,,
+a9f481a750ab1b99d7c8b81c7c910add994465a2.3,excluded,,,,,,,
+a9f481a750ab1b99d7c8b81c7c910add994465a2.4,motion,38.07,75045,True,True,True,True,61.339
+a9f481a750ab1b99d7c8b81c7c910add994465a2.5,motion,54.2,106832,True,True,True,True,15.131
+abc4a5b7e87fe9fdd7766e9ae53e6beeda1eaf8e.1,excluded,,,,,,,
+ac93e7d4cd406bbd5c5748740ad3d4e5114c9bc2.1,short or insufficient motion,6.8,6810,,,,,
+ac93e7d4cd406bbd5c5748740ad3d4e5114c9bc2.2,excluded,,,,,,,
+ac93e7d4cd406bbd5c5748740ad3d4e5114c9bc2.3,short or insufficient motion,4.57,4578,,,,,
+ac93e7d4cd406bbd5c5748740ad3d4e5114c9bc2.4,motion,9.08,9091,False,True,True,True,6.241
+ae3784e4dbe3bb67dc4f7dc51050d597b16ab0e7.1,motion,147.56,294786,False,True,True,True,15.427
+ae5e4a1ca9409875c0903092d33d49b1a58bbdf1.1,motion,263.64,504400,False,False,True,True,6.499
+b605627d3f68174a91f5420e543e43a3f0a16043.1,short or insufficient motion,2.1,4147,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.1,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.2,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.3,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.4,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.5,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.6,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.7,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.8,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.9,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.10,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.11,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.12,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.13,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.14,excluded,,,,,,,
+b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505.15,excluded,,,,,,,
+b7d560c07faca8e12c0fb7c6263124f29adac1e2.1,motion,22.88,22871,False,True,True,True,22.946
+b80554110a3c21d5603013a6e7c4c825517a0f0e.1,motion,329.25,659380,True,True,True,True,15.914
+b81e2f65fa84f5c707cc918cf986b2fef5d13a70.1,motion,34.26,109689,False,True,True,True,12.733
+b8d7a281b5432ad1965d0fc86f79abfda99c441b.1,motion,164.43,328469,False,True,True,True,10.449
+b9750432e3ecb4634b23bea6b8fd3ec6a8d6ef28.1,motion,142.36,284393,False,True,True,True,13.077
+bb35a5caadc742fa3290d4930dbb452acfa3c73f.1,short or insufficient motion,3.08,3124,,,,,
+bb35a5caadc742fa3290d4930dbb452acfa3c73f.2,motion,20.7,20968,True,True,True,True,2.689
+bb35a5caadc742fa3290d4930dbb452acfa3c73f.3,motion,13.3,13480,True,True,True,True,10.145
+bb35a5caadc742fa3290d4930dbb452acfa3c73f.4,motion,31.81,32221,True,True,True,True,5.287
+bb35a5caadc742fa3290d4930dbb452acfa3c73f.5,excluded,,,,,,,
+bb35a5caadc742fa3290d4930dbb452acfa3c73f.6,excluded,,,,,,,
+bb35a5caadc742fa3290d4930dbb452acfa3c73f.7,motion,46.63,47223,True,True,True,True,3.681
+bb35a5caadc742fa3290d4930dbb452acfa3c73f.8,motion,287.16,290853,True,True,True,True,2.894
+bb50e8eed8b38980e8b31887d20d71ab34d5f88b.1,motion,10.96,10960,False,True,True,True,32.99
+bbb73ae1a6e4a7fe1b93042a4689922ebcde5330.1,motion,36.44,36778,True,True,True,True,8.611
+bda9392476932e771ddd46d116bb62cf6bf2db1c.1,excluded,,,,,,,
+bda9392476932e771ddd46d116bb62cf6bf2db1c.2,motion,34.52,34164,True,True,True,True,46.209
+bda9392476932e771ddd46d116bb62cf6bf2db1c.3,motion,100.12,100122,True,True,True,True,120.399
+bda9392476932e771ddd46d116bb62cf6bf2db1c.4,short or insufficient motion,2.92,2923,,,,,
+bda9392476932e771ddd46d116bb62cf6bf2db1c.5,motion,64.25,64232,True,True,True,True,48.934
+bda9392476932e771ddd46d116bb62cf6bf2db1c.6,motion,129.79,129767,True,True,True,True,33.674
+bda9392476932e771ddd46d116bb62cf6bf2db1c.7,motion,57.31,57323,True,True,True,True,80.689
+bda9392476932e771ddd46d116bb62cf6bf2db1c.8,motion,45.45,45441,True,True,True,True,19.656
+bda9392476932e771ddd46d116bb62cf6bf2db1c.9,motion,6.11,6108,True,True,True,True,7.228
+be5fdf14cca5b1c27391d64aab3ef5c884cda40f.1,excluded,,,,,,,
+c0098d67b57230192cb7ea5c61fc49878f340120.1,motion,18.08,35915,True,True,True,True,16.656
+c1d8b13dd5f0aca71585bbc09e7c00173799390d.1,motion,156.78,154317,False,False,True,True,
+c26f78cedbd44e4a53c0863c3082343fd83990ea.1,motion,297.2,595169,True,True,True,True,14.393
+c2cd5e8f05ef158ae128d09da06b2003826b314a.1,motion,30.17,29876,True,True,True,True,7.379
+c4054a16416b6aeeeafa6676d953269c1eee38a0.1,excluded,,,,,,,
+c6887e3d5563d62afc4a097230c53508b2aa293b.1,motion,255.08,258541,True,True,True,True,13.797
+c81a7cdd90b90448e496153862a4d27e33443059.1,duplicate,17.02,16774,False,True,True,True,5.414
+c8a6c7dc056d92140700c2a62c2f881b5a636631.1,motion,314.54,318821,True,True,True,True,7.344
+ca903bb7f600734351511cd6425943af5c3fdd65.1,duplicate,8.75,17528,True,False,True,True,3.273
+cac5d0f438a2b51819c6d777b508f476cde168a8.1,short or insufficient motion,2.1,4147,,,,,
+cac5d0f438a2b51819c6d777b508f476cde168a8.2,excluded,,,,,,,
+cac5d0f438a2b51819c6d777b508f476cde168a8.3,duplicate,4.61,9104,False,True,True,True,23.892
+cac5d0f438a2b51819c6d777b508f476cde168a8.4,short or insufficient motion,10.01,19832,,,,,
+cac5d0f438a2b51819c6d777b508f476cde168a8.5,motion,272.9,540417,False,True,True,True,1.105
+caf8dd2927da515f545a7ae57100b13ff62e2b16.1,uncertain source,,,,,,,
+caf8dd2927da515f545a7ae57100b13ff62e2b16.2,uncertain source,42.0,42000,False,True,True,True,178.361
+caf8dd2927da515f545a7ae57100b13ff62e2b16.3,uncertain source,,,,,,,
+cc24f36d9ffdf9ca0dc289f22585e12b9f6e3314.1,motion,26.49,26480,False,True,True,True,14.516
+cccf5f736e3d516cfbea840359f912751921c2ed.1,short or insufficient motion,0.96,3835,,,,,
+d015f47d25fc2dd5f894d4a2d8a2e1bb80dbeaf4.1,motion,33.97,67971,True,False,True,True,18.124
+d02a696b8ffdd31dbaddd8b20f80e41ee7664852.1,motion,45.17,90431,True,False,True,True,16.169
+d50488e430f5710c2e1c7bc9fad17301a198feb3.1,excluded,,,,,,,
+d50488e430f5710c2e1c7bc9fad17301a198feb3.2,excluded,,,,,,,
+d50488e430f5710c2e1c7bc9fad17301a198feb3.3,short or insufficient motion,3.97,8020,,,,,
+d50488e430f5710c2e1c7bc9fad17301a198feb3.4,excluded,,,,,,,
+d50488e430f5710c2e1c7bc9fad17301a198feb3.5,short or insufficient motion,6.48,13100,,,,,
+d50488e430f5710c2e1c7bc9fad17301a198feb3.6,excluded,,,,,,,
+d5eb5b0864adf3972b9c5a5299c71ab43b672cd2.1,motion,137.18,274060,False,True,True,True,14.89
+d671c097833085de8f842e81e2ba82088b488d23.1,motion,112.78,114308,True,True,True,True,15.228
+d8bf48599be033a33fcf6edc56f79e30a90e37de.1,motion,123.22,124164,True,True,True,True,8.747
+d8e7b9d893c9ac4f37088b457e12b208b687b839.1,motion,27.89,27881,False,True,True,True,10.31
+d9826e232bf0ef395e782aded7a219f6d4f6768a.1,motion,98.52,194117,True,True,True,True,84.22
+d9a0cef1266dd2ed0181b7559379a194f3ae237e.1,motion,92.24,93172,True,False,True,True,9.061
+dd20aa0ff68bcd3981f035bfa84d219b77d4d9a9.1,motion,8.66,8762,True,True,True,True,9.345
+dd552f4526ff563b7463d79dbde6f303062596fe.1,motion,371.9,376912,True,True,True,True,17.349
+e02bb2dac0d7281f07d9ec164ed2d902464d1024.1,motion,121.49,245453,True,False,True,True,21.922
+e0d692b7f9038c2d99553cec54b79ba94f6b0024.1,motion,155.34,310333,False,True,True,True,19.523
+e2a90f77399c9b0f5e5c48f88aa761ccb41a9109.1,duplicate,151.23,152416,True,True,True,True,3.453
+e3a84918c5cc4f0ad0d41cf0670dc29ea0f1a494.1,motion,300.31,294450,False,False,True,True,88721.094
+e3ea266543d402c9b8565400c567e66e50de4136.1,motion,27.19,27181,False,True,True,True,5.994
+e57ad2dbd905687205282721d07dd07938f5f20e.1,motion,358.25,363087,True,True,True,True,10.485
+e6a9b4f06c621f7078c3dee8dc04a453d7e24f88.1,excluded,,,,,,,
+e8f9c0bd2d3950a125ec4dc42794ccf133a27883.1,motion,235.29,229265,False,True,True,True,3.429
+eb864168c618d847e6f955372b01a85e041ef9de.1,motion,134.97,269673,False,True,True,True,15.43
+ec8e2210db0cd3a0798821c9673b4223085e3c00.1,short or insufficient motion,3.62,3669,,,,,
+ec8e2210db0cd3a0798821c9673b4223085e3c00.2,excluded,,,,,,,
+ec8e2210db0cd3a0798821c9673b4223085e3c00.3,excluded,,,,,,,
+ec8e2210db0cd3a0798821c9673b4223085e3c00.4,excluded,,,,,,,
+ec8e2210db0cd3a0798821c9673b4223085e3c00.5,excluded,,,,,,,
+ec8e2210db0cd3a0798821c9673b4223085e3c00.6,excluded,,,,,,,
+ec8e2210db0cd3a0798821c9673b4223085e3c00.7,excluded,,,,,,,
+ec8e2210db0cd3a0798821c9673b4223085e3c00.8,excluded,,,,,,,
+ec8e2210db0cd3a0798821c9673b4223085e3c00.9,excluded,,,,,,,
+ec8e2210db0cd3a0798821c9673b4223085e3c00.10,excluded,,,,,,,
+ec9102554fbe9f063a66ca9e4ceb7a213e4f5dc7.1,motion,312.49,316046,False,True,True,True,4.527
+ece6cbb64c8e78937b874310cac3e2ed5648a169.1,motion,25.19,25182,False,True,True,True,6.92
+eeb5339cfecf0f8e85eae2d29ef9abcbb63f0b26.1,motion,65.77,129640,True,True,True,True,84.138
+ef7cd0e10f75c2af2777f23b288446f988473691.1,excluded,,,,,,,
+f106cd29db46562055acd83f948f957d0eda067e.1,duplicate,6.51,6557,True,True,True,True,57.721
+f106cd29db46562055acd83f948f957d0eda067e.2,duplicate,16.25,16369,True,True,True,True,13.689
+f106cd29db46562055acd83f948f957d0eda067e.3,short or insufficient motion,9.65,9716,,,,,
+f288e035efbf8ec27f70072da64c91776ef9d8ea.1,short or insufficient motion,3.47,3534,,,,,
+f288e035efbf8ec27f70072da64c91776ef9d8ea.2,motion,24.62,25031,True,True,True,True,9.779
+f7fa39aeeb0e56b994d29ef48afc1ced482cd77c.1,excluded,,,,,,,
+fa47875d2b6d5aec8dc74b4c2152d652419fd3fc.1,duplicate,272.9,540417,False,True,True,True,1.105
+fad3b8c982451fb510d9eccfa7160958251ecd4a.1,motion,53.55,53672,True,True,True,True,17.836
+fad3b8c982451fb510d9eccfa7160958251ecd4a.2,motion,47.87,47976,True,True,True,True,35.463
+fad3b8c982451fb510d9eccfa7160958251ecd4a.3,motion,15.43,15463,True,True,True,True,42.42
+fad3b8c982451fb510d9eccfa7160958251ecd4a.4,motion,86.71,86909,True,True,True,True,21.423
+fad3b8c982451fb510d9eccfa7160958251ecd4a.5,motion,44.77,44878,True,True,True,True,33.902
+fad3b8c982451fb510d9eccfa7160958251ecd4a.6,motion,8.42,8441,True,True,True,True,59.923
+fad3b8c982451fb510d9eccfa7160958251ecd4a.7,motion,63.22,63365,True,True,True,True,57.582
+fad3b8c982451fb510d9eccfa7160958251ecd4a.8,motion,16.51,16543,True,True,True,True,170.95
+fad3b8c982451fb510d9eccfa7160958251ecd4a.9,motion,18.99,19030,True,True,True,True,41.953
+fad3b8c982451fb510d9eccfa7160958251ecd4a.10,motion,5.0,5009,True,True,True,True,36.894
+fad3b8c982451fb510d9eccfa7160958251ecd4a.11,motion,4.56,4574,True,True,True,True,44.112
+fc1d0c778728a22dd6d0435de0533eae343714ad.1,motion,202.23,408736,False,True,True,True,32.335
+fd8ed6c4c1af3e9479c624acb8440f0cee612af8.1,motion,224.7,220312,False,False,True,True,20.917
+ff5d472c95d659ac3bbfd1bc9346dcaa2697e166.1,excluded,,,,,,,

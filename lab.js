@@ -1,3 +1,5 @@
+import { previousSettings } from "./personal-drive.js";
+import { airframe } from "./airframe.js";
 import {drivePanel} from "./drive-panel.js";
 import {rotorPanel} from "./rotor-panel.js";
 import { workshopPair } from "./garage/comparison.js";
@@ -193,8 +195,8 @@ export function laboratory(
       ) +
       "</select></label>" +
       (test.personalDrive
-        ? button("removeDrive", "Remove my motor fit · " + test.personalDrive.lag + " ms")
-        : button("importDrive","My real quad · Import CSV")) +
+        ? button("removeDrive", "Remove Digital Twin · " + test.personalDrive.lag + " ms")
+        : button("importDrive","Digital Twin · Import CSV")) +
       (test.frame === 5 && !test.parts && !test.personalDrive
         ? '<label><input type="checkbox" id="fawkesDrive" ' +
           (test.fawkesDrive ? "checked" : "") +
@@ -228,7 +230,7 @@ export function laboratory(
                       u +
                       '</output><input type="range" data-field="' +
                       k +
-                      '" min="' +
+                      '" step="' + (["weight","diameter","resistance"].includes(k) ? "0.01" : "1") + '" min="' +
                       lo +
                       '" max="' +
                       hi +
@@ -263,7 +265,12 @@ export function laboratory(
         : "");
     if ($("importDrive")) $("importDrive").onclick = () => {
       closeDrive?.();
-      closeDrive = drivePanel({...frames[test.frame],index:test.frame}, drive => {
+      const reference=airframe({...test,personalDrive:null,pitch:100});
+      closeDrive = drivePanel({...frames[test.frame],index:test.frame,ct:reference.ct,resistance:test.resistance}, ({drive,weight,diameter}) => {
+        drive.restore = previousSettings(test);
+        test.weight = +weight.toFixed(2);
+        test.diameter = +diameter.toFixed(2);
+        if (drive.sag) {test.resistance=+drive.sag.toFixed(2);test.sagOn=true;}
         test.personalDrive = drive;
         test.learnedFlow = test.fawkesDrive = test.vxDrive = test.neuralLag = false;
         test.kv = test.lag = test.brake = test.propMass = test.pitch = 100;
@@ -273,14 +280,21 @@ export function laboratory(
         execute();
       });
     };
-    if ($("removeDrive")) $("removeDrive").onclick = () => {
+    function undoTwin() {
+      if (test.personalDrive?.restore) {
+        const restored = validated({...test,...previousSettings(test.personalDrive.restore),personalDrive:null}, frames.length);
+        Object.assign(test,previousSettings(restored));
+      }
       test.personalDrive = null;
+    }
+    if ($("removeDrive")) $("removeDrive").onclick = () => {
+      undoTwin();
       edit();
       execute();
     };
     $("model").onchange = (e) => {
+      undoTwin();
       test.frame = +e.target.value;
-      test.personalDrive = null;
       test.fawkesDrive = false;
       test.learnedFlow = test.vxDrive = test.neuralLag = false;
       edit();
@@ -330,7 +344,7 @@ export function laboratory(
         e.target.type === "checkbox" ? e.target.checked : +e.target.value;
       if (e.target.type !== "checkbox") {
         const out = e.target.previousElementSibling;
-        out.textContent = out.textContent.replace(/^-?\d+/, test[k]);
+        out.textContent = out.textContent.replace(/^-?\d+(?:\.\d+)?/, test[k]);
       }
       const [metric, tip] = recommended(k);
       if (metric) {
@@ -581,7 +595,7 @@ export function laboratory(
     if (!!test.neuralLag !== !!baseline.neuralLag)
       changes.push(test.neuralLag ? "Learned lag" : "Fixed lag");
     if (JSON.stringify(test.personalDrive ?? null) !== JSON.stringify(baseline.personalDrive ?? null))
-      changes.push(test.personalDrive ? "My motor fit" : "Stock drive");
+      changes.push(test.personalDrive ? "Digital Twin" : "Stock drive");
     if (!!test.fawkesDrive !== !!baseline.fawkesDrive)
       changes.push(test.fawkesDrive ? "Fawkes drive" : "Stock drive");
     if (!!test.vxDrive !== !!baseline.vxDrive)

@@ -1,12 +1,14 @@
 # TrueQuad FPV | Flight practice and Blackbox evidence
 
+See the [Digital Twin study](DIGITAL-TWIN.md) for two-flight checks, optional lift and battery estimates and the larger sample.
+
 This development version adds local motor response estimation, flight review, gamepad update age and CPU-side performance changes. No real flight controller is connected or configured. The results below describe two recorded builds. The game does not infer a complete aircraft from one log.
 
 ## Try it
 
-1. In Physics Lab, choose Experiment B, then a practice airframe close to the logged build. Select **My real quad · Import CSV**. Select a decoded Betaflight CSV up to 96 MiB. Raw BBL and proprietary radio recordings are unsupported. Nothing is uploaded. The CSV is processed in a dedicated worker, which stops when the dialog closes.
+1. In Physics Lab, choose Experiment B, then a practice airframe close to the logged build. Select **Digital Twin · Import CSV**. Select a decoded Betaflight CSV up to 96 MiB. Raw BBL and proprietary radio recordings are unsupported. Nothing is uploaded. The CSV is processed in a dedicated worker, which stops when the dialog closes.
 2. Check the pole count, pack cell count and average loaded cell voltage. The importer prefers the recorded pack voltage if available. A wrong pole count directly scales mechanical RPM. Use the same cell count as the selected practice model.
-3. Choose **Estimate**. Compare RPM error with simply holding the first speed over the same intervals. If the fit beats that baseline and falls within the practice model's broad speed guard, **Use on B** applies the fitted response. It resets five drive scales and disables other learned overrides. Compare rotor speed on a throttle change. Save the experiment to retain the coefficients, or remove the fit to restore the stock motor model. Workshop parts keep their own specifications.
+3. Choose **Estimate**. Compare RPM error with simply holding the first speed over the same intervals. If the fit beats both that baseline and the reference motor model and falls within the practice model's broad speed guard, **Use on B** applies the fitted response. It resets five drive scales and disables other learned overrides. Compare rotor speed on a throttle change. Save the experiment to retain the coefficients, or remove the fit to restore the pre-import settings. Workshop parts keep their own specifications.
 4. Fly manually for at least a second and open Flight data or the results screen. Expand **Practice review**. The simulation samples at 60 Hz after liftoff, excluding automatic return and reported contacts. It counts banks lasting at least half a second with a lateral body axis vertical component of at least 0.3 and upright component of at least 0.5. A drop is measured from entry in world height. An intentional dive can qualify. Wake exposure uses a simulation threshold of 0.18. No settings are changed by the review.
 5. The controller panel shows the age of the most recent browser input timestamp when available. It can increase while the sticks are still. It cannot measure physical Bluetooth or display latency.
 

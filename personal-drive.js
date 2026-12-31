@@ -1,5 +1,28 @@
 // Decoded Betaflight CSV with time in microseconds and eRPM in hundreds.
 // Fit a first-order command response per volt and score a later time block.
+export function previousSettings(o) {
+  const saved = {};
+  for (const key of [
+    "weight",
+    "diameter",
+    "resistance",
+    "kv",
+    "lag",
+    "brake",
+    "propMass",
+    "pitch",
+  ])
+    if (Number.isFinite(o?.[key])) saved[key] = o[key];
+  for (const key of [
+    "sagOn",
+    "learnedFlow",
+    "vxDrive",
+    "fawkesDrive",
+    "neuralLag",
+  ])
+    if (typeof o?.[key] === "boolean") saved[key] = o[key];
+  return saved;
+}
 export function cleanDrive(d, frame) {
   if (!d || d.frame !== frame || !Number.isInteger(frame)) return null;
   for (const [key, low, high] of [
@@ -8,15 +31,25 @@ export function cleanDrive(d, frame) {
     ["bend", 0, 5],
     ["error", 0, 200000],
     ["hold", 0, 200000],
-    ["windows", 10, 600],
+    ["windows", 10, 2000],
   ]) {
     if (!Number.isFinite(d[key]) || d[key] < low || d[key] > high) return null;
   }
   const { rpmPerVolt, lag, bend, error, hold, windows } = d;
-  return { frame, rpmPerVolt, lag, bend, error, hold, windows };
+  const result = { frame, rpmPerVolt, lag, bend, error, hold, windows };
+  if (
+    Number.isFinite(d.liftFactor) &&
+    d.liftFactor >= 0.65 &&
+    d.liftFactor <= 1.55
+  )
+    result.liftFactor = d.liftFactor;
+  if (Number.isFinite(d.sag) && d.sag >= 2 && d.sag <= 22) result.sag = d.sag;
+  if (d.external === true) result.external = true;
+  if (d.restore) result.restore = previousSettings(d.restore);
+  return result;
 }
 
-export function fitDrive(csv, { frame, poles, cells, voltage }) {
+function windowsFor(csv, { poles, cells, voltage }) {
   if (
     !Number.isInteger(poles) ||
     poles % 2 ||
@@ -86,9 +119,28 @@ export function fitDrive(csv, { frame, poles, cells, voltage }) {
     { length: n },
     (_, i) => windows[Math.floor((i * windows.length) / n)],
   );
-  const split = Math.floor(n * 0.75);
+  return { selected, measuredVoltage: v >= 0 };
+}
+export function fitDrive(csv, config, validation) {
+  const { frame } = config;
+  const { selected, measuredVoltage } = windowsFor(csv, config);
+  const other = validation ? windowsFor(validation, config) : null;
+  if (other && other.measuredVoltage !== measuredVoltage)
+    throw Error("Both flights need the same voltage channels.");
+  if (other) {
+    const seen = new Set(selected.map((w) => w[0].slice(1, 9).join(",")));
+    if (
+      other.selected.filter((w) => seen.has(w[0].slice(1, 9).join(",")))
+        .length >
+      other.selected.length * 0.1
+    )
+      throw Error(
+        "Choose a separate validation flight without overlapping data.",
+      );
+  }
+  const split = other ? selected.length : Math.floor(selected.length * 0.75);
   const train = selected.slice(0, split),
-    test = selected.slice(split);
+    test = other?.selected ?? selected.slice(split);
   // For any time constant and curvature the final speed is affine in
   // loaded RPM/V. Solve that coefficient by least squares on training data.
   function evaluate(data, lag, bend, fixed) {
@@ -139,8 +191,15 @@ export function fitDrive(csv, { frame, poles, cells, voltage }) {
       if (!best || trial.error < best.error) best = trial;
     }
   const score = evaluate(test, best.lag, best.bend, best.rpmPerVolt);
-  const drive = cleanDrive({ ...score, frame, windows: test.length }, frame);
+  const drive = cleanDrive(
+    { ...score, frame, windows: test.length, external: !!other },
+    frame,
+  );
   if (!drive)
     throw Error("The fitted speed or response is outside the simulator range.");
-  return { drive, measuredVoltage: v >= 0 };
+  const stock = config.stock;
+  const reference = stock
+    ? evaluate(test, stock.lag, 0, stock.rpm / (4.2 * stock.cells)).error
+    : null;
+  return { drive, measuredVoltage, reference };
 }

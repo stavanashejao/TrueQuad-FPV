@@ -1,0 +1,1202 @@
+{
+ "0130c2d136b405c387cc924a58fe08f0833a4b6c": [
+  "heyheykoolaid/openprowhooper",
+  "deaea6916c05f118276c84e4d17b0250ce60c770",
+  "blackbox/2026-11-19-choppoop/2026-11-19-23-19-choppoop.bbl",
+  8220672
+ ],
+ "056fde6633ad26ed776e2924f84239bf283c13e1": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_GREEN_HORNET V3_20260914_175012_IFLIGHT_SUCCEX_E_F7.BBL",
+  550144
+ ],
+ "0651f82e83ca622020868ec6b4953a298d5fe2c4": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_GREEN_HORNET V3_20260914_181910_IFLIGHT_SUCCEX_E_F7.BBL",
+  1978880
+ ],
+ "07a68d15f8288ffc6c205dbfa0c5d0469442135e": [
+  "Nordix1/SkyVitals-Updates",
+  "7894dac12b7f0a103bcd0cab840c4e89ae19c8f9",
+  "docs/demo/RPM-Drop-Pitch.bbl",
+  560961
+ ],
+ "07f4a3dc5007da237dfc38790df3e722c32ce553": [
+  "rjelesits/fpv-blackbox-tuning-assistant",
+  "7fa71436a703a9567cd209cf74849edbad1cbd20",
+  "flight-data/raw/BTFL_BLACKBOX_LOG_DARKSTAR_16_20261007_174511_BETAFPVG473_V3.BBL",
+  16777216
+ ],
+ "0970bc2f52a22b3cefe7bb3447fa3e123ccfcac2": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "13_9_2026_bfl/LOG00001.BFL",
+  8401324
+ ],
+ "0aca9feb8416d2b0edeb6fe0d5e3e69ee0e98d8b": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 6 Full Flight.BBL",
+  7132928
+ ],
+ "0aedba8d49de068675ae081b7fc115542dee8ed1": [
+  "PawelKwiat8/5-inch-FPV-drone_filters_and_PID-tuning",
+  "8c270906bdf9ec0a732f7efc01258a9e2c4fd0a5",
+  "logs/LOG6.BFL",
+  3256086
+ ],
+ "0c0a449d6b05ea5f1b8be27df1226461cf91ed45": [
+  "GrafXP/PIDOptimizer",
+  "04edaa15276f017959548c254e82b5bcf4b7f778",
+  "TestData/btfl_all.bbl",
+  8388608
+ ],
+ "0dd2af2ba4fc7341efc75e9ffd5c0f3398ec5523": [
+  "mdimitri/bbx-analyzer",
+  "7cf2aeb0b37901533dc257b95d905b60d0eb9a47",
+  "logs/BTFL_BLACKBOX_LOG_FAWKES_20261010_124526_SUB250REDFOXF722AIO.BBL",
+  10343680
+ ],
+ "0df2f0a9e68a31adc898798b71d1790d9c63e4df": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/pd_12.bbl",
+  561152
+ ],
+ "13261800ccb825e56d716023d680fa0dc1cab28f": [
+  "helmos/bbl-tool",
+  "c9ef13c16ae4d0863264a62a8aa3804ef24507bd",
+  "data/btfl_004.bbl",
+  894976
+ ],
+ "14f88422695656e95632d01da4788e3e6598f109": [
+  "GrafXP/PIDOptimizer",
+  "04edaa15276f017959548c254e82b5bcf4b7f778",
+  "TestData/btfl_003.bbl",
+  1155072
+ ],
+ "19dbac1f94a4198d6f910c0da72e4fb0960505e3": [
+  "Sierra1729/drone-forensics-",
+  "8efb750188643ef3e1c90921b8fe3b7db60841ca",
+  "sample_evidence/betaflight_corrupt.bfl",
+  2497813
+ ],
+ "1a9a7cc45807bd433438294eb46f211a7d697745": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/chirp/20250907_aosmini_00.bbl",
+  23605476
+ ],
+ "1bab2ea45f66398106b43c3af3f2b064c01d1419": [
+  "boneykkudyjose/gyro_tune",
+  "74cfc10b7757a484fe610068d0ebd58cdb1b126b",
+  "gyro_tune/flight_log.BBL",
+  16777216
+ ],
+ "1fb478e8819089f58bb4f9f4842fe4b1e2acb5b3": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/4s.bbl",
+  956416
+ ],
+ "22205d0bd3ad6b3aa093b0dea0b09231cc0fd099": [
+  "PawelKwiat8/5-inch-FPV-drone_filters_and_PID-tuning",
+  "8c270906bdf9ec0a732f7efc01258a9e2c4fd0a5",
+  "logs/LOG2.BFL",
+  1672941
+ ],
+ "223d5f8a0e38061a1f01dfc54ed136bc3cd3f75d": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July18_BF43_PM/LOG000.TXT",
+  9552981
+ ],
+ "22fbd69056af93f502e28656064c72e243b6c4de": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 8 Full Flight.BBL",
+  5554688
+ ],
+ "25c025d2a5754d5a78f50423298a8498140a7144": [
+  "Extelligence-ai/bagel",
+  "ed5e2af66e5318f77dfd19d191d2427f32df998a",
+  "data/sample/betaflight/sample.BFL",
+  8164707
+ ],
+ "265b2bacb2e98ae04bc3270c04f83a4189b9dde2": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 4 Full Flight.BBL",
+  3230720
+ ],
+ "27371830c8a878f6e643e5f0005061927bf071c4": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "20_9_2026_bfl/LOG00004.BFL",
+  4435035
+ ],
+ "279de24f7744e0822473622fcee9e2e53d1fd9df": [
+  "mason-home/betaflight-logs",
+  "3805d7c6820d7dab9225a3bb2eed76a6553dfef0",
+  "LOG00027.BFL",
+  2690834
+ ],
+ "289ec682b9c0fc95a663cab6abc2dd493ae0b6af": [
+  "gimbal-ghost/gimbal-ghost",
+  "701fb13d459b901503bd9e9fa84e8b8d73d60d1c",
+  "test/emuf_001.bbl",
+  15419904
+ ],
+ "2d36c433e95a6df5c7c4a0a783a8e4d063f42ef0": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_OPENRACER_20260821_084648_HOBBYWING_XROTORF7CONV.BBL",
+  659456
+ ],
+ "2d59c61eada19914b17e191c45bb1afa36b6f65f": [
+  "gimbal-ghost/gimbal-ghost",
+  "701fb13d459b901503bd9e9fa84e8b8d73d60d1c",
+  "test/btfl_002.bbl",
+  444416
+ ],
+ "2e123f352041374478d14a9aabfac626155478c8": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/chirp/20250918_aosmini_00.bbl",
+  27831586
+ ],
+ "2f5c1aaccca104e1a4ccdccb4725f7703cb4413f": [
+  "raaaaaif/aleph-margin",
+  "248ef9a147b9c6c72836f9b0299e1b2f7c5925c8",
+  "web/samples/issue15672_autopilot.bbl",
+  3135488
+ ],
+ "2fe7ba366d2e1ac7588b168a9e6a9ec1c9664a8e": [
+  "RyanHailey21/flight_logs",
+  "37ffc56172fb158ab11ed7ac52226a0e82a4a7c5",
+  "raw_logs/btfl_004.bbl",
+  172032
+ ],
+ "30696f368ae0acf51737c09b0c85ff59e890edcc": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_KRONOS_20260715_133527_HOBBYWING_XROTORF7CONV.BBL",
+  510720
+ ],
+ "316bf7f51744fd98ae6f44faf41dd01f5e11c9e6": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "15_9_2026_bfl/LOG00008.BFL",
+  9414070
+ ],
+ "324c32beeccf31e178c4ea0df561121fc137a47e": [
+  "Nordix1/SkyVitals-Updates",
+  "7894dac12b7f0a103bcd0cab840c4e89ae19c8f9",
+  "docs/demo/Chirp.bbl",
+  3023246
+ ],
+ "328ff5d70e2843ae39b15195112da47cfe746db0": [
+  "PawelKwiat8/5-inch-FPV-drone_filters_and_PID-tuning",
+  "8c270906bdf9ec0a732f7efc01258a9e2c4fd0a5",
+  "logs/LOG009.BFL",
+  3098683
+ ],
+ "332bc9522516312217f155be56c23731bc8754fa": [
+  "rjelesits/fpv-blackbox-tuning-assistant",
+  "7fa71436a703a9567cd209cf74849edbad1cbd20",
+  "flight-data/library/Logs/DS16 Logflug mit acro-angle-horizon--9f761d5e/erster versuch mit ds16.BBL",
+  7427328
+ ],
+ "3346a564741cea579d83895e3e11306844436eee": [
+  "limonspb/wing-speed-estimation",
+  "b542b89d9a8730ada166d10afadcf311552ba614",
+  "logs/little/little.bbl",
+  3119104
+ ],
+ "3386f4522319d05733a7ee842cc4e7f09ffb0931": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_CRUX-FISH_20260917_111112_BETAFLIGHTF4.BBL",
+  8388608
+ ],
+ "33a3047a81f0dbb8727fe21122dcdd88c13770f4": [
+  "Sierra1729/drone-forensics-",
+  "8efb750188643ef3e1c90921b8fe3b7db60841ca",
+  "sample_evidence/sectioned_test_data/Section_A_Flight_Controller_Logs/betaflight_sample.bfl",
+  2497813
+ ],
+ "33c98e79de3b4a75ad91529c504960ca8a12dd9b": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 7 Full Flights.BBL",
+  8388608
+ ],
+ "33e2b6788c591ba8874b3d5c641b28c6771d30f7": [
+  "Liangdi/pid-analyzer",
+  "084cc4d1e7afa007c0bf770cd92f2184e4d0d16c",
+  "btfl_all.bbl",
+  14585856
+ ],
+ "3473fed41327e4cd203ddfc1ee0995c69b1ca78c": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_GREEN_HORNET V3_20260914_164112_IFLIGHT_SUCCEX_E_F7.BBL",
+  361472
+ ],
+ "354bdc4eb8f15e6478759855049d2a8b3cdc0bf1": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July22_BF4.2.29/LOG006.TXT",
+  12191451
+ ],
+ "39ab7666871fac98fdfd299f31cdd748b2fbbf51": [
+  "gimbal-ghost/gimbal-ghost",
+  "701fb13d459b901503bd9e9fa84e8b8d73d60d1c",
+  "test/rtfl_001.bbl",
+  13012736
+ ],
+ "3a054f35df328b2b79d08ef52aacdfce60d9a6e8": [
+  "PedroS235/blackbird",
+  "1393164271f90962c1ed92a622a9b7263f113422",
+  "tests/fixtures/new202612_BF_steadyhover.BFL",
+  5720820
+ ],
+ "3b30c86598f5f7be9393bc6ed1ac9507d69959b9": [
+  "limonspb/wing-speed-estimation",
+  "b542b89d9a8730ada166d10afadcf311552ba614",
+  "logs/black_wing/black_tpa_speed.bbl",
+  5593088
+ ],
+ "3ba5895840742faa70805e7231f597b06cde7ad0": [
+  "RyanHailey21/flight_logs",
+  "37ffc56172fb158ab11ed7ac52226a0e82a4a7c5",
+  "raw_logs/btfl_002.bbl",
+  1208320
+ ],
+ "3e2c7fa07d386abff78a4db0da945432d91e7921": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "LOG00023.BFL",
+  10387792
+ ],
+ "3fd5408063d8746791aca42ffb4a498ac5a72729": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "13_9_2026_bfl/LOG00004.BFL",
+  11920202
+ ],
+ "423acf349b3194e76947d5cd253549f891e1aeb5": [
+  "kotik-1337/FuckPV",
+  "82f721fee7b487f5617e6cdf87bba7bd1dc20988",
+  "docs/handoff/evidence/AUDIT-006-A-001/capture.bbl",
+  583539
+ ],
+ "42aa87b2bdfa65f890af80f13336ae608cfd172b": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July19_BF43_ETHIXS5_130PM/LOG000.TXT",
+  9885701
+ ],
+ "42c3fbbaf34d36fa59bd68ccf36e22d8d35cf853": [
+  "Iteratrix/propwash",
+  "fc912006675afb0cdec4d2c2e3bfeb4b80b6ecfd",
+  "propwash-core/tests/fixtures/fc-blackbox/btfl_all.bbl",
+  2387968
+ ],
+ "43e415f4070105dde3665637b30278284ef1ec1d": [
+  "colaco1123/flightdoc",
+  "4256b2eba2aac9c5a31d505a53dcab6b46cae4fb",
+  "tests/data/blackbox/btfl_001.bbl.gz",
+  277568
+ ],
+ "445ef838832f6d643ec2f469b6980d622976e228": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "June21/LOG000.TXT",
+  6567486
+ ],
+ "446cbb3c700745d934b482bb2597c0f2f93e988e": [
+  "Iteratrix/propwash",
+  "fc912006675afb0cdec4d2c2e3bfeb4b80b6ecfd",
+  "propwash-core/tests/fixtures/fc-blackbox/crashing-LOG00002.BFL",
+  4414981
+ ],
+ "46780dafe7c7438a5d4b9ee00a00df1b3f2b5a78": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/m_12.bbl",
+  505856
+ ],
+ "46cde33fedd271d1c7bd511ff8dafc1564f45ca9": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_GREEN_HORNET V3_20260914_181238_IFLIGHT_SUCCEX_E_F7.BBL",
+  1524224
+ ],
+ "4720b7bb7fd92fc0777ed09e68361187a38ad40c": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/i_09.bbl",
+  1060864
+ ],
+ "48371414a41025955d771cbc047fd2723a96110f": [
+  "mdimitri/bbx-analyzer",
+  "7cf2aeb0b37901533dc257b95d905b60d0eb9a47",
+  "logs/BTFL_BLACKBOX_LOG_FAWKES_20261010_131418_SUB250REDFOXF722AIO.BBL",
+  10052352
+ ],
+ "4bda362df15899d910e879d27dcf3f9ad2a4915a": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/m_1.bbl",
+  583680
+ ],
+ "4d199c0a4054f99ce57ff6d32ace5e4f851fd244": [
+  "Daniel-Plewa/M-FC-G474-Rev-A",
+  "b709eaf3ef792f56479a08a8c15bdcd6b666964b",
+  "logs/btfl_001.bbl",
+  9013248
+ ],
+ "4eea1d139c741997394ef878d6600f43091e08be": [
+  "Iteratrix/propwash",
+  "fc912006675afb0cdec4d2c2e3bfeb4b80b6ecfd",
+  "propwash-core/tests/fixtures/fc-blackbox/btfl_035.bbl",
+  1134592
+ ],
+ "4f03439110bd032d3105b22e0a7f2bf19dd4bbf6": [
+  "PawelKwiat8/5-inch-FPV-drone_filters_and_PID-tuning",
+  "8c270906bdf9ec0a732f7efc01258a9e2c4fd0a5",
+  "logs/LOG8.BFL",
+  2708431
+ ],
+ "50de7c9b149bdd6f957633803ccfdd75c1bfd6c0": [
+  "helmos/bbl-tool",
+  "c9ef13c16ae4d0863264a62a8aa3804ef24507bd",
+  "data/btfl_003.bbl",
+  559104
+ ],
+ "50e9f10320e5739ae42d1f24570ef774a1074f1f": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_OPENRACER_20260902_165307_HOBBYWING_XROTORF7CONV.BBL",
+  1504000
+ ],
+ "5122a79fe64de250c2ef27b9c45333973dfc51c3": [
+  "mdimitri/bbx-analyzer",
+  "7cf2aeb0b37901533dc257b95d905b60d0eb9a47",
+  "logs/BTFL_BLACKBOX_LOG_FAWKES_20261011_155232_SUB250REDFOXF722AIO.BBL",
+  14953472
+ ],
+ "5192e60902b3346ad90cfe8002e125b1ee9c1fb4": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/chirp/8.bbl",
+  16082944
+ ],
+ "520320ba774f0dd4d66c6f6ff246838f88224dc8": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_CRUX-FISH_20260917_121740_BETAFLIGHTF4.BBL",
+  366336
+ ],
+ "52598976d2fc5e57d13e5f9b107c02fef0091e55": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/pd_16.bbl",
+  532480
+ ],
+ "526d393e7708e5a7e63e3483dfbb1686522d3d08": [
+  "heyheykoolaid/openprowhooper",
+  "deaea6916c05f118276c84e4d17b0250ce60c770",
+  "blackbox/2026-11-17-bum-darts/2026-11-17-03-02-bum-darts.bbl",
+  16777216
+ ],
+ "52bb963a2cb383ca1571bc112ccc4d4606fa0b24": [
+  "colaco1123/flightdoc",
+  "4256b2eba2aac9c5a31d505a53dcab6b46cae4fb",
+  "tests/data/blackbox/crashing-LOG00002.BFL.gz",
+  1815493
+ ],
+ "542aabc86d95d4f33c2f6c466f4f5a6abaddbadc": [
+  "Extelligence-ai/bagel",
+  "ed5e2af66e5318f77dfd19d191d2427f32df998a",
+  "data/sample/betaflight/sample.bbl",
+  8536064
+ ],
+ "549241859387eb8561025207a3268ba9d69c4f0b": [
+  "zehks/Plasmatree-PID-Analyzer-Telegram-Bot",
+  "ed4d907598e200f4c6621b99c805fe51fb15d9ea",
+  "stock_tune.BFL",
+  13389824
+ ],
+ "54fe9e161ccdb077bcae309839db317dbdddf7cd": [
+  "limonspb/wing-speed-estimation",
+  "b542b89d9a8730ada166d10afadcf311552ba614",
+  "logs/yak/log_horizon_flights.BFL",
+  7530852
+ ],
+ "55ee31001186f1b7cbfc3a56cd47a5d304e793bf": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 12 Full Flight 2_ idle.BBL",
+  4428288
+ ],
+ "574acf60a95f03e8a8984463b2f87c82567e1c20": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "20_9_2026_bfl/LOG00002.BFL",
+  11774209
+ ],
+ "582d3cb4096b3d11bf56c05a2d817cccd7fb0b4b": [
+  "mdimitri/bbx-analyzer",
+  "7cf2aeb0b37901533dc257b95d905b60d0eb9a47",
+  "logs/BTFL_FAWKES_20260927_192610.BBL",
+  9314560
+ ],
+ "586198771be11977b2ec8b0511d328143c0b80d8": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/m_14.bbl",
+  593920
+ ],
+ "5992b445f596c75cd57f5220b24dabf4c0470c9b": [
+  "mason-home/betaflight-logs",
+  "3805d7c6820d7dab9225a3bb2eed76a6553dfef0",
+  "LOG00028.BFL",
+  7843306
+ ],
+ "59e2f817a06ce2d1535ebe08a175c6284c282d06": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/For Alka/01_AM32-factory-2.03_timing15_poles14_BFidle2.8.BBL",
+  5690112
+ ],
+ "5c5c03651cc2c31104f5da9acc75da8a1731c821": [
+  "Iteratrix/propwash",
+  "fc912006675afb0cdec4d2c2e3bfeb4b80b6ecfd",
+  "propwash-core/tests/fixtures/fc-blackbox/btfl_001.bbl",
+  659456
+ ],
+ "5cf412c91eed688b3e0151889467d394909783f2": [
+  "mason-home/betaflight-logs",
+  "3805d7c6820d7dab9225a3bb2eed76a6553dfef0",
+  "LOG00030.BFL",
+  4800226
+ ],
+ "5e504214c856b54a14f285ab2551b6d68b892d44": [
+  "drlocke/bf-blackbox-logs",
+  "4ad84d50eb5e040910bc81d0ec9b12eccda59047",
+  "4.2/7 inch/btfl_002.bbl",
+  290816
+ ],
+ "612d613c2d6bb5b733ef1194fc08ad1d51b177a9": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/pd_10.bbl",
+  442368
+ ],
+ "62b2ca59b684749e097aaec94c83bfd33c0d9b49": [
+  "alber70g/betaflight-blackbox-log-file-rename",
+  "6e3de4e3800aae0c635d4e06e7a185229453f10f",
+  "example-bfl/LOG00010.BFL",
+  2165192
+ ],
+ "6420bd9726fb218fc189e80c623de45202ecf357": [
+  "eddycek/fpvpidlab",
+  "76354a022b331a9b466727f9a67ba369a12067ac",
+  "test-fixtures/bbl/blackbox_2026-03-29T18-23-46-100Z.bbl",
+  5507072
+ ],
+ "655809f91bb7ba8f6cdaec451fe403db53b6bdae": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_GREEN_HORNET V3_20260914_183332_IFLIGHT_SUCCEX_E_F7.BBL",
+  2277888
+ ],
+ "655f6b57e047c8c61c1c84fe283c6290746ed8b2": [
+  "rjelesits/fpv-blackbox-tuning-assistant",
+  "7fa71436a703a9567cd209cf74849edbad1cbd20",
+  "flight-data/library/Logs/BEFH BETAFPVG473_V3--ef2698a8/BTFL_BLACKBOX_LOG_20260924_214421_BETAFPVG473_V3.BBL",
+  16777216
+ ],
+ "683ec1c11639ae80f31136f69201b9c5fd53a681": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 14 Thrust Linierization Lowered to 10.BBL",
+  8388608
+ ],
+ "688c962b9c611f5020a306f7e109d765cdbd4221": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "20_9_2026_bfl/LOG00006.BFL",
+  5903052
+ ],
+ "68a9cf923f87f34f36221217310ab15f066ee6b1": [
+  "eddycek/fpvpidlab",
+  "76354a022b331a9b466727f9a67ba369a12067ac",
+  "test-fixtures/bbl/blackbox_2026-03-29T16-17-37-126Z.bbl",
+  4663296
+ ],
+ "68e251d4ab32963666976b0afeac3b61750b3263": [
+  "Iteratrix/propwash",
+  "fc912006675afb0cdec4d2c2e3bfeb4b80b6ecfd",
+  "propwash-core/tests/fixtures/fc-blackbox/btfl_027.bbl",
+  1533952
+ ],
+ "698f2f818220b0bede51a4f102444d8d7f0fe4fd": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_KRONOS_20260720_180114_HOBBYWING_XROTORF7CONV.BBL",
+  931584
+ ],
+ "6ac427a677e4c573101a6949fedc5882cd9dae68": [
+  "DusKing1/PID-Evaluator",
+  "9220290fb5ae9770c1ed7f336cf116bf3a8d5fa7",
+  "logs/PT357.bbl",
+  3387392
+ ],
+ "6e774a3485bf89abea6132e2e28ed50fd40caa1b": [
+  "cmpsmn/fpv-sim",
+  "6016db0d25d041b995d430926b49ec4aba26c703",
+  "validation/pavo20/2026-12-03/BTFL_BLACKBOX_LOG_PAVO20_PRO_II_20261203_114756_BETAFPVG473_V3.BBL",
+  16777216
+ ],
+ "72cf7466263298781bc59fb38f1ae4c0f618ed90": [
+  "PawelKwiat8/5-inch-FPV-drone_filters_and_PID-tuning",
+  "8c270906bdf9ec0a732f7efc01258a9e2c4fd0a5",
+  "logs/LOG3.BFL",
+  3055925
+ ],
+ "750cda62f5ba2a9aa36455f58a07d5c6157c2e2d": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "13_9_2026_bfl/LOG00007.BFL",
+  13400078
+ ],
+ "77501799a9748db32212be9a3f2ba08b296649c1": [
+  "gimbal-ghost/gimbal-ghost",
+  "701fb13d459b901503bd9e9fa84e8b8d73d60d1c",
+  "test/btfl_001.bbl",
+  2443264
+ ],
+ "78e96912177d61162aa9b61392be0a15a84d29d1": [
+  "mdimitri/bbx-analyzer",
+  "7cf2aeb0b37901533dc257b95d905b60d0eb9a47",
+  "logs/BTFL_BLACKBOX_LOG_FAWKES_20261010_130023_SUB250REDFOXF722AIO.BBL",
+  10157056
+ ],
+ "7a7d15612a4d379fec4d637f2fdf3028907229c7": [
+  "PawelKwiat8/5-inch-FPV-drone_filters_and_PID-tuning",
+  "8c270906bdf9ec0a732f7efc01258a9e2c4fd0a5",
+  "logs/LOG7.BFL",
+  2567417
+ ],
+ "7b8b0c937fc9c96eaf5c790d5ef86fc8d74f8d9e": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/m_16.bbl",
+  643072
+ ],
+ "7ca881a8b0fc64f2fecb30800a023d4ac4c9a3ca": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July23_BF4.2.29_HQProps5x43x3_8am/LOG000.TXT",
+  9553440
+ ],
+ "7d1a638f54df5438f601fcad54f2227b90970800": [
+  "raaaaaif/aleph-margin",
+  "248ef9a147b9c6c72836f9b0299e1b2f7c5925c8",
+  "web/samples/nicks_martian2.bbl",
+  6357504
+ ],
+ "7d239979167906ef37742d7364221a1183f1a621": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July18_BF43/LOG000.TXT",
+  4991975
+ ],
+ "7da0a17f90fa677f1fda882bd9282f45effab652": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/pd_08.bbl",
+  391168
+ ],
+ "8057079c140a07153eb447922c32ec8e4423957a": [
+  "alber70g/betaflight-blackbox-log-file-rename",
+  "6e3de4e3800aae0c635d4e06e7a185229453f10f",
+  "example-bfl/LOG00011.BFL",
+  135357
+ ],
+ "81533abb216a2cd2d21722bfce45c4573973eb4d": [
+  "k-vanier/iz_pid",
+  "8723b27e89382d90bea2329ff3bf1a2121c56790",
+  "demo/demo_3_vols.bbl",
+  5196671
+ ],
+ "81ae27bcbe23376519a6c1513a396c1122b577a2": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/pd_06.bbl",
+  395264
+ ],
+ "821e9f5a8270aa0970b600fde2a7e2d726b134f9": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/chirp/20250907_flipmini_00.bbl",
+  22429840
+ ],
+ "8253e89b4ff88774a6fb197cdb8dbfe266b92910": [
+  "PawelKwiat8/5-inch-FPV-drone_filters_and_PID-tuning",
+  "8c270906bdf9ec0a732f7efc01258a9e2c4fd0a5",
+  "logs/LOG1.BFL",
+  2919612
+ ],
+ "86db37654eaac0efcbd6ccd4b0841f05d4cc40e3": [
+  "RyanHailey21/flight_logs",
+  "37ffc56172fb158ab11ed7ac52226a0e82a4a7c5",
+  "raw_logs/btfl_003.bbl",
+  114688
+ ],
+ "87619b9ac996604d6cabebc05ea9eda5f22314b9": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/chirp/20250908_flipmini_00.bbl",
+  25867717
+ ],
+ "877cfcd854f01c147799aff2cc48251d6d272f26": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "20_9_2026_bfl/LOG00008.BFL",
+  11720012
+ ],
+ "8907af0ad769b31f6d12f10cd01263248ab2e260": [
+  "mdimitri/bbx-analyzer",
+  "7cf2aeb0b37901533dc257b95d905b60d0eb9a47",
+  "tests/data/short.bbl",
+  1500000
+ ],
+ "89d5718db16ba6f56667c215e2d5f294db4a6d4e": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July19_BF43_AM/LOG001.TXT",
+  11091803
+ ],
+ "8deb99028cac98a86523489bad8c65c0b1df319a": [
+  "colaco1123/flightdoc",
+  "4256b2eba2aac9c5a31d505a53dcab6b46cae4fb",
+  "tests/data/blackbox/LOG00037.BFL.gz",
+  251642
+ ],
+ "8fbe77dbb46116f9cbb1d8ed1f3b8bc4401fa01c": [
+  "alber70g/betaflight-blackbox-log-file-rename",
+  "6e3de4e3800aae0c635d4e06e7a185229453f10f",
+  "example-bfl/LOG00014.BFL",
+  160687
+ ],
+ "8fcb4f56bc1345fd9b28b14c666ffa8840c574e5": [
+  "rjelesits/fpv-blackbox-tuning-assistant",
+  "7fa71436a703a9567cd209cf74849edbad1cbd20",
+  "flight-data/raw/Chirp_BTFL_BLACKBOX_LOG_DARKSTAR_16_20261007_182927_BETAFPVG473_V3.BBL",
+  16777216
+ ],
+ "93771df44cf6ca0c6b7b77389684c9ffeb3b99f1": [
+  "drlocke/bf-blackbox-logs",
+  "4ad84d50eb5e040910bc81d0ec9b12eccda59047",
+  "4.2/7 inch/btfl_003.bbl",
+  573440
+ ],
+ "93cf8d46f06588ec40c9f0e2a1b6b08348b621b4": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 11 Full Flight 3 percent min duty cycle 2100kv final recomendation from ALka.BBL",
+  6183424
+ ],
+ "944b889ccdfe51189ecf344c262d9c0748621307": [
+  "GrafXP/PIDOptimizer",
+  "04edaa15276f017959548c254e82b5bcf4b7f778",
+  "TestData/btfl_002.bbl",
+  1069056
+ ],
+ "94796e924f173371b80d014f494b8965052de8f9": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 3 Full Flight.BBL",
+  6176768
+ ],
+ "94ffdeee1e8516b034976be313302fa78142e2ff": [
+  "lud-jac/OpenTuneBox",
+  "53ae0039e1d470b45198214a22fa91d281189607",
+  "tests/data/jeno5_5s.bbl",
+  365702
+ ],
+ "9abb7670c429e932561d0cb574603e96699b6a8d": [
+  "Iteratrix/propwash",
+  "fc912006675afb0cdec4d2c2e3bfeb4b80b6ecfd",
+  "propwash-core/tests/fixtures/fc-blackbox/btfl_002.bbl",
+  1871872
+ ],
+ "9abedd68858bd0f0bed3634c0dc5a02e752a2292": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/pd_14.bbl",
+  458752
+ ],
+ "9affb35157667564cbd82a8e5edebf347c40c3a7": [
+  "RyanHailey21/flight_logs",
+  "37ffc56172fb158ab11ed7ac52226a0e82a4a7c5",
+  "raw_logs/btfl_005.bbl",
+  1585152
+ ],
+ "9f291694e5f5fef0697352201235f5b9b2fe9ef9": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_CINE-FISH_20260918_172219_GEPRCF411_AIO.BBL",
+  347392
+ ],
+ "9f776041e38d027c184b41fe69091242dd150068": [
+  "eddycek/fpvpidlab",
+  "76354a022b331a9b466727f9a67ba369a12067ac",
+  "test-fixtures/bbl/blackbox_2026-03-29T11-09-44-682Z.bbl",
+  6529024
+ ],
+ "9f8b73cae8dac67fb40cfca09f9f85c8a4cad0cf": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 9 Full Flight.BBL",
+  5912832
+ ],
+ "9fe2d8c60e13ee43458b5a1ceb1b0b2765648e96": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 10 - Full Flight - 2100KV 4 percent min dut cycle.BBL",
+  5653504
+ ],
+ "a04f166aaa4100692617d3c3e48664bcba3a87be": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "LOG00021.BFL",
+  12791335
+ ],
+ "a1766dc090dd4cf6318e0f2d42f37fc12c4773c3": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/btfl_001.bbl",
+  1964032
+ ],
+ "a1be7b50aef16eddfc600d8f1c69dfbc508b9d1c": [
+  "helmos/bbl-tool",
+  "c9ef13c16ae4d0863264a62a8aa3804ef24507bd",
+  "data/btfl_all.bbl",
+  2244608
+ ],
+ "a2e8871a847105ecd59054278ad771ee988d92d1": [
+  "alber70g/betaflight-blackbox-log-file-rename",
+  "6e3de4e3800aae0c635d4e06e7a185229453f10f",
+  "example-bfl/LOG00015.BFL",
+  9266057
+ ],
+ "a3a10f08e1e327ae82de27b175ac724103b0e352": [
+  "Ricardo-Marques/betaflight-tuning-helper",
+  "1d59bc18b5854c9d23fa2fb4a903d768b6afec9f",
+  "test-logs/largeLog.BFL",
+  9553751
+ ],
+ "a5da4af52aaaeae35574ea57c07e01387721df87": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July16_BF43/LOG000.TXT",
+  8925646
+ ],
+ "a7c99135fc0325c7590b388e040f16976d40f7df": [
+  "eddycek/fpvpidlab",
+  "76354a022b331a9b466727f9a67ba369a12067ac",
+  "test-fixtures/bbl/blackbox_2026-03-29T18-00-16-246Z.bbl",
+  8388608
+ ],
+ "a85e5ae8dc1ec87148d66f9e8433811a476eb3b4": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/i_12.bbl",
+  1114112
+ ],
+ "a9f481a750ab1b99d7c8b81c7c910add994465a2": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 2 Full Flight.BBL",
+  8388608
+ ],
+ "abc4a5b7e87fe9fdd7766e9ae53e6beeda1eaf8e": [
+  "raaaaaif/aleph-margin",
+  "248ef9a147b9c6c72836f9b0299e1b2f7c5925c8",
+  "web/samples/sitl_emitted_blackbox.bfl",
+  775696
+ ],
+ "ac93e7d4cd406bbd5c5748740ad3d4e5114c9bc2": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_CINE-FISH_20260919_080822_GEPRCF411_AIO.BBL",
+  648704
+ ],
+ "ae3784e4dbe3bb67dc4f7dc51050d597b16ab0e7": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "June17_6pm/LOG001.TXT",
+  8675660
+ ],
+ "ae5e4a1ca9409875c0903092d33d49b1a58bbdf1": [
+  "DusKing1/PID-Evaluator",
+  "9220290fb5ae9770c1ed7f336cf116bf3a8d5fa7",
+  "logs/000-beetle-1.53-4.1.BBL",
+  14703104
+ ],
+ "b605627d3f68174a91f5420e543e43a3f0a16043": [
+  "drlocke/bf-blackbox-logs",
+  "4ad84d50eb5e040910bc81d0ec9b12eccda59047",
+  "4.2/7 inch/btfl_001.bbl",
+  122880
+ ],
+ "b6641902d6dd528b0ab7e5d4cf31b06d0d7b4505": [
+  "ArkanaDigital/pid-tuner",
+  "45418c35d46f5249d8619f77acaa6590e69877ea",
+  "fixtures/bf/bf_4.4.3_furyf4osd_btfl_002.bbl",
+  204800
+ ],
+ "b7d560c07faca8e12c0fb7c6263124f29adac1e2": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/m_18.bbl",
+  628736
+ ],
+ "b80554110a3c21d5603013a6e7c4c825517a0f0e": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/chirp/20250918_aosmini_01.bbl",
+  30461813
+ ],
+ "b81e2f65fa84f5c707cc918cf986b2fef5d13a70": [
+  "DusKing1/PID-Evaluator",
+  "9220290fb5ae9770c1ed7f336cf116bf3a8d5fa7",
+  "logs/150PT357.bbl",
+  3166208
+ ],
+ "b8d7a281b5432ad1965d0fc86f79abfda99c441b": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July12/LOG000-Default-BFsettings-43_PR_10757.TXT",
+  9527561
+ ],
+ "b9750432e3ecb4634b23bea6b8fd3ec6a8d6ef28": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July10/LOG000.TXT",
+  8415708
+ ],
+ "bb35a5caadc742fa3290d4930dbb452acfa3c73f": [
+  "PedroS235/blackbird",
+  "1393164271f90962c1ed92a622a9b7263f113422",
+  "tests/fixtures/eight_logs_in_one.bbl",
+  16777216
+ ],
+ "bb50e8eed8b38980e8b31887d20d71ab34d5f88b": [
+  "alber70g/betaflight-blackbox-log-file-rename",
+  "6e3de4e3800aae0c635d4e06e7a185229453f10f",
+  "example-bfl/LOG00045.BFL",
+  327531
+ ],
+ "bbb73ae1a6e4a7fe1b93042a4689922ebcde5330": [
+  "ArkanaDigital/pid-tuner",
+  "45418c35d46f5249d8619f77acaa6590e69877ea",
+  "fixtures/bf/bf_2025.12.1_speedybeef405aio_btfl_001.bbl",
+  1382400
+ ],
+ "bda9392476932e771ddd46d116bb62cf6bf2db1c": [
+  "heyheykoolaid/openprowhooper",
+  "deaea6916c05f118276c84e4d17b0250ce60c770",
+  "blackbox/2026-11-18-choppoop/2026-11-18-17-22-choppoop.bbl",
+  16777216
+ ],
+ "be5fdf14cca5b1c27391d64aab3ef5c884cda40f": [
+  "Nordix1/SkyVitals-Updates",
+  "7894dac12b7f0a103bcd0cab840c4e89ae19c8f9",
+  "docs/demo/RPM-Drop.bbl",
+  560725
+ ],
+ "c0098d67b57230192cb7ea5c61fc49878f340120": [
+  "Ricardo-Marques/betaflight-tuning-helper",
+  "1d59bc18b5854c9d23fa2fb4a903d768b6afec9f",
+  "test-logs/shortLog.BFL",
+  1466889
+ ],
+ "c1d8b13dd5f0aca71585bbc09e7c00173799390d": [
+  "zehks/Plasmatree-PID-Analyzer-Telegram-Bot",
+  "ed4d907598e200f4c6621b99c805fe51fb15d9ea",
+  "good_tune.BBL",
+  4777984
+ ],
+ "c26f78cedbd44e4a53c0863c3082343fd83990ea": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/chirp/20250907_apex5_00.bbl",
+  27445556
+ ],
+ "c2cd5e8f05ef158ae128d09da06b2003826b314a": [
+  "geosmall/BETAFPV_FCs",
+  "1beb10f71f933f1d99008b30ea4ad6a3f046ea7e",
+  "Pavo_Pico_II_BF2026_Upgrade/BTFL_BLACKBOX_LOG_PAVO_PICO II_20260809_072803_BETAFPVF405.BBL",
+  1070336
+ ],
+ "c4054a16416b6aeeeafa6676d953269c1eee38a0": [
+  "Nordix1/SkyVitals-Updates",
+  "7894dac12b7f0a103bcd0cab840c4e89ae19c8f9",
+  "docs/demo/Chirp-Repeat.bbl",
+  3023284
+ ],
+ "c6887e3d5563d62afc4a097230c53508b2aa293b": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "15_9_2026_bfl/LOG00011.BFL",
+  8738291
+ ],
+ "c81a7cdd90b90448e496153862a4d27e33443059": [
+  "Iteratrix/propwash",
+  "fc912006675afb0cdec4d2c2e3bfeb4b80b6ecfd",
+  "propwash-core/tests/fixtures/fc-blackbox/LOG00037.BFL",
+  514394
+ ],
+ "c8a6c7dc056d92140700c2a62c2f881b5a636631": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "13_9_2026_bfl/LOG00006.BFL",
+  10915593
+ ],
+ "ca903bb7f600734351511cd6425943af5c3fdd65": [
+  "helmos/bbl-tool",
+  "c9ef13c16ae4d0863264a62a8aa3804ef24507bd",
+  "data/btfl_006.bbl",
+  722944
+ ],
+ "cac5d0f438a2b51819c6d777b508f476cde168a8": [
+  "drlocke/bf-blackbox-logs",
+  "4ad84d50eb5e040910bc81d0ec9b12eccda59047",
+  "4.2/7 inch/btfl_all.bbl",
+  16777216
+ ],
+ "caf8dd2927da515f545a7ae57100b13ff62e2b16": [
+  "Sierra1729/drone-forensics-",
+  "8efb750188643ef3e1c90921b8fe3b7db60841ca",
+  "sample_evidence/betaflight_multi.bbl",
+  6103040
+ ],
+ "cc24f36d9ffdf9ca0dc289f22585e12b9f6e3314": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/ff_0.bbl",
+  712704
+ ],
+ "cccf5f736e3d516cfbea840359f912751921c2ed": [
+  "alber70g/betaflight-blackbox-log-file-rename",
+  "6e3de4e3800aae0c635d4e06e7a185229453f10f",
+  "example-bfl/LOG00012.BFL",
+  112615
+ ],
+ "d015f47d25fc2dd5f894d4a2d8a2e1bb80dbeaf4": [
+  "PawelKwiat8/5-inch-FPV-drone_filters_and_PID-tuning",
+  "8c270906bdf9ec0a732f7efc01258a9e2c4fd0a5",
+  "logs/LOG5.BFL",
+  2128191
+ ],
+ "d02a696b8ffdd31dbaddd8b20f80e41ee7664852": [
+  "PawelKwiat8/5-inch-FPV-drone_filters_and_PID-tuning",
+  "8c270906bdf9ec0a732f7efc01258a9e2c4fd0a5",
+  "logs/LOG4.BFL",
+  2825001
+ ],
+ "d50488e430f5710c2e1c7bc9fad17301a198feb3": [
+  "dfrc-korea/FLARE",
+  "9c15411096da30f62581c2c3e9733da7c634210d",
+  "sample/intact_file_betaflight.bbl",
+  657280
+ ],
+ "d5eb5b0864adf3972b9c5a5299c71ab43b672cd2": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July9_6pm/LOG000.TXT",
+  8059922
+ ],
+ "d671c097833085de8f842e81e2ba82088b488d23": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "13_9_2026_bfl/LOG00002.BFL",
+  3914657
+ ],
+ "d8bf48599be033a33fcf6edc56f79e30a90e37de": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "15_9_2026_bfl/LOG00009.BFL",
+  4194304
+ ],
+ "d8e7b9d893c9ac4f37088b457e12b208b687b839": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/ff_05.bbl",
+  870400
+ ],
+ "d9826e232bf0ef395e782aded7a219f6d4f6768a": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 13 Full FLight and crash at end roll d test fels better.BBL",
+  6511872
+ ],
+ "d9a0cef1266dd2ed0181b7559379a194f3ae237e": [
+  "mdimitri/bbx-analyzer",
+  "7cf2aeb0b37901533dc257b95d905b60d0eb9a47",
+  "logs/BTFL_BLACKBOX_LOG_FAWKES_20261010_122732_SUB250REDFOXF722AIO.BBL",
+  4142592
+ ],
+ "dd20aa0ff68bcd3981f035bfa84d219b77d4d9a9": [
+  "kyleness55-crypto/omniquad-hub-",
+  "a6e9976cc2300b9925bde15a7957b207bf09712b",
+  "test/fixtures/LOG00005_head.BFL",
+  400000
+ ],
+ "dd552f4526ff563b7463d79dbde6f303062596fe": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "LOG00026.BFL",
+  12768348
+ ],
+ "e02bb2dac0d7281f07d9ec164ed2d902464d1024": [
+  "mdimitri/bbx-analyzer",
+  "7cf2aeb0b37901533dc257b95d905b60d0eb9a47",
+  "logs/BTFL_BLACKBOX_LOG_FAWKES_20261011_152137_SUB250REDFOXF722AIO.BBL",
+  10458368
+ ],
+ "e0d692b7f9038c2d99553cec54b79ba94f6b0024": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July11/LOG000-Default-BFsettings.TXT",
+  9067933
+ ],
+ "e2a90f77399c9b0f5e5c48f88aa761ccb41a9109": [
+  "GrafXP/PIDOptimizer",
+  "04edaa15276f017959548c254e82b5bcf4b7f778",
+  "TestData/btfl_004.bbl",
+  5079040
+ ],
+ "e3a84918c5cc4f0ad0d41cf0670dc29ea0f1a494": [
+  "Iteratrix/propwash",
+  "fc912006675afb0cdec4d2c2e3bfeb4b80b6ecfd",
+  "propwash-core/tests/fixtures/fc-blackbox/LOG00007.BFL",
+  8912896
+ ],
+ "e3ea266543d402c9b8565400c567e66e50de4136": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/ff_10.bbl",
+  847872
+ ],
+ "e57ad2dbd905687205282721d07dd07938f5f20e": [
+  "aprskalo1/betaflight-blackbox-analyzer",
+  "e1f2149346f0f8ea7df1d5e007809e002b7b18ec",
+  "LOG00025.BFL",
+  12290160
+ ],
+ "e6a9b4f06c621f7078c3dee8dc04a453d7e24f88": [
+  "Nordix1/SkyVitals-Updates",
+  "7894dac12b7f0a103bcd0cab840c4e89ae19c8f9",
+  "docs/demo/Freestyle.bbl",
+  2240677
+ ],
+ "e8f9c0bd2d3950a125ec4dc42794ccf133a27883": [
+  "mayank992/blackbox-doctor",
+  "67adc8a42ed1b74279ed581897dd538adc4b5c1e",
+  "samples/sample-betaflight-4.3.bfl",
+  6894889
+ ],
+ "eb864168c618d847e6f955372b01a85e041ef9de": [
+  "c0debreaker/5inch-apex-rcinpower-bblogs",
+  "4592ea4c6c2118537cba57290f41f2f5b54eb589",
+  "July15_BF43/LOG000.TXT",
+  7882099
+ ],
+ "ec8e2210db0cd3a0798821c9673b4223085e3c00": [
+  "irom77/fpv_cli_dumps",
+  "9816b3db772d20237afad71816a5a805c554e06f",
+  "blackbox/BTFL_BLACKBOX_LOG_QAS_JB_20260907_162448_LUXHDAIO-G4.BBL",
+  339200
+ ],
+ "ec9102554fbe9f063a66ca9e4ceb7a213e4f5dc7": [
+  "mason-home/betaflight-logs",
+  "3805d7c6820d7dab9225a3bb2eed76a6553dfef0",
+  "LOG00029.BFL",
+  9649353
+ ],
+ "ece6cbb64c8e78937b874310cac3e2ed5648a169": [
+  "stefapi/PID_tune",
+  "faff7188c5b35eb87579cf59384151f5329ed7ca",
+  "data/blackbox/i_06.bbl",
+  782336
+ ],
+ "eeb5339cfecf0f8e85eae2d29ef9abcbb63f0b26": [
+  "BlindingBright/Drones",
+  "04e7ec9753eed652dabd7077866ac546f217968f",
+  "Hekate 75mm from ZoeFPV x LadyFPV/Tune/Logs and Analysis/Pass 5 Full Flight.BBL",
+  4313088
+ ],
+ "ef7cd0e10f75c2af2777f23b288446f988473691": [
+  "raaaaaif/aleph-margin",
+  "248ef9a147b9c6c72836f9b0299e1b2f7c5925c8",
+  "web/samples/decoder_run2.bbl",
+  3420160
+ ],
+ "f106cd29db46562055acd83f948f957d0eda067e": [
+  "GrafXP/PIDOptimizer",
+  "04edaa15276f017959548c254e82b5bcf4b7f778",
+  "TestData/btfl_001.bbl",
+  1085440
+ ],
+ "f288e035efbf8ec27f70072da64c91776ef9d8ea": [
+  "ArkanaDigital/pid-tuner",
+  "45418c35d46f5249d8619f77acaa6590e69877ea",
+  "fixtures/bf/bf_4.5.1_furyf4osd_btfl_004.bbl",
+  1024000
+ ],
+ "f7fa39aeeb0e56b994d29ef48afc1ced482cd77c": [
+  "limonspb/wing-speed-estimation",
+  "b542b89d9a8730ada166d10afadcf311552ba614",
+  "logs/yak/horizon_flights.BFL",
+  6121471
+ ],
+ "fa47875d2b6d5aec8dc74b4c2152d652419fd3fc": [
+  "drlocke/bf-blackbox-logs",
+  "4ad84d50eb5e040910bc81d0ec9b12eccda59047",
+  "4.2/7 inch/btfl_004.bbl",
+  15790080
+ ],
+ "fad3b8c982451fb510d9eccfa7160958251ecd4a": [
+  "rjelesits/fpv-blackbox-tuning-assistant",
+  "7fa71436a703a9567cd209cf74849edbad1cbd20",
+  "flight-data/library/Logs/BEFH BETAFPVG473_V3--ef2698a8/3BTFL_BLACKBOX_LOG_20260929_232201_BETAFPVG473_V3.BBL",
+  13505792
+ ],
+ "fc1d0c778728a22dd6d0435de0533eae343714ad": [
+  "dfrc-korea/FLARE",
+  "9c15411096da30f62581c2c3e9733da7c634210d",
+  "sample_test/test/Betaflight/intact_d.bbl",
+  10179555
+ ],
+ "fd8ed6c4c1af3e9479c624acb8440f0cee612af8": [
+  "Iteratrix/propwash",
+  "fc912006675afb0cdec4d2c2e3bfeb4b80b6ecfd",
+  "propwash-core/tests/fixtures/fc-blackbox/LOG00002.BFL",
+  6815744
+ ],
+ "ff5d472c95d659ac3bbfd1bc9346dcaa2697e166": [
+  "limonspb/wing-speed-estimation",
+  "b542b89d9a8730ada166d10afadcf311552ba614",
+  "logs/yak/normal_flight.BFL",
+  5392150
+ ]
+}

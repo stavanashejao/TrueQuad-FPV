@@ -38,6 +38,7 @@ test("motor response recovers known parameters and only changes matching loaner"
   assert(Number.isFinite(sim.p.y));
   assert.throws(() => fitDrive(csv, { ...config, poles: 13 }));
   assert.throws(() => fitDrive("time (us)", config));
+  assert.throws(() => fitDrive(csv, config, csv), /separate validation/);
 });
 test("practice excludes returns and separates continuous banks", () => {
   const coach = new PracticeCoach();
