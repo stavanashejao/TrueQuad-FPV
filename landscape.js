@@ -1,3 +1,4 @@
+import { waterVisibility } from "./water-visibility.js";
 import { groundDetails, airDetails } from "./parks/atmosphere.js";
 import {
   graphics,
@@ -340,6 +341,7 @@ export async function landscape(
   for (let j = 0; j < vertices.count; j++)
     vertices.setXYZ(j, offset(vertices.getX(j)), 0, offset(vertices.getZ(j)));
   const origin = new T.Vector2();
+  const updateSea = waterVisibility(sea,side);
   const water = new T.Mesh(
     sea,
     new T.ShaderMaterial({
@@ -636,6 +638,7 @@ export async function landscape(
         speedXZ.set(sim.v.x, sim.v.z);
       }
       origin.set(Math.round(cam.position.x * 4) / 4, Math.round(cam.position.z * 4) / 4);
+      updateSea(cam,origin);
       const wet = levels.update(cam, current.quality, current.water);
       // Refresh the depth atlas at intervals as the sun moves.
       details.update(cam.position, current);

@@ -126,7 +126,7 @@ export function video(c, f, armed = true, first = false, failsafe = false) {
   };
 }
 export function group(k) {
-  if (/^SIM_GPS_/.test(k)) return "GPS";
+  if (/^(SIM_GPS_|gps_)/.test(k)) return "GPS";
   if (/^OSD\d/.test(k)) return "Screen " + k[3];
   if (/^osd/i.test(k)) return "OSD";
   if (/^vtx/i.test(k)) return "Video";

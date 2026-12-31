@@ -37,6 +37,8 @@ const inav = {
 };
 const common = {
   hdop: "GPS HDOP",
+  vdop: "GPS VDOP",
+  pdop: "GPS PDOP",
   satellites: "GPS satellites",
   gpsAltitude: "GPS altitude",
   gpsSpeed: "GPS ground speed",
@@ -112,6 +114,7 @@ const pretty = {
   flymode: "Flight mode",
   mah_drawn: "mAh drawn",
   esc_tmp: "ESC temperature",
+  gps_sats: "GPS satellites · firmware",
   gps_lat: "GPS latitude",
   gps_lon: "GPS longitude",
   HOMEDIR: "Home direction",

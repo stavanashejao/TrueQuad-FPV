@@ -110,9 +110,15 @@ export function pathSampler(ground, boxes, trees, rocks = []) {
       }
     }
     const steps = Math.min(1024, Math.ceil(Math.hypot(v[0], v[2]) / 3));
+    // ITU-R P.526-15 eq. 26. Keep the strongest normalized obstruction,
+    // including near misses. Factor out wavelength for the separate links.
+    let edge = -Infinity;
+    const horizontal = Math.hypot(v[0],v[2]);
     for (let i = 1; i < steps; i++) {
       const f = i / steps,
         depth = ground(a.x + v[0] * f, a.z + v[2] * f) - (a.y + v[1] * f);
+      const clearance = depth * horizontal / distance;
+      edge = Math.max(edge, clearance * Math.sqrt(2/(distance*f*(1-f))));
       if (depth > 0) {
         ridge = Math.max(depth, ridge);
         buried += distance / steps;
@@ -126,6 +132,7 @@ export function pathSampler(ground, boxes, trees, rocks = []) {
       solid,
       ridge,
       buried,
+      edge: Number.isFinite(edge) ? edge : null,
       dx: v[0] / d,
       dy: v[1] / d,
       dz: v[2] / d,
@@ -133,14 +140,23 @@ export function pathSampler(ground, boxes, trees, rocks = []) {
   };
 }
 
+// ITU-R P.526-15 eq. 31, dB. Positive values of nu obscure the ray.
+// asinh(x) = ln(x + sqrt(1+x^2)), also well conditioned near grazing.
+export function diffraction(nu) {
+  return nu <= -0.78 ? 0 : 6.9 + 20 * Math.LOG10E * Math.asinh(nu - 0.1);
+}
+export function terrainLoss(path, ghz) {
+  if (path.edge == null) return 0;
+  return diffraction(path.edge * Math.sqrt(ghz / 0.299792458));
+}
+
 function margin(path, range, ghz, noise, rain, tilt) {
-  const { distance, foliage, walls, solid, ridge, buried } = path;
+  const { distance, foliage, walls, solid } = path;
   const penetration = Math.pow(ghz / 5.8, 0.52);
-  const terrain =
-    ridge > 0 ? 9 + 18 * Math.log10(1 + ridge) + 0.19 * buried : 0;
+  const terrain = terrainLoss(path,ghz);
   const shadow =
-    (foliage * (1.45 + rain * 0.85) + walls * 15 + solid * 0.95 + terrain) *
-    penetration;
+    (foliage * (1.45 + rain * 0.85) + walls * 15 + solid * 0.95) *
+    penetration + terrain;
   const ripple =
     unit(distance / 60) *
     (0.5 + 0.5 * Math.sin(distance * ghz * 0.7)) *

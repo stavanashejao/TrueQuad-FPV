@@ -25,7 +25,7 @@ const titles = {
 const tips = {
   Flight:
     "Acro uses manual throttle. Reversible drive uses a centre dead band. Launch practice uses the trigger threshold. Copter spool and trainer are optional.",
-  GPS: "Simulate receiver timing, noise and signal loss. Use GPS fix & launch settings to set launch requirements.",
+  GPS: "The installed receiver caps the update rate. 3D speed includes climbs and dives. Use GPS fix & launch settings to set launch requirements.",
   Sensors:
     "Sensor offsets affect measurements. GPS and barometer faults appear in the flight instruments. Calibration and range limits use a synthetic sensor.",
   Power:

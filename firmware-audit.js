@@ -48,7 +48,7 @@ function run(config, mode) {
       ...(mode === "gps" ? gpsKit : {}),
       ...config,
       frame: 1,
-      assist: mode === "level",
+      assist: mode === "level" || mode === "expo-level",
       aid: mode === "horizon" ? 1 : mode === "trainer" ? 2 : 0,
     },
     new Vector3(0, 120, 0),
@@ -69,6 +69,7 @@ function run(config, mode) {
       s.q.setFromAxisAngle(new Vector3(0, 0, 1), 0.24);
     }
     const a =
+      mode.startsWith("expo-") ? 0.34 :
       mode === "impact"
         ? 0.42
         : i < 15
@@ -121,6 +122,10 @@ for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
     let best = null;
     for (const pass of ["standard", "conditional"]) {
       const mode =
+        // Large, brief deflections can saturate the Copter acceleration
+        // limiter for the whole probe. Exercise expo at a held partial input.
+        k === "PILOT_Y_EXPO" ? "expo-level" :
+        /^ACRO_(RP|Y)_EXPO$/.test(k) ? "expo-acro" :
         k === "rpm_limit_i"
           ? "overrun"
           : k === "MOT_YAW_HEADROOM"
@@ -278,6 +283,7 @@ for (const family of [...Object.keys(versions), ...Object.keys(specs)]) {
         : Array.isArray(lo)
           ? lo
           : [
+              ...(mode.startsWith("expo-") ? [0.9] : []),
               ...(k === "gyro_adaptive_filter_max_hz" ? [55] : []),
               ...(k.endsWith("PDMX") ? [0.01] : []),
               ...(k.endsWith("SMAX") ? [0.5] : []),

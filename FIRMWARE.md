@@ -2,7 +2,7 @@
 
 Open **Tune** on the menu or use the controller settings in Pause. Start a **Response test** to compare an identical stick pulse with the reference profile. The controller runs inside the simulator. There is no flight controller connection, command interpreter or flashable output.
 
-The [coverage table](REALISM.md#controller-coverage) counts 1,297 editable entries across three versions, one derived readout and 4,819 reference entries. [Virtual systems](VIRTUAL-SYSTEMS.md) covers the additional 922 controls, dependencies and readout, including the synthetic log export.
+The [coverage table](REALISM.md#controller-coverage) counts 1,301 editable entries across three versions, one derived readout and 4,815 reference entries. [Virtual systems](VIRTUAL-SYSTEMS.md) covers the additional 926 controls, dependencies and readout, including the synthetic log export.
 
 The original 375 entries each have a positive [solver probe](docs/firmware-audit.csv). The [probe program](firmware-audit.js) compares two trajectories under identical input and uses additional preconditions for conditional features. Of these entries, 343 affected angular velocity and 32 changed an instrument or internal state without a measured change in rotation. Battery monitoring can change a warning without changing remaining physical energy. The consumption-warning checks below execute isolated upstream C routines. Full firmware execution traces remain outstanding.
 

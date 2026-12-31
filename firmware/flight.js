@@ -12,7 +12,7 @@ export function controlsChanged(a, b) {
   return Object.keys({ ...x, ...y }).some(
     (k) =>
       x[k] !== y[k] &&
-      !/^(overlay$|pwm$|strip$|ledstrip_|blackbox_|LOG_|stats|osd|OSD|rssi|report_cell_voltage|tz_offset|.*name$)/.test(
+      !/^(overlay$|gps_update_rate_hz$|gps_use_3d_speed$|pwm$|strip$|ledstrip_|blackbox_|LOG_|stats|osd|OSD|rssi|report_cell_voltage|tz_offset|.*name$)/.test(
         k,
       ),
   );

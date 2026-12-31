@@ -80,10 +80,11 @@ export function gpsEditor(o, save) {
   el.showModal();
 }
 
-// Horizontal dilution from (HᵀH)⁻¹, with a receiver clock unknown.
-// Singular geometry cannot provide a valid 3-D solution.
-export function dilution(rays) {
-  if (rays.length < 4) return Infinity;
+// Local horizontal, vertical and position dilution from (HᵀH)⁻¹.
+// Equal range variance with a receiver clock unknown. See ESA Navipedia.
+const noGeometry = Object.freeze({ hdop: Infinity, vdop: Infinity, pdop: Infinity });
+export function geometryDop(rays) {
+  if (rays.length < 4) return noGeometry;
   const a = Array.from({ length: 4 }, (_, i) =>
     Array.from({ length: 8 }, (_, j) =>
       j < 4 ? rays.reduce((v, row) => v + row[i] * row[j], 0) : +(i + 4 === j),
@@ -93,7 +94,7 @@ export function dilution(rays) {
     for (let j = i + 1; j < 4; j++)
       if (Math.abs(a[j][i]) > Math.abs(a[i][i])) [a[i], a[j]] = [a[j], a[i]];
     const scale = a[i][i];
-    if (Math.abs(scale) < 1e-8) return Infinity;
+    if (Math.abs(scale) < 1e-8) return noGeometry;
     for (let j = i; j < 8; j++) a[i][j] /= scale;
     for (let k = 0; k < 4; k++)
       if (k !== i) {
@@ -101,7 +102,17 @@ export function dilution(rays) {
         for (let j = i; j < 8; j++) a[k][j] -= d * a[i][j];
       }
   }
-  return Math.sqrt(a[0][4] + a[1][5]);
+  const horizontal = a[0][4] + a[1][5];
+  const vertical = a[2][6];
+  if (!(horizontal >= 0 && vertical >= 0)) return noGeometry;
+  return {
+    hdop: Math.sqrt(horizontal),
+    vdop: Math.sqrt(vertical),
+    pdop: Math.sqrt(horizontal + vertical),
+  };
+}
+export function dilution(rays) {
+  return geometryDop(rays).hdop;
 }
 // Index canopy once per map. Terrain and solid objects block rays. Tree
 // crowns mask a subset of rays, with deterministic gaps in the foliage.
@@ -174,7 +185,7 @@ export class Receiver {
     this.locked = false;
     this.progress = 0;
     this.sats = 0;
-    this.hdop = Infinity;
+    Object.assign(this, noGeometry);
     this.lastLock = -Infinity;
   }
   sample(s, now) {
@@ -182,7 +193,7 @@ export class Receiver {
     const c = s.ext?.f === "ap" ? s.ext.c : null;
     if (!part?.g || s.ledger?.gps?.[0]>=1 || s.hw?.build?.gpsOff || s.weather.indoor || c?.SIM_GPS_DISABLE) {
       this.sats = this.progress = 0;
-      this.hdop = Infinity;
+      Object.assign(this, noGeometry);
       this.locked = false;
       this.last = now;
       this.next = now;
@@ -205,7 +216,7 @@ export class Receiver {
         ? 0
         : Math.min(1, this.progress + (elapsed * quality) / duration);
     this.sats = Math.floor(seen * Math.min(1, 1.3 * this.progress));
-    this.hdop = dilution(visible.slice(0, this.sats));
+    Object.assign(this, geometryDop(visible.slice(0, this.sats)));
     this.locked =
       this.progress >= 0.999999 &&
       this.sats >= 4 &&

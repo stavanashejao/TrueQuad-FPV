@@ -44,7 +44,9 @@ export function policy(f, c, armed, prior = false, elapsed = 0) {
 // Only read enabled channels. Copy rounded values straight into each
 // snapshot so the flight log never aliases the solver's mutable buffers.
 function row(s, channels, precision, armed) {
-  const ex = s.ext, rc = ex.rc, fix = ex.nav.fix;
+  const ex = s.ext, rc = ex.rc;
+  const sampled = s.homeFix !== undefined;
+  const fix = sampled ? s.homeFix : ex.nav.fix;
   const factor = precision === 6 ? 1e6 : 1000;
   const round = (v) => v == null ? null : Math.round(v * factor) / factor;
   const packet = {
@@ -57,9 +59,12 @@ function row(s, channels, precision, armed) {
         packet.attitude = [round(s.heading.x), round(s.heading.y), round(s.heading.z)];
         break;
       case "gps":
-        packet.gps = ex.f === "ap"
+        packet.gps = sampled || ex.f === "ap"
           ? [round(fix?.north), round(fix?.east), round(fix?.height)]
           : [round(s.origin.z - s.p.z), round(s.p.x - s.origin.x), round(s.p.y - s.origin.y)];
+        if (ex.f === "bf" && sampled) {
+          packet.gpsSpeed = fix ? round(Math.hypot(fix.vn, fix.ve, ex.c.gps_use_3d_speed ? fix.up : 0)) : null;
+        }
         break;
       case "alt":
         packet.alt = [round(ex.f === "ap" ? ex.nav.alt : s.p.y - s.origin.y)];

@@ -43,12 +43,12 @@ Crash damage is stored locally per prop and motor position plus frame and duct w
 
 | Virtual profile | Indexed names | Editable approximations | Derived | Reference only |
 | --- | ---: | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 937 | 357 | 0 | 580 |
+| Betaflight 2026.12.2 | 937 | 361 | 0 | 576 |
 | INAV 9.0.1 | 663 | 222 | 0 | 441 |
 | ArduPilot Copter 4.6.3 | 4,517 | 718 | 1 | 3,798 |
-| **Total** | **6,117** | **1,297** | **1** | **4,819** |
+| **Total** | **6,117** | **1,301** | **1** | **4,815** |
 
-See [Virtual systems](VIRTUAL-SYSTEMS.md) for dependencies, examples and the [923 additional results](docs/virtual-systems-audit.csv). Copter derives `VTX_FREQ` from band and channel.
+See [Virtual systems](VIRTUAL-SYSTEMS.md) for dependencies, examples and the [927 additional results](docs/virtual-systems-audit.csv). Copter derives `VTX_FREQ` from band and channel.
 
 See the [per-setting audit](REALISM.md) for the measured effects and test conditions. No controller has been validated as firmware-equivalent. Names are deduplicated across compile options and parameter groups, including identifiers unavailable on some vehicles. Read-only results do not affect the quad. UI layouts adapt familiar groupings to a touchscreen. The panels differ from the official applications in layout and coverage. The virtual controllers use separate rate loops and normalized motor mixing with shared rotor and airframe physics. See [response study and references](RESPONSE.md) for the Copter game preset, equations and stability limits. Flight assistance, synthetic latency and controller limits are game-specific. Navigation, hardware setup, missions, calibration of real sensors, motor tests, real firmware flashing and device protocols are excluded.
 

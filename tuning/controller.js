@@ -5,6 +5,9 @@ import { clamp, rate, throttleCurve } from "./profile.js";
 const names = ["pitch", "yaw", "roll"],
   rad = Math.PI / 180;
 const tau = Math.PI * 2;
+export function proportional(gain, error) {
+  return 0.032029 * gain * error;
+}
 // Carry state across retuning. Direct form I stores past samples instead
 // of recomputing delay state from a single output on each frequency change.
 export function low(h, hz, type = "PT1", initial = 0) {
@@ -514,9 +517,7 @@ export class Tune {
       (anti * c.anti_gravity_p_gain * 0.000034) /
         Math.max(1, Math.abs(goal) / 50);
     terms[0][i] =
-      (0.032029 *
-        c["p_" + axis] *
-        filter.yaw(err) *
+      (proportional(c["p_" + axis], filter.yaw(err)) *
         (c.tpa_mode === "PD" ? tpa : 1) *
         pBoost) /
       1000;

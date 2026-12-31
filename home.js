@@ -44,6 +44,8 @@ export class HomeFlight {
     this.rx.sample(this.sim, now);
     this.sim.satCount = this.rx.sats;
     this.sim.hdop = this.rx.hdop;
+    this.sim.vdop = this.rx.vdop;
+    this.sim.pdop = this.rx.pdop;
     const ap = ext?.f === "ap",
       fix = ap ? ext.nav.fix : null;
     if (!this.rx.locked || (ap && !fix)) {
@@ -53,7 +55,10 @@ export class HomeFlight {
       return;
     }
     if (now + 1e-9 < this.next && this.fix) return;
-    this.next = now + 1 / this.sim.hw.p.gps.hz;
+    const hz = Math.min(this.sim.hw.p.gps.hz, ext?.c.gps_update_rate_hz ?? Infinity);
+    // Preserve fractional ticks, including at rates that do not divide 480.
+    const period = 1 / hz;
+    this.next = (this.fix && now - this.next < period ? this.next : now) + period;
     const pos = fix ?? {
       east: p.x - origin.x,
       north: origin.z - p.z,
@@ -68,11 +73,14 @@ export class HomeFlight {
     const reflection=(this.sim.reflection??0)*sigma*(this.dual?.6:1.2);
     const biasX = reflection*(this.sim.reflectX??0)*Math.sin(now*.37)+sigma * Math.sin(now * 0.13),
       biasZ = reflection*(this.sim.reflectZ??0)*Math.cos(now*.37)+sigma * Math.cos(now * 0.17);
-    this.zero ??= [biasX, biasZ];
+    const biasY = (this.dual ? 0.45 : 0.65) * Math.min(5, this.rx.vdop) *
+      Math.sin(now * 0.11);
+    this.zero ??= [biasX, biasZ, biasY];
     const east = pos.east + biasX - this.zero[0],
       north = pos.north + biasZ - this.zero[1];
     this.fix = {
       ...pos,
+      height: pos.height + biasY - this.zero[2],
       east,
       north,
       distance: Math.hypot(east, north),

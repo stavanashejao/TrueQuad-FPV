@@ -85,6 +85,9 @@ function readings(s) {
   const aviation = ap ? unit === 3 : unit === 4;
   const speed = ap
     ? Math.hypot(fix?.vn ?? 0, fix?.ve ?? 0)
+    : f === "bf"
+      ? Math.hypot(fix?.vn ?? s.v.z, fix?.ve ?? s.v.x,
+          c.gps_use_3d_speed ? (fix?.up ?? s.v.y) : 0)
     : c.osd_speed_source === 1
       ? s.v.length()
       : c.osd_speed_source === 2
@@ -376,6 +379,8 @@ function nativeDisplay(s) {
       gps_lap_prev: ex.laps?.prev || "—",
       gps_lat: lat,
       gps_lon: lon,
+      gps_sats: "SAT " + (s.satCount ?? 0) +
+        (c.osd_gps_sats_show_pdop && Number.isFinite(s.pdop) ? " " + s.pdop.toFixed(1) : ""),
       gps_speed: speedText,
       home_dir: arrow,
       home_dist: gps ? round(distance) + distUnit : "NO FIX",
@@ -692,6 +697,10 @@ function extraReading(key, s) {
       return "SAT " + (s.satCount ?? 0);
     case "hdop":
       return "HDOP " + (Number.isFinite(s.hdop) ? s.hdop.toFixed(2) : "—");
+    case "vdop":
+      return "VDOP " + (Number.isFinite(s.vdop) ? s.vdop.toFixed(2) : "—");
+    case "pdop":
+      return "PDOP " + (Number.isFinite(s.pdop) ? s.pdop.toFixed(2) : "—");
     case "gpsAltitude":
       return fix ? "GPS " + fix.height.toFixed(1) + "m" : "NO FIX";
     case "gpsSpeed":

@@ -67,3 +67,21 @@ export function liftOffset(a, mu, inflow) {
     v * (a[l] + u * (a[l + 1] - a[l]))
   );
 }
+
+// Fixed-thrust, edgewise actuator disc. Zeng, Xu & Zhang, Eq. 65, with
+// hover velocity based on this hub's thrust. Rationalize before evaluating
+// to avoid loss of significance at large advance ratios.
+export function crossflowRatio(cross, hover) {
+  if (!(hover > 0) || !cross) return 1;
+  const q = (cross / hover) ** 2;
+  return Math.sqrt(2 / (Math.sqrt(q * q + 4) + q));
+}
+
+// Convective relaxation is a proxy, independent of the wake encounter model.
+// Store a dimensionless ratio per disc. Zero thrust resets its memory.
+export function dynamicInflow(last, cross, hover, diameter, h) {
+  if (!(hover > 0)) return 1;
+  const target = crossflowRatio(cross, hover);
+  const rate = (2 * hover + cross) / (diameter * 0.5);
+  return last + (target - last) * -Math.expm1(-h * rate);
+}

@@ -238,7 +238,7 @@ export class MotionFeedback {
     this.reset();
   }
   reset() {
-    this.count = this.energy = this.next = 0;
+    this.count = this.energy = this.next = this.peakWind2 = 0;
     this.started = false;
   }
   sample(s) {
@@ -254,11 +254,20 @@ export class MotionFeedback {
       this.floor = hoverFloor(s, this.step);
       this.started = true;
     }
+    // Capture short gusts even when they end within the same window.
+    // Use squared distances until the window closes. A toggle re-anchors.
+    if (this.windOn !== wind) {
+      this.windOn = wind;
+      this.lastWind.copy(s.wind);
+      this.peakWind2 = 0;
+    }
+    if (wind) this.peakWind2 = Math.max(this.peakWind2, s.wind.distanceToSquared(this.lastWind));
     if (s.o.vibrationOn) this.energy += s.vibration * s.vibration;
     if (++this.count < this.window) return null;
     const rms = Math.sqrt(this.energy / this.count);
     this.count = this.energy = 0;
-    const delta = wind && this.windOn ? s.wind.distanceTo(this.lastWind) : 0;
+    const delta = Math.sqrt(this.peakWind2);
+    this.peakWind2 = 0;
     this.lastWind.copy(s.wind);
     this.windOn = wind;
     if (s.t < this.next) return null;

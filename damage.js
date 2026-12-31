@@ -153,6 +153,7 @@ export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01) {
   const contactWeight = i => clip(1 - (projection(i)-leading)/(.22*s.d));
   const total=contactWeight(0)+contactWeight(1)+contactWeight(2)+contactWeight(3);
   let loss = 0,
+    failedArms = 0,
     maxSpeed = 0,
     hit = [];
   for (let i = 0; i < 4; i++) {
@@ -178,7 +179,9 @@ export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01) {
     const load =
       ((proximity * (approach ** 2 - 2.5 ** 2)) / 172) * (1 + 0.25 * severity);
     const protection = guarded ? 0.79 * (1 - s.guardDamage[i]) * side : 0;
+    const previous = s.armDamage[i];
     strikeArm(s,i,x,z,n,approach,proximity/total,protection,restitution);
+    if (previous < 1 && s.armDamage[i] >= 1) failedArms |= 1 << i;
     if (guarded) s.onLoss?.("guards", i, load * side * 0.7);
     if (guarded) s.guardDamage[i] = add(s.guardDamage[i], load * side * 0.7);
     const spin = clip(s.rps[i] / s.maxSpin);
@@ -203,7 +206,8 @@ export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01) {
   if (!hit.length) return;
   s.onLoss?.("frame", 0, (s.hw?.build.impact ?? 1) * Math.max(0, maxSpeed ** 2 - 25) / 450);
   s.frameDamage = add(s.frameDamage, (s.hw?.build.impact ?? 1) * Math.max(0, maxSpeed ** 2 - 25) / 450);
-  if(-v.dot(n)>16)breakup(s,-v.dot(n),n);
+  const normalSpeed = Math.max(0, -v.dot(n));
+  if (failedArms || normalSpeed > 16) breakup(s, normalSpeed, n, failedArms);
   refreshProps(s);
   log(s, hit.join(" / ") + " · impact " + maxSpeed.toFixed(1) + " m/s", {
     kind: "impact",

@@ -356,6 +356,24 @@ export function starter(family) {
   );
 }
 const rad = Math.PI / 180;
+// ArduCopter 4.6.3 AP_Math/control.cpp input_expo (including bypass).
+export function copterExpo(x,e){
+  // The upstream comparison uses a double literal against a float.
+  // At the menu value 0.95 the rounded float still takes the curve.
+  x=f32(clamp(x,-1,1));
+  e=f32(e);
+  return e<.95 ? f32(f32(f32(1-e)*x)/f32(1-f32(e*Math.abs(x)))) : x;
+}
+// INAV 9.0.1 fc/rc_curves.c rcLookup receives a rescaled integer
+// deflection and uses single-precision arithmetic and nearest-even rounding.
+const f32=Math.fround;
+export function inavExpo(x,percent){
+  const tick=Math.round(500*clamp(x,-1,1));
+  const t=f32(tick/100);
+  const q=f32(f32(f32(2500 + f32(percent*f32(f32(t*t)-25)))*t)/25);
+  const lower=Math.floor(q);
+  return (q-lower===.5 ? lower+(lower&1) : Math.round(q))/500;
+}
 export class RateLoop {
   constructor({ family, values: c }, dt) {
     this.h = dt;
@@ -510,7 +528,7 @@ export class RateLoop {
       const b = this.axes[i],
         pilot = this.ap && level && i === 1;
       const e = pilot ? c.PILOT_Y_EXPO : b.expo;
-      const u = x * (1 - e + e * x * x);
+      const u = this.ap ? copterExpo(x,e) : inavExpo(x,Math.round(e*100));
       return (
         -(pilot ? c.PILOT_Y_RATE * rad : b.rate) * (this.ap ? u : b.stick(u))
       );

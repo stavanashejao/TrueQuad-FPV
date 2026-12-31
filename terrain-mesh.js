@@ -167,6 +167,50 @@ export function terrainDetail(root, n, distantMaterial = null, scene = null) {
     horizon.renderOrder = 3.995;
     scene.add(horizon);
   }
+  // A separate index for the reflected eye keeps streaming buffers and
+  // the sun depth pass independent. Upload only when membership changes.
+  let reflection;
+  function combineReflection(mirror) {
+    if (!reflection) {
+      const g = new T.BufferGeometry();
+      for (const [key, attr] of Object.entries(root.geometry.attributes))
+        g.setAttribute(key, attr);
+      const count = levels.reduce((sum,t)=>sum+t.far.index.count,0);
+      g.setIndex(new T.BufferAttribute(new Uint32Array(count),1).setUsage(T.DynamicDrawUsage));
+      g.setDrawRange(0,0);
+      reflection=new T.Mesh(g,mirror);
+      reflection.name="Reflected terrain";
+      reflection.frustumCulled=false;
+      reflection.renderOrder=2;
+      scene.add(reflection);
+    }
+    reflection.material=mirror;
+    const g=reflection.geometry;
+    let dirty=false;
+    for(const tile of levels){
+      const selected=tile.mesh.visible && view.intersectsBox(tile.far.boundingBox);
+      if(selected!==tile.reflected)dirty=true;
+      tile.reflected=selected;
+      tile.mesh.layers.mask=0;
+    }
+    if(dirty){
+      ordered.length=0;
+      for(const t of levels)if(t.reflected)ordered.push(t);
+      ordered.sort((a,b)=>a.mesh.renderOrder-b.mesh.renderOrder);
+      let count=0;
+      for(const t of ordered){
+        g.index.array.set(t.far.index.array,count);
+        count+=t.far.index.count;
+      }
+      g.setDrawRange(0,count);
+      if(count){
+        g.index.clearUpdateRanges();
+        g.index.addUpdateRange(0,count);
+        g.index.needsUpdate=true;
+      }
+    }
+    reflection.visible=g.drawRange.count>0;
+  }
   const ordered = [];
   function combine() {
     let dirty = false;
@@ -328,6 +372,8 @@ export function terrainDetail(root, n, distantMaterial = null, scene = null) {
             eye.matrixWorldInverse,
           ),
         );
+      if(on && eye && mirror && scene) return combineReflection(mirror);
+      if(reflection) reflection.visible=false;
       for (const tile of levels) {
         if (on && mirror) {
           tile.savedMaterial = tile.mesh.material;
@@ -348,6 +394,10 @@ export function terrainDetail(root, n, distantMaterial = null, scene = null) {
     },
     allocated: () => allocated,
     dispose() {
+      if (reflection) {
+        scene.remove(reflection);
+        reflection.geometry.dispose();
+      }
       if (horizon) {
         scene.remove(horizon);
         horizon.geometry.dispose();

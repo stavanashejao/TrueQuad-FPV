@@ -65,13 +65,15 @@ The simulator calculates motion **480 times per simulated second**. Your sticks 
 | Repeat a line in still air and a crosswind | How far you drift and how much bank it takes to hold the line |
 | Leave the quad powered at idle, then take off | How airflow changes the cooling of the virtual motors, ESC, and video transmitter |
 
+The [development validation report](EVIDENCE.md) covers changes since the Android 1.14 release.
+
 We compare the math with [repeatable flight trials](FLIGHT-STUDY.md) and [public Blackbox recordings](RESPONSE.md). Our [realism audit](REALISM.md) shows where the model agrees with measurements and where it still falls short. If you can explain a difference, we’d love to see your experiment.
 
 ## From an empty workbench to your first clean line
 
 **1. Start with the frame.** Spend unlimited development credits in **Shop**. Pick a frame and geometry, match motors and propellers, choose a battery and stack, then fit a camera, video transmitter, receiver, and lights. Rotate your build in 3D. Check the weight before you buy.
 
-**2. Give it a tune.** Choose a virtual **Betaflight**, **INAV**, or **ArduPilot Copter** controller. Open **Tune** and try a roll. Rates change what your thumb asks for. PID gains, feedforward, and filtering change how the quad follows that request. Open **Plot** to see both traces. The [coverage table](VIRTUAL-SYSTEMS.md) explains which of the 1,297 editable controls affect flight, instruments, or other simulated systems.
+**2. Give it a tune.** Choose a virtual **Betaflight**, **INAV**, or **ArduPilot Copter** controller. Open **Tune** and try a roll. Rates change what your thumb asks for. PID gains, feedforward, and filtering change how the quad follows that request. Open **Plot** to see both traces. The [coverage table](VIRTUAL-SYSTEMS.md) explains which of the 1,301 editable controls affect flight, instruments, or other simulated systems.
 
 **3. Fly your own way.** Start in Level with touch controls or a [Bluetooth gamepad](#bluetooth-gamepad). Switch to Acro when you’re ready to manage the attitude yourself. Chase a gate time in Red Canyon, skim Pacific Coast, or thread the gaps in [Alpine Valley](#flying-the-landscapes).
 
@@ -138,7 +140,7 @@ Play offline after installation. The [update check](ota/README.md) contacts GitH
 
 *Red Canyon at launch in the simulator with the analog video effect and Betaflight overlay enabled. [Pack 1 source](https://github.com/stavanashejao/TrueQuad-FPV/tree/android-1.5-pack-1) · [Update details](ota/README.md)*
 
-- **Tune → Virtual systems** brings the total to [1,297 editable controls](VIRTUAL-SYSTEMS.md) across Betaflight 2026.12.2, INAV 9.0.1 and ArduPilot Copter 4.6.3. Experiment with filters, simulated sensors, power limits and an on-screen display. Settings for instruments and displays can change what you see without changing motion.
+- **Tune → Virtual systems** brings the total to [1,301 editable controls](VIRTUAL-SYSTEMS.md) across Betaflight 2026.12.2, INAV 9.0.1 and ArduPilot Copter 4.6.3. Experiment with filters, simulated sensors, power limits and an on-screen display. Settings for instruments and displays can change what you see without changing motion.
 - **Pause → Virtual instruments & logs** shows synthetic readings when virtual systems are configured. Use **View synthetic JSON → Copy JSON** on Android 1.5. The browser version supports file downloads. The native Android file picker requires a later APK.
 - **Analog and digital video** respond differently to simulated reception problems. Watch for monochrome noise on analog and block breakup on digital.
 - **Betaflight 2026** is the only selectable Betaflight profile in the pack. Compatible fields migrate from older saves. See the [controller guide](FIRMWARE.md), [core tests](docs/firmware-audit.csv) and [additional tests](docs/virtual-systems-audit.csv) for coverage and limitations.

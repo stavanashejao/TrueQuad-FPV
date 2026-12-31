@@ -33,6 +33,43 @@ export function releaseBlade(s, i, x, z) {
     rest: false,
   });
 }
+// Frictionless, non-adhesive contacts between detached bodies. Integrate
+// relative motion back to first contact when they cross in one physics tick.
+// Split the impulse and position correction by inverse mass. No extra spin
+// impulse for a central collision. Resting pieces can be struck again.
+export function collidePieces(a,b,h) {
+  if (a.rest && b.rest) return false;
+  let x=a.p.x-b.p.x, y=a.p.y-b.p.y, z=a.p.z-b.p.z;
+  const u=a.v.x-b.v.x, v=a.v.y-b.v.y, w=a.v.z-b.v.z;
+  const r=a.radius+b.radius;
+  if (Math.abs(x)>r+h*Math.abs(u) || Math.abs(y)>r+h*Math.abs(v) || Math.abs(z)>r+h*Math.abs(w)) return false;
+  const vv=u*u+v*v+w*w, rv=x*u+y*v+z*w;
+  const c=x*x+y*y+z*z-r*r;
+  const d=rv*rv-vv*c;
+  let rewind=0;
+  if(vv>1e-14 && d>=0){
+    const t=(rv+Math.sqrt(d))/vv;
+    if(t>0 && t<=h) rewind=t;
+  }
+  if(c>=0 && !rewind) return false;
+  x-=rewind*u; y-=rewind*v; z-=rewind*w;
+  const distance=Math.hypot(x,y,z);
+  if(distance<1e-10){
+    const speed=Math.sqrt(vv);
+    x=speed?-u/speed:1; y=speed?-v/speed:0; z=speed?-w/speed:0;
+  }else{x/=distance; y/=distance; z/=distance;}
+  const closing=Math.max(0,-(x*u+y*v+z*w));
+  const dv=1.24*closing;
+  const fraction=b.mass/(a.mass+b.mass);
+  const correction=Math.max(0,r-distance)+rewind*dv;
+  a.p.x+=fraction*x*correction; a.p.y+=fraction*y*correction; a.p.z+=fraction*z*correction;
+  b.p.x-=(1-fraction)*x*correction; b.p.y-=(1-fraction)*y*correction; b.p.z-=(1-fraction)*z*correction;
+  if(!closing)return false;
+  a.v.x+=fraction*x*dv; a.v.y+=fraction*y*dv; a.v.z+=fraction*z*dv;
+  b.v.x-=(1-fraction)*x*dv; b.v.y-=(1-fraction)*y*dv; b.v.z-=(1-fraction)*z*dv;
+  a.rest=b.rest=false;
+  return true;
+}
 export function stepFragments(s, h, floor) {
   const list = s.fragments;
   if (!list?.length) return;
@@ -48,6 +85,19 @@ export function stepFragments(s, h, floor) {
     a.v.y -= 9.80665 * h;
     a.p.addScaledVector(a.v, h);
     a.angle += h * a.spin;
+  }
+  // Only detached assemblies have measured dimensions and mass proxies.
+  // Skip free blade particles and intact flights entirely.
+  for (let i=0;i<list.length;i++){
+    const a=list[i];
+    if(!a.slot) continue;
+    for(let j=i+1;j<list.length;j++){
+      const b=list[j];
+      if(b.slot && collidePieces(a,b,h))s.debrisContacts=(s.debrisContacts??0)+1;
+    }
+  }
+  for(let i=0;i<list.length;i++){
+    const a=list[i];
     // The surface hit is the one known local contact constraint. Resolve
     // penetration in its normal direction without creating kinetic energy.
     if (a.slot && s.debrisPlane != null) {
@@ -65,12 +115,17 @@ export function stepFragments(s, h, floor) {
     const ground =
       Math.max(0, s.terrainHeight?.(a.p.x, a.p.z) ?? floor) +
       (a.scale?.y ?? 0.008) * 0.5;
-    if (a.p.y <= ground && a.v.y < 0) {
+    if (a.p.y <= ground) {
       a.p.y = ground;
+      if(a.v.y >= 0)continue;
       a.v.multiplyScalar(0.58);
       a.v.y *= -0.4;
       a.spin *= 0.42;
-      if (a.v.lengthSq() < 0.12) a.rest = true;
+      if (a.v.lengthSq() < 0.12) {
+        a.rest = true;
+        a.v.set(0, 0, 0);
+        a.spin = 0;
+      }
     }
   }
 }
@@ -126,13 +181,15 @@ const mounts = [
   ["esc", 3, 0, 0.045, 0, 23, 0.55, 0.075, 0.55, 0x204535],
   ["fc", 2, 0, 0.18, 0, 24, 0.54, 0.068, 0.54, 0x235868],
 ];
-export function breakup(s, speed, n) {
-  if (speed <= 16 || !s.o.damageOn || s.detached) return;
+export function breakup(s, speed, n, failedArms = 0) {
+  if ((speed <= 16 && !failedArms) || !s.o.damageOn || s.detached) return;
   const detached = new Uint8Array(27);
   const parts = s.hw?.p;
   let brokenFrame = false;
   const list = (s.fragments ??= []);
-  const stress = speed * Math.sqrt(s.hw?.build.impact ?? 1);
+  // A fatigue failure below the terminal-impact threshold only releases
+  // components on the failed arms, even on a fragile build.
+  const stress = speed > 16 ? speed * Math.sqrt(s.hw?.build.impact ?? 1) : 0;
   function eject(kind, slot, x, y, z, w, h, d, tint) {
     const r = new Vector3(x, y, z).multiplyScalar(s.arm);
     const v = s.w
@@ -193,7 +250,8 @@ export function breakup(s, speed, n) {
     const x = ((i === 0 || i === 3 ? -1 : 1) * (s.armX?.[i] ?? s.arm)) / s.arm,
       z = ((i < 2 ? -1 : 1) * (s.armZ ?? s.arm)) / s.arm;
     const residual=1-.42*s.armDamage[i];
-    if (stress * (1 - 0.22 * (x * n.x + z * n.z)) < 21*residual) continue;
+    if (!(failedArms & (1 << i)) &&
+        stress * (1 - 0.22 * (x * n.x + z * n.z)) < 21*residual) continue;
     s.armDamage[i]=1;
     s.onLoss?.("arms",i,1);
     eject("arm", 19 + i, x * 0.56, 0, z * 0.56, 0.22, 0.12, 1.38, 0x302f38);

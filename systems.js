@@ -1,5 +1,5 @@
 import {outputMW,videoSupply} from "./video-supply.js";
-import { Pack, fatigue } from "./service-life.js";
+import { Pack, fatigue, ionVoltage, ionResistanceFactor } from "./service-life.js";
 import { exposure } from "./garage/exposure.js";
 import { lagFactor } from "./intelligence/lag.js";
 import { evaluate } from "./propellers.js";
@@ -13,6 +13,16 @@ export function temperature(t, air, watts, conductance, capacity, h) {
     t +
     (air + watts / conductance - t) * -Math.expm1((-conductance * h) / capacity)
   );
+}
+// RC branch voltage v(t) = IRp + (v0 - IRp) exp(-t/tau). Integrate
+// v(t)^2 / Rp exactly over the interval. Stored charge releases heat
+// during recovery as well as under load. No new traction power demand.
+export function polarizationWatts(v0, current, rp, h, alpha) {
+  if (!(rp > 0 && h > 0)) return 0;
+  const steady = current * rp;
+  const d = v0 - steady;
+  const k = 0.85 * alpha / h;
+  return Math.max(0, (steady * steady + k * d * (2 * steady + d * (1 - 0.5 * alpha))) / rp);
 }
 // Bounded, monotone command curve fitted by fit-drive.py. Both endpoints
 // are fixed, so voltage and output limits continue to set the speed ceiling.
@@ -151,8 +161,9 @@ export class Power {
 
     const parts = s.hw?.p;
     const cold = o.heatOn ? 1+.031*Math.max(0,10-this.pack) : 1;
+    const ageFactor = this.battery.ion ? ionResistanceFactor(this.battery.cycles + this.battery.throughput) : 1 + .6 * this.battery.age;
     const resistance = o.sagOn
-      ? (o.resistance * 0.001 * f.cells * cold * (1+.6*this.battery.age) * (1 + (s.ledger?.pack[0] ?? 0)) + (s.hw?.build?.seriesR ?? 0))
+      ? (o.resistance * 0.001 * f.cells * cold * ageFactor * (1 + (s.ledger?.pack[0] ?? 0)) + (s.hw?.build?.seriesR ?? 0))
       : 0;
     // Heat and RF share the video supply. Other accessories are counted once.
     // Loaners have generic video. A fixed wattage replaces the old fixed
@@ -176,11 +187,12 @@ export class Power {
     this.videoWatts = video;
     this.rf = rf;
     this.resistance = resistance;
-    // Synthetic open-circuit voltage curves. Sag and polarization are
+    // Equivalent source curves. Sag and polarization are
     // applied separately by the shared load solver.
     const cell = parts?.pack.chemistry === "Li-ion"
-      ? 3.05 + 0.65 * Math.sqrt(clip(s.energy, 0, 1)) + 0.5 * s.energy ** 3
+      ? ionVoltage(s.energy)
       : 3.45 + 0.75 * s.energy;
+    if (!o.sagOn) this.polar = 0;
     this.open = Math.max(0.1, (s.ext?.c.SIM_BATT_VOLTAGE
       ? s.ext.c.SIM_BATT_VOLTAGE * (cell / 4.2)
       : f.cells * cell) - this.polar);
@@ -257,8 +269,10 @@ export class Power {
     this.limited = disc < 0;
     s.volts = (open + Math.sqrt(Math.max(0, disc))) / 2;
     s.amps = this.limited ? open / (2 * resistance) : demand / s.volts;
-    this.polar +=
-      (1 - Math.exp(-h / 0.85)) * (0.25 * resistance * s.amps - this.polar);
+    const rp = 0.25 * resistance;
+    const alpha = -Math.expm1(-h / 0.85);
+    this.polarHeat = polarizationWatts(this.polar, s.amps, rp, h, alpha);
+    this.polar += alpha * (rp * s.amps - this.polar);
     const nominal=s.ext?.c.SIM_BATT_CAP_AH*1000 || f.capacity*o.capacity*.01;
     videoSupply(s,this,h);
     this.battery.observe(s,this,h,nominal);
@@ -327,7 +341,7 @@ export class Power {
     this.pack = temperature(
       this.pack,
       ambient,
-      s.amps ** 2 * resistance,
+      s.amps ** 2 * resistance + this.polarHeat,
       0.22 + 0.105 * flow,
       f.capacity * 0.12,
       h,

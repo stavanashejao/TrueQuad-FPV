@@ -130,18 +130,34 @@ export class Wake {
   }
 }
 
-// Axial velocity component of a circular filament, integrated by midpoint
-// quadrature. Positive is along its wake. The core avoids a singular centerline.
-// Circulation is an input in m²/s. Ring radius, core and offsets are in m.
-const azimuth = Array.from({ length: 12 }, (_, i) =>
-  Math.cos(((i + 0.5) * Math.PI) / 6),
-);
-export function ringAxial(r, z, radius, circulation, core, axial=1, radial=0) {
+// Regularized circular filament projected onto a receiving shaft. Both
+// kernels depend only on cos(theta). Integrate over [0, pi] by 12-point
+// Gauss-Legendre, evaluating reflected nodes together. The old 12-point
+// full-circle midpoint rule repeated six cosines and missed the near core.
+// Values are cos((1+x)pi/2) and w/2 for the six negative Legendre roots.
+const azimuth = [
+  0.9995805585427681, 0.9886793973997658, 0.9353899810114457,
+  0.7971480302878088, 0.5461726500440457, 0.19544990129661527,
+];
+const weights = [
+  0.023587668193255706, 0.05346966299765953, 0.08003916427167321,
+  0.10158371336153287, 0.1167462682691773, 0.12457352290670134,
+];
+// Circulation in m²/s. All lengths in metres. Result in m/s.
+export function ringAxial(r, z, radius, circulation, core, axial = 1, radial = 0) {
+  const base = r * r + radius * radius + z * z + core * core;
+  const scale = 2 * r * radius;
+  const a = radius * axial;
+  const b = z * radial - r * axial;
   let sum = 0;
-  for (const c of azimuth) {
-    const dist2 =
-      r * r + radius * radius - 2 * r * radius * c + z * z + core * core;
-    sum += (radius * ((radius - r * c)*axial + z*c*radial)) / (dist2 * Math.sqrt(dist2));
+  for (let j = 0; j < 6; j++) {
+    const c = azimuth[j];
+    const u = base - scale * c;
+    const v = base + scale * c;
+    sum += weights[j] * (
+      (a + b * c) / (u * Math.sqrt(u)) +
+      (a - b * c) / (v * Math.sqrt(v))
+    );
   }
-  return (circulation * sum) / (2 * azimuth.length);
+  return 0.5 * circulation * radius * sum;
 }

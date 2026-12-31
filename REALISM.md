@@ -44,12 +44,12 @@ Three other logs from the same named craft beat the hold baseline at both horizo
 
 | Virtual profile | Indexed names | Editable approximations | Derived | Reference only |
 | --- | ---: | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 937 | 357 | 0 | 580 |
+| Betaflight 2026.12.2 | 937 | 361 | 0 | 576 |
 | INAV 9.0.1 | 663 | 222 | 0 | 441 |
 | ArduPilot Copter 4.6.3 | 4,517 | 718 | 1 | 3,798 |
-| **Total** | **6,117** | **1,297** | **1** | **4,819** |
+| **Total** | **6,117** | **1,301** | **1** | **4,815** |
 
-See [Virtual systems](VIRTUAL-SYSTEMS.md) for dependencies, examples and the [923 additional results](docs/virtual-systems-audit.csv). Copter derives `VTX_FREQ` from band and channel.
+See [Virtual systems](VIRTUAL-SYSTEMS.md) for dependencies, examples and the [927 additional results](docs/virtual-systems-audit.csv). Copter derives `VTX_FREQ` from band and channel.
 
 [Betaflight definitions and sources](tuning/README.md) · [INAV and Copter sources](WORKSHOP.md) · [Core controller results](docs/firmware-audit.csv) · [Probe code](firmware-audit.js)
 

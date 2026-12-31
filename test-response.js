@@ -239,8 +239,12 @@ test("Identical setups replay exactly. Changing the game preset alters measured 
   const u = summary(first, true),
     v = summary(second, true);
   // The acceleration-limited stick ramp no longer clips either mixer.
-  near(first[300].target, 124.07832745, 1e-5);
-  assert(u.rise > 80 && u.rise < 86 && v.rise > 86 && v.rise < 90);
+  // At 48% stick with the default 20 µs dead zone, a 400 µs
+  // half-span maps to 172/380. Apply the tagged Copter expo curve.
+  const stick = (0.48 * 400 - 20) / (400 - 20);
+  near(first[300].target, 360 * 0.7 * stick / (1 - 0.3 * stick), 1e-5);
+  near(u.rise, 43 * 1000 * dt);
+  near(v.rise, 44 * 1000 * dt);
   assert(
     u.overshoot > 9 && u.overshoot < 10 && v.overshoot > 8 && v.overshoot < 9,
   );

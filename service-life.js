@@ -109,3 +109,20 @@ export function fatigue(s, d, h) {
   }
   if (d.wet > 0.4) s.onLoss?.("fc", 0, h * 0.0005 * d.wet);
 }
+
+// Equivalent Li-ion source voltage in V/cell at 5% increments. Interior
+// knots from the NASA B0005 reference-load fit in checks/cell-study.py.
+// This is not open-circuit lab data. Apply the pack resistance only once.
+const ionCurve = [
+  3, 3.4255, 3.5644, 3.6143, 3.6437, 3.6655, 3.6837, 3.7, 3.7172,
+  3.7366, 3.759, 3.7841, 3.8119, 3.842, 3.8742, 3.9085, 3.9446, 3.9861,
+  4.0312, 4.0846, 4.2,
+];
+export function ionVoltage(charge) {
+  const x = 20 * unit(charge);
+  const i = Math.min(19, Math.floor(x));
+  return ionCurve[i] + (x-i) * (ionCurve[i+1]-ionCurve[i]);
+}
+// Fit B0005 21–80, saturating beyond the observed age range.
+export const ionResistanceFactor = cycles =>
+  1 + Math.min(132, Math.max(0, cycles)) * 0.0015936484;

@@ -19,7 +19,18 @@ export function strikeArm(s, i, x, z, n, closing, share, shield, restitution) {
   const capacity =
     (0.53 * grams * Math.sqrt(s.o.stiffness * 0.01)) /
     (s.hw?.build.impact ?? 1);
-  const load = (energy * lever) / Math.max(0.001, capacity);
+  // Resolve the incident energy into axial and transverse shares.
+  // The effective contact mass already includes rotational compliance.
+  // Use reduced axial vulnerability and a transverse lever, independent
+  // of the CG offset. This is a game proxy for root failure.
+  const ax = s.armX?.[i] ?? s.arm;
+  const az = s.armZ ?? s.arm;
+  const along =
+    ((i === 0 || i === 3 ? -ax : ax) * n.x + (i < 2 ? -az : az) * n.z) /
+    Math.max(1e-6, Math.hypot(ax, az));
+  const axial = Math.min(1, along * along);
+  const load =
+    (energy * (0.7 * axial + lever * (1 - axial))) / Math.max(0.001, capacity);
   // Residual capacity falls with prior impacts. A bending hit and a
   // glancing hit can thus leave different residual strength on each arm.
   const damage = Math.min(1, Math.max(0, load - 0.025) / (1 - 0.72 * old));

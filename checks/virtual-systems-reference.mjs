@@ -247,7 +247,7 @@ int main(void){
         );
     }
   console.log(
-    "Tagged sources matched 923 identifier rows, 65,536 OSD encodings, 88 VTX frequencies, 392 screen conditions, 603 current readings and 1,024 INAV filter pairs. Peak filter delta",
+    "Tagged sources matched 927 identifier rows, 65,536 OSD encodings, 88 VTX frequencies, 392 screen conditions, 603 current readings and 1,024 INAV filter pairs. Peak filter delta",
     max,
   );
 } finally {

@@ -26,6 +26,8 @@ export const channels = {
   atmosphere: ["Ambient / dew point / board surface","°C",["ambient","dew","surface"]],
   electrical: ["Pack / connector / regulator load","%",["packLoad","leadLoad","railLoad"]],
   wind: ["Wind X / Y / Z", "m/s", ["windX", "windY", "windZ"]],
+  induction: ["Induced speed / hover · FL FR RR RL", "%", ["ratio1", "ratio2", "ratio3", "ratio4"]],
+  packHeat: ["Pack heat · series / polarization", "W", ["seriesHeat", "polarHeat"]],
   inflow: [
     "Other rotors · signed inflow",
     "m/s",
@@ -122,6 +124,8 @@ function emptySample() {
     volts: 0,
     amps: 0,
     batteryTemp: 0,
+    seriesHeat: 0, polarHeat: 0,
+    ratio1:100, ratio2:100, ratio3:100, ratio4:100,
     motorTemp: 0,
     motor2Temp: 0,
     motor3Temp: 0,
@@ -273,6 +277,12 @@ export function sample(s, axis = 2, data = emptySample()) {
   data.agl=s.clearance??s.p.y;
   data.meanWind=s.meanWind??0;
   data.instantWind=Math.hypot(s.wind.x,s.wind.z);
+  data.seriesHeat = s.amps * s.amps * (b.resistance ?? 0);
+  data.polarHeat = b.polarHeat ?? 0;
+  data.ratio1 = 100 * s.inflowRatio[0];
+  data.ratio2 = 100 * s.inflowRatio[1];
+  data.ratio3 = 100 * s.inflowRatio[2];
+  data.ratio4 = 100 * s.inflowRatio[3];
   data.hoverRPM=s.hoverSpin*60;
   data.avgRPM=(s.rps[0]+s.rps[1]+s.rps[2]+s.rps[3])*15;
   data.waveY=s.overWater?s.water.local.height:0;

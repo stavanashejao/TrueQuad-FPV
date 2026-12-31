@@ -27,10 +27,10 @@ import { sample } from "./telemetry.js";
 test("Every virtual systems field reaches a measured result under its test conditions", () => {
   const { results, missed } = audit();
   assert.deepEqual(missed, []);
-  assert.equal(results.length, 923);
+  assert.equal(results.length, 927);
   assert.equal(results.filter((r) => r[2] === "derived").length, 1);
 });
-test("Both control editors expose normalized, persistent values for all 922 inputs", () => {
+test("Both control editors expose normalized, persistent values for all 926 inputs", () => {
   const dom = new JSDOM("<main></main>"),
     root = dom.window.document.querySelector("main");
   let count = 0;
@@ -75,7 +75,7 @@ test("Both control editors expose normalized, persistent values for all 922 inpu
       panel.draft,
     );
   }
-  assert.equal(count, 922);
+  assert.equal(count, 926);
   dom.window.close();
 });
 test("Synthetic OSD changes preserve motion, clocks, sensor history and PID state in flight", () => {

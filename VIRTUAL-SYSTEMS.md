@@ -6,14 +6,18 @@ Open **Tune → Virtual systems** after equipping a quad, or open its tuning edi
 
 | Virtual controller | Core edits | Additional edits | Derived readouts | Total editable | Reference only |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 194 | 163 | 0 | 357 | 580 |
+| Betaflight 2026.12.2 | 194 | 167 | 0 | 361 | 576 |
 | INAV 9.0.1 | 91 | 131 | 0 | 222 | 441 |
 | ArduPilot Copter 4.6.3 | 90 | 628 | 1 | 718 | 3,798 |
-| **Total** | **375** | **922** | **1** | **1,297** | **4,819** |
+| **Total** | **375** | **926** | **1** | **1,301** | **4,815** |
 
-The index has 6,117 names across the three pinned catalogs. It spans conditional builds, boards and vehicle features. A single aircraft will expose a different subset. The 923 additional entries cover the entire previously identified candidate list. The Copter manual marks [VTX_FREQ](https://ardupilot.org/copter/docs/parameters-Copter-stable-V4.6.3.html#vtx-freq-video-transmitter-frequency) read-only. Editing band or channel updates the readout. The reference index includes features outside manual recreational flight and features that still lack models.
+The index has 6,117 names across the three pinned catalogs. It spans conditional builds, boards and vehicle features. A single aircraft will expose a different subset. The 927 additional entries include four new Betaflight receiver and display settings. The Copter manual marks [VTX_FREQ](https://ardupilot.org/copter/docs/parameters-Copter-stable-V4.6.3.html#vtx-freq-video-transmitter-frequency) read-only. Editing band or channel updates the readout. The reference index includes features outside manual recreational flight and features that still lack models.
+
+See the [development evidence](EVIDENCE.md) for the new GPS fields, corrected input curves and comparison limits. The published Android 1.14 package predates these changes.
 
 ## Try these experiments
+
+- In **Betaflight → GPS**, change `gps_update_rate_hz` from 10 to 1 and compare a climb with `gps_use_3d_speed` on and off. A fitted virtual receiver limits the effective rate to 5 or 10 Hz. In **OSD**, place **GPS satellites · firmware** and enable `osd_gps_sats_show_pdop` to inspect the effect of satellite geometry. A larger PDOP indicates worse geometry. It has no units.
 
 - **Betaflight** — Turn on **Show firmware OSD**. In **OSD**, move the voltage field using X and Y and enable the visibility bit for the selected profile. Switch profiles to see it appear or disappear. Use the **Current source** switch to compare ADC, virtual and ESC readings. Meter calibration can change reported consumption while the simulated battery supplies the same energy.
 - **INAV** — In Acro, compare the filtered gyro and tracking response with the Smith predictor enabled and bypassed. Keep the same input, motor model and sensor latency. A smoother gyro may come with extra delay. Set a continuous current limit before exploring burst time and recovery. A short run below the limit may show no difference.
@@ -37,8 +41,8 @@ The [registry](firmware/options.json) uses game presets and bounds. A row specif
 
 1. [Core audit](docs/firmware-audit.csv) covers the original 375 settings. [Its method](REALISM.md#controller-coverage) includes a numerical threshold for rotation.
 2. [Additional audit](docs/virtual-systems-audit.csv) records a pair of accepted values and which outputs changed for each edit. [The tests](checks/extension-audit.mjs) create the needed conditions, such as a visible screen, enabled filter or high-load interval. They compare sampled outputs, policy decisions, log selections, alarm states and other results. The derived frequency has a known input and expected output. Exact sample comparison found a rotation difference for 23 Betaflight, 39 INAV and 98 Copter edits. This includes small differences with no perceptible effect. The other edits affect outputs such as displayed information, sensor readings, start checks or logging. The two audits use different criteria for a change.
-3. [Editor and regression tests](test-virtual-systems.js) exercise the 922 inputs in a simulated DOM and check draft serialization. They also check overlay isolation from motion, alignment, profile selection, battery separation, bounded logs and export. Integration tests save representative edits through the three editors. They use a renderer spy.
-4. [Upstream checks](checks/virtual-systems-reference.mjs) verify all 923 names against the pinned references. They compile isolated upstream code with synthetic inputs and stubs. These checks cover all 65,536 Betaflight position words, 603 armed virtual-current samples, 88 Copter channel frequencies, 392 individual screen conditions and 1,024 INAV Smith and Kalman sample pairs. The maximum absolute INAV output difference was under 0.0008 in the test's numerical units at a 2 ms test interval. These results cannot establish closed-loop firmware equivalence, real flight accuracy or identical behavior on a phone.
+3. [Editor and regression tests](test-virtual-systems.js) exercise the 926 inputs in a simulated DOM and check draft serialization. They also check overlay isolation from motion, alignment, profile selection, battery separation, bounded logs and export. Integration tests save representative edits through the three editors. They use a renderer spy.
+4. [Upstream checks](checks/virtual-systems-reference.mjs) verify all 927 names against the pinned references. They compile isolated upstream code with synthetic inputs and stubs. These checks cover all 65,536 Betaflight position words, 603 armed virtual-current samples, 88 Copter channel frequencies, 392 individual screen conditions and 1,024 INAV Smith and Kalman sample pairs. The maximum absolute INAV output difference was under 0.0008 in the test's numerical units at a 2 ms test interval. These results cannot establish closed-loop firmware equivalence, real flight accuracy or identical behavior on a phone.
 
 From the repository root with dependencies installed, run the following commands. The last one requires network access, curl and a C compiler. Gameplay does not require those tools.
 

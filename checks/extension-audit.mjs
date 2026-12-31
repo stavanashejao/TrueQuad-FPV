@@ -1,5 +1,6 @@
 // A single-field differential audit. Control values and raw settings are never
 // part of a measured snapshot. No reference to a hardware link is needed.
+import { HomeFlight } from "../home.js";
 import { Flight, factory } from "../physics.js";
 import { Vector3 } from "three";
 import { current, slots } from "../tuning/profile.js";
@@ -96,13 +97,15 @@ function screenProbe(f, k, v) {
   link(ex, 0.41, 1);
   if (f === "bf") ex.rssi = 42;
   if (k === "osd_rssi_dbm_max") ex.dbm = -40;
+  s.satCount = 12;
+  s.pdop = 1.23;
   ex.nav.alt = 51;
   ex.nav.fix = {
     north: 30,
     east: 52,
     height: 9,
     accuracy: 0.3,
-    up: 0.2,
+    up: k === "gps_use_3d_speed" ? 12 : 0.2,
     vn: 4,
     ve: 3,
   };
@@ -129,6 +132,7 @@ function screenProbe(f, k, v) {
   return result;
 }
 const special = {
+  gps_update_rate_hz: 1,
   osd_arm_screen_display_time: 4900,
   osd_esc_rpm_alarm: 16000,
   osd_cap_alarm: 100,
@@ -366,7 +370,19 @@ function measure(f, k, v) {
   const [base, o] = context(f, k);
   const conf = { ...base, [k]: v },
     g = group(k);
-  if (k === "report_cell_voltage" || /^osd/i.test(k))
+  if (k === "gps_update_rate_hz") {
+    const s = flight(f, conf, {parts:{frame:"frame-1",gps:"gps-2"}});
+    const home = new HomeFlight(s, () => 0);
+    s.t = 30;
+    home.sample();
+    const first = home.fix;
+    assert(first);
+    s.t += 0.15;
+    s.p.x += 1;
+    home.sample();
+    return { receiver: home.fix.east - first.east };
+  }
+  if (k === "gps_use_3d_speed" || k === "report_cell_voltage" || /^osd/i.test(k))
     return { screen: screenProbe(f, k, v) };
   if (g === "Video") {
     const s = flight(f, {

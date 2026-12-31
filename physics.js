@@ -9,7 +9,7 @@ import { predict } from "./intelligence/models.js";
 import { alternate, RateLoop } from "./garage/firmware.js";
 import { limitClimb, stopAtBoundary } from "./envelope.js";
 import { altitudeLoad, shoreRoughness } from "./altitude.js";
-import { liftOffset } from "./blade-sections.js";
+import { dynamicInflow, liftOffset } from "./blade-sections.js";
 import { mixFirmware, spin, copterThrust } from "./tuning/mixer.js";
 import { AttitudeAid } from "./tuning/level.js";
 import { hardware } from "./garage/parts.js";
@@ -131,6 +131,7 @@ export class Flight {
     this.dragForce = new V();
     this.angularDrag=new Float64Array(3);
     this.bladeShift=new Float64Array(4);
+    this.inflowRatio = new Float64Array(4).fill(1);
     this.flapX=new Float64Array(4);
     this.flapZ=new Float64Array(4);
     this.thrustVector = new V();
@@ -305,6 +306,8 @@ export class Flight {
     if (o.charge !== previous.charge) this.energy = o.charge / 100;
     if (this.d !== next.d || this.arm !== next.arm || o.wakeOn !== previous.wakeOn)
       this.wake = next.wake;
+    if (this.d !== next.d || o.translationOn !== previous.translationOn)
+      this.inflowRatio.fill(1);
     if (o.latency !== previous.latency) {
       this.gyroDelay = next.gyroDelay.map(() => this.sensor.slice());
       this.accQueue = next.accQueue.map(() => this.acc.slice());
@@ -821,9 +824,12 @@ export class Flight {
       // The UIUC curves cover axial inflow. A bounded proxy accounts for
       // the remaining transverse induced-flow relief and frame shadow.
       const localCross = Math.hypot(hubX, hubZ);
-      const clean = o.translationOn
-        ? (0.04 * sq(localCross)) / (sq(localCross) + sq(vi))
-        : 0;
+      const ratio = this.inflowRatio[i] = o.translationOn
+        ? dynamicInflow(this.inflowRatio[i], localCross, induced, this.d, dt)
+        : 1;
+      // The 4% limit is an empirical game scale. 1-ratio^4 recovers
+      // the previous small-crossflow slope and vanishes at settled hover.
+      const clean = 0.04 * (1 - sq(sq(ratio)));
       const shadow = o.airframeOn
         ? 0.034 * clamp(-(x * hubX + z * hubZ) / 13) * clamp(localCross / 6)
         : 0;
@@ -832,7 +838,7 @@ export class Flight {
       // In body XZ the positive thrust lever is perpendicular to crossflow.
       const advanceCross=localCross/Math.max(1,Math.PI*rotation*this.d);
       const shift=this.bladeShift[i]=o.rotorOn && localCross>1e-6 && rotation>1 ?
-        .5*this.d*liftOffset(this.sections,advanceCross,(axial+induced)/(Math.PI*rotation*this.d)) /
+        .5*this.d*liftOffset(this.sections,advanceCross,(axial+induced*ratio)/(Math.PI*rotation*this.d)) /
           (1+o.elastic*.01) : 0;
       const scale=localCross>1e-6?s*shift/localCross:0;
       const liftX=rx-scale*hubZ, liftZ=rz+scale*hubX;
