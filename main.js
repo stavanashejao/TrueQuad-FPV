@@ -1,5 +1,6 @@
 import {packetProfile} from "./rf.js";
-import {library,mount,unload,installed} from "./expansion/library.js";
+import {library,mount,unload,installed,openPark,parkList,rememberPark} from "./expansion/library.js";
+import { parkStrip } from "./expansion/strip.js";
 import {catalog,models,profile as parkProfile} from "./expansion/plan.js";
 import {album} from "./parks/album.js";
 import {spots,courseCard,bestSectors} from "./parks/flow.js";
@@ -98,6 +99,7 @@ import {
   Drone,
   ChevronDown,
   ChevronsRight,
+  ChevronLeft,
   ChevronRight,
   Check,
   Play,
@@ -131,7 +133,6 @@ const $ = (id) => document.getElementById(id),
   icon = (k, size = 20) =>
     createElement(k, { width: size, height: size, "stroke-width": 1.85 })
       .outerHTML;
-const pad = (x) => String(x).padStart(2, "0");
 const read = (k, d) => {
   try {
     return JSON.parse(localStorage.getItem(k)) ?? d;
@@ -552,7 +553,78 @@ for (const el of document.querySelectorAll(".tools button, .bar > button"))
 $("cam").innerHTML = icon(SwitchCamera);
 $("restart").innerHTML = icon(RotateCcw);
 $("snap").innerHTML = icon(Camera, 20);
+const strip = parkStrip($("cards"), parkList, {
+  back: icon(ChevronLeft, 19),
+  forward: icon(ChevronRight, 19),
+  grid: icon(Grid2X2, 15),
+  check: icon(Check, 15),
+});
 let previewRevision = 0;
+let loadingPark = null;
+function cancelParkLoad() {
+  if (!loadingPark) return;
+  loadingPark = null;
+  strip.loading(null);
+  $("fly").disabled = false;
+}
+function choosePark(i, model, fromLibrary = false) {
+  cancelParkLoad();
+  unload();
+  if (model) mount(model);
+  id = i;
+  venue = launchIndex = 0;
+  light = model?.spec.light ?? i;
+  myCircuit = null;
+  testLine = rehearsal = false;
+  missionIndex = raceIndex = -1;
+  if (fromLibrary || (mode === 2 && model && !model.spec.water)) mode = 0;
+  rememberPark(i);
+  render();
+}
+async function pickPark(i, restore = false) {
+  const park = parkList[i];
+  if (!park || game || dialog.open || loadingPark?.index === i) return;
+  cancelParkLoad();
+  if (park.base) return choosePark(i, null);
+  // A later tap, even on an original park, always wins a slow download.
+  const request = { index: i };
+  loadingPark = request;
+  strip.loading(i);
+  $("fly").disabled = true;
+  let model;
+  try {
+    model = await (restore ? installed(park) : openPark(park));
+  } catch (error) {
+    if (loadingPark !== request) return;
+    cancelParkLoad();
+    if (restore) return;
+    panel("Could not open " + park.name,
+      '<p id="parkError"></p>' + btn("Retry", "retryPark:" + i, "primary") +
+      btn("Park library", "library"));
+    $("parkError").textContent = error.message;
+    return;
+  }
+  if (loadingPark !== request) return;
+  choosePark(i, model);
+}
+
+function parkTitle(name) {
+  if (id < 3) return "<h1>" + name.replace(" ", "<br><span>") + "</span></h1>";
+  // Keep both lines in the left half of the landscape menu, clear of the quad.
+  const words = name.split(" ");
+  let split = 1;
+  for (let i = 2; i < words.length; i++) {
+    if (Math.abs(words.slice(0, i).join(" ").length - name.length / 2) <
+        Math.abs(words.slice(0, split).join(" ").length - name.length / 2))
+      split = i;
+  }
+  const firstLine = words.slice(0, split).join(" ");
+  const secondLine = words.slice(split).join(" ");
+  const width = Math.max(firstLine.length, secondLine.length);
+  return '<h1 class="parkName" aria-label="' + name + '" style="--title-size:' +
+    (86 / width) + 'vw;--portrait-size:' + (155 / width) + 'vw">' +
+    firstLine + '<br><span>' + secondLine + '</span></h1>';
+}
 function render() {
   previewRevision++;
   custom = o.parts ? hardware(o.parts, o.construction) : null;
@@ -570,16 +642,14 @@ function render() {
   $("cover").className = ["alpine", "canyon", "coast"][parks[id].biome??id];
   $("cover").style.backgroundSize=id>=3?"cover":"";
   $("cover").style.backgroundImage=id>=3?"linear-gradient(90deg,#08112091,transparent),url(/art/compact/"+(id-2)+".jpg)":"";
-  $("openMaps").textContent=id>=3?"Change ↗":"All 39 ↗";
+  strip.select(id);
   const front = conditions.mode !== "off" ? new Director(conditions, parks[id].biome??id) : null;
   $("place").innerHTML =
     '<div class="location">' +
     icon(MapPin, 18) +
     w.region +
-    "</div><h1>" +
-    w.name.replace(" ", "<br><span>") +
-    "</span>" +
-    '</h1><button class="conditions" data-act="trip" aria-label="Weather, light and launch point"><span>' +
+    "</div>" + parkTitle(w.name) +
+    '<button class="conditions" data-act="trip" aria-label="Weather, light and launch point"><span>' +
     icon([Sunrise, Sunset, Sun, Wind][light]) +
     (front ? clock(front.hour) + " " + fronts[front.key][0] : lighting[light]) +
     "</span><em></em><span>" +
@@ -599,33 +669,13 @@ function render() {
       : flightModes[flightMode(o)]) +
     icon(ChevronRight, 16) +
     "</button>";
-  $("cards").innerHTML = worlds.slice(0,3)
-    .map(
-      (x, i) =>
-        '<button title="' +
-        x.name +
-        '" class="card ' +
-        (id === i ? "chosen" : "") +
-        '" data-act="loc:' +
-        i +
-        '" style="--row:' +
-        i +
-        '"><span class="num">' +
-        pad(i + 1) +
-        "</span>" +
-        (id === i ? "<b>" + icon(Check, 15) + "</b>" : "") +
-        "<strong>" +
-        x.name +
-        "</strong></button>",
-    )
-    .join("");
   $("mode").innerHTML =
     icon(icons[tasks[mode][1]], 23) +
     "<span><small>Activity</small>" +
     activityName() +
     "</span>" +
     icon(ChevronDown);
-  put("apex.world", id<3?id:parks[id].id);
+  if (!loadingPark) put("apex.world", id<3?id:parks[id].id);
   put("apex.mode", mode);
   put("apex.build", o);
 }
@@ -636,6 +686,7 @@ function close() {
   cb();
 }
 function panel(title, body, cb = () => {}, large = false) {
+  cancelParkLoad();
   onClose = cb;
   dialog.className = large ? "large" : "";
   dialog.innerHTML =
@@ -1968,7 +2019,7 @@ function finish(message, won, s) {
 }
 async function launch() {
   if (
-    busy ||
+    busy || loadingPark ||
     first ||
     restartAfterInstall ||
     ["installing", "restarting"].includes(updateButton.dataset.state)
@@ -2238,20 +2289,19 @@ document.addEventListener("click", async (e) => {
       selectMode(true);
       break;
     case "library":
-      if(!game)await library(panel,(i,model)=>{
-        unload(); if(model)mount(model);
-        id=i;mode=0;venue=0;missionIndex=raceIndex=-1;myCircuit=null;testLine=false;launchIndex=0;
-        light=model?.spec.light??id;onClose=()=>{};close();render();trip();
-      },id);
+      if (!game) await library(panel, (i, model) => {
+        onClose = () => {};
+        close();
+        choosePark(i, model, true);
+        trip();
+      }, id);
+      break;
+    case "retryPark":
+      close();
+      await pickPark(n);
       break;
     case "loc":
-      unload();
-      myCircuit=null;testLine=false;
-      missionIndex=-1;raceIndex=-1;
-      id = n;
-      launchIndex = 0;
-      light = id;
-      render();
+      await pickPark(n);
       break;
     case "task":
       myCircuit=null;testLine=false;
@@ -2539,29 +2589,17 @@ window.addEventListener("keydown", (e) => {
   }
   if (game || dialog.open || busy) return;
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-    myCircuit=null;testLine=false;missionIndex=-1;raceIndex=-1; launchIndex=0;
-    const cycle=[0,1,2,...catalog.filter(m=>models.has(m.n+2)).map(m=>m.n+2)];
-    id=cycle[(cycle.indexOf(id)+(e.key==="ArrowLeft"?-1:1)+cycle.length)%cycle.length];
-    light=parks[id].light??id;
-    if(mode===2&&id>=3&&!parks[id].water)mode=0;
-    render();
+    e.preventDefault();
+    strip.focusBy(e.key === "ArrowLeft" ? -1 : 1);
   }
   if (e.code === "Space" && e.target.tagName !== "BUTTON") {
     e.preventDefault();
     launch();
   }
 });
+const resumeMap = catalog.find(m => m.id === restoredWorld);
+if (resumeMap && !first) pickPark(resumeMap.n + 2, true);
 render();
-const resumeMap = catalog.find(m=>m.id===restoredWorld);
-if(resumeMap&&!first){
- const snapshot=previewRevision;
- installed(resumeMap).then(model=>{
-   if(previewRevision!==snapshot||game||busy||dialog.open)return;
-   id=mount(model);light=model.spec.light;
-   if(mode===2&&!model.spec.water)mode=0;
-   render();
- }).catch(()=>{});
-}
 if (first) shop();
 // Also cover test pulses in settings and the last impact on the results screen.
 window.addEventListener("blur", () => controller.stopFeedback());

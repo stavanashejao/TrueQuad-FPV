@@ -99,7 +99,7 @@ Under **Tune → GPS**, the three virtual controller profiles have different [re
 
 **[Download TrueQuad-FPV-1.15.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.15/TrueQuad-FPV-1.15.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.15) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.15/TrueQuad-FPV-1.15-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.15/TrueQuad-FPV-1.15-source.zip)
 
-**New in 1.15** · Open **Flight parks → All 39**. Pick a park, install its free layout, then choose a launch or activity. The Android edition includes the layouts for offline use.
+**Development version** · Swipe the Flight parks row or use its arrows to browse all 39 parks. Tap a card to select it, then press Start Flight. The first selection saves the free layout for offline use. Open **All 39** for search, favourites, local import and pack management.
 
 ![The in-flight pause menu](docs/views/flight-pause.jpg)
 

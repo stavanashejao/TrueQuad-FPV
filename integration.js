@@ -302,8 +302,18 @@ assert(!document.querySelector("dialog").open);
 assert.equal(operations.at(-1),"install");
 otaState = "current 3 0 0 0";
 console.log("Native menu update workflow passed with a simulated bridge");
+const parkButtons = [...document.querySelectorAll("#cards .card")];
+const parkNames = worlds.slice(0, 3).concat(JSON.parse(fs.readFileSync("expansion/catalog.json", "utf8")));
+assert.equal(parkButtons.length, 39);
+for (const [i, button] of parkButtons.entries()) {
+  assert.equal(button.dataset.act, "loc:" + i);
+  assert.equal(button.querySelector("strong").textContent, parkNames[i].name);
+  if (i >= 3) assert.equal(button.querySelector("img").getAttribute("src"), "/art/compact/" + (i-2) + ".jpg");
+}
 for (let i = 0; i < 3; i++) {
   click('[data-act="loc:' + i + '"]');
+  assert.equal(document.querySelector("#cards .chosen"), parkButtons[i]);
+  assert.equal(document.querySelectorAll('#cards [aria-pressed="true"]').length, 1);
   assert.equal(
     document.querySelector("h1").textContent,
     worlds[i].name.replace(" ", ""),

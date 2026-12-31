@@ -42,8 +42,13 @@
       <div id="place"></div>
       <section id="launch">
         <div class="locations">
-          <div class="kicker" id="mapTitle"><span id="mapLabel">Flight parks</span><button id="openMaps" data-act="library">All 39 parks ↗</button></div>
-          <div id="cards"></div>
+          <div class="kicker" id="mapTitle">
+            <span id="mapLabel">Flight parks</span>
+            <button id="openMaps" data-act="library" aria-label="All parks, search and downloads"></button>
+            <button id="prevParks" aria-label="Previous parks" aria-controls="cards"></button>
+            <button id="nextParks" aria-label="Next parks" aria-controls="cards"></button>
+          </div>
+          <div id="cards" role="group" aria-labelledby="mapLabel"></div>
         </div>
         <div class="start">
           <button id="labLaunch" data-act="lab">Physics Lab ↗</button

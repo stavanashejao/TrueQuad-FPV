@@ -133,7 +133,7 @@ const originals = worlds
     landmark: w.places[0],
     actor: ["Train", "Rally", "Ferry"][i],
   }));
-const all = originals
+export const parkList = originals
   .concat(catalog)
   .map((m) => ({
     ...m,
@@ -171,6 +171,25 @@ const all = originals
     size:
       m.side < 300 ? "Under 300 m" : m.side <= 900 ? "300–900 m" : "Over 900 m",
   }));
+export function rememberPark(i) {
+  const { id } = parkList[i];
+  save("recent", [id, ...list("recent").filter((old) => old !== id)].slice(0, 12));
+}
+
+// Browsing the strip only needs metadata. Resolve one layout on selection,
+// through the same digest checks and offline store as the library.
+export async function openPark(m) {
+  const raw = await store("get", m.id);
+  if (raw != null) {
+    try {
+      return await verify(m, raw);
+    } catch {
+      // Replace an obsolete or damaged revision only after verification.
+    }
+  }
+  return install(m);
+}
+
 export async function library(panel, select, active) {
   panel(
     "Flight parks",
@@ -194,7 +213,7 @@ export async function library(panel, select, active) {
           '"><option value="">' +
           title +
           "</option>" +
-          [...new Set(all.map((m) => m[k]))]
+          [...new Set(parkList.map((m) => m[k]))]
             .sort()
             .map((v) => "<option>" + v + "</option>")
             .join("") +
@@ -230,7 +249,7 @@ export async function library(panel, select, active) {
   const has = (m) => m.base || keys.includes(m.id);
   function draw() {
     const filters = [...root.querySelectorAll("select")],
-      items = all.filter(
+      items = parkList.filter(
         (m) =>
           (tab === "Discover" ||
             (tab === "Installed"
@@ -286,7 +305,7 @@ export async function library(panel, select, active) {
       return;
     }
     const i = +b.closest("article").dataset.index,
-      m = all[i];
+      m = parkList[i];
     if (op === "favourite") {
       fav = fav.includes(m.id)
         ? fav.filter((id) => id !== m.id)
@@ -303,10 +322,6 @@ export async function library(panel, select, active) {
         if (op === "select") {
           const model = m.base ? null : await installed(m);
           if (!root.isConnected || !root.closest("dialog")?.open) return;
-          save(
-            "recent",
-            [m.id, ...recent.filter((id) => id !== m.id)].slice(0, 12),
-          );
           select(i, model);
           return;
         }
