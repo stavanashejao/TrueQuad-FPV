@@ -1,5 +1,11 @@
 # Verification and validation status
 
+## TrueQuad FPV 1.18
+
+- 479 automated tests passed with no skips. Production checks included flight, thermal interference, branch contact, haptics, input, pause and disposal. See the [flight model study](FLIGHT-LOADING.md) for calibration limits.
+- Android build 20 passed signature and alignment checks. All 540 game assets matched production. The updater reconstructed the game from 14 published APK baselines and 74 earlier pack states.
+- Android hardware installation, sustained frame rates and real-world flight equivalence remain unverified.
+
 ## TrueQuad FPV 1.17
 
 - 470 automated tests passed with no skips. Production checks included flight, thermal interference, branch contact, haptics, input, pause and disposal. See the [flight model study](FLIGHT-LOADING.md) for calibration limits.

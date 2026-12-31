@@ -6,7 +6,7 @@
 
 A free, open-source FPV drone simulator for Android and the web. Build your own quad, feel how it flies, explore diverse environments, and learn what your tuning changes actually do — without sacrificing real hardware.
 
-**[⬇ Download Android 1.17 APK](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.17/TrueQuad-FPV-1.17.apk)** · [Latest release](https://github.com/stavanashejao/TrueQuad-FPV/releases/latest) · [Run on the web](#run-the-web-version-from-source)
+**[⬇ Download Android 1.18 APK](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18.apk)** · [Latest release](https://github.com/stavanashejao/TrueQuad-FPV/releases/latest) · [Run on the web](#run-the-web-version-from-source)
 
 **39 flight parks · 480 Hz physics · 1,301 editable virtual controls**
 
@@ -61,11 +61,11 @@ The fixed-step solver runs at **480 simulated updates per second** (not screen F
 
 ## Android download
 
-**[Download TrueQuad FPV 1.17](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.17/TrueQuad-FPV-1.17.apk)** (59.5 MB) · [Checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.17/TrueQuad-FPV-1.17-SHA256.txt)
+**[Download TrueQuad FPV 1.18](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18.apk)** (69.8 MB) · [Checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18-SHA256.txt)
 
 - Android 8.0+, OpenGL ES 3.0 and a recent WebView with WebGL 2 support.
 - Install the APK, assemble a quad, select Level mode and start Free Flight. Tap **Arm** on the mat and raise the throttle.
-- Already on 1.5–1.16? Use **Game updates** to install the signed content update. [Update & recovery guide](game/ota/README.md)
+- Already on 1.5–1.17? Use **Game updates** to install the signed content update. [Update & recovery guide](game/ota/README.md)
 
 ## Run the web version from source
 

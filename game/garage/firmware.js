@@ -491,11 +491,11 @@ export class RateLoop {
       clamp((Math.abs(d) - dz) / Math.max(1, range - dz), 0, 1)
     );
   }
-  throttle(x) {
+  throttle(x, steady = false) {
     const c = this.c;
     if (!this.ap) {
       const raw = inavThrottle(c, x, this.curve);
-      return c.throttle_scale * this.throttleFilter(raw, true);
+      return c.throttle_scale * (steady ? raw : this.throttleFilter(raw, true));
     }
     const width = c.RC3_MAX - c.RC3_MIN;
     if (width <= c.RC3_DZ) return 0;
@@ -514,7 +514,8 @@ export class RateLoop {
       -0.5,
       1,
     );
-    return this.throttleFilter(a * (1 - e + e * a * a));
+    const demand = a * (1 - e + e * a * a);
+    return steady ? demand : this.throttleFilter(demand);
   }
   slew(previous, desired) {
     const time =

@@ -240,3 +240,23 @@ test("Legacy Betaflight saves migrate to the sole selectable profile", () => {
   assert.equal(selected({ [current]: migrated }, current).p_roll, 53);
   assert.equal(slots({ "4.5.5": old, [current]: { PID: 2 } }, current).PID, 2);
 });
+
+test("Hover trim inverts the configured response without priming live filters or bypassing limits", () => {
+  const changed = profile({
+    v: current, min_check: 1120, thr_mid: 43, thr_hover: 36, thr_expo: 47,
+    thrust_linear: 28, throttle_limit_type: "SCALE", throttle_limit_percent: 83,
+    motor_output_limit: 90,
+  });
+  const s = create(changed);
+  const t = s.tune;
+  assert.equal(t.throttleRC, null);
+  const drive = (x) => t.idle + (1 - t.idle) * t.motor(t.throttle(t.receiverThrottle(x), true));
+  assert(Math.abs(drive(s.trim) - s.outputs[0]) < 0.00001);
+  assert.equal(t.throttleRC, null);
+  const limited = create(profile({
+    v: current, throttle_limit_type: "CLIP", throttle_limit_percent: 25,
+    motor_output_limit: 20,
+  }));
+  assert(Math.abs(limited.trim - (0.05 + 0.95 * 0.25)) < 0.00001);
+  assert(limited.tune.throttle(limited.tune.receiverThrottle(limited.trim)) <= 0.25);
+});

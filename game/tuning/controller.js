@@ -199,15 +199,20 @@ export class Tune {
       -clamp(u * Math.cos(a) - v * Math.sin(a), -1998, 1998) * rad,
     ];
   }
-  throttle(x) {
+  receiverThrottle(raw) {
+    const span = 2000 - this.c.min_check;
+    return span > 0 ? clamp(1 - (1000 - 1000 * raw) / span) : 0;
+  }
+  // Steady trim probes must leave smoothing and transient boost untouched.
+  throttle(x, steady = false) {
     const c = this.c,
       limit = c.throttle_limit_percent / 100;
     const raw = throttleCurve(c, x, this.throttleTable);
-    if (!this.throttleRC) this.prime(raw);
-    let p = this.throttleRC(raw);
+    if (!steady && !this.throttleRC) this.prime(raw);
+    let p = steady ? raw : this.throttleRC(raw);
     if (c.throttle_limit_type === "SCALE") p *= limit;
     if (c.throttle_limit_type === "CLIP") p = Math.min(p, limit);
-    p = clamp(p + c.throttle_boost * 0.1 * (p - this.boost(p)));
+    if (!steady) p = clamp(p + c.throttle_boost * 0.1 * (p - this.boost(p)));
     const e = c.thrust_linear / 100;
     return c.thr_hover == null
       ? p / (1 + (e - 0.5 * e * e) * (1 - p) ** 2)

@@ -16,6 +16,35 @@ export function copterDrive(c, thrust) {
     t === 0 ? 0 : (2 * t) / (1 - e + Math.sqrt((1 - e) ** 2 + 4 * e * t));
   return c.MOT_SPIN_MIN + (c.MOT_SPIN_MAX - c.MOT_SPIN_MIN) * u;
 }
+// Map a hover motor command back to receiver stick travel once at setup.
+// Work through the same static curves as manual flight. The live filters,
+// dynamic idle, sag protection and RPM limiting still act during flight.
+export function hoverInput(drive, tune, alt) {
+  if (!tune && !alt) return drive;
+  const idle = tune?.idle ?? alt?.idle ?? 0;
+  const target = alt?.ap
+    ? copterThrust(alt.c, drive)
+    : clamp((drive - idle) / (1 - idle));
+  const output = tune
+    ? (x) => tune.motor(tune.throttle(tune.receiverThrottle(x), true))
+    : (x) => alt.throttle(x, true);
+  let low = 0, high = 1;
+  const start = output(low), end = output(high);
+  if (start === end) return 0;
+  const rising = end > start;
+  if (rising ? target <= start : target >= start) return low;
+  // At a clipped limit use the first pulse that reaches the plateau.
+  // Keep the lower stick range usable even on an underpowered build.
+  const goal = rising ? Math.min(target, end) : Math.max(target, end);
+  for (let i = 0; i < 20; i++) {
+    const mid = (low + high) / 2;
+    if (rising ? output(mid) < goal : output(mid) > goal) low = mid;
+    else high = mid;
+  }
+  return Math.abs(output(low) - goal) <= Math.abs(output(high) - goal)
+    ? low : high;
+}
+
 export function mixFirmware(s, cmd, direction, deflection) {
   const ex = s.ext;
   ex?.beforeMix(s, cmd, deflection);

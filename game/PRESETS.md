@@ -18,12 +18,12 @@ Run `node checks/preset-study.mjs` and `node checks/class-study.mjs` with Node 2
 
 | Model | Mean peak overshoot at 48% stick, previous → fitted | At 72% stick |
 | --- | --- | --- |
-| Betaflight | 21.67% → 4.56% | 23.94% → 6.96% |
-| INAV | 34.12% → 6.64% | 72.51% → 9.28% |
-| Copter | 5.27% → 1.80% | 22.14% → 0.87% |
-| TrueQuad | 19.45% → 13.65% | 19.15% → 10.35% |
+| Betaflight | 21.45% → 4.96% | 18.20% → 6.99% |
+| INAV | 36.75% → 9.64% | 57.83% → 15.35% |
+| Copter | 4.24% → 1.35% | 7.42% → 0.65% |
+| TrueQuad | 19.42% → 13.66% | 18.82% → 10.57% |
 
-In the [class trials](docs/class-study.csv) the Betaflight 3-inch toothpick and 10-inch cruiser drifted about 1.62 m and 1.16 m respectively in the first second of a 6 m/s crosswind. Coasting from 12 m/s, they retained 7.24 and 8.58 m/s. Different geometry, inertia, lag and area-to-mass ratios produce the difference. The values describe synthetic builds. Averages can conceal individual regressions, saturation and slow settling. Never transfer these gains to an aircraft.
+In the [class trials](docs/class-study.csv) the Betaflight 3-inch toothpick and 10-inch cruiser drifted about 1.68 m and 1.22 m respectively in the first second of a 6 m/s crosswind. Coasting from 12 m/s, they retained 7.11 and 8.41 m/s. Different geometry, inertia, lag and area-to-mass ratios produce the difference. The values describe synthetic builds. Averages can conceal individual regressions, saturation and slow settling. Never transfer these gains to an aircraft.
 
 ## Sky, fix and home
 

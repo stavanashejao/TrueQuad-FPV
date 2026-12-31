@@ -244,10 +244,10 @@ test("Identical setups replay exactly. Changing the game preset alters measured 
   const stick = (0.48 * 400 - 20) / (400 - 20);
   near(first[300].target, 360 * 0.7 * stick / (1 - 0.3 * stick), 1e-5);
   near(u.rise, 43 * 1000 * dt);
-  near(v.rise, 44 * 1000 * dt);
-  assert(
-    u.overshoot > 9 && u.overshoot < 10 && v.overshoot > 8 && v.overshoot < 9,
-  );
+  // Measured from receiver-compensated hover, see RESPONSE.md.
+  near(v.rise, 45 * 1000 * dt);
+  near(u.overshoot, 7.66, 0.01);
+  near(v.overshoot, 8.26, 0.01);
   assert.equal(u.clip, 0);
   assert.equal(v.clip, 0);
 });

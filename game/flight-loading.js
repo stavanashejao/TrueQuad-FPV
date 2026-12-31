@@ -11,10 +11,18 @@ export function loadedFraction(motor) {
   return 40053 / (4600 * 15.64);
 }
 
+// Ratio of vertical to forward CdA used in both the solver and Level.
+export const verticalAreaRatio = 1.65;
+
 // Extra drag area per lightly driven rotor, m². A stopped, locked prop
 // is part of the reference body CdA. No autorotation or shaft power credit.
-export function rotorArea(d, blades, guard) {
-  return Math.PI * d * d * 0.25 * 0.36 * (blades / 3) * (guard ? 0.75 : 1);
+export function rotorArea(d, blades, guard, nominalDiameter, bodyArea) {
+  // Estimate the spinning increment from the reference airframe, not
+  // payload mass. Bound it by swept area and scale with the fitted prop.
+  const nominalDisks = Math.PI * nominalDiameter ** 2;
+  const coverage =
+    0.95 * Math.min(1, (verticalAreaRatio * bodyArea) / nominalDisks);
+  return Math.PI * d * d * 0.25 * coverage * (blades / 3) * (guard ? 0.75 : 1);
 }
 
 // Downward air-relative velocity in body axes. Fade as thrust-induced flow
@@ -29,11 +37,13 @@ export function descentDrag(area, rho, sink, lateral, induced) {
 // Level-mode stick travel is a velocity request. Give lower ballistic
 // loading more precision. The pilot can still use full power in Acro.
 export function levelSpeeds(mass, dragArea, disks, diameter) {
-  const loading = mass / (1.65 * dragArea + disks);
+  const loading = mass / (verticalAreaRatio * dragArea + disks);
   const size = Math.min(1, diameter / 0.127);
   const scale = Math.min(1, Math.sqrt(loading / 12) * (0.65 + 0.35 * size));
   return {
     up: 7 * Math.max(0.5, scale),
-    down: 7 * Math.max(0.4, scale * scale),
+    down: 7 * Math.max(0.25, scale * scale),
+    // Vertical velocity gain (1/s) for arresting a descent at neutral.
+    extraDamping: 2.4 * (1 - scale),
   };
 }

@@ -28,7 +28,7 @@ Run `node --test test-yaw.js` for attitude, mixer and flight checks. In the Bala
 
 ## Repeatable step study
 
-Run `node response-study.js > response.csv` after installing the project dependencies. [Recorded CSV](docs/response-study.csv) includes 252 simulations of 2.5 s each across seven fresh starter kits, four controller configurations, three axes and 15%, 48% and 75% stick. The command runs from 0.2 to 0.8 s. Stick percentage is held equal across profiles. Each rate curve can produce a different target.
+Run `node response-study.js > response.csv` after installing the project dependencies. [Recorded CSV](docs/response-study.csv) includes 252 simulations of 2.5 s each across seven fresh starter kits, four controller configurations, three axes and 15%, 48% and 75% stick. The command runs from 0.2 to 0.8 s. Stick percentage is held equal across profiles. Centered throttle uses the [receiver input for hover](FLIGHT-LOADING.md#releasing-the-throttle). Each rate curve can produce a different target.
 
 [Telemetry](telemetry.js) measures 10–90% rise, peak gyro overshoot above the mean target over the final 50 ms of the pulse and settling within ±5% of that target for the remainder of the pulse with over 50 ms left. Settling starts at the first target sample above 1%. Blank cells mean the criterion was not met in the window. RMS tracking error and the fraction of clipped samples cover the entire trial. Residual is RMS true angular rate in the last 400 ms.
 
@@ -36,25 +36,25 @@ Run `node response-study.js > response.csv` after installing the project depende
 
 | Virtual profile | Target °/s | Rise ms | Overshoot | Settling ms | RMS error °/s |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 171.84 | 18.75 | 22.68% | 127.08 | 18.13 |
-| INAV | 44.00 | 22.92 | 46.49% | 195.83 | 6.30 |
-| Copter reference | 131.99 | 91.67 | 8.44% | 281.25 | 7.81 |
-| Copter game preset | 131.99 | 89.58 | 9.16% | 229.17 | 13.74 |
+| Betaflight 2026.12.2 | 171.84 | 16.67 | 25.31% | 120.83 | 19.04 |
+| INAV | 44.00 | 18.75 | 53.28% | 181.25 | 6.30 |
+| Copter reference | 131.99 | 93.75 | 8.26% | 285.42 | 7.90 |
+| Copter game preset | 131.99 | 89.58 | 7.66% | 216.67 | 13.66 |
 
-In this trial the Copter game preset settles about 52 ms sooner with slightly greater peak overshoot and higher RMS error. New Copter setups use simulated roll and pitch P of 0.055 and D of 0.0008 because the reference gains produced large oscillations on compact game frames. The reference defaults and saved profiles remain available. These are test inputs for the game only.
+In this trial the Copter game preset settles about 69 ms sooner with slightly lower peak overshoot and higher RMS error. New Copter setups use simulated roll and pitch P of 0.055 and D of 0.0008 because the reference gains produced large oscillations on compact game frames. The reference defaults and saved profiles remain available. These are test inputs for the game only.
 
 | Profile | No settling result out of 63 | Largest residual °/s |
 | --- | ---: | ---: |
-| Betaflight 2026.12.2 | 5 | 1.94 |
-| INAV | 22 | 10.08 |
-| Copter reference | 50 | 221.36 |
-| Copter game preset | 35 | 7.56 |
+| Betaflight 2026.12.2 | 1 | 0.35 |
+| INAV | 6 | 0.67 |
+| Copter reference | 45 | 204.07 |
+| Copter game preset | 23 | 18.59 |
 
-Some cases have little residual after release but miss the tight settling criterion during the pulse. The Quill 3″ with Copter reference gains still rotates at 221.36°/s RMS at the end of the 15% roll trial. That instability is a concern even at low input. All 315 comparisons maintain ground clearance. Separate [impact and tuning experiments](VALIDATION.md) test contact damage and the effect of changing individual settings. Treat these as limitations of this plant, sample rate and controller combination. The data cannot establish what a real aircraft would do.
+Some cases have little residual after release but miss the tight settling criterion during the pulse. The Quill 3″ with Copter reference gains still rotates at 143.25°/s RMS at the end of the 15% roll trial. That instability is a concern even at low input. All 252 comparisons maintain ground clearance. Separate [impact and tuning experiments](VALIDATION.md) test contact damage and the effect of changing individual settings. Treat these as limitations of this plant, sample rate and controller combination. The data cannot establish what a real aircraft would do.
 
 ### Profiles installed by Restore tune
 
-The [additional 189 trials](docs/restored-frames.csv) use the per-build settings returned by `restoreTune` for each stock frame. Run `node checks/stock-frames.mjs` to repeat them. At 15% roll the Quill reaches the same 27.39°/s target with all three Copter profiles. The generic reference, generic starter and per-frame preset have residuals of 221.36, 0.54 and 2.73°/s respectively. The per-frame preset settles in 195.83 ms during the pulse. The two generic profiles miss the settling criterion. Different metrics can favor different profiles.
+The [additional 189 trials](docs/restored-frames.csv) use the per-build settings returned by `restoreTune` for each stock frame. Run `node checks/stock-frames.mjs` to repeat them. At 15% roll the Quill reaches the same 27.39°/s target with all three Copter profiles. The generic reference, generic starter and per-frame preset have residuals of 143.25, 0.10 and 0.21°/s respectively. The per-frame preset settles in 145.83 ms during the pulse. The generic starter takes 150 ms and the generic reference misses the settling criterion. Different metrics can favor different profiles.
 
 ## Independent log checks
 

@@ -9,6 +9,7 @@ import { dt, factory } from "./physics.js";
 import { report, staticBench } from "./garage/bench.js";
 import { account, purchase, equip } from "./garage/store.js";
 import { response } from "./checks/flight-loading.mjs";
+import { releaseTrial } from "./checks/throttle-release.mjs";
 import { hardware } from "./garage/parts.js";
 import { descentDrag } from "./flight-loading.js";
 
@@ -154,4 +155,39 @@ test("Light taps scuff only once per bounce cluster and do not mask a hard secon
     hit(s, 14, "metal");
     assert.notEqual(JSON.stringify(s.ledger), before);
   }
+});
+
+test("Centering Hover trim on the toothpick sustains hover through each receiver curve", () => {
+  for (const family of ["bf", "inav", "ap"]) {
+    const r = releaseTrial("frame-4", family);
+    assert(Math.abs(r.hoverChange) < 0.4, family);
+    assert(r.manualTime < 0.8 && r.manualDrop > 1 && r.manualDrop < 3, family);
+    assert(r.descent > 2 && r.descent < 3.2, family);
+    assert(r.arrestDistance > 0 && r.arrestDistance < 0.85, family);
+    assert(Math.abs(r.residual) < 0.05 && r.upright > 0.99, family);
+  }
+});
+
+test("Level brakes the tiny whoop sooner than the cruiser and INAV racer recovery stays stable", () => {
+  const tiny = releaseTrial("frame-3", "bf");
+  const cruiser = releaseTrial("frame-6", "bf");
+  const racer = releaseTrial("frame-5", "inav");
+  assert(tiny.descent < 2 && cruiser.descent > 6);
+  assert(tiny.arrestDistance < cruiser.arrestDistance / 3);
+  for (const r of [tiny, cruiser, racer]) {
+    assert(r.arrestDistance > 0 && Math.abs(r.residual) < 0.05 && r.upright > 0.99);
+  }
+});
+
+test("Manual cuts separate by loading even on identical frames", () => {
+  function drop(weight) {
+    const s = quad("frame-4", 0, { weight, assist: false, windOn: false });
+    for (let i = 0; i < 2 / dt; i++) s.step({ throttle: 0 }, 0);
+    return s;
+  }
+  const light = drop(80), heavy = drop(125);
+  assert.equal(light.diskDragArea, heavy.diskDragArea);
+  assert.equal(light.dragArea, heavy.dragArea);
+  assert(light.v.y < -6 && heavy.v.y < light.v.y - 1);
+  assert(heavy.p.y < light.p.y);
 });

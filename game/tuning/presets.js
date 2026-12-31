@@ -48,7 +48,8 @@ const schedule = {
       [18, 30, 60, 12, 35, 35],
       // Quill: leave phase margin during sustained yaw and reversals.
       [30, 40, 60, 12, 25, 35],
-      [30, 50, 60, 12, 35, 60],
+      // Avoid roll/pitch oscillation during a rapid descent recovery.
+      [30, 34, 60, 12, 35, 60],
       [48, 50, 120, 12, 150, 0],
     ],
     loaner: [

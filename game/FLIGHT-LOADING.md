@@ -15,18 +15,43 @@ The workshop applied the same loaded fraction of no-load RPM across very differe
 
 The 1604 extrapolates the 1404 point. Other workshop families retain 0.76 as a rough reference. Matching the P2207 point does not establish its accuracy for other builds. Prop load, density and voltage sag still vary. Loaner motor limits are unchanged.
 
-Gravity stays the same. Lower mass for a given drag area means a larger deceleration from air resistance. [Free-fall wind tunnel work](https://publications.rwth-aachen.de/record/974988/files/974988.pdf) distinguishes freely spinning and fixed propellers, with a strong dependence on attitude. [Faessler et al.](https://arxiv.org/abs/1712.02402) discuss velocity-dependent rotor drag in quadrotor flight. The extra axial resistance here scales with dynamic pressure and projected disc area in descent, fades with horizontal and induced flow, and only applies to powered spinning rotors. The 0.36 area factor, blade count and duct corrections are game estimates. A locked prop is covered by the base drag model. There is no freely windmilling shaft solver. Level mode also scales climb and descent requests with size and mass per drag area. Assisted descent is a pilot command, separate from throttle cut.
+## Releasing the throttle
+
+**Hover trim** returns a spring stick to the estimated receiver input for hover. The previous calculation sent the required mixer fraction straight to the receiver. The virtual receiver could then remove part of it through its low-end threshold or expo. For example, the stock Quill with Betaflight needs about 34.6% above idle at 100 m in still air. With a 1050 µs threshold that takes about 37.9% of receiver travel. In a four-second test from a stationary hover, that change reduced height loss from 12.73 m to 0.17 m.
+
+The [trim calculation](tuning/mixer.js) works backward through the configured steady response at setup and retune. It uses the closest input on stepped curves and leaves the live filters alone. A saturated build may lack enough thrust to hover. Acro and Horizon keep manual throttle. Returning to trim cannot instantly stop an existing descent or compensate for tilt, sag or lost lift. **Zero** and **Midpoint** retain their explicit mappings, and a held throttle stays where you leave it.
+
+**Level** requests vertical speed. A lower mass per effective drag area and smaller props give finer descent control and a quicker response to excess sink. Extra damping acts only on the unwanted downward speed. It leaves return-to-home speed commands alone. The stock INAV racer preset uses less roll and pitch D to avoid a surge after descent. Custom gains are preserved.
+
+Run `node checks/throttle-release.mjs > docs/throttle-release.csv` to repeat the [87 frame and controller combinations](docs/throttle-release.csv). Each starts three separate flights in still air at 100 m. The first uses centered Acro Hover trim for four seconds. The second measures time and height lost after a one-second full cut when the pilot commands 35% of the travel above trim in Acro. The third holds full down in Level for one second and records the next two seconds after release. All ended the Level test upright with less than 0.01 m/s of vertical speed.
+
+| Stock Betaflight build | Four-second hover loss | Extra drop after Level release | Manual recovery time | Manual recovery drop |
+|---|---:|---:|---:|---:|
+| Midge 1.6″ | 0.09 m | 0.35 m | 0.83 s | 2.93 m |
+| Quill 3″ | 0.17 m | 0.65 m | 0.59 s | 2.34 m |
+| Halo 3.5″ | 0.22 m | 0.57 m | 0.65 s | 2.52 m |
+| Vortex 5″ | 0.18 m | 1.83 m | 0.36 s | 1.64 m |
+| Kestrel 7″ | 0.27 m | 2.04 m | 0.64 s | 2.98 m |
+| Atlas 10″ | 0.55 m | 2.25 m | 0.81 s | 3.93 m |
+
+## Full throttle cuts
+
+Gravity stays the same. Lower mass for a given drag area means greater deceleration from air resistance. The Midge falls slowly but has less thrust in reserve than the Vortex, so it can still take longer to pull out of a dive.
+
+[Free-fall wind tunnel work](https://publications.rwth-aachen.de/record/974988/files/974988.pdf#page=11) distinguishes freely spinning and fixed propellers and shows a strong dependence on attitude. [Faessler et al.](https://arxiv.org/abs/1712.02402) discuss velocity-dependent rotor drag in quadrotor flight. The tunnel vehicles and their freely turning rotors differ from small FPV builds at powered idle. The following coefficients are game estimates.
+
+For four nominal three-blade rotors the maximum extra drag area is 95% of the smaller of reference vertical body CdA and total swept area. It scales with fitted diameter squared, blade count and remaining intact prop area. The guard factor is 0.75. Added battery mass does not enlarge the prop discs. The axial force scales with dynamic pressure, fades with horizontal and induced flow and only applies to powered spinning rotors. A locked prop is covered by the base drag model. There is no freely windmilling shaft solver.
 
 Run `node checks/flight-loading.mjs > docs/flight-loading.csv`. The [156 runs](docs/flight-loading.csv) use 29 frames plus 10 guard variants, stock virtual Betaflight, no wind and a fresh state at 120 m for each command. The columns give static bench estimates, vertical rise at half manual throttle after 2 s, downward speed 3 s after zero manual throttle, downward speed after 2 s at full Level descent and horizontal speed after 3 s forward in Level.
 
 | Stock frame | Rise (m) | Cut (m/s) | Level descent (m/s) |
 |---|---:|---:|---:|
-| Midge 1.6″ | −0.14 | 9.97 | 2.65 |
-| Quill 3″ | 8.10 | 10.94 | 3.41 |
-| Halo 3.5″ | 5.63 | 10.49 | 3.15 |
-| Vortex 5″ | 25.07 | 13.34 | 6.93 |
-| Kestrel 7″ | 13.02 | 12.96 | 6.50 |
-| Atlas 10″ | 11.45 | 14.08 | 6.98 |
+| Midge 1.6″ | −0.13 | 8.93 | 1.69 |
+| Quill 3″ | 8.11 | 10.16 | 2.86 |
+| Halo 3.5″ | 5.64 | 9.44 | 2.51 |
+| Vortex 5″ | 25.09 | 12.71 | 6.32 |
+| Kestrel 7″ | 13.03 | 13.06 | 6.59 |
+| Atlas 10″ | 11.47 | 14.77 | 6.99 |
 
 ## What absorbs the impact
 

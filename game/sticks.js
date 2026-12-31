@@ -167,6 +167,7 @@ export function attachSticks(sim) {
   const digital = { roll: 0, pitch: 0, yaw: 0, lift: 0 };
   function configure() {
     const oldMode = sticks.mode;
+    sticks.trim = sim.trim;
     sticks.assist = sim.o.assist;
     sticks.mode = stickLayout(sim.o);
     sticks.curve = sticks.assist ? 0 : sim.o.throttleCenter;

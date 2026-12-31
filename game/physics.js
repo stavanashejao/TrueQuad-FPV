@@ -1,4 +1,4 @@
-import { descentDrag } from "./flight-loading.js";
+import { descentDrag, verticalAreaRatio } from "./flight-loading.js";
 import { packetProfile } from "./rf.js";
 import {
   extensions,
@@ -12,7 +12,7 @@ import { alternate, RateLoop } from "./garage/firmware.js";
 import { limitClimb, stopAtBoundary } from "./envelope.js";
 import { altitudeLoad, shoreRoughness } from "./altitude.js";
 import { dynamicInflow, liftOffset } from "./blade-sections.js";
-import { mixFirmware, spin, copterThrust } from "./tuning/mixer.js";
+import { mixFirmware, spin, hoverInput } from "./tuning/mixer.js";
 import { AttitudeAid } from "./tuning/level.js";
 import { hardware } from "./garage/parts.js";
 import { setWear, prepareLedger, logImpact } from "./garage/store.js";
@@ -264,17 +264,14 @@ export class Flight {
       specificY = this.thrust.reduce((a,b) => a + b, 0) / this.mass;
       drive.update(this, 0);
     }
+    const available = this.volts * (this.tune?.ceiling ?? 1);
     this.trim = driveFraction(
-      clamp((this.trim * 4.2 * f.cells) / this.volts),
+      clamp((this.trim * 4.2 * f.cells) / available),
       this.bend,
     );
     this.throttle = this.trim;
     this.outputs.fill(this.trim);
-    if (this.alt?.ap) this.trim = copterThrust(this.alt.c, this.trim);
-    else if (this.alt || this.tune) {
-      const idle = this.tune?.idle ?? this.alt?.idle ?? 0.045;
-      this.trim = clamp((this.trim - idle) / (1 - idle));
-    }
+    this.trim = hoverInput(this.trim, this.tune, this.alt);
     this.specific.y = specificY;
     this.meter = new Instruments(this);
     this.ext?.setupMeter(this);
@@ -532,8 +529,13 @@ export class Flight {
       ];
       // Return profiles already specify their own vertical speed in m/s.
       const speed = returning ? 7 : lift < 0 ? this.levelSpeeds.down : this.levelSpeeds.up;
+      const requested = lift * speed;
+      // Only increase damping on excess sink. A reversal through zero
+      // speed transitions continuously to the usual climb controller.
+      const braking = returning ? 0 :
+        this.levelSpeeds.extraDamping * Math.max(0, Math.min(requested, 0) - v.y);
       collective =
-        (this.mass * clamp(g + 3.6 * (lift * speed - v.y), 0, 4 * g)) /
+        (this.mass * clamp(g + 3.6 * (requested - v.y) + braking, 0, 4 * g)) /
         (this.alt?.ap && !this.alt.c.ATC_ANGLE_BOOST
           ? 1
           : Math.max(0.45, up.y));
@@ -545,8 +547,7 @@ export class Flight {
       if (ex) ex.rawThrottle = this.throttle;
       if (tune) {
         const raw = this.throttle;
-        const span = 2000 - bf.min_check;
-        const input = span > 0 ? clamp(1 - (1000 - 1000 * raw) / span) : 0;
+        const input = tune.receiverThrottle(raw);
         this.throttle = tune.limitRPM(
           this,
           tune.throttle(input * this.meter.cut),
@@ -938,7 +939,7 @@ export class Flight {
     const aspect=clamp(this.armZ/this.arm,.6,1.4);
     this.dragVelocity.x*=aspect;
     this.dragVelocity.z/=aspect;
-    this.dragVelocity.y *= 1.65;
+    this.dragVelocity.y *= verticalAreaRatio;
     // Resolve forces in the same orientation used to compute local airflow.
     this.force
       .set(sideForce, sum + diskResistance, forwardForce)

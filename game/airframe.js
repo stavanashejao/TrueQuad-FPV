@@ -200,7 +200,10 @@ export function airframe(opt, hw) {
   // the exposed battery as one fifth of the baseline CdA (synthetic).
   const packArea = hw ? (hw.p.pack.g / hw.p.frame.packMass) ** (2 / 3) : 1;
   model.dragArea = ((f.drag * opt.area) / 100) * (0.8 + 0.2 * packArea);
-  model.diskDragArea = rotorArea(model.d, opt.blades, f.duct && opt.guardOn);
+  model.diskDragArea = rotorArea(
+    model.d, opt.blades, f.duct && opt.guardOn,
+    (hw?.p.frame.diam ?? f.diam) * 0.0254, f.drag,
+  );
   model.levelSpeeds = levelSpeeds(model.mass, model.dragArea, 4 * model.diskDragArea, model.d);
   model.kv = ((f.rpm / (4.2 * f.cells * loaded)) * opt.kv) / 100;
   model.maxSpin =
