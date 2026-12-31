@@ -374,6 +374,34 @@ export function inavExpo(x,percent){
   const lower=Math.floor(q);
   return (q-lower===.5 ? lower+(lower&1) : Math.round(q))/500;
 }
+// INAV 9.0.1, multirotor PWM range 1000..2000. Quantize in the
+// idle-to-full range, then remove idle since the mixer supplies it once.
+export function inavTable(c) {
+  const span = 1000 - 10*c.throttle_idle;
+  return Int16Array.from({length:11}, (_, i) => {
+    const d = i*10 - c.thr_mid, y = d<0 ? c.thr_mid : 100-c.thr_mid;
+    const boost = Math.trunc(c.thr_expo*d*d/Math.max(1,y*y));
+    const value = 10*c.thr_mid + Math.trunc(d*(100-c.thr_expo+boost)/10);
+    return Math.trunc(span*value/1000);
+  });
+}
+export function inavThrottle(c,x,table=inavTable(c)) {
+  if (c.min_check >= 2000) return 0;
+  const pulse = 1000 + Math.round(1000*clamp(x,0,1));
+  const t = Math.trunc(Math.max(0,pulse-c.min_check)*1000/(2000-c.min_check));
+  if(t>=1000) return 1;
+  const i = Math.floor(t/100);
+  return (table[i]+Math.trunc((t%100)*(table[i+1]-table[i])/100))/(1000-10*c.throttle_idle);
+}
+
+// Copter 4.6.3 input_shaping_ang_vel sets the second-order limit to
+// zero. In this branch sqrt_controller is proportional with a dt cap.
+export function copterShape(prev, goal, accel, dt, tc) {
+  const fraction = tc>0 ? Math.min(1,dt/Math.max(.01,tc)) : 1;
+  const step=(goal-prev)*fraction;
+  return prev + (accel>0 ? clamp(step,-accel*dt,accel*dt) : step);
+}
+
 export class RateLoop {
   constructor({ family, values: c }, dt) {
     this.h = dt;
@@ -386,23 +414,7 @@ export class RateLoop {
       this.filters = new InavFilters(c, dt);
       this.throttleFilter = stickDynamics(c, dt);
       this.idle = c.throttle_idle / 100;
-      this.curve = Array.from({ length: 11 }, (_, i) => {
-        const d = i * 10 - c.thr_mid,
-          span = d < 0 ? c.thr_mid : 100 - c.thr_mid;
-        return (
-          (10 * c.thr_mid +
-            Math.trunc(
-              (d *
-                (100 -
-                  c.thr_expo +
-                  Math.trunc(
-                    (c.thr_expo * d * d) / Math.max(1, span * span),
-                  ))) /
-                10,
-            )) /
-          1000
-        );
-      });
+      this.curve = inavTable(c);
     } else this.throttleFilter = low(dt, c.PILOT_THR_FILT);
     this.axes = axes.map((k, i) => {
       const yaw = i === 1,
@@ -482,18 +494,8 @@ export class RateLoop {
   throttle(x) {
     const c = this.c;
     if (!this.ap) {
-      const k =
-        c.min_check >= 2000
-          ? 0
-          : 10 * clamp(1 - ((1 - x) * 1000) / (2000 - c.min_check), 0, 1);
-      const i = Math.min(9, Math.floor(k));
-      return (
-        c.throttle_scale *
-        this.throttleFilter(
-          this.curve[i] + (k - i) * (this.curve[i + 1] - this.curve[i]),
-          true,
-        )
-      );
+      const raw = inavThrottle(c, x, this.curve);
+      return c.throttle_scale * this.throttleFilter(raw, true);
     }
     const width = c.RC3_MAX - c.RC3_MIN;
     if (width <= c.RC3_DZ) return 0;
@@ -582,10 +584,7 @@ export class RateLoop {
         target[i] = goal;
         continue;
       }
-      const delta = (goal - b.shaped) * (tc ? this.h / Math.max(0.01, tc) : 1);
-      b.shaped += b.maxAccel
-        ? clamp(delta, -b.maxAccel * this.h, b.maxAccel * this.h)
-        : delta;
+      b.shaped = copterShape(b.shaped, goal, b.maxAccel, this.h, tc);
       target[i] = b.shaped;
     }
   }

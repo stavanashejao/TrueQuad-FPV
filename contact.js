@@ -1,3 +1,4 @@
+import {releaseAssemblies} from "./fragments.js";
 import { impactDamage } from "./damage.js";
 import { Vector3 as V } from "three";
 // Rigid point impulse against a static plane. Contact normal points into free space.
@@ -33,12 +34,15 @@ export function contact(s, normal, penetration, material="solid") {
     s.w.addScaledVector(axis.divide(jInv), magnitude);
     return magnitude;
   }
+  const detachedBefore = s.detached;
   const normalSpeed = Math.max(0, -s.v.dot(n));
   if (
     s.o.damageOn &&
     (normalSpeed > 2.5 || s.w.length() * s.arm * 2 > 2.5 - normalSpeed)
   )
     impactDamage(s, nb, s.v.clone().applyQuaternion(inv), s.w, rebound*s.o.bounce*.01);
+  const released=!detachedBefore && s.detached;
+  const initialJ=released ? kinetic(s) : 0;
   const normalImpulse = impulse(nb, normalSpeed > 0.6 ? rebound*s.o.bounce / 100 : 0);
   const tangent = s.v.clone().applyQuaternion(inv).add(s.w.clone().cross(r));
   tangent.addScaledVector(nb, -tangent.dot(nb));
@@ -48,6 +52,16 @@ export function contact(s, normal, penetration, material="solid") {
       0,
       normalImpulse * friction * s.o.friction * 0.01,
     );
-  s.p.addScaledVector(n, Math.max(0, penetration) + 1e-6);
+  const shift=Math.max(0,penetration)+1e-6;
+  s.p.addScaledVector(n,shift);
+  if(released) {
+    // Existing blade particles were emitted before this contact.
+    releaseAssemblies(s,initialJ-kinetic(s),n.clone().multiplyScalar(shift));
+    if(s.debrisPlane!=null)s.debrisPlane+=shift;
+  }
   return normalSpeed;
+}
+
+export function kinetic(s) {
+  return .5*(s.mass*s.v.lengthSq()+s.J[0]*s.w.x**2+s.J[1]*s.w.y**2+s.J[2]*s.w.z**2);
 }

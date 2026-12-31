@@ -1,7 +1,7 @@
 // Virtual controller. Body axes X pitch, Y yaw, Z roll, rates in rad/s.
 // Convert to degrees/s at the PID boundary. Terms are stored as fractions
 // of the motor command range. See RESPONSE.md for source and sampling limits.
-import { clamp, rate, throttleCurve } from "./profile.js";
+import { clamp, rate, throttleTable, throttleCurve } from "./profile.js";
 const names = ["pitch", "yaw", "roll"],
   rad = Math.PI / 180;
 const tau = Math.PI * 2;
@@ -132,6 +132,7 @@ function axisFilters(c, h, i, seed) {
 export class Tune {
   constructor(c, h, sensor = [0, 0, 0]) {
     this.c = c;
+    this.throttleTable = throttleTable(c);
     const maxYaw = rate(c, "yaw", 1);
     this.threshold =
       c.yaw_spin_recovery === "OFF"
@@ -195,7 +196,7 @@ export class Tune {
   throttle(x) {
     const c = this.c,
       limit = c.throttle_limit_percent / 100;
-    const raw = throttleCurve(c, x);
+    const raw = throttleCurve(c, x, this.throttleTable);
     if (!this.throttleRC) this.prime(raw);
     let p = this.throttleRC(raw);
     if (c.throttle_limit_type === "SCALE") p *= limit;

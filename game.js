@@ -1037,6 +1037,7 @@ export async function enterGame({
     if (!lifted && height > contactRadius + 0.14) lifted = true;
     if (pointInfo.hit || (height < contactRadius && pointInfo.floor >= 0)) {
       const surface=pointInfo.surfaceVelocity;
+      const firstRelease=sim.fragments?.length??0;
       if(surface)v.sub(surface);
       const impact = contact(
         sim,
@@ -1046,7 +1047,7 @@ export async function enterGame({
       );
       if(surface){
         v.add(surface);
-        if(sim.detached) for(const part of sim.fragments) part.v.add(surface);
+        for(let j=firstRelease;j<(sim.fragments?.length??0);j++) sim.fragments[j].v.add(surface);
       }
       // Judge the contact and its damage together, before a crash can end play.
       const event = sim.incidents[0] !== incident ? sim.incidents[0] : null;

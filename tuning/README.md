@@ -6,7 +6,7 @@ The in-game editor follows the English Betaflight App 2026.12.2 naming and group
 
 | Firmware tag | Indexed setting identifiers | Editable approximations | Reference only | Verified firmware-equivalent | Additional command names |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [2026.12.2](https://github.com/betaflight/betaflight/releases/tag/2026.12.2) | 937 | 357 | 580 | 0 | 65 |
+| [2026.12.2](https://github.com/betaflight/betaflight/releases/tag/2026.12.2) | 937 | 361 | 576 | 0 | 65 |
 
 These are unique names extracted from the tagged firmware's CLI value table, across conditional builds. A particular board exposes only a subset. Command descriptions are searchable text. The game has no command interpreter, hardware transport or firmware export.
 

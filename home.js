@@ -67,14 +67,8 @@ export class HomeFlight {
       vn: -v.z,
       up: v.y,
     };
-    // Slowly varying correlated position error. Relative position cancels
-    // common offset at the mat. Multipath is only a proxy.
-    const sigma = (this.dual ? 0.45 : 0.65) * Math.min(5, this.rx.hdop);
-    const reflection=(this.sim.reflection??0)*sigma*(this.dual?.6:1.2);
-    const biasX = reflection*(this.sim.reflectX??0)*Math.sin(now*.37)+sigma * Math.sin(now * 0.13),
-      biasZ = reflection*(this.sim.reflectZ??0)*Math.cos(now*.37)+sigma * Math.cos(now * 0.17);
-    const biasY = (this.dual ? 0.45 : 0.65) * Math.min(5, this.rx.vdop) *
-      Math.sin(now * 0.11);
+    const [biasX, south, biasY] = this.rx.displacement(this.sim,now,this.dual);
+    const biasZ = -south;
     this.zero ??= [biasX, biasZ, biasY];
     const east = pos.east + biasX - this.zero[0],
       north = pos.north + biasZ - this.zero[1];

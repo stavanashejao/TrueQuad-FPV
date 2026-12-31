@@ -2,6 +2,8 @@
 
 Use Settings → Video & radio or Pause → More → Video & radio. Start with quiet conditions and matching antennas. Change one interference control at a time. The HUD reports separate VTX and RC percentages. Tap NO SIGNAL to switch to chase view. Mismatched camera warnings remain available with the optional video warning turned off.
 
+The [development experiments](RESEARCH.md) cover changes to terrain diffraction and the relative sensitivity of selectable ExpressLRS packet rates. The distances below describe reference conditions. A different packet rate can change simulated control range independently of the video feed.
+
 ## What the numbers mean
 
 The game uses the following unobstructed reference distances before fading, orientation and interference penalties. They are endpoints at zero remaining margin. They are neither typical usable ranges nor safety limits. The maps are smaller than some reference distances.

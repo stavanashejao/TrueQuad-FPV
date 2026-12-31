@@ -1,45 +1,13 @@
 // Compile only the public scalar input functions. Inputs are pinned before
 // compilation. No board, USB, hardware or aircraft functions are linked.
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { rate } from "../tuning/profile.js";
 import { copterExpo, inavExpo } from "../garage/firmware.js";
-const sources = {
-  bf: [
-    "betaflight/betaflight/2026.12.2/src/main/fc/rc.c",
-    "cd6d4462ea704e1e9fc269ab4cd9abf558e0c5ca3e3e01f46840d8e554855f86",
-  ],
-  inav: [
-    "iNavFlight/inav/9.0.1/src/main/fc/rc_curves.c",
-    "915cc4c5c8d0ec6f0aa5968ce4ce4ce647e5f3179a12484fd77cd482d3fa3639",
-  ],
-  ap: [
-    "ArduPilot/ardupilot/Copter-4.6.3/libraries/AP_Math/control.cpp",
-    "baa8adfe92785a8c04c580a5e8dd23e81cf133982902c22ae008129fe5f7d5cb",
-  ],
-};
-function source(f) {
-  const [path, digest] = sources[f];
-  const s = process.argv[2]
-    ? readFileSync(join(process.argv[2], f + ".src"))
-    : execFileSync("curl", [
-        "-fsSL",
-        "https://raw.githubusercontent.com/" + path,
-      ]);
-  assert.equal(createHash("sha256").update(s).digest("hex"), digest);
-  return s.toString();
-}
-function body(f, start) {
-  const s = source(f),
-    a = s.indexOf(start),
-    b = s.indexOf("\n}", a);
-  assert(a >= 0 && b > a);
-  return s.slice(a, b + 2);
-}
+import { source, body } from "./pinned.mjs";
 const bf = source("bf");
 const dir = mkdtempSync(join(tmpdir(), "stick-"));
 try {

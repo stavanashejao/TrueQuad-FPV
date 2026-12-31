@@ -199,17 +199,21 @@ export function writeBank(banks, c) {
     if (scope) b.data[scope][b[scope]][k] = value;
   }
 }
-export function throttleCurve(c, x) {
-  x = clamp(x);
-  if (x === 0 || x === 1) return x;
-  const m = c.thr_mid / 100,
-    e = c.thr_expo / 100;
-  if (c.thr_hover == null) {
-    const t = (x - m) / Math.max(0.0001, x < m ? m : 1 - m);
-    return m + (x - m) * (1 - e + e * t * t);
-  }
-  const h = c.thr_hover / 100;
-  const left = x < m;
-  const t = left ? x / m : (x - m) / (1 - m);
-  return left ? h * t * (1 + e * (1 - t)) : h + (1 - h) * t * (1 - e * (1 - t));
+// Betaflight 2026.12.2 fc/rc.c. Both quadratic segments have linear x.
+// Sample the ordinates once, including degenerate endpoints at mid=0/100.
+export function throttleTable(c) {
+  const m = c.thr_mid / 100, h = c.thr_hover / 100, e = c.thr_expo / 100;
+  return Float64Array.from({length:12}, (_,i) => {
+    const x=i/11;
+    if(x<=m){
+      const t=m ? x/m : 0;
+      return h*t*(1+e*(1-t));
+    }
+    const t=(x-m)/(1-m);
+    return h+(1-h)*t*(1-e*(1-t));
+  });
+}
+export function throttleCurve(c,x,table=throttleTable(c)){
+  const t=clamp(x)*11, i=Math.min(10,Math.floor(t));
+  return table[i]+(t-i)*(table[i+1]-table[i]);
 }

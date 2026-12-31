@@ -1,3 +1,4 @@
+import {videoInput} from "../video-supply.js";
 // Synthetic construction choices. Kept separately from inventory IDs so a
 // saved receipt or repair always points to the actual parts in use.
 export const construction = {
@@ -31,7 +32,7 @@ export function buildSpec(p, raw) {
   const supplies = [p.fc,p.esc];
   const over = supplies.find(x=>p.pack.cells > x.maxCells);
   const under = supplies.find(x=>p.pack.cells < x.minCells);
-  const regulator = p.vtx.watts + p.power.mw*.003 + p.led.watts +
+  const regulator = videoInput(p,p.power.mw*.001) + p.led.watts +
     p.gps.watts + p.buzzer.watts + .12*p.camera.g + .08*p.rx.g;
   const rail = 4.3 + .68*p.fc.g;
   const extra = p.frame.g * [0,-.16,.21,.08][layup] + p.prop.g*(bladeMass-1) +

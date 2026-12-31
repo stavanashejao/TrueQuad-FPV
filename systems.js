@@ -1,4 +1,4 @@
-import {outputMW,videoSupply} from "./video-supply.js";
+import {outputMW,videoSupply,videoInput} from "./video-supply.js";
 import { Pack, fatigue, ionVoltage, ionResistanceFactor } from "./service-life.js";
 import { exposure } from "./garage/exposure.js";
 import { lagFactor } from "./intelligence/lag.js";
@@ -173,9 +173,9 @@ export class Power {
     const recovering = this.videoHold > 0;
     const rf = recovering ? 0 : outputMW(parts, tx) * 0.001;
     const video =
-      tx?.mw === 0 ? 0 : recovering ? 0.2 : parts ? parts.vtx.watts + 3 * rf : 2.2 + 3 * rf;
+      tx?.mw === 0 ? 0 : recovering ? 0.2 : videoInput(parts, rf, this.videoVolts);
     const auxiliary =
-      1.8 + (parts ? s.hw.watts - (parts.vtx.watts + 3 * rated) : 0);
+      1.8 + (parts ? s.hw.watts - videoInput(parts,rated) : 0);
     const escIdle = 0.18;
     this.videoScale = o.heatOn ? clip(1 - 0.025 * (this.vtx - 68), 0.42, 1) : 1;
     if(!o.heatOn || this.esc<78)this.derated=false;

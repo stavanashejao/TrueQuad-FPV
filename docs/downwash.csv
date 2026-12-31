@@ -1,0 +1,7 @@
+split,flight,receiver,n,near_n,observed_contrast_g,predicted_contrast_g,baseline_rmse_g,model_rmse_g
+test,swap_small_small02,50,4316,191,0.193971,0.224702,0.056235,0.037222
+fit,random_walk_small_small04,50,2769,478,0.209421,0.214252,0.121722,0.045952
+fit,random_walk_small_small04,51,1592,99,0.20705,0.230964,0.090993,0.029965
+test,random_walk_small_small05,50,2770,250,0.213912,0.205724,0.098335,0.037166
+test,random_walk_small_small05,51,1056,156,0.155705,0.209842,0.114806,0.052718
+test,swap_large_large02,101,5893,213,0.26891,0.222237,0.079304,0.04705

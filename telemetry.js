@@ -1,3 +1,4 @@
+import {downwashDeficit} from "./wake.js";
 import { Vector3 as V } from "three";
 import { Flight, dt, rad } from "./physics.js";
 import { contact } from "./contact.js";
@@ -55,11 +56,13 @@ export const channels = {
   altitudeBand: ["Above launch / game limit","m",["abovePad","climbLimit"]],
   windProfile: ["Mean wind / horizontal gusts included","m/s",["meanWind","instantWind"]],
   blades: ["Lift offset · FL FR RR RL","mm",["offset1","offset2","offset3","offset4"]],
+  sections: ["Worst wear · root / span / mount","%",["rootWear","spanWear","mountWear"]],
   roots: ["Arm wear · FL FR RR RL","%",["root1","root2","root3","root4"]],
   sea: ["Water elevation","m",["waveY"]],
   surf: ["Breaking at low altitude","%",["breaker"]],
   hover: ["Ideal hover / actual mean","RPM",["hoverRPM","avgRPM"]],
   density: ["Air density", "kg/m³", ["density"]],
+  passingWake: ["Downwash pass · external load","% weight",["passingWake"]],
   wake: ["Wake exposure", "%", ["wash"]],
   accelerometer: [
     "Virtual accelerometer · body axes",
@@ -104,6 +107,7 @@ export const scenarios = [
   "Cold pack · B at −20 °C offset",
   "Freezing rain · B only",
   "Squall · B only",
+  "Downwash pass · B only",
 ];
 // Predeclare the entire channel layout once so repeated ticks can update
 // existing slots without creating property names or changing row shape.
@@ -156,6 +160,8 @@ function emptySample() {
     speed: 0,
     drift: 0,
     vibration: 0,
+    rootWear:0,spanWear:0,mountWear:0,
+    passingWake:0,
     wash: 0,
     clipped: 0,
     damage: 0,
@@ -260,6 +266,11 @@ export function sample(s, axis = 2, data = emptySample()) {
   data.speed = s.v.length();
   data.drift = Math.hypot(s.p.x - s.origin.x, s.p.z - s.origin.z);
   data.vibration = s.vibration / rad;
+  const sections = s.sectionsWear;
+  data.rootWear=100*Math.max(sections[0],sections[3],sections[6],sections[9]);
+  data.spanWear=100*Math.max(sections[1],sections[4],sections[7],sections[10]);
+  data.mountWear=100*Math.max(sections[2],sections[5],sections[8],sections[11]);
+  data.passingWake = 100 * s.labDownwash;
   data.wash = 100 * (s.fx?.wash || 0);
   data.clipped = s.clipped || b.limited ? 1 : 0;
   data.damage = Math.max(...s.damage) * 100;
@@ -339,7 +350,7 @@ export function record(options, id, experiment = true, amplitude = 0.48) {
     alt: id>=21 ? 0 : 100,
     uniform:id>=21, // Controlled lab trials specify wind at the aircraft.
     indoor,
-    speed: id>=21 ? (experiment && id===21 ? 22 : id===27 ? 12 : 4) : id === 7 ? 5 : id === 9 || id === 17 ? 3 : 0,
+    speed: id===28 ? 0 : id>=21 ? (experiment && id===21 ? 22 : id===27 ? 12 : 4) : id === 7 ? 5 : id === 9 || id === 17 ? 3 : 0,
     az: 0,
   };
   const s = new Flight(
@@ -372,6 +383,7 @@ export function record(options, id, experiment = true, amplitude = 0.48) {
   const out = [];
   for (let i = 0; i < Math.round(2.5 / dt); i++) {
     // Same pilot command in A and B. Only B receives the selected fault.
+    if (id===28 && experiment) s.labDownwash=downwashDeficit((i*dt-1.25)*.4);
     if (experiment && i === 288 && (id === 15 || id === 16))
       requestFault(s, id === 15 ? "bent" : "stop", 0);
     const rc = {};

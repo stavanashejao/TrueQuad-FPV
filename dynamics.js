@@ -58,7 +58,7 @@ export function frameResponse(s, h, mean) {
     2 *
     Math.PI *
     s.f.res *
-    Math.sqrt((s.o.stiffness / 100) * (1 - 0.46 * s.frameDamage));
+    Math.sqrt((s.o.stiffness / 100) * (1 - 0.46 * s.frameDamage) * (s.flexFactor ?? 1));
   const substeps = 12,
     sub = h / substeps;
   const dr = 2 * Math.PI * mean * sub,

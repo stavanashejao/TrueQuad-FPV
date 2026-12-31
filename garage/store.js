@@ -1,3 +1,4 @@
+import {flexFactor} from "../fracture.js";
 import { cleanBuild } from "./construction.js";
 import { fit, byId, hardware } from "./parts.js";
 import { alternate } from "./firmware.js";
@@ -24,6 +25,7 @@ const clip = (x) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
 const shock = { pack: 0.68, esc: 0.5, fc: 0.36, camera: 0.82, vtx: 0.6 };
 const electronics = [...Object.keys(shock), "gps", "buzzer", "rx", "led"];
 const losses = () => [0, 0, 0, 0];
+const sectionArray = a => Array.from({length:12},(_,i)=>clip(a?.[i]));
 const safeArray = (a) => losses().map((_, i) => clip(a?.[i]));
 // Tuning travels with an owned FC. Never apply arbitrary stored keys to
 // the simulation, and never replace a parked controller with a loaner tune.
@@ -130,6 +132,9 @@ export function account(raw) {
     : [];
   const parts = raw?.parts ? fit(raw.parts) : null;
   const wear = {};
+  for(const id of ids)
+    if(byId.get(id).k==="frame" && raw.wear?.[id+"-sections"])
+      wear[id+"-sections"]=sectionArray(raw.wear[id+"-sections"]);
   for (const id of ids)
     for (const key of [id, id + "-guards",id+"-arms"])
       if (raw.wear?.[key]) wear[key] = safeArray(raw.wear[key]);
@@ -209,6 +214,7 @@ export function checkout(user, draft, repairs = []) {
       if(item.k==="pack") delete next.cycles[item.id];
       delete next.wear[item.id + "-guards"];
       delete next.wear[item.id+"-arms"];
+      delete next.wear[item.id+"-sections"];
     }
   return next;
 }
@@ -246,6 +252,7 @@ export function installedWear(user) {
     frame: safeArray(w[p.frame]),
     guards: safeArray(w[p.frame + "-guards"]),
     arms: safeArray(w[p.frame+"-arms"]),
+    sectionsWear:sectionArray(w[p.frame+"-sections"]),
   };
 }
 export function setWear(s) {
@@ -256,6 +263,14 @@ export function setWear(s) {
   s.frameDamage = clip(w.frame?.[0]);
   s.guardDamage = safeArray(w.guards);
   s.armDamage = safeArray(w.arms);
+  s.sectionsWear = sectionArray(w.sectionsWear);
+  // Legacy saves and additional fatigue carry only a corner maximum.
+  for(let i=0;i<4;i++){
+    const k=i*3;
+    if(s.armDamage[i]>Math.max(...s.sectionsWear.slice(k,k+3))+1e-12)
+      s.sectionsWear[k]=s.armDamage[i];
+  }
+  s.flexFactor=flexFactor(s.sectionsWear);
   refreshProps(s);
 }
 // Persistent damage is tracked independently of scheduled faults and
@@ -279,6 +294,7 @@ export function prepareLedger(s) {
     motor: s.motorDamage.slice(),
     guards: s.guardDamage.slice(),
     arms: s.armDamage.slice(),
+    sectionsWear: s.sectionsWear.slice(),
     frame: [s.frameDamage, 0, 0, 0],
   };
   for (const k of electronics) s.ledger[k] = safeArray(s.o.wear?.[k]);
@@ -304,6 +320,7 @@ export function settle(user, s) {
     next.wear[p.frame] = frame.slice();
     next.wear[p.frame + "-guards"] = guards.slice();
     next.wear[p.frame+"-arms"]=safeArray(s.sim.ledger.arms);
+    next.wear[p.frame+"-sections"]=sectionArray(s.sim.ledger.sectionsWear);
   }
   return next;
 }

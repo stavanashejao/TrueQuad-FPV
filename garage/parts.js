@@ -1,3 +1,4 @@
+import {videoInput} from "../video-supply.js";
 import { factory } from "./finishes.js";
 import { frames } from "../airframe.js";
 // All items are fictional game parts. Dimensions are class examples, not a
@@ -227,7 +228,7 @@ for (const [i, name] of ["True X", "Stretch X", "Wide X", "Deadcat"].entries())
   );
 import { supplyLimits } from "../video-supply.js";
 for (const [i, [name, type, g, delay, powers]] of [
-  ["TBS Unify class", "Analog", 3.5, 3, [25, 100, 400, 1000]],
+  ["TBS UNIFY PRO32 HV class", "Analog", 3.5, 3, [25, 100, 400, 1000]],
   ["Rush Tank class", "Analog", 6, 4, [25, 400, 800, 1600]],
   ["DJI O4", "DJI", 5.1, 20],
   ["DJI O4 Pro", "DJI", 15.6, 15],
@@ -401,8 +402,7 @@ export function hardware(raw, setup = raw?.construction) {
     referenceMass: Object.values(reference).reduce((sum, x) => sum + x.g, 0),
     mass,
     watts:
-      p.vtx.watts +
-      p.power.mw * 0.003 +
+      videoInput(p,p.power.mw*.001) +
       p.led.watts +
       p.gps.watts +
       p.buzzer.watts,

@@ -47,3 +47,19 @@ export function videoSupply(s, d, h) {
   }
   if (d.videoHold) d.rf = 0;
 }
+
+// DC input W, RF output W. Two UNIFY PRO32 HV operating points at
+// each input voltage. Interpolation between these points is synthetic.
+// Do not extrapolate regulator efficiency beyond the published anchors.
+export function videoInput(parts, rf, volts=14.8) {
+  if(!parts) return 2.2+3*rf;
+  if(parts.vtx.id==="vtx-0" && rf>=0.025){
+    const v=Math.max(0,Math.min(1,(volts-14.8)/7.2));
+    const t=Math.min(1,(rf-.025)/.975);
+    const low=14.8*(.13+.32*t);
+    const high=22*(.09+.21*t);
+    return low+v*(high-low);
+  }
+  if(parts.vtx.id==="vtx-6" && rf>=.025) return 5;
+  return parts.vtx.watts+3*rf;
+}

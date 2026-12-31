@@ -1,3 +1,4 @@
+import {videoInput} from "../video-supply.js";
 // Deliberately accelerated game stress laws. No physical protection limits.
 // Advance once per committed electrical step, never inside solver iterations.
 const unit = x=>Math.max(0,Math.min(1,x));
@@ -45,7 +46,7 @@ export function exposure(s, d, h, idle) {
   if(b.under) return stop(s,b.under,b.under.toUpperCase()+" below starting voltage",0,false,false);
   if(d.moisture>3) return stop(s,"fc","Wet flight controller");
   // Only regulated video draws from the virtual FC accessory budget.
-  const baseLoad = b.regulator - p.vtx.watts - p.power.mw * .003;
+  const baseLoad = b.regulator - videoInput(p,p.power.mw*.001);
   d.auxDose=dose(d.auxDose,(baseLoad+(d.directVideo?0:d.videoWatts*d.videoScale))/b.rail,h);
   if(d.auxDose>.08) return stop(s,"fc","Regulator overload");
   if(s.o.heatOn && d.vtx>110) return stop(s,"vtx","Video transmitter overheated");

@@ -175,6 +175,7 @@ export class Flight {
       );
     this.wake = new Wake(this.d, (opt.seed ?? 6215) ^ 0x6b246e);
     this.analog = 0;
+    this.labDownwash = 0;
     this.airState = atmosphere(
       weather.alt + pos.y + opt.elevation,
       opt.temp,
@@ -909,6 +910,14 @@ export class Flight {
     this.force
       .set(sideForce, sum, forwardForce)
       .addScaledVector(this.dragVelocity, -drag);
+    // The calibrated pass is a prescribed downward world acceleration
+    // applied at the CG. Transform before sampling the virtual IMU.
+    if (this.labDownwash) {
+      const load=this.mass*g*this.labDownwash;
+      this.force.x-=load*2*(q.x*q.y+q.z*q.w);
+      this.force.y-=load*up.y;
+      this.force.z-=load*2*(q.y*q.z-q.x*q.w);
+    }
     this.dragForce.copy(this.force);
     this.dragForce.y -= sum;
     this.dragForce.applyQuaternion(q);

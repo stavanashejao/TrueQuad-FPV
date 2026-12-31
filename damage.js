@@ -15,6 +15,8 @@ export function initDamage(s) {
   s.propWear = [0, 0, 0, 0];
   s.motorDamage = [0, 0, 0, 0];
   s.armDamage = [0,0,0,0];
+  s.sectionsWear = Array(12).fill(0);
+  s.flexFactor=1;
   s.guardDamage = [0, 0, 0, 0];
   s.frameDamage = 0;
   s.incidents = [];
@@ -48,6 +50,8 @@ export function requestFault(s, key, i, delay = 0) {
     if (key === "repair") {
       for (const a of [s.propWear, s.motorDamage, s.guardDamage, s.armDamage]) a.fill(0);
       s.frameDamage = 0;
+      s.sectionsWear.fill(0);
+      s.flexFactor=1;
       s.practice.shaft.fill(0);s.practice.debris.fill(0);
       s.practice.loose=s.practice.overload=s.practice.drift=0;
       s.powertrain.desync.fill(0);

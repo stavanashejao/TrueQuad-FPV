@@ -1,3 +1,4 @@
+import {flexFactor} from "./fracture.js";
 // Game-only degradation models. No hardware thresholds or lifetime predictions.
 import { refreshProps } from "./damage.js";
 const unit = (x) => Math.max(0, Math.min(1, x));
@@ -64,7 +65,17 @@ export function fatigue(s, d, h) {
     if(root>.02 && root<1){
       const growth=h*.006*root*speed**2*unit(Math.abs(s.vibration)*4);
       s.armDamage[i]+=growth*(1-s.armDamage[i]);
-      if(growth)s.onLoss?.("arms",i,growth);
+      if(growth) {
+        // Fatigue propagates at the weakest station on this arm.
+        const start=3*i;
+        let k=start;
+        for(let j=start+1;j<start+3;j++)
+          if(s.sectionsWear[j]>s.sectionsWear[k])k=j;
+        s.sectionsWear[k]=s.armDamage[i];
+        s.flexFactor=flexFactor(s.sectionsWear);
+        s.onLoss?.("arms",i,growth);
+        s.ledger.sectionsWear[k]=s.ledger.arms[i];
+      }
     }
     const stress = s.o.heatOn ? unit((d.temp[i] - 90) / 50) : 0;
     if (chip > 0.025 && chip < 1 && speed > 0.25) {

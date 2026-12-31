@@ -65,7 +65,7 @@ The simulator calculates motion **480 times per simulated second**. Your sticks 
 | Repeat a line in still air and a crosswind | How far you drift and how much bank it takes to hold the line |
 | Leave the quad powered at idle, then take off | How airflow changes the cooling of the virtual motors, ESC, and video transmitter |
 
-The [development validation report](EVIDENCE.md) covers changes since the Android 1.14 release.
+Try **Physics Lab → Rotor studies** in the development source to compare moving blades and explore a measured motor curve. Select **Downwash pass** for a paired flight experiment. The [research report](RESEARCH.md) covers the seven simulation goals, test results and remaining gaps. The [earlier validation report](EVIDENCE.md) covers the first changes after Android 1.14.
 
 We compare the math with [repeatable flight trials](FLIGHT-STUDY.md) and [public Blackbox recordings](RESPONSE.md). Our [realism audit](REALISM.md) shows where the model agrees with measurements and where it still falls short. If you can explain a difference, we’d love to see your experiment.
 

@@ -1,3 +1,4 @@
+import {rotorPanel} from "./rotor-panel.js";
 import { workshopPair } from "./garage/comparison.js";
 import { byId } from "./garage/parts.js";
 import { assistant } from "./intelligence/panel.js";
@@ -89,6 +90,7 @@ export function laboratory(
     memoryTime = 0,
     scale = 1,
     request = 0;
+  let closeStudies;
   let stopAssistant = () => {};
   let amplitude = 0.48;
   if (compare) {
@@ -133,6 +135,7 @@ export function laboratory(
           options(scenarios) +
           '</select></label>' +
           (equipped?.parts ? '<label>Aircraft<select id="labPair"><option value="practice">Practice models</option><option value="weather">My build · A / B conditions</option><option value="stock">Stock vs my build · same conditions</option></select></label>' : "") +
+          button("rotorStudies","Rotor studies") +
           '</div><details id="setup"><summary>Experiment B · Adjust physics</summary><div id="controls"></div><div class="choices">' +
           button("restore", "Restore A") +
           button("capture", "Set B as A") +
@@ -423,6 +426,7 @@ export function laboratory(
         "A cold pack can sag more under load. Check current alongside voltage before blaming the battery.",
         "Ice adds rotor load and uneven lift. Compare individual RPM and lift with the ice trace.",
         "A squall changes wind, rain and temperature together. Repeat with steady wind to isolate drift.",
+        "An imposed wake crosses at 0.4 m/s. Compare vertical acceleration and altitude. The load follows a fit to a 32 g pair, applied here as a fraction of weight. This is separate from self-wake.",
       ];
       $("diagnosis").textContent = "Drift A " + a.drift.toFixed(2) + " m · B " + b.drift.toFixed(2) +
         " m. " + notes[scenario - 21];
@@ -655,6 +659,16 @@ export function laboratory(
     };
     execute();
   } else {
+    $("rotorStudies").onclick=()=>{
+      const prop=byId.get(test.parts?.prop);
+      const frame=frames[test.frame];
+      closeStudies?.();
+      closeStudies=rotorPanel({
+        diameter:(prop?.diam??frame.diam)*test.diameter/100,
+        pitch:(prop?.nominalPitch??frame.pitch)*test.pitch/100,
+        blades:test.blades,
+      });
+    };
     function selectPair(mode) {
       pairMode = mode;
       if (mode === "practice") {
@@ -689,7 +703,7 @@ export function laboratory(
           19: "rotorLift",
           20: "motion",
           21:"drift",22:"density",23:"atmosphere",24:"atmosphere",
-          25:"volts",26:"moisture",27:"wind",
+          25:"volts",26:"moisture",27:"wind",28:"passingWake",
         }[scenario];
         $("channel").value = Object.keys(channels).indexOf(key);
       }
@@ -820,6 +834,7 @@ export function laboratory(
   }
   return () => {
     disposed = true;
+    closeStudies?.();
     stopAssistant();
     worker?.terminate();
     cancelAnimationFrame(handle);

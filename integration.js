@@ -464,6 +464,22 @@ assert(
   !document.getElementById("viewRun").hidden,
   document.getElementById("labMsg").textContent,
 );
+click("#rotorStudies");
+assert(document.querySelector(".rotorPanel").open);
+assert.match(document.getElementById("motorResult").textContent,/15924 RPM/);
+const duty=document.getElementById("benchDuty");
+duty.value=75;
+duty.dispatchEvent(new window.Event("input"));
+assert.match(document.getElementById("motorResult").textContent,/20539 RPM/);
+click("#flowRun");
+assert.match(document.getElementById("flowResult").textContent,/Worker unavailable/);
+click("#closeStudy");
+assert(!document.querySelector(".rotorPanel"));
+change("scenario",28);
+await wait();
+assert.match(document.getElementById("diagnosis").textContent,/32 g pair/);
+change("scenario",0);
+await wait();
 change("level", 2);
 assert(document.querySelectorAll("[data-field]").length >= 60);
 const p = document.querySelector('[data-field="P"]');

@@ -1,3 +1,4 @@
+import {packetProfile} from "./rf.js";
 import {album} from "./parks/album.js";
 import {spots,courseCard,bestSectors} from "./parks/flow.js";
 import { editor as lineEditor,customRace,parkKey } from "./parks/lines.js";
@@ -1443,10 +1444,15 @@ if (native && window.ApexUpdates) {
 }
 function linkPanel(){
   const noise=[["Quiet"],["Busy"],["Severe"]];
+  const packetRates=[0,1,2,3].map(i=>{
+    const p=packetProfile(o.parts?.rx,i);
+    const label=p.rate+" Hz";
+    return [i?label:"Auto · "+label,p.sensitivity==null?"":p.sensitivity+" dBm"];
+  });
   panel("Video & radio",
     choices("Video interference","videoNoise",noise)+
     choices("RC interference","radioNoise",noise)+
-    choices("Virtual RC packet rate","packetMode",[["Auto"],["50 Hz"],["150 Hz"],["250 Hz"]])+
+    choices("Virtual RC packet rate","packetMode",packetRates)+
     choices("RC power","rcPower",[["Fixed"],["Adaptive"]])+
     choices("Video antenna polarization","polarization",[["Matched"],["Mixed"],["Opposite"]])+
     choices("DJI range scenario","djiRegion",[["FCC"],["CE"]])+

@@ -1,3 +1,4 @@
+import {slantFactor} from "./range-delay.js";
 import { controls, returns, returnFields } from "./return-profile.js";
 import { rotorMap } from "./garage/rotors.js";
 // Simulator-only equipment and policies. Acquisition time follows the
@@ -83,7 +84,8 @@ export function gpsEditor(o, save) {
 // Local horizontal, vertical and position dilution from (HᵀH)⁻¹.
 // Equal range variance with a receiver clock unknown. See ESA Navipedia.
 const noGeometry = Object.freeze({ hdop: Infinity, vdop: Infinity, pdop: Infinity });
-export function geometryDop(rays) {
+export function geometryDop(rays, projection = null) {
+  if (projection) projection.length = 0;
   if (rays.length < 4) return noGeometry;
   const a = Array.from({ length: 4 }, (_, i) =>
     Array.from({ length: 8 }, (_, j) =>
@@ -105,6 +107,13 @@ export function geometryDop(rays) {
   const horizontal = a[0][4] + a[1][5];
   const vertical = a[2][6];
   if (!(horizontal >= 0 && vertical >= 0)) return noGeometry;
+  // H has positive sight vectors in game X,Z,Y order. Invert the
+  // sign for receiver displacement, keeping the clock column positive.
+  if (projection) for (const ray of rays) {
+    const column = a.map((r,i)=>(i===3 ? 1 : -1)*
+       (r[4]*ray[0]+r[5]*ray[1]+r[6]*ray[2]+r[7]));
+    projection.push(column);
+  }
   return {
     hdop: Math.sqrt(horizontal),
     vdop: Math.sqrt(vertical),
@@ -170,15 +179,30 @@ export function skyMask(ground, boxes = [], trees = []) {
         )
           continue outer;
       }
-      rays.push([dx, dz, dy, 1]);
+      const ray = [dx, dz, dy, 1];
+      ray.sv = i;
+      rays.push(ray);
     }
     return rays;
   };
 }
 
+// Linearized code residuals in metres. Positive excess path from a
+// nearby surface plus slowly varying, satellite-specific range error.
+// Reuse the geometry projection at each fix until the next sky update.
+export function solveRanges(projection, residuals, result = new Float64Array(4)) {
+  result.fill(0);
+  for(let i=0;i<projection.length;i++)
+    for(let j=0;j<4;j++) result[j]+=projection[i][j]*residuals[i];
+  return result;
+}
 export class Receiver {
   constructor(mask, hot = false) {
     this.mask = mask;
+    this.rays = [];
+    this.projection = [];
+    this.errors = new Float64Array(32);
+    this.solution = new Float64Array(4);
     this.hot = hot;
     this.next = 0;
     this.last = 0;
@@ -188,11 +212,26 @@ export class Receiver {
     Object.assign(this, noGeometry);
     this.lastLock = -Infinity;
   }
+  displacement(s, now, modern) {
+    const scale = modern ? .45 : .65;
+    // Synthetic residual zenith delay in metres after receiver correction.
+    const zenith=.06*Math.sin(.018*now)*(1+(s.o.humidity??0)/100);
+    for(let j=0;j<this.projection.length;j++){
+      const ray=this.rays[j], id=ray.sv??j;
+      const phase=id*2.39996323+now*(.08+.013*(id%11));
+      const normal=Math.abs(ray[0]*(s.reflectX??0)+ray[1]*(s.reflectZ??0));
+      const reflection=(s.reflection??0)*normal*(modern?.6:1.2);
+      this.errors[j]=zenith*slantFactor(ray[2])+scale*(Math.SQRT2*Math.sin(phase)+reflection*(1+Math.cos(phase*3)));
+    }
+    return solveRanges(this.projection,this.errors,this.solution);
+  }
   sample(s, now) {
     const part = s.hw?.p.gps;
     const c = s.ext?.f === "ap" ? s.ext.c : null;
     if (!part?.g || s.ledger?.gps?.[0]>=1 || s.hw?.build?.gpsOff || s.weather.indoor || c?.SIM_GPS_DISABLE) {
       this.sats = this.progress = 0;
+      this.rays = [];
+      this.projection.length=0;
       Object.assign(this, noGeometry);
       this.locked = false;
       this.last = now;
@@ -216,7 +255,8 @@ export class Receiver {
         ? 0
         : Math.min(1, this.progress + (elapsed * quality) / duration);
     this.sats = Math.floor(seen * Math.min(1, 1.3 * this.progress));
-    Object.assign(this, geometryDop(visible.slice(0, this.sats)));
+    this.rays = visible.slice(0,this.sats);
+    Object.assign(this, geometryDop(this.rays,this.projection));
     this.locked =
       this.progress >= 0.999999 &&
       this.sats >= 4 &&

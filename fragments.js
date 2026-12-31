@@ -1,3 +1,4 @@
+import {flexFactor} from "./fracture.js";
 // Detached prop remnants are one-way particles. A released hub can no
 // longer produce lift. Integrate at the flight clock, never at draw rate.
 import {
@@ -192,14 +193,7 @@ export function breakup(s, speed, n, failedArms = 0) {
   const stress = speed > 16 ? speed * Math.sqrt(s.hw?.build.impact ?? 1) : 0;
   function eject(kind, slot, x, y, z, w, h, d, tint) {
     const r = new Vector3(x, y, z).multiplyScalar(s.arm);
-    const v = s.w
-      .clone()
-      .cross(r)
-      .addScaledVector(n, speed * 0.12);
-    v.x += x * speed * 0.1 + Math.cos(slot * 2.4) * 0.8;
-    v.y += 0.4 + Math.abs(y);
-    v.z += z * speed * 0.1 + Math.sin(slot * 2.4) * 0.8;
-    v.applyQuaternion(s.q).addScaledVector(s.v, 0.14);
+    const v = new Vector3();
     detached[slot] = 1;
     const p = r.applyQuaternion(s.q).add(s.p);
     const scale = new Vector3(w, h, d).multiplyScalar(s.arm);
@@ -226,11 +220,11 @@ export function breakup(s, speed, n, failedArms = 0) {
       mass,
       drag,
       radius: Math.min(scale.x, scale.y, scale.z) * 0.5,
-      axis: new Vector3(Math.sin(slot), 0.44, Math.cos(slot)).normalize(),
+      axis: new Vector3(0,1,0),
       v,
       scale,
       angle: 0,
-      spin: Math.min(65, speed * (0.42 + 0.05 * slot)),
+      spin: 0,
       age: 0,
       rest: false,
     });
@@ -253,6 +247,17 @@ export function breakup(s, speed, n, failedArms = 0) {
     if (!(failedArms & (1 << i)) &&
         stress * (1 - 0.22 * (x * n.x + z * n.z)) < 21*residual) continue;
     s.armDamage[i]=1;
+    const offset=3*i;
+    const sections=s.sectionsWear;
+    if (sections) {
+      // A forced separation through the chassis fails the root. A
+      // local failure already carries its station from the contact.
+      if (!(failedArms & (1 << i))) {
+        sections[offset]=1;
+        if(s.ledger?.sectionsWear)s.ledger.sectionsWear[offset]=1;
+      }
+      s.flexFactor=flexFactor(sections);
+    }
     s.onLoss?.("arms",i,1);
     eject("arm", 19 + i, x * 0.56, 0, z * 0.56, 0.22, 0.12, 1.38, 0x302f38);
     eject("motor", 7 + i, x, 0.12, z, 0.37, 0.29, 0.37, 0xb76531);
@@ -278,5 +283,40 @@ export function breakup(s, speed, n, failedArms = 0) {
     if (Math.abs(s.impactNormal.y) < 0.9)
       s.debrisPlane = s.impactNormal.dot(s.p) - s.arm * 1.3;
     s.powered = false;
+    // Direct damage probes have no resolved contact impulse.
+    releaseAssemblies(s,0);
+  }
+}
+
+// Separate the released pieces about their own mass centroid. Radial
+// increments have zero total impulse and moment. Their cross terms with
+// rigid translation and rotation also sum to zero. They consume at most
+// 3% of the energy lost by the resolved contact (a synthetic partition).
+export function releaseAssemblies(s,lostJ,shift=null){
+  const pieces=s.fragments.filter(part=>part.slot);
+  const center=new Vector3();
+  let mass=0;
+  for(const piece of pieces){
+    if(shift){
+      piece.p.add(shift);
+      piece.origin.add(shift);
+    }
+    center.addScaledVector(piece.p,piece.mass);
+    mass+=piece.mass;
+  }
+  if(!mass)return;
+  center.divideScalar(mass);
+  let moment=0;
+  for(const piece of pieces) moment+=piece.mass*center.distanceToSquared(piece.p);
+  const rate=moment>1e-14?Math.sqrt(.06*Math.max(0,lostJ)/moment):0;
+  const angular=s.w.clone().applyQuaternion(s.q);
+  const spin=angular.length();
+  const radial=new Vector3();
+  for(const piece of pieces){
+    radial.subVectors(piece.p,s.p);
+    piece.v.crossVectors(angular,radial).add(s.v);
+    piece.v.addScaledVector(radial.subVectors(piece.p,center),rate);
+    piece.spin=spin;
+    if(spin>0)piece.axis.copy(angular).divideScalar(spin);
   }
 }

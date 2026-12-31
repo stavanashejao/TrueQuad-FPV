@@ -1,5 +1,7 @@
 # TrueQuad FPV • Development validation after 1.14
 
+See the [next development study](RESEARCH.md) for newer results on rotor flow, collisions, electrical loads, radio, GPS, firmware and recorded flights. The results below describe the earlier snapshot.
+
 Based on source revision `12db3e7`. This development snapshot changes the simulator only. The Android 1.14 download and public OTA have not changed.
 
 **423 automated tests passed with zero skips.** The production web build and integration passed, including all three parks, six flight modes, thermal interference, branch contact, haptic sequence, controls, replay, quizzes and saved settings. The separate local OTA suite passed reconstruction, compatibility, integrity, resume and rollback checks. It used temporary test data. These results concern the game. They cannot establish real flight safety.

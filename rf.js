@@ -56,6 +56,8 @@ export function pathSampler(ground, boxes, trees, rocks = []) {
   }
   for (const [x, y, z, r] of rocks)
     add([x, y, z, 0.78 * r, 0.52 * r, 0.78 * r]);
+  // A shared scratch profile avoids resampling terrain for each band.
+  const heights = new Float64Array(1025);
   return function trace(a, b) {
     serial++;
     const origin = [a.x, a.y, a.z],
@@ -112,13 +114,15 @@ export function pathSampler(ground, boxes, trees, rocks = []) {
     const steps = Math.min(1024, Math.ceil(Math.hypot(v[0], v[2]) / 3));
     // ITU-R P.526-15 eq. 26. Keep the strongest normalized obstruction,
     // including near misses. Factor out wavelength for the separate links.
-    let edge = -Infinity;
+    let edge = -Infinity, peak = 0;
     const horizontal = Math.hypot(v[0],v[2]);
     for (let i = 1; i < steps; i++) {
       const f = i / steps,
         depth = ground(a.x + v[0] * f, a.z + v[2] * f) - (a.y + v[1] * f);
       const clearance = depth * horizontal / distance;
-      edge = Math.max(edge, clearance * Math.sqrt(2/(distance*f*(1-f))));
+      heights[i]=clearance;
+      const normalized = clearance * Math.sqrt(2/(distance*f*(1-f)));
+      if(normalized>edge){ edge=normalized; peak=i; }
       if (depth > 0) {
         ridge = Math.max(depth, ridge);
         buried += distance / steps;
@@ -133,6 +137,7 @@ export function pathSampler(ground, boxes, trees, rocks = []) {
       ridge,
       buried,
       edge: Number.isFinite(edge) ? edge : null,
+      pair: edge>0 ? isolatedPair(heights, steps, peak, distance) : null,
       dx: v[0] / d,
       dy: v[1] / d,
       dz: v[2] / d,
@@ -145,9 +150,41 @@ export function pathSampler(ground, boxes, trees, rocks = []) {
 export function diffraction(nu) {
   return nu <= -0.78 ? 0 : 6.9 + 20 * Math.LOG10E * Math.asinh(nu - 0.1);
 }
+// P.526-15 §4.3 Fig.11, distances projected along the direct path.
+// Restrict to two distinct obstructions separated by a clear valley.
+// Do not count adjacent samples of one ridge as multiple edges.
+function isolatedPair(h, steps, peak, distance) {
+  let spans=0, second=0, best=0;
+  for(let i=1;i<steps;i++) {
+    if(h[i]<=0) continue;
+    if(i===1 || h[i-1]<=0) spans++;
+    if(spans>2) return null;
+  }
+  if(spans!==2) return null;
+  let l=peak, r=peak;
+  while(l>1 && h[l-1]>0)l--;
+  while(r<steps-1 && h[r+1]>0)r++;
+  for(let i=1;i<steps;i++) {
+    if(i>=l && i<=r) continue;
+    const v=h[i]/Math.sqrt(i*(steps-i));
+    if(v>best){best=v;second=i;}
+  }
+  const i=Math.min(peak,second), j=Math.max(peak,second);
+  const ds=distance/steps, a=i*ds, b=(j-i)*ds, c=(steps-j)*ds;
+  return {
+    left:(h[i]-h[j]*a/(a+b))*Math.sqrt(2*(a+b)/(a*b)),
+    right:(h[j]-h[i]*c/(b+c))*Math.sqrt(2*(b+c)/(b*c)),
+    correction:10*Math.log10((a+b)*(b+c)/(b*distance)),
+  };
+}
 export function terrainLoss(path, ghz) {
   if (path.edge == null) return 0;
-  return diffraction(path.edge * Math.sqrt(ghz / 0.299792458));
+  const k=Math.sqrt(ghz / 0.299792458), pair=path.pair;
+  if(pair) {
+    const l=diffraction(pair.left*k), r=diffraction(pair.right*k);
+    if(l>15 && r>15) return l+r+pair.correction;
+  }
+  return diffraction(path.edge*k);
 }
 
 function margin(path, range, ghz, noise, rain, tilt) {
@@ -169,6 +206,20 @@ function margin(path, range, ghz, noise, rain, tilt) {
     rain * distance * 0.00025 * penetration -
     tilt
   );
+}
+
+// ExpressLRS Signal Health, standard LoRa modes. Use the differences
+// in sensitivity only. The game's reference distances remain scenarios.
+const elrs={
+  "rx-0": {hz:[250,50,150,250], dbm:[-108,-115,-112,-108]},
+  "rx-1": {hz:[100,50,100,250], dbm:[-117,-120,-117,-111]},
+};
+export function packetProfile(id,mode=0){
+  const model=elrs[id];
+  if(model) return {rate:model.hz[mode], sensitivity:model.dbm[mode],
+    loss:model.dbm[mode]-model.dbm[0]};
+  const rate=[0,50,150,250][mode] || (id==="rx-3"?50:150);
+  return {rate,sensitivity:null,loss:mode?5*Math.log10(rate/150):0};
 }
 
 export function evaluate(path, s, tx) {
@@ -201,10 +252,7 @@ export function evaluate(path, s, tx) {
     unit(path.distance / 30) *
     Math.min(18, -10 * Math.log10(Math.max(0.01, 1 - alignment * alignment)));
   const diversity = parts?.rx.id === "rx-1" && nullDb > 3;
-  const rate =
-    [0, 50, 150, 250][o.packetMode] ||
-    ({ "rx-0": 250, "rx-1": 100, "rx-2": 150, "rx-3": 50 }[parts?.rx.id] ??
-      150);
+  const packet=packetProfile(parts?.rx.id,o.packetMode);
   const videoMargin = margin(
     path,
     reach,
@@ -222,7 +270,7 @@ export function evaluate(path, s, tx) {
     rain,
     tilt * 4 +
       (diversity ? 3 : nullDb) +
-      (o.packetMode ? 5 * Math.log10(rate / 150) : 0),
+      packet.loss,
   );
   const video =
     build?.videoOK === false || !reach || s.powertrain.videoHold>0
@@ -245,7 +293,8 @@ export function evaluate(path, s, tx) {
     rc,
     recovery: model[4],
     telemetry,
-    rate,
+    rate: packet.rate,
+    sensitivity: packet.sensitivity,
     antenna: diversity ? 2 : 1,
     backoff,
   };

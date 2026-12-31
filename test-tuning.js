@@ -126,14 +126,13 @@ test("Profile scope, invalid input and simplified/direct settings remain isolate
   }
   assert.equal(profile({ v: "__proto__" }), null);
 });
-test("Five bounded stick laws, axis signs and two throttle curves", () => {
+test("Five bounded stick laws, axis signs and the 12-knot throttle curve", () => {
   for (const v of Object.keys(versions)) {
     let c = profile({ v });
     assert.equal(rate(c, "roll", 1), 670);
-    assert.equal(
-      throttleCurve({ ...c, thr_hover: v === current ? 35 : undefined }, 0.5),
-      v === current ? 0.35 : 0.5,
-    );
+    // The midpoint falls between knots 5 and 6, even with expo at zero.
+    const mid = throttleCurve({ ...c, thr_hover: 35 }, 0.5);
+    assert(Math.abs(mid - (35/110 + 45/110)/2)<1e-12);
     for (const mode of versions[v].rates_type[1]) {
       c = update(c, "rates_type", mode);
       for (const x of ["pitch", "roll", "yaw"]) {

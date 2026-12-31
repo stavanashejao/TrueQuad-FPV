@@ -100,10 +100,12 @@ export class Wake {
           ringAxial(radial, zeta, 0.5 * d, gamma, seg.core,seg.dir.dot(up),
             radial>1e-8?(x*up.x+y*up.y+z*up.z-zeta*seg.dir.dot(up))/radial:0);
       }
-      if (r2 > 8) continue;
+      if (r2 > 12) continue;
+      const axial = (x*up.x+y*up.y+z*up.z)**2/seg.radius2;
+      const mean = discOverlap(r2, axial, .25*d*d/seg.radius2);
       const alignment = Math.max(0, seg.dir.dot(up));
       const overlap =
-        (Math.exp(-r2) * alignment * period * seg.vi) /
+        (mean * alignment * period * seg.vi) /
         d /
         seg.spread;
       if (seg.source === i) own += overlap;
@@ -160,4 +162,36 @@ export function ringAxial(r, z, radius, circulation, core, axial = 1, radial = 0
     );
   }
   return 0.5 * circulation * radius * sum;
+}
+
+// Mean of a Gaussian packet over a circular receiving rotor. In-plane
+// separation² and disc radius² are normalized by the packet width².
+// Uniform samples in squared radius integrate area. Build once, off the
+// physics tick. The packet width always exceeds the receiving radius.
+const stride=12*16+1;
+const discMean=new Float32Array(17*stride);
+for(let k=0;k<=16;k++)for(let j=0;j<stride;j++){
+  let sum=0;
+  for(let r=0;r<8;r++){
+    const v=k*(r+.5)/128;
+    const a=2*Math.sqrt(v*j/16);
+    for(let i=0;i<8;i++)sum+=Math.exp(-v-j/16+a*Math.cos(Math.PI*(i+.5)/8));
+  }
+  discMean[k*stride+j]=sum/64;
+}
+export function discOverlap(total, axial, radius2){
+  const x=Math.min(stride-1,16*Math.max(0,total-axial));
+  const z=Math.min(16,16*radius2);
+  const i=Math.min(stride-2,Math.floor(x)), k=Math.min(15,Math.floor(z));
+  const a=k*stride+i, b=a+stride;
+  const low=discMean[a]+(x-i)*(discMean[a+1]-discMean[a]);
+  const high=discMean[b]+(x-i)*(discMean[b+1]-discMean[b]);
+  return Math.exp(-axial)*(low+(z-k)*(high-low));
+}
+
+// External disturbance in g for the controlled two-vehicle lab pass.
+// Fit to Neural-Swarm small/small random walk 04, 0.2–0.7 m below.
+// No scaling from the measured pair to an arbitrary rotor or self-wake.
+export function downwashDeficit(metres){
+  return .25175062*Math.exp(-((metres/.08343707)**2));
 }
