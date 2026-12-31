@@ -1,11 +1,11 @@
-## 39 parks. One swipe to the next flight.
+**Arm on the mat. Brush a branch. Feel the difference between a toothpick and a ten-inch build.**
 
-Fly out of Alpine Valley, skim the Pacific, then slip between the signs in Neon Nights. All 39 parks now share the same scrolling row on the flight menu.
+- Arm and disarm in flight view. Check the arm status before raising throttle.
+- Yaw control is steadier. Light builds have revised acceleration and descent drag. Analog and digital video hold up better near launch.
+- Light impacts cause less damage. Guards protect props, and impact direction and part material affect wear. Fault reports explain likely causes and what to check next.
+- Cross a park boundary and you have 20 seconds to return. A crash that leaves the quad unable to fly ends the session.
+- All 36 expansion parks now have full HD menu backgrounds.
 
-- **Swipe and tap** to select a park. Android includes the layouts, and the game remembers the last park. Use All 39 to search, manage offline layouts or revisit favourites.
-- **Watch the ground react.** Downwash lifts loose sand, ripples water and bends grass. Rain suppresses dust. Wind carries spray and moves foliage.
-- **See the terrain up close.** New photographic surface materials, smoother rock silhouettes, curved shelters and palm fronds, changing daylight and wet surfaces bring more detail to the parks.
+Install the signed APK over your existing installation to keep local progress. Android 1.5 through 1.16 can also use Game updates for the same game content. Android 1.7 gets Pack 11. The OTA keeps the installed APK version.
 
-Install the signed APK over your existing installation to keep local data. Android 1.5 through 1.15 can also get this game content through Game updates. The OTA keeps your installed app version. Use the APK for Android-specific features missing from older versions.
-
-These are simulated effects. Physical Android performance, including sustained 60 or 120 FPS, remains unverified. High draws more geometry in the sampled scenes. Try Medium or adaptive graphics on slower phones.
+These are simulator models. Physical Android performance and device installation have not been verified in this release environment.
