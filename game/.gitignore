@@ -1,0 +1,15 @@
+dist/
+node_modules/
+
+build/
+*.keystore
+*.p12
+.openai/
+*.jks
+*.apk
+*.aab
+.env
+.env.*
+*.pem
+*.key
+__pycache__/
