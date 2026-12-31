@@ -1,3 +1,4 @@
+import { packetProfile } from "./rf.js";
 import {
   extensions,
   autoProfile,
@@ -108,7 +109,12 @@ export class Flight {
     );
 
     if (opt.bf) opt.bf = profile(opt.bf);
-    this.tune = opt.bf ? new Tune(opt.bf, dt * opt.bf.pid_process_denom) : null;
+    const receiverHz = opt.parts || opt.packetMode
+      ? packetProfile(opt.parts?.rx, opt.packetMode).rate
+      : 120;
+    this.tune = opt.bf
+      ? new Tune(opt.bf, dt * opt.bf.pid_process_denom, undefined, receiverHz)
+      : null;
     opt.altTune = opt.bf
       ? null
       : alternate(opt.altTune?.family, opt.altTune?.values);
@@ -320,12 +326,13 @@ export class Flight {
     if (
       controlsChanged(previous, o) ||
       JSON.stringify(o.altTune) !== JSON.stringify(previous.altTune) ||
+      this.tune?.receiverHz !== next.tune?.receiverHz ||
       o.aid !== previous.aid ||
       JSON.stringify(o.bf) !== JSON.stringify(previous.bf) ||
       o.assist !== previous.assist
     ) {
       this.tune = o.bf
-        ? new Tune(o.bf, dt * o.bf.pid_process_denom, this.sensor)
+        ? new Tune(o.bf, dt * o.bf.pid_process_denom, this.sensor, next.tune.receiverHz)
         : null;
       this.heldCommand.fill(0);
       for (const slot of this.cmdDelay) slot.fill(0);

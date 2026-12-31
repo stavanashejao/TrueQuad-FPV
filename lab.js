@@ -191,6 +191,11 @@ export function laboratory(
         test.frame,
       ) +
       "</select></label>" +
+      (test.frame === 5 && !test.parts
+        ? '<label><input type="checkbox" id="fawkesDrive" ' +
+          (test.fawkesDrive ? "checked" : "") +
+          '> Fawkes motor response</label><p>Estimated from a flight log. Assumes a 5″ airframe and 3.7 V per cell. Compare RPM after a throttle change.</p>'
+        : "") +
       (test.frame === 1 && !test.parts
         ? '<button type="button" class="btn" id="vxReference">Try VX3.5 log-fit motor response</button><label><input type="checkbox" id="vxDrive" ' +
           (test.vxDrive ? "checked" : "") +
@@ -254,10 +259,18 @@ export function laboratory(
         : "");
     $("model").onchange = (e) => {
       test.frame = +e.target.value;
+      test.fawkesDrive = false;
       test.learnedFlow = test.vxDrive = test.neuralLag = false;
       edit();
       changed();
     };
+    if ($("fawkesDrive"))
+      $("fawkesDrive").onchange = (e) => {
+        test.fawkesDrive = e.target.checked;
+        key = "rpm";
+        $("channel").value = Object.keys(channels).indexOf(key);
+        changed();
+      };
     if ($("vxReference"))
       $("vxReference").onclick = () => {
         test.vxDrive = $("vxDrive").checked = true;
@@ -545,6 +558,8 @@ export function laboratory(
       );
     if (!!test.neuralLag !== !!baseline.neuralLag)
       changes.push(test.neuralLag ? "Learned lag" : "Fixed lag");
+    if (!!test.fawkesDrive !== !!baseline.fawkesDrive)
+      changes.push(test.fawkesDrive ? "Fawkes drive" : "Stock drive");
     if (!!test.vxDrive !== !!baseline.vxDrive)
       changes.push(test.vxDrive ? "VX3.5 drive" : "Stock drive");
     for (const [k, title] of Object.entries(switches))

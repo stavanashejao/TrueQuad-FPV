@@ -173,3 +173,24 @@ test("INAV dynamic notch attenuates the modeled frame resonance", () => {
   };
   assert(run(1) < run(0) * 0.1);
 });
+
+test("Fawkes drive is confined to the practice racer and preserves hover trim", () => {
+  const racer = flight({ frame: 5, fawkesDrive: true });
+  assert.equal(racer.bend, 0.629291);
+  assert.ok(Math.abs(racer.tau - 0.052828464) < 1e-8);
+  assert.equal(flight({ fawkesDrive: true }).bend, 0);
+  assert.equal(flight({ frame: 5, fawkesDrive: true, parts: { frame: "frame-5" } }).bend, 0);
+  const u = racer.trim;
+  assert.ok(Math.abs(driveFraction(rotorFraction(u, racer.bend), racer.bend) - u) < 1e-12);
+});
+test("Betaflight smoothing follows virtual receiver changes and manual overrides", () => {
+  const bf = profile({ v: current, rc_smoothing_auto_factor_throttle: 15 });
+  const s = flight({ bf, packetMode: 2 });
+  assert.equal(s.tune.rcHz, 90);
+  s.retune({ packetMode: 1 });
+  assert.equal(s.tune.rcHz, 30);
+  s.retune({ bf: { ...bf, rc_smoothing_throttle_cutoff: 47 } });
+  assert.equal(s.tune.rcHz, 47);
+  s.retune({ bf: { ...bf, rc_smoothing: "OFF" } });
+  assert.equal(s.tune.rcHz, 0);
+});

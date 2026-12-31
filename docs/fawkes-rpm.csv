@@ -1,0 +1,5 @@
+flight,windows,hold_rms_rpm,stock_rms_rpm,fitted_rms_rpm
+fawk0.01.csv,2077,325.74,1392.35,116.52
+fawk1.01.csv,2819,274.94,1346.28,121.08
+fawk2.01.csv,2678,362.57,1243.55,164.38
+fawk3.01.csv,2777,314.36,1171.66,210.92

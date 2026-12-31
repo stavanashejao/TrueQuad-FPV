@@ -87,9 +87,14 @@ function chain(c, id, h, start) {
 function tracking(h, q, start) {
   return section(h, 0, q / 100, false, start);
 }
-function axisFilters(c, h, i, seed) {
+// Betaflight rc.c, rcSmoothingSetFilterCutoffs. The virtual link supplies
+// its nominal frame rate instead of a hardware arrival-time estimator.
+export function autoCutoff(receiverHz, factor) {
+  return Math.max(15, 1.5 * receiverHz / (1 + factor / 10));
+}
+function axisFilters(c, h, i, seed, receiverHz) {
   const smooth = c.rc_smoothing === "ON";
-  const rcHz = Math.max(15, 180 / (1 + c.rc_smoothing_auto_factor / 10));
+  const rcHz = autoCutoff(receiverHz, c.rc_smoothing_auto_factor);
   const rc = smooth ? c.rc_smoothing_setpoint_cutoff || rcHz : 0;
   const smoothFactor = c.feedforward_smooth_factor / 100;
   const alpha =
@@ -130,7 +135,8 @@ function axisFilters(c, h, i, seed) {
   };
 }
 export class Tune {
-  constructor(c, h, sensor = [0, 0, 0]) {
+  constructor(c, h, sensor = [0, 0, 0], receiverHz = 120) {
+    this.receiverHz = receiverHz;
     this.c = c;
     this.throttleTable = throttleTable(c);
     const maxYaw = rate(c, "yaw", 1);
@@ -145,7 +151,7 @@ export class Tune {
     this.leveling = false;
     this.until = 0;
     this.h = h;
-    this.filters = names.map((_, i) => axisFilters(c, h, i, sensor[i]));
+    this.filters = names.map((_, i) => axisFilters(c, h, i, sensor[i], receiverHz));
     this.idleI = 0;
     this.rpmMean = low(h, 6);
     this.offset = low(h, 2);
@@ -167,7 +173,7 @@ export class Tune {
     this.rcHz =
       c.rc_smoothing === "ON"
         ? c.rc_smoothing_throttle_cutoff ||
-          Math.max(15, 180 / (1 + c.rc_smoothing_auto_factor_throttle / 10))
+          autoCutoff(receiverHz, c.rc_smoothing_auto_factor_throttle)
         : 0;
     this.throttleRC = null;
     this.ceiling = c.motor_output_limit / 100;
