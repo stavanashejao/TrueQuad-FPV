@@ -4,7 +4,7 @@
 
 ## Build it. Tune it. Fly it.
 
-**[Download Android 1.14](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14.apk)** · [Altitude, wind and water](WATER.md) · [Video and radio](RF-MODEL.md) · [Explore the parks and performance tests](PARKS-DEVELOPMENT.md) · [1.12 missions and race circuits](FLIGHT-PARKS-1.12.md)
+**[Download Android 1.15](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.15/TrueQuad-FPV-1.15.apk)** · [Altitude, wind and water](WATER.md) · [Video and radio](RF-MODEL.md) · [Explore the parks and performance tests](PARKS-DEVELOPMENT.md) · [1.12 missions and race circuits](FLIGHT-PARKS-1.12.md)
 
 Skim the surf in a 3″ toothpick. Fly the same stretch in a 10″ cruiser. Watch the shoreline change in the lens, feel the crosswind on the climb and check the battery after the turn.
 
@@ -16,9 +16,9 @@ Here, you can afford to find out.
 
 **TrueQuad FPV** is a free, open-source first-person view drone simulator for Android and the web. You choose the parts, tune the flight controller, and fly the quad you just built. When something feels wrong, you can pause, read the flight data, and find out why.
 
-[![Android 1.14 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.14/TrueQuad-FPV-1.14.apk?label=Android%201.14%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14.apk)
+[![Android 1.15 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.15/TrueQuad-FPV-1.15.apk?label=Android%201.15%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.15/TrueQuad-FPV-1.15.apk)
 
-**[Download Android 1.14](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
+**[Download Android 1.15](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.15/TrueQuad-FPV-1.15.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
 
 ## Chase the train. Dive the falls. Land on a moving ferry.
 
@@ -97,29 +97,30 @@ Under **Tune → GPS**, the three virtual controller profiles have different [re
 
 ## Android download
 
-**[Download TrueQuad-FPV-1.14.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.14) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14-source.zip)
+**[Download TrueQuad-FPV-1.15.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.15/TrueQuad-FPV-1.15.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.15) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.15/TrueQuad-FPV-1.15-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.15/TrueQuad-FPV-1.15-source.zip)
 
-**New in 1.14** · Try **Pause → Camera → By size**, then open **Pause → Weather** to compare wind and hover power at six heights. Choose **Manual FOV** to keep your own lens setting.
+**New in 1.15** · Open **Flight parks → All 39**. Pick a park, install its free layout, then choose a launch or activity. The Android edition includes the layouts for offline use.
 
 ![The in-flight pause menu](docs/views/flight-pause.jpg)
 
-**Already playing on Android 1.5–1.13.1?** Get the 1.14 game content directly. Open **Game updates → Check for updates → Install changes → Restart game**. On some older builds, Game updates is under Settings. A newer menu may show a glowing download icon instead. Tap it and keep the game open.
+**Already playing on Android 1.5–1.14?** Get the 1.15 game content directly. Open **Game updates → Check for updates → Install changes → Restart game**. On some older builds, Game updates is under Settings. A newer menu may show a glowing download icon instead. Tap it and keep the game open.
 
 | Your installed app | [Signed game update](ota/README.md) |
 | --- | --- |
-| 1.5 | Pack 6 |
-| 1.6 | Pack 5 |
-| 1.7 | Pack 8 |
-| 1.8 | Pack 5 |
-| 1.9 | Pack 4 |
-| 1.10 | Pack 3 |
-| 1.11 | Pack 2 |
-| 1.12 | Pack 2 |
-| 1.13 | Pack 2 |
-| 1.13.1 | Pack 1 |
-| 1.14 | Bundled |
+| 1.5 | Pack 7 |
+| 1.6 | Pack 6 |
+| 1.7 | Pack 9 |
+| 1.8 | Pack 6 |
+| 1.9 | Pack 5 |
+| 1.10 | Pack 4 |
+| 1.11 | Pack 3 |
+| 1.12 | Pack 3 |
+| 1.13 | Pack 3 |
+| 1.13.1 | Pack 2 |
+| 1.14 | Pack 1 |
+| 1.15 | Bundled |
 
-You can skip earlier packs. An OTA changes the game content and keeps your installed app version. A phone showing 1.7 with Pack 8 has the 1.14 game content. If an update takes a few minutes to appear, reopen the game and check again.
+You can skip earlier packs. An OTA changes the game content and keeps your installed app version. A phone showing 1.7 with Pack 9 has the 1.15 game content. If an update takes a few minutes to appear, reopen the game and check again.
 
 **When to install the APK** · Use the APK on 1.4 or earlier. On versions before 1.12, install it for improved Android display mode selection. Versions before 1.9 also need it for background downloads while the app is open. Android frame rates, sound and controller feedback still need physical device testing.
 
@@ -207,6 +208,12 @@ Equip your build in **Shop** or pick a free practice quad in **Hangar**, then re
 The four props use the selected blade count and spin in opposing pairs at a deliberately slow display speed. The preview uses the same base geometry as the chase camera. The shop fits the quad to the available area. Switch to Scale to compare actual relative sizes. The menu is framed for detail. Flight uses the simulated shaft speeds. The menu stops rendering the quad during flight and while a dialog is open.
 
 [See the Halo 3.5″ menu](docs/views/alpine-valley.jpg)
+
+## What changed in Android 1.15
+
+Chase a train under neon signs, film a motocross jump or slip through a living room in a tiny whoop. The 36 new development parks add 214 missions including 13 Academy drills, 165 freestyle lines and 105 circuits. The original three parks are still available. See the [map inventory and test limits](COMPACT-PARKS.md).
+
+The Shop now handles analog transmitter power by model. Digital Twin and Rotor studies let you explore flight logs, motor curves and rotor wakes. Results are educational approximations. Some parks still share procedural features and simplified challenges. Sustained 60/120 FPS on Android remains unverified.
 
 ## What changed in Android 1.14
 

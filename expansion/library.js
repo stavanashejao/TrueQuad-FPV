@@ -77,6 +77,11 @@ export async function install(m, file) {
   if (file && file.size !== m.bytes) throw Error("Choose " + m.id + ".json");
   let text;
   if (file) text = await file.text();
+  else if (location.hostname === "appassets.androidplatform.net") {
+    // The Android origin is restricted to signed assets. Resolve layouts locally.
+    const packs = import.meta.glob("../map-packs/*.json", {query:"?raw",import:"default",eager:true});
+    text = packs["../map-packs/"+m.id+".json"];
+  }
   else {
     const response = await fetch("/map-packs/" + m.id + ".json", {
       cache: "no-store",
