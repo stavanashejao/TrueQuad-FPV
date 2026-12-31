@@ -1,3 +1,5 @@
+import { envelope } from "../envelope.js";
+import { altitudeLoad } from "../altitude.js";
 import { airframe } from "../airframe.js";
 import { initial } from "../settings.js";
 import { Power } from "../systems.js";
@@ -5,8 +7,9 @@ import { interference } from "./construction.js";
 
 // Same steady prop, voltage and motor laws as Flight. A full command in
 // still air at a fresh state of charge. No heating, pilot commands or trim.
-export function staticBench(hw, rho=1.225) {
+export function staticBench(hw, rho=1.225, T=288.15) {
   const o = {...initial,...hw.settings,heatOn:false}, a=airframe(o,hw);
+  altitudeLoad(a,rho,T);
   const blocked=interference(a,hw);
   const zeros=()=>new Float64Array(4);
   const s={...a,o,hw,rho,energy:1,volts:hw.p.pack.cells*4.2,powered:true,
@@ -38,10 +41,11 @@ export function findings(hw, result=staticBench(hw)){
   return issues;
 }
 export function report(hw){
-  const r=staticBench(hw), list=findings(hw,r);
+  const r=staticBench(hw), list=findings(hw,r), preset=envelope(hw.frame,hw);
   return '<section class="fitReport '+(list.length?'check':'')+'"><h3>Virtual bench · '+(list.length?'Check fit':'Static estimate')+
     '</h3><div><b>'+r.ratio.toFixed(2)+'×</b> thrust / weight · '+r.thrust.toFixed(2)+' N lift · '+r.weight.toFixed(2)+' N weight</div>'+
     '<div>'+r.volts.toFixed(1)+' V loaded · '+r.amps.toFixed(1)+' A · '+(r.weight/r.area).toFixed(0)+' N/m² disc load</div>'+
+    '<div>Auto FPV '+preset.fov+'° · Game climb limit '+preset.climb+' m</div>'+
     '<div>Wind drag at 12 m/s · '+Math.round(100*.5*1.225*r.drag*144/r.weight)+'% of weight</div>'+
     (list.length?'<ul>'+list.map(t=>'<li>'+t+'</li>').join("")+'</ul>':'')+
     '<small>Fresh pack · still air · full command before faults. This test cannot establish real flight safety.</small></section>';

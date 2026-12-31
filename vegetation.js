@@ -282,7 +282,15 @@ export function vegetation(
           lum * (id === 1 ? 0.76 : 0.86 + random() * 0.23),
       ).toArray(colors,3*i);
     });
-    bins.push({ matrices,colors, bounds:bounds.expandByScalar(32), list, near: false, resident:false });
+    const sphere=bounds.getBoundingSphere(new T.Sphere());
+    // Enclose the same swept spheres used by the per-tree test. The
+    // camera-dependent angular margin is added once per bin below.
+    let envelope=0;
+    for(const [x,y,z,h] of list){
+      const d=Math.hypot(x-sphere.center.x,y+.47*h-sphere.center.y,z-sphere.center.z);
+      envelope=Math.max(envelope,1.09*d+(h<3.5?1.95:1.1)*h+4.2);
+    }
+    bins.push({sphere,envelope, matrices,colors, bounds:bounds.expandByScalar(32), list, near: false, resident:false });
   }
   const sunLeaf = new T.ShaderMaterial({
     uniforms:local, vertexShader:botanicalVS, side:T.DoubleSide, colorWrite:false,
@@ -320,6 +328,8 @@ export function vegetation(
   }
   const crowns=[pool(distant,"Distant forest"),pool(levels[0],"Near forest")];
   const secondary=pool(distant,"Forest silhouettes");
+  const reflected=pool(distant,"Reflected forest");
+  const mirrorClip=new T.Frustum(), mirrorBounds=new T.Sphere();
   const append=(dst,bin,i)=>{
     const a=dst.instanceMatrix.array,b=dst.instanceColor.array,k=dst.count++;
     for(let j=0;j<16;j++)a[16*k+j]=bin.matrices[16*i+j];
@@ -360,9 +370,32 @@ export function vegetation(
     stones,
     group,
     fine,
-    secondary(on,depth=false) {
+    secondary(on,depth=false,eye=null) {
+      // The depth atlas must keep off-camera casters. Use a distinct
+      // instance buffer for the reflected eye, never touch the depth list.
+      const mirror=on&&!depth&&eye;
+      if(reflected.mesh)reflected.mesh.visible=false;
+      if(mirror){
+        mirrorClip.setFromProjectionMatrix(clip.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
+        reflected.grow(residents);
+        const dst=reflected.mesh;
+        dst.count=0;
+        for(const bin of bins){
+          if(!bin.resident)continue;
+          mirrorBounds.center.copy(bin.sphere.center);
+          mirrorBounds.radius=bin.envelope;
+          if(!mirrorClip.intersectsSphere(mirrorBounds))continue;
+          for(let i=0;i<bin.list.length;i++){
+            const e=bin.list[i],h=e[3];
+            mirrorBounds.center.set(e[0],e[1]+.47*h,e[2]);
+            mirrorBounds.radius=(h<3.5?1.95:1.1)*h+4.2;
+            if(mirrorClip.intersectsSphere(mirrorBounds))append(dst,bin,i);
+          }
+        }
+        flush(dst);
+      }
       for(const {mesh} of crowns)if(mesh)mesh.visible=!on&&mesh.count>0;
-      if(on&&secondaryDirty){
+      if(on&&!mirror&&secondaryDirty){
         secondary.grow(residents);
         const dst=secondary.mesh;
         dst.count=0;
@@ -376,7 +409,7 @@ export function vegetation(
       }
       if(secondary.mesh){
         secondary.mesh.material=depth?sunLeaf:leaf;
-        secondary.mesh.visible=on&&secondary.mesh.count>0;
+        secondary.mesh.visible=on&&!mirror&&secondary.mesh.count>0;
       }
     },
     clearLaunch(site) {
@@ -402,15 +435,15 @@ export function vegetation(
       }
       const p = camera.position;
       groundPlants(p, level, camera);
-      const moved = last.distanceToSquared(p) >= 16;
-      // The extra angular margin covers 5 degrees of rotation between
+      const moved = last.distanceToSquared(p) >= 4;
+      // The extra angular margin covers two degrees of rotation between
       // selections. Keep the selection current even for a stationary orbit.
       if (
         !moved &&
         lastFov === camera.fov &&
         lastAspect === camera.aspect &&
         Math.abs(lastView.dot(camera.quaternion)) >
-          Math.cos((5 * Math.PI) / 360)
+          Math.cos((2 * Math.PI) / 360)
       )
         return;
       lastView.copy(camera.quaternion);
@@ -443,20 +476,22 @@ export function vegetation(
       for(const {mesh} of crowns)mesh.count=0;
       for(const bin of bins){
         if(!bin.resident)continue;
+        bin.sphere.radius=bin.envelope+.09*bin.sphere.center.distanceTo(p);
+        if(!frustum.intersectsSphere(bin.sphere))continue;
         const base=crowns[+bin.near].mesh;
         const list=bin.list;
         // Conservative per-tree swept volume covers wind, sway and the
-        // four metre / five degree window before the next compaction.
+        // two metre / two degree window before the next compaction.
         for(let i=0;i<list.length;i++){
           const e=list[i],h=e[3], c=boundsSphere.center;
           c.set(e[0],e[1]+.47*h,e[2]);
           const dist=c.distanceToSquared(p);
-          boundsSphere.radius=(h<3.5?1.95:1.1)*h+4.2+.09*Math.sqrt(dist);
+          boundsSphere.radius=(h<3.5?1.95:1.1)*h+2.2+.036*Math.sqrt(dist);
           if(!frustum.intersectsSphere(boundsSphere))continue;
           append(base,bin,i);
-          if(!bin.hasDetail||dist>(reach+6)**2)continue;
+          if(!bin.hasDetail||dist>(reach+2.1)**2)continue;
           for(let j=0;j<2;j++){
-            if(j&&dist>(reach*.225+6)**2)break;
+            if(j&&dist>(reach*.225+2.1)**2)break;
             const dst=detail[j];
             if(dst.count<dst.instanceMatrix.count)append(dst,bin,i);
           }
@@ -466,7 +501,7 @@ export function vegetation(
       for(const dst of detail)flush(dst);
     },
     dispose() {
-      for(const batch of [...crowns,secondary])batch.mesh?.dispose();
+      for(const batch of [...crowns,secondary,reflected])batch.mesh?.dispose();
       sunLeaf.dispose();
       distant.dispose();
       for (const g of levels) g.dispose();

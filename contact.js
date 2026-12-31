@@ -1,7 +1,10 @@
 import { impactDamage } from "./damage.js";
 import { Vector3 as V } from "three";
 // Rigid point impulse against a static plane. Contact normal points into free space.
-export function contact(s, normal, penetration) {
+export function contact(s, normal, penetration, material="solid") {
+  const wet=Math.max(s.director?.rain??0,s.groundWet??0);
+  const rebound=material==="soil"?.72-.32*wet:material==="wood"?.82:1;
+  const friction=material==="soil"?1+.35*wet:material==="metal"?.78-.38*wet:1-.22*wet;
   const n = normal.clone().normalize(),
     inv = s.q.clone().conjugate();
   const nb = n.clone().applyQuaternion(inv),
@@ -35,15 +38,15 @@ export function contact(s, normal, penetration) {
     s.o.damageOn &&
     (normalSpeed > 2.5 || s.w.length() * s.arm * 2 > 2.5 - normalSpeed)
   )
-    impactDamage(s, nb, s.v.clone().applyQuaternion(inv), s.w);
-  const normalImpulse = impulse(nb, normalSpeed > 0.6 ? s.o.bounce / 100 : 0);
+    impactDamage(s, nb, s.v.clone().applyQuaternion(inv), s.w, rebound*s.o.bounce*.01);
+  const normalImpulse = impulse(nb, normalSpeed > 0.6 ? rebound*s.o.bounce / 100 : 0);
   const tangent = s.v.clone().applyQuaternion(inv).add(s.w.clone().cross(r));
   tangent.addScaledVector(nb, -tangent.dot(nb));
   if (tangent.lengthSq() > 1e-12)
     impulse(
       tangent.normalize().negate(),
       0,
-      normalImpulse * s.o.friction * 0.01,
+      normalImpulse * friction * s.o.friction * 0.01,
     );
   s.p.addScaledVector(n, Math.max(0, penetration) + 1e-6);
   return normalSpeed;

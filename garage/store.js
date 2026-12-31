@@ -22,7 +22,7 @@ const clip = (x) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
 // Impact sensitivity is a gameplay assumption. Single-part losses use four
 // identical entries so replacement quotes share the rotor-set accounting.
 const shock = { pack: 0.68, esc: 0.5, fc: 0.36, camera: 0.82, vtx: 0.6 };
-const electronics = Object.keys(shock);
+const electronics = [...Object.keys(shock), "gps", "buzzer", "rx", "led"];
 const losses = () => [0, 0, 0, 0];
 const safeArray = (a) => losses().map((_, i) => clip(a?.[i]));
 // Tuning travels with an owned FC. Never apply arbitrary stored keys to
@@ -81,8 +81,10 @@ export function purchase(user, config, parts, repairs = []) {
     ? { ...config, wear: installedWear(next) }
     : equip(config, next);
   equipped.construction = construction;
+  equipped.packCycles=next.cycles[next.parts.pack]??0;
   // Keep customized lens and video settings across unrelated purchases.
-  if (config.parts?.camera === next.parts.camera) equipped.fov = config.fov;
+  if(config.parts?.camera===next.parts.camera) equipped.fov=config.fov;
+  else equipped.autoFov=true;
   if (config.parts?.vtx === next.parts.vtx) equipped.video = config.video;
   else equipped.autoVideo = true;
   const fc = next.parts.fc;
@@ -129,11 +131,12 @@ export function account(raw) {
   const parts = raw?.parts ? fit(raw.parts) : null;
   const wear = {};
   for (const id of ids)
-    for (const key of [id, id + "-guards"])
+    for (const key of [id, id + "-guards",id+"-arms"])
       if (raw.wear?.[key]) wear[key] = safeArray(raw.wear[key]);
   return {
     parts,
     owned: ids,
+    cycles:Object.fromEntries(ids.filter(id=>byId.get(id).k==="pack"&&Number.isFinite(raw?.cycles?.[id])).map(id=>[id,Math.min(2000,Math.max(0,raw.cycles[id]))])),
     pending: !!parts && raw?.pending === true,
     tunes: Object.fromEntries(
       ids
@@ -169,8 +172,8 @@ export function quote(user, parts, repair = []) {
     }
     const wear =
       item.k === "frame"
-        ? safeArray(user.wear[id + "-guards"]).map((x) =>
-            Math.max(x, user.wear[id]?.[0] || 0),
+        ? safeArray(user.wear[id + "-guards"]).map((x,i) =>
+            Math.max(x, user.wear[id]?.[0] || 0, user.wear[id+"-arms"]?.[i] || 0),
           )
         : user.wear[id];
     if (wear?.some(Boolean)) {
@@ -203,7 +206,9 @@ export function checkout(user, draft, repairs = []) {
   for (const { item } of damage)
     if (repairs.includes(item.id)) {
       delete next.wear[item.id];
+      if(item.k==="pack") delete next.cycles[item.id];
       delete next.wear[item.id + "-guards"];
+      delete next.wear[item.id+"-arms"];
     }
   return next;
 }
@@ -211,7 +216,7 @@ export function equip(options, user) {
   const parts = user.parts;
   const construction = cleanBuild(user.builds?.[parts.frame] ?? options.construction);
   const hw = hardware(parts,construction);
-  const next = { ...options, parts, construction, wear: installedWear(user), ...hw.settings };
+  const next = { ...options, parts, construction, packCycles:user.cycles?.[parts.pack]??0, wear: installedWear(user), ...hw.settings };
   for (const k of [
     "weight",
     "span",
@@ -235,10 +240,12 @@ export function installedWear(user) {
     p = user.parts;
   return {
     ...Object.fromEntries(electronics.map((k) => [k, safeArray(w[p[k]])])),
+
     prop: safeArray(w[p.prop]),
     motor: safeArray(w[p.motor]),
     frame: safeArray(w[p.frame]),
     guards: safeArray(w[p.frame + "-guards"]),
+    arms: safeArray(w[p.frame+"-arms"]),
   };
 }
 export function setWear(s) {
@@ -248,6 +255,7 @@ export function setWear(s) {
   s.motorDamage = safeArray(w.motor);
   s.frameDamage = clip(w.frame?.[0]);
   s.guardDamage = safeArray(w.guards);
+  s.armDamage = safeArray(w.arms);
   refreshProps(s);
 }
 // Persistent damage is tracked independently of scheduled faults and
@@ -255,13 +263,14 @@ export function setWear(s) {
 export function logImpact(s, k, i, loss) {
   if (!s.ledger) return;
   if (k === "frame" && loss > 0.45) {
-    for (const part of electronics) {
+    for (const part of Object.keys(shock)) {
       const a = s.ledger[part];
       a.fill(1 - (1 - a[0]) * (1 - clip((loss - 0.45) * shock[part])));
     }
   }
   const w = s.ledger[k];
-  w[i] = 1 - (1 - w[i]) * (1 - clip(loss));
+  if (electronics.includes(k)) w.fill(1 - (1 - w[0]) * (1 - clip(loss)));
+  else w[i] = 1 - (1 - w[i]) * (1 - clip(loss));
 }
 export function prepareLedger(s) {
   if (!s.hw) return;
@@ -269,6 +278,7 @@ export function prepareLedger(s) {
     prop: s.propWear.slice(),
     motor: s.motorDamage.slice(),
     guards: s.guardDamage.slice(),
+    arms: s.armDamage.slice(),
     frame: [s.frameDamage, 0, 0, 0],
   };
   for (const k of electronics) s.ledger[k] = safeArray(s.o.wear?.[k]);
@@ -286,11 +296,14 @@ export function settle(user, s) {
     Object.keys(p).every((k) => s.sim.o.parts[k] === p[k])
   ) {
     const { prop, motor, frame, guards } = s.sim.ledger;
+    const used=s.sim.powertrain?.battery?.throughput??0;
+    if(used>0)next.cycles[p.pack]=(next.cycles[p.pack]??0)+used;
     for (const k of electronics) next.wear[p[k]] = s.sim.ledger[k].slice();
     next.wear[p.prop] = prop.slice();
     next.wear[p.motor] = motor.slice();
     next.wear[p.frame] = frame.slice();
     next.wear[p.frame + "-guards"] = guards.slice();
+    next.wear[p.frame+"-arms"]=safeArray(s.sim.ledger.arms);
   }
   return next;
 }

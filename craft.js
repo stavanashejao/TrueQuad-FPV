@@ -6,7 +6,20 @@ import { led as firmwareLED } from "./firmware/lights.js";
 const pi = Math.PI;
 // The mesh faces +Z locally and is turned by pi on the simulated body.
 export function rotorPose(drone, s) {
-  drone.userData.impacts?.update(s);
+  drone.userData.impacts?.update(s,drone);
+  const lens = drone.userData.lens;
+  if(lens && drone.userData.impacts) {
+    lens.matrixAutoUpdate=false;
+    lens.updateMatrix();
+    if(s.detached?.[6])lens.matrix.premultiply(drone.userData.impacts.motion[6]);
+    lens.matrixWorldNeedsUpdate=true;
+    lens.frustumCulled=!s.detached;
+  }
+  const strip=drone.userData.strip;
+  if (strip) {
+    strip.visible=!(s.ledger?.led?.[0]>=1 || s.detached);
+    if(!strip.visible && drone.userData.glow)drone.userData.glow.visible=false;
+  }
   drone.userData.rotors.forEach((obj, j) => {
     const i = [2, 1, 3, 0][j],
       loss = s.damage[i];
@@ -16,7 +29,7 @@ export function rotorPose(drone, s) {
       obj.scale.y=(Math.abs(s.layout.props[i])===2?-1:1)*Math.abs(obj.scale.y);
     }
     obj.visible = loss < 1;
-    obj.rotation.x = (s.motorDamage?.[i] || 0) * 0.54;
+    obj.rotation.x = (s.motorDamage?.[i] || 0) * 0.54 + (s.practice?.shaft[i]??0)*.09*Math.sin(s.rotorPhase[i]);
     obj.position.y = 0.19 + Math.sin(obj.rotation.x) * 0.13;
     obj.material.opacity = 0.24 * (1 - loss) * Math.min(1, s.rps[i] / 60);
     for (const [k, blade] of obj.children.entries()) {
@@ -128,8 +141,8 @@ export function craft(c) {
       const angle = Math.atan2(x, z),
         length = Math.hypot(x, z);
       const depth = tiny ? 0.069 : compact ? 0.08 : 0.113;
-      slot = 1;
-      const damaged = fracture && idx === 0;
+      slot = 19+idx;
+      const damaged = wear.arms?.some(Boolean) ? wear.arms[idx] : fracture && idx === 0;
       box(x / 2, -0.075, z / 2, carbonWidth, depth, length, carbon, angle);
       if (!c.duct)
         box(
@@ -204,7 +217,7 @@ export function craft(c) {
           k === 1 ? 0x48576c : dark,
         );
       }
-      slot = 0;
+      slot = 19+idx;
       if (led) {
         const sign = i * j;
         for (let k = 0; k < 5; k++) {
@@ -401,7 +414,7 @@ export function craft(c) {
   box(0, -0.1, 0, width, 0.092, length, dark);
   // Stack, spacers, controller package and pad rows.
   const board = width * 0.93;
-  for (let j = 0; j < (compact ? 1 : 2); j++) {
+  for (let j = 0; j < (compact && !impacts ? 1 : 2); j++) {
     slot = j ? 2 : 3;
     const y = 0.028 + 0.122 * j;
     box(
@@ -437,7 +450,13 @@ export function craft(c) {
     (tiny ? 0.139 : light ? 0.157 : racer ? 0.182 : 0.214) * (spec.lens || 1);
   const front = length * 0.47,
     cy = compact ? 0.24 : 0.289;
+  slot = 26;
   if (bottom) {
+    if (impacts) {
+      slot = 4;
+      box(0,.116,-length*.32,width*.52,.066,.24,paint.vtx ?? dark);
+      slot = 26;
+    }
     const shell = new T.SphereGeometry(1, 28, 16, 0, pi * 2, 0, pi * 0.54);
     shell.scale(width * 0.66, tiny ? 0.46 : racer ? 0.55 : 0.38, length * 0.59);
     add(shell, light ? carbon : accent, 0, 0.061, 0);
@@ -575,7 +594,7 @@ export function craft(c) {
     tube(0, cy + camR * 0.1, front + z * camR, r * camR, 0.041, col, true);
   const lens = glass(camR * 0.776, variant, true);
   lens.position.set(0, cy + camR * 0.1, front + camR * 1.28 + 0.021);
-  drone.add(lens);
+  drone.userData.lens=lens;drone.add(lens);
   if (wear.camera?.[0]) {
     for (let i = -1; i <= 1; i++)
       wire(
@@ -631,7 +650,7 @@ export function craft(c) {
       0.22,
       0xcddbe3,
     );
-  slot = 0;
+  slot = 5;
   const rear = -length * 0.47;
   for (let i of [-1, 1]) {
     wire(
@@ -656,6 +675,7 @@ export function craft(c) {
     );
   }
   box(0, by, rear - 0.217, 0.24, 0.13, 0.113, 0xe9991a);
+  slot = 4;
   const mast = long ? 1.16 : compact ? 0.325 : racer ? 0.434 : 0.712;
   for (let i of spec.dual || long ? [-1, 1] : [0]) {
     const off = spec.dual || long ? 0.36 : 0;
@@ -671,6 +691,13 @@ export function craft(c) {
       wear.vtx?.[0] ? scar : accent,
     );
   }
+  if (impacts && c.visual) {
+    slot = 25;
+    box(.14,.254,rear+.12,.17,.045,.24,0x197e67);
+    box(.14,.292,rear+.12,.091,.04,.106,dark);
+    wire(.14,.25,rear,.45,.19,rear-.21,.014,dark);
+  }
+  slot = 24;
   if (spec.buzzer)
     tube(
       -0.28,
@@ -680,6 +707,7 @@ export function craft(c) {
       0.128,
       metal,
     );
+  slot = 23;
   if (c.gps) {
     const size = c.gps > 5 ? 0.459 : 0.335;
     if (spec.gpsCase === 2 || spec.gpsCase === 4) {
@@ -785,7 +813,10 @@ export function craft(c) {
       };
     }
     if (col !== lit) impacts?.apply(mat);
-    drone.add(new T.Mesh(mergeGeometries(geo), mat));
+    const batch = new T.Mesh(mergeGeometries(geo), mat);
+    if (col === lit) drone.userData.strip = batch;
+    if (impacts) batch.frustumCulled=false;
+    drone.add(batch);
   }
   drone.userData.rotors = drone.children.slice(0, 4);
   return drone;

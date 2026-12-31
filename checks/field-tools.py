@@ -60,6 +60,11 @@ with sync_playwright() as pw:
     data=page.evaluate("lastExport")
     assert data["format"]=="truequad-render-sample" and data["park"]=="alpine"
     assert len(data["frameMs"])>=3 and len(data["frameMs"])==len(data["submitMs"])
+    assert len(data["frameMs"])==len(data["gpuMs"])==len(data["renderScale"])
+    gpu=[value for value in data["gpuMs"] if value is not None]
+    assert len(gpu)==data["summary"]["gpuSamples"] and all(value>0 for value in gpu)
+    assert all(0<value<=1 for value in data["renderScale"])
+    print("GPU samples",len(gpu),"of",len(data["frameMs"]),"draw intervals",flush=True)
     (out/"sample.json").write_text(json.dumps(data))
     print("Frame log exported",len(data["frameMs"]),flush=True)
     act("close")

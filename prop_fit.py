@@ -31,3 +31,15 @@ for volume,name,*files in sets:
     errors=base+x@fit-y
     print(name,"CT and CP by row",np.vstack([base,fit]).T.round(7).tolist())
     print("held-out points",len(x),"RMSE",np.sqrt(np.mean(errors**2,axis=0)).round(6))
+    # At high advance use a second quadratic constrained at the join.
+    if name == "mi_3.2x2.2":
+        path = cache / f"{name}_0545rd_19981.txt"
+        if not path.exists():
+            with urlopen(f"https://m-selig.ae.illinois.edu/props/volume-2/data/{path.name}",timeout=30) as f:
+                path.write_bytes(f.read())
+        train = np.loadtxt(path,skiprows=1)
+    high = train[(train[:,0]>.45) & (train[:,1]>0)]
+    dx = high[:,0]-.45
+    join = np.array([1,.45,.45**2]) @ np.vstack([base,fit]).round(7)
+    extra = np.linalg.lstsq(np.column_stack((dx,dx**2)),high[:,1:3]-join,rcond=None)[0]
+    print("max J and extension CT, CP (discard small prop CP)",high[:,0].max(),extra.T.round(8).tolist())

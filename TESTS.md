@@ -1,5 +1,24 @@
 # Verification and validation status
 
+## TrueQuad FPV 1.14
+
+- 408 automated tests passed with zero skips. The production integration exercised all three parks, six modes, touch and keyboard input, the update bridge, thermal interference, haptic events and pause controls. The gallery ran on software WebGL. The touch viewport check switched a 3″ setup from 99° to 45° and back, then verified a 150 m game limit and six wind levels in portrait and landscape.
+- [Camera and climb checks](WATER.md) cover field of view overrides, frame-specific gameplay caps, gusts, density and the shared water surface. [Performance checks](PERFORMANCE-PASS.md) describe the limits of software-rendered timings. Physical Android installation, real controller feedback and sustained 60 or 120 FPS remain unverified.
+- Android build 16 passed alignment and signing checks. All 424 game assets matched the production output. The updater reconstructed these files from ten clean installs and 28 prior packs. The bytes below include the signed index and compressed blocks. The last column starts with the most recent pack available before 1.14, or the installed APK for 1.13.1.
+
+| APK | New pack | From fresh install, bytes | From previous content, bytes |
+| --- | ---: | ---: | ---: |
+| 1.5 | 6 | 15,854,998 | 742,228 |
+| 1.6 | 5 | 15,806,758 | 741,820 |
+| 1.7 | 8 | 15,520,205 | 740,417 |
+| 1.8 | 5 | 15,520,205 | 740,417 |
+| 1.9 | 4 | 15,525,886 | 740,418 |
+| 1.10 | 3 | 15,520,206 | 740,418 |
+| 1.11 | 2 | 4,419,091 | 670,931 |
+| 1.12 | 2 | 3,914,254 | 668,976 |
+| 1.13 | 2 | 658,347 | 658,347 |
+| 1.13.1 | 1 | 658,347 | 658,347 |
+
 ## TrueQuad FPV 1.13.1
 
 - 350 automated tests passed with no skips. Production integration covered all six modes, the three parks, controls, telemetry and pause. [Park tests and limitations](PARKS-DEVELOPMENT.md) include the software renderer timings.

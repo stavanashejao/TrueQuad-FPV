@@ -53,7 +53,7 @@ export function expand(db, add, frames) {
         {...ref,kv:rpm,diam,lag:j?111:100});
       const blades=j?2:3;
       add("prop",key,diam+" × "+pitch+" × "+blades,20+Math.ceil(diam*2),
-        propSet*(j?.74:1),j?"Two-blade":"Three-blade",{base,series:id,diam,blades,pitch:100});
+        propSet*(j?.74:1),j?"Two-blade":"Three-blade",{base,series:id,diam,blades,nominalPitch:pitch,pitch:100});
       const cap=j?Math.round(capacity*1.4/10)*10:capacity;
       const chemistry=j?"Li-ion":"LiPo";
       add("pack",key,cells+"S · "+cap+" mAh",45+Math.round(cap/20),

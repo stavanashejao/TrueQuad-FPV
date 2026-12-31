@@ -145,7 +145,7 @@ function model(type) {
   body.name = "Moving transport";
   return body;
 }
-export function parkLife(scene, id, fleet, ground) {
+export function parkLife(scene, id, fleet, ground, surface=swell) {
   const subjects = {},
     more = [];
   if (fleet)
@@ -185,7 +185,7 @@ export function parkLife(scene, id, fleet, ground) {
         if (key === "surfer") {
           const px = x + 65 * s,
             pz = z + 220 + 12 * Math.cos(2 * u);
-          return out.set(px, swell(px, pz, t) + 0.17, pz);
+          return out.set(px, surface(px, pz, t) + 0.17, pz);
         }
         if (key === "roadster") return out.set(x + 66 * s, y, z + 44 * c);
         const px = x + 62 * s,

@@ -83,8 +83,8 @@ export function distanceGeometry(fine, n, step = 6) {
 }
 // Only retain GPU index buffers for the current neighbourhood. Elevations
 // and normals stay authoritative on both sides of streaming boundaries.
-export function terrainDetail(root, n, distantMaterial=null) {
-  const material=root.material;
+export function terrainDetail(root, n, distantMaterial = null, scene = null) {
+  const material = root.material;
   const levels = [root, ...root.children].map((mesh) => {
     const g = mesh.geometry,
       box = g.boundingBox;
@@ -119,14 +119,87 @@ export function terrainDetail(root, n, distantMaterial=null) {
           );
         }
     }
+    // A narrow diagonal view can intersect every horizontal strip while
+    // covering very little land. Cache bounds for small two-dimensional
+    // blocks. Include all vertices, including the shared perimeter.
+    const blocks = [];
+    const vertex = new T.Vector3(),
+      positions = g.attributes.position;
+    for (let z = 0; z < h; z += 12)
+      for (let x = 0; x < w; x += 12) {
+        const endX = Math.min(x + 12, w),
+          endZ = Math.min(z + 12, h);
+        const bounds = new T.Box3();
+        for (let j = z; j <= endZ; j++)
+          for (let k = x; k <= endX; k++) {
+            vertex.fromBufferAttribute(positions, first + j * (n + 1) + k);
+            bounds.expandByPoint(vertex);
+          }
+        blocks.push({ bounds, x, z, endX, endZ, visible: false });
+      }
     const far = distanceGeometry(g, n);
     // The wave surface hides triangles entirely below the trough.
     // Keep the root visible because its children cover the other cells.
-    if (mesh!==root && box.max.y < -.68 && mesh.material.isShaderMaterial)
-      mesh.visible=false;
+    if (mesh !== root && box.max.y < -0.68 && mesh.material.isShaderMaterial)
+      mesh.visible = false;
     mesh.geometry = far;
-    return { mesh, first, w, h, far, shore, fine: null };
+    return { mesh, first, w, h, far, shore, blocks, fine: null };
   });
+  // The distant tiles already share their material and vertex attributes.
+  // Emit their unchanged triangles in one draw, refreshing the index list only
+  // on membership changes. Keep the original meshes for shadow and mirror eyes.
+  let horizon;
+  if (scene && distantMaterial) {
+    const g = new T.BufferGeometry();
+    for (const [key, attr] of Object.entries(root.geometry.attributes))
+      g.setAttribute(key, attr);
+    const count = levels.reduce((sum, tile) => sum + tile.far.index.count, 0);
+    g.setIndex(
+      new T.BufferAttribute(new Uint32Array(count), 1).setUsage(
+        T.DynamicDrawUsage,
+      ),
+    );
+    g.setDrawRange(0, 0);
+    horizon = new T.Mesh(g, distantMaterial);
+    horizon.name = "Distant terrain";
+    horizon.frustumCulled = false;
+    horizon.visible = false;
+    horizon.renderOrder = 3.995;
+    scene.add(horizon);
+  }
+  const ordered = [];
+  function combine() {
+    let dirty = false;
+    for (const t of levels) {
+      const selected =
+        t.inView &&
+        t.mesh.visible &&
+        !t.fine &&
+        t.mesh.material === distantMaterial;
+      if (selected) t.mesh.layers.mask = 0;
+      if (!!t.combined !== selected) dirty = true;
+      t.combined = selected;
+    }
+    if (!dirty) return;
+    const g = horizon.geometry,
+      index = g.index;
+    let count = 0;
+    // Match the order of the independent opaque meshes at shared depth.
+    ordered.length = 0;
+    for (const t of levels) if (t.combined) ordered.push(t);
+    ordered.sort((a, b) => a.mesh.renderOrder - b.mesh.renderOrder);
+    for (const t of ordered) {
+      index.array.set(t.far.index.array, count);
+      count += t.far.index.count;
+    }
+    g.setDrawRange(0, count);
+    horizon.visible = count > 0;
+    if (count) {
+      index.clearUpdateRanges();
+      index.addUpdateRange(0, count);
+      index.needsUpdate = true;
+    }
+  }
   const projection = new T.Matrix4(),
     view = new T.Frustum(),
     near = new T.Vector3();
@@ -150,24 +223,48 @@ export function terrainDetail(root, n, distantMaterial=null) {
     }
     g.boundingBox = far.boundingBox;
     g.boundingSphere = far.boundingSphere;
-    const dst = g.index.array;
-    let i = 0;
-    for (let z = 0; z < h; z++)
-      for (let x = 0; x < w; x++) {
-        const a = first + z * (n + 1) + x,
-          b = a + n + 1;
-        dst[i++] = a;
-        dst[i++] = b;
-        dst[i++] = a + 1;
-        dst[i++] = b;
-        dst[i++] = b + 1;
-        dst[i++] = a + 1;
-      }
-    g.index.clearUpdateRanges();
-    g.index.addUpdateRange(0, i);
-    g.index.needsUpdate = true;
-    g.setDrawRange(0, i);
     tile.fine = mesh.geometry = g;
+    g.setDrawRange(0, Infinity);
+    tile.valid = false;
+  }
+  function selectBlocks(tile) {
+    const g = tile.fine;
+    let changed = !tile.valid;
+    for (const block of tile.blocks) {
+      const visible = view.intersectsBox(block.bounds);
+      if (block.visible !== visible) changed = true;
+      block.visible = visible;
+    }
+    if (changed) {
+      const dst = g.index.array;
+      let i = 0;
+      for (const { visible, x, z, endX, endZ } of tile.blocks) {
+        if (!visible) continue;
+        for (let row = z; row < endZ; row++) {
+          let a = tile.first + row * (n + 1) + x;
+          for (let col = x; col < endX; col++, a++) {
+            const b = a + n + 1;
+            dst[i++] = a;
+            dst[i++] = b;
+            dst[i++] = a + 1;
+            dst[i++] = b;
+            dst[i++] = b + 1;
+            dst[i++] = a + 1;
+          }
+        }
+      }
+      g.setDrawRange(0, i);
+      if (i) {
+        g.index.clearUpdateRanges();
+        g.index.addUpdateRange(0, i);
+        g.index.needsUpdate = true;
+      }
+      tile.valid = true;
+    }
+    if (!g.drawRange.count) {
+      tile.mesh.layers.mask = 0;
+      tile.inView = false;
+    }
   }
   const distance = (box) => box.clampPoint(eye, near).distanceToSquared(eye);
   let eye;
@@ -185,17 +282,22 @@ export function terrainDetail(root, n, distantMaterial=null) {
         const { mesh, far, fine, shore } = tile;
         // Unlike .visible, a layer mask excludes only this patch, never its
         // children. The mirror and sun restore their full independent view.
-        tile.inView=view.intersectsBox(far.boundingBox);
-        mesh.layers.mask=tile.inView?1:0;
+        tile.inView = view.intersectsBox(far.boundingBox);
+        mesh.layers.mask = tile.inView ? 1 : 0;
         tile.dist = distance(far.boundingBox);
-        if(distantMaterial) mesh.material=tile.dist>(362+680*quality/3)**2 ? distantMaterial : material;
+        if (distantMaterial)
+          mesh.material =
+            tile.dist > (362 + (680 * quality) / 3) ** 2
+              ? distantMaterial
+              : material;
         // Prioritize occluders before distant ridges in the opaque pass.
-        mesh.renderOrder=2+Math.min(1.99,tile.dist/1e7);
+        mesh.renderOrder = 2 + Math.min(1.99, tile.dist / 1e7);
         if (fine && tile.dist > (range + 70) ** 2) {
           pool.push(fine);
           tile.fine = null;
           mesh.geometry = far;
-        } else if (mesh.visible && !fine && tile.dist < range ** 2) pending.push(tile);
+        } else if (mesh.visible && !fine && tile.dist < range ** 2)
+          pending.push(tile);
         if (!wet && water && tile.dist <= shoreLimit)
           for (const rect of shore) {
             if (distance(rect) <= shoreLimit && view.intersectsBox(rect)) {
@@ -211,23 +313,45 @@ export function terrainDetail(root, n, distantMaterial=null) {
         i++
       )
         assign(pending[i]);
+      for (const tile of levels)
+        if (tile.fine && tile.inView) selectBlocks(tile);
+      if (horizon) combine();
       return wet;
     },
-    coarse(on,mirror=null) {
+    coarse(on, mirror = null, eye = null) {
+      if (horizon)
+        horizon.visible = !on && horizon.geometry.drawRange.count > 0;
+      if (on && eye)
+        view.setFromProjectionMatrix(
+          projection.multiplyMatrices(
+            eye.projectionMatrix,
+            eye.matrixWorldInverse,
+          ),
+        );
       for (const tile of levels) {
-        if(on && mirror){
-          tile.savedMaterial=tile.mesh.material;
-          tile.mesh.material=mirror;
-        }else if(!on && tile.savedMaterial){
-          tile.mesh.material=tile.savedMaterial;
-          tile.savedMaterial=null;
+        if (on && mirror) {
+          tile.savedMaterial = tile.mesh.material;
+          tile.mesh.material = mirror;
+        } else if (!on && tile.savedMaterial) {
+          tile.mesh.material = tile.savedMaterial;
+          tile.savedMaterial = null;
         }
-        tile.mesh.layers.mask=on||tile.inView?1:0;
+        tile.mesh.layers.mask = (
+          on
+            ? !eye || view.intersectsBox(tile.far.boundingBox)
+            : tile.inView && !tile.combined
+        )
+          ? 1
+          : 0;
         if (tile.fine) tile.mesh.geometry = on ? tile.far : tile.fine;
       }
     },
     allocated: () => allocated,
     dispose() {
+      if (horizon) {
+        scene.remove(horizon);
+        horizon.geometry.dispose();
+      }
       for (const tile of levels) {
         tile.mesh.geometry = tile.far;
         tile.fine?.dispose();

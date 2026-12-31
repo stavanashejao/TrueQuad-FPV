@@ -76,7 +76,7 @@ function readings(s) {
     east =
       ap || s.homeFix !== undefined ? (fix?.east ?? 0) : s.p.x - s.origin.x;
   const distance = Math.hypot(east, north),
-    heading = (360 - s.heading.y * deg) % 360;
+    heading = (720 - s.heading.y * deg + (s.powertrain.compassError??0)) % 360;
   const unit = ap ? c.OSD_UNITS : c.osd_units;
   const feet = ap
     ? [1, 3].includes(unit)
@@ -106,7 +106,7 @@ function readings(s) {
       : ap && unit === 2
         ? 1
         : 3.6;
-  const alt = m * (ap ? nav.alt : s.p.y - s.origin.y),
+  const alt = m * (ap ? nav.alt : s.p.y - s.origin.y + (s.powertrain.baroError??0)),
     climb = m * s.v.y;
   const voltage = s.meter.display ?? s.volts,
     cell = voltage / (c.OSD_CELL_COUNT || s.meter.cells);
@@ -180,6 +180,7 @@ function readings(s) {
     watts,
     efficiency,
     tx,
+    actualMW: Math.round(1000 * (s.powertrain.rf ?? 0)),
     status,
   };
 }
@@ -217,6 +218,7 @@ function nativeDisplay(s) {
     watts,
     efficiency,
     tx,
+    actualMW,
     status,
   } = r;
   const rssi = ex.rssi,
@@ -280,7 +282,7 @@ function nativeDisplay(s) {
       STATS: clock(t) + " · " + round(mah) + "mAh",
       THROTTLE: throttle,
       VSPEED: climb.toFixed(1) + distUnit + "/s",
-      VTX_PWR: tx.mw + "mW",
+      VTX_PWR: actualMW + "mW",
       WIND:
         direction(Math.atan2(s.wind.x, -s.wind.z) * deg - heading) +
         " " +
@@ -407,7 +409,7 @@ function nativeDisplay(s) {
       tim_2: t2.text,
       total_flights: "#" + c.stats_total_flights,
       vbat: s.meter.absent ? "NO BAT" : voltage.toFixed(1) + "V",
-      vtx_channel: tx.mhz + "MHz " + tx.mw + "mW",
+      vtx_channel: tx.mhz + "MHz " + actualMW + "mW",
       warnings: alerts.join(" "),
       wh_drawn: wh.toFixed(2) + "Wh",
     };
@@ -670,7 +672,7 @@ export function paint(root, s) {
 // generated values for missing sensors.
 function extraReading(key, s) {
   const fix = s.homeFix,
-    angle = s.heading.y * deg,
+    angle = s.heading.y * deg - (s.powertrain.compassError??0),
     rc = s.sticks ?? {},
     ex = s.ext;
   const bearing = (x, z) => (Math.atan2(x, z) * deg + 360) % 360;
@@ -727,6 +729,7 @@ function extraReading(key, s) {
     case "txDistance":
       return "VTX " + round(s.p.distanceTo(s.origin)) + "m";
     case "vtxWarning":
+      if (s.powertrain.videoHold > 0) return "VTX SUPPLY";
       return s.powertrain.videoScale < 1
         ? "VTX HOT"
         : s.videoPct < 30
@@ -866,7 +869,7 @@ export function display(s) {
   const layout = s.o.osd?.[family];
   if (!(s.ext ? s.ext.c.overlay : layout?.overlay)) return [];
   const rows = nativeDisplay(s);
-  if (!s.hw?.p.gps.compass) {
+  if (!s.hw?.p.gps.compass || s.ledger?.gps?.[0]>=1) {
     for (let i = rows.length - 1; i >= 0; i--)
       if (
         /^(compass_bar|nheading|OSD[1-4]_(COMPASS|HEADING))$/.test(rows[i].key)
@@ -890,7 +893,7 @@ export function display(s) {
     }
   }
   for (const key in layout) {
-    if (key === "compassTape" && !s.hw?.p.gps.compass) continue;
+    if (key === "compassTape" && (!s.hw?.p.gps.compass || s.ledger?.gps?.[0]>=1)) continue;
     const entry = layout[key];
     if (!entry?.[0]) continue;
     const text = extraReading(key, s);

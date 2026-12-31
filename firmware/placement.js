@@ -116,7 +116,7 @@ export function arrange(root, rows) {
     };
   });
   for (const [id, x, y, p] of [
-    ["videoWarning", 0.5, area.top, 1],
+    ["videoWarning", 0.5, area.top, -1],
     ["toast", 0.5, area.top, 1],
     ["flightRadio", 0.5, stats.top || area.bottom, 2],
     ["hint", 0.5, stats.top || area.bottom, 2],
@@ -153,6 +153,11 @@ export function arrange(root, rows) {
     const box = frame
       ? { left: x, top: y }
       : place(area, used, x, y, bw, bh, fixed);
+    if (!box && node.id === "videoWarning") {
+      node.style.visibility = "";
+      node.style.transform = "translate3d(" + (width-w)/2 + "px," + (height-h)/2 + "px,0)";
+      continue;
+    }
     node.style.visibility = box ? "" : "hidden";
     if (!box) continue;
     if (!frame) reserve(used, box);

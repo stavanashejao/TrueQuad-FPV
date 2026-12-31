@@ -9,7 +9,9 @@ import {
   responses,
   stickLayout,
 } from "./flight-controls.js";
+import { packBench } from "./pack-bench.js";
 import { heatPanel } from "./heat-lab.js";
+import { selectLens, envelope } from "./envelope.js";
 import { cameraPanel } from "./camera-panel.js";
 import { grade } from "./pacing.js";
 import { directorOptions, fronts, clock, Director } from "./director.js";
@@ -233,10 +235,11 @@ if (o.parts && user.parts) {
   o.parts = user.parts;
   o.construction = user.builds[user.parts.frame];
   o.wear = installedWear(user);
+  o.packCycles = user.cycles?.[user.parts.pack]??0;
   o.frame = hardware(o.parts, o.construction).base;
 } else {
   delete o.parts;
-  delete o.wear;
+  delete o.wear;delete o.packCycles;
 }
 o.bf = profile(o.bf);
 o.altTune = o.bf ? null : alternate(o.altTune?.family, o.altTune?.values);
@@ -256,7 +259,7 @@ function loaner(frame) {
   if (saved?.frame === frame && !saved.parts) {
     for (const k of Object.keys(next))
       if (typeof saved[k] === typeof next[k]) next[k] = saved[k];
-    Object.assign(next, snapshot(saved), { autoVideo: saved.autoVideo });
+    Object.assign(next, snapshot(saved), { autoVideo: saved.autoVideo, autoFov:saved.autoFov });
   } else {
     next.assist = o.assist;
     next.aid = o.aid === 1 ? 1 : 0;
@@ -318,6 +321,7 @@ function parkedBuild() {
       frame: hardware(user.parts).base,
       parts: user.parts,
       wear: installedWear(user),
+      packCycles:user.cycles?.[user.parts.pack]??0,
       bf,
       altTune,
       aid: parked.aid,
@@ -341,7 +345,7 @@ function parkedBuild() {
       view,
       banks: snapshot(parked).banks,
       presetMode: parked.presetMode,
-      autoVideo: parked.autoVideo,
+      autoVideo: parked.autoVideo, autoFov:parked.autoFov,
     },
     frames.length,
   ));
@@ -499,6 +503,7 @@ function openLab(log = null, compare = false) {
           bf: null,
           altTune: null,
           parts: null,
+          packCycles:0,
           wear: null,
           banks: undefined,
         },
@@ -546,6 +551,7 @@ let previewRevision = 0;
 function render() {
   previewRevision++;
   custom = o.parts ? hardware(o.parts, o.construction) : null;
+  selectLens(o,fittedFrame(),custom);
   let w = current();
   configureAudio(o.sound, mix);
   if (!game) audioScene("menu", id, mode);
@@ -1070,7 +1076,7 @@ function hangar() {
       choices(
         "Free loaners · picking one parks your build",
         "frame",
-        frames.map((f) => [f.name, f.class]),
+        frames.map((f) => [f.name, f.class+" · "+envelope(f).fov+"° · "+envelope(f).climb+" m"]),
       ) +
       '<div class="numbers"><div><small>Mass</small><b id="mass">' +
       Math.round((f.mass * o.weight) / 100) +
@@ -1083,6 +1089,8 @@ function hangar() {
       "S · " +
       f.capacity +
       " mAh</b></div></div>" +
+      '<p>FPV '+o.fov+'° · Game climb limit '+envelope(f,custom).climb+' m above launch</p>'+
+      (custom?btn("Battery bench","packBench"):"")+
       modeChoices("assist") +
       responseChoices() +
       stickOptions() +
@@ -1340,6 +1348,7 @@ function flightDisplay() {
         <div><small>P95 · P99 ms</small><b>${perf.p95} · ${perf.p99}</b></div>
         <div><small>Peak ms · stalls &gt;100</small><b>${perf.peakMs} · ${perf.stalls}</b></div>
         <div><small>Poll to submit P95</small><b>${perf.poll95} ms</b></div></div>
+        <p>Render scale ${Math.round(perf.minScale*100)}–${Math.round(perf.maxScale*100)}%${perf.gpuSamples?` · GPU P95 ${perf.gpu95} ms (${perf.gpuSamples} samples)`:""}</p>
         <p>Peak ${perf.calls} calls · ${Math.ceil(perf.triangles/1000)}k triangles · ${perf.tiles} detail tiles · ${perf.textures} textures · ${perf.geometries} geometries
         ${perf.jsHeap?' · JS heap '+Math.round(perf.jsHeap/1048576)+' MB':''}</p><button class="btn" data-act="exportFrames">Save frame timings</button></section>`:"")+
     displayChoices() +
@@ -1432,6 +1441,18 @@ if (native && window.ApexUpdates) {
   };
   syncMenuUpdates();
 }
+function linkPanel(){
+  const noise=[["Quiet"],["Busy"],["Severe"]];
+  panel("Video & radio",
+    choices("Video interference","videoNoise",noise)+
+    choices("RC interference","radioNoise",noise)+
+    choices("Virtual RC packet rate","packetMode",[["Auto"],["50 Hz"],["150 Hz"],["250 Hz"]])+
+    choices("RC power","rcPower",[["Fixed"],["Adaptive"]])+
+    choices("Video antenna polarization","polarization",[["Matched"],["Mixed"],["Opposite"]])+
+    choices("DJI range scenario","djiRegion",[["FCC"],["CE"]])+
+    "<p>Simulated conditions. RC loss holds the last input for 250 ms, then requests zero throttle or a Level descent. Active RTH continues.</p>"+
+    btn("Done","close","primary"),game?()=>moreTools(game.info()):settings);
+}
 function settings() {
   panel(
     "Settings",
@@ -1440,6 +1461,7 @@ function settings() {
       shortcut(Gamepad2, "Gamepad", "controller"),
       shortcut(Vibrate, "Vibration", "flightFeedback"),
       shortcut(Camera, "Camera", "defaultCamera"),
+      shortcut(Radio, "Video & radio", "linkPanel"),
       shortcut(Monitor, "Graphics & FPS", "flightDisplay"),
       shortcut(Volume2, "Sound", "audioMix"),
       shortcut(CircleHelp, "Flight guide", "help"),
@@ -1456,9 +1478,11 @@ function settings() {
   );
 }
 function defaultCamera() {
+  const preset=selectLens(o,fittedFrame(),custom);
   panel(
     "Starting camera",
     choices("View", "view", [["FPV"], ["Chase"]]) +
+      choices("Field of view","autoFov",[["Manual"],["By size · "+preset+"°"]]) +
       slider([
         "fov",
         "Vertical field of view",
@@ -1585,6 +1609,7 @@ function save(s) {
   put("apex.garage", user);
   if (o.parts) {
     o.wear = installedWear(user);
+    o.packCycles = user.cycles?.[user.parts.pack]??0;
     put("apex.build", o);
   }
   let key = id + "-" + mode;
@@ -1793,6 +1818,7 @@ function moreTools(s) {
       s.sim.weather.indoor
         ? ""
         : shortcut(Vibrate, "Vibration", "flightFeedback"),
+      shortcut(Radio, "Video & radio", "linkPanel"),
       shortcut(Gauge, "Live physics", "flightData"),
       s.take?shortcut(Video,"Flight film","film","Last 45 s"):"",
       s.recorder.cursor > 6 ? shortcut(ChartSpline, "Telemetry replay", "flightReplay") : "",
@@ -1811,6 +1837,13 @@ function moreTools(s) {
     backToHub,
   );
 }
+function packReport(s){
+  const d=s.powertrain,b=d.battery;
+  return `<p>Cell volts · ${Array.from(b.cells,x=>x.toFixed(3)).join(" / ")}<br>
+  Equivalent cycles ${(b.cycles+b.throughput).toFixed(2)} · Usable capacity ${(100*b.capacity).toFixed(1)}% · Swelling index ${Math.round(100*b.swelling)}%<br>
+  RC ${s.rcHz??0} Hz · Telemetry ${s.returnQuality>0?Math.round(s.returnQuality*100)+"%":"lost"} · Power −${(s.rcBackoff??0).toFixed(1)} dB · Antenna ${s.rxAntenna??1}<br>
+  ESC dropouts ${d.dropouts} · Barometer error ${d.baroError.toFixed(2)} m · Gyro bias ${(d.gyroBias*180/Math.PI).toFixed(3)}°/s${s.hw?.p.gps.compass?" · Compass error "+d.compassError.toFixed(1)+"°":""}</p>`;
+}
 function flightData(s) {
   const f = s.sim;
   panel(
@@ -1827,6 +1860,7 @@ function flightData(s) {
         ? `<p>Virtual temperatures · °C<br>Motors ${Array.from(f.powertrain.temp, (x) => x.toFixed(1)).join(" / ")}<br>ESC ${f.powertrain.esc.toFixed(1)} · VTX ${f.powertrain.vtx.toFixed(1)} · Pack ${f.powertrain.pack.toFixed(1)}<br>Powered idle ${f.powertrain.idleTime.toFixed(1)} s · ${f.powertrain.thermalLimit ? "Heat limiting active" : "No thermal limits"}</p>`
         : "<p>Thermal model off</p>") +
       `<p>Air ${f.rho.toFixed(3)} kg/m³ · ${f.powertrain.ambient.toFixed(1)} °C<br>Dew point ${Number.isFinite(f.airState.dew)?f.airState.dew.toFixed(1)+" °C":"—"} · Board ${f.powertrain.surface.toFixed(1)} °C<br>Wetness ${Math.round(f.powertrain.wet*100)}% · Rotor film ${Math.round(f.powertrain.film*100)}% · Ice ${Math.round(f.powertrain.ice*100)}%</p>` +
+      packReport(f) +
       "<p>Mass " +
       Math.round(f.mass * 1000) +
       " g · Weight " +
@@ -2012,6 +2046,11 @@ document.addEventListener("input", (e) => {
   const k = e.target.dataset.key;
   if (!k || e.target.closest(".extField")) return;
   if (basicKeys.includes(k) && o[k] !== +e.target.value) o.presetMode = "custom";
+  if(k==="fov"){
+    o.autoFov=false;
+    for(const button of dialog.querySelectorAll('[data-act^="autoFov:"]'))
+      button.classList.toggle("live",button.dataset.act==="autoFov:0");
+  }
   o[k] = +e.target.value;
   if (dialog.querySelector('[data-act="defaults"]') && !basicKeys.includes(k)) {
     o = syncTune(o);
@@ -2191,6 +2230,13 @@ document.addEventListener("click", async (e) => {
     case "testResponse":
       openLab(null, true);
       break;
+    case "packBench":
+      if(!game&&custom)packBench({o,pack:custom.p.pack,panel,back:hangar,save(value){
+        o.charge=value;
+        render();
+        hangar();
+      }});
+      break;
     case "heatLab":
       heatPanel({
         config: game ? { ...o, wear: game.info().sim.ledger ?? o.wear } : o,
@@ -2297,6 +2343,21 @@ document.addEventListener("click", async (e) => {
       dialog.scrollTop = oldScroll;
       render();
       break;
+    case "linkPanel":
+      linkPanel();
+      break;
+    case "videoNoise":
+    case "radioNoise":
+    case "packetMode":
+    case "rcPower":
+    case "polarization":
+    case "djiRegion":
+      o[action]=n;
+      game?.configure({[action]:n});
+      put("apex.build",o);
+      linkPanel();
+      dialog.scrollTop=oldScroll;
+      break;
     case "band":
       o.band = [2.4, 5.8][n];
       render();
@@ -2360,8 +2421,10 @@ document.addEventListener("click", async (e) => {
         .querySelector(`[data-act="${data}"]`)
         ?.focus({ preventScroll: true });
       break;
+    case "autoFov":
     case "view":
-      o.view = n;
+      if(action==="autoFov")o.autoFov=!!n;
+      else o.view = n;
       defaultCamera();
       dialog.scrollTop = oldScroll;
       render();

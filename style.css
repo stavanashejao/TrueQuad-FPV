@@ -2182,9 +2182,12 @@ dialog.cameraPanel::backdrop {
   font-size: 13px;
   font-weight: 600;
 }
-#cameraAdjust .lensModes [aria-pressed="true"] {
-  background: var(--hot);
-  color: #151515;
+#cameraAdjust .lensModes + .lensModes { margin-top: 6px; }
+#cameraAdjust .lensModes button { transition: transform .16s; }
+#cameraAdjust .lensModes button[aria-pressed="true"] {
+  background: #ff8b48;
+  color: #131d28;
+  box-shadow: inset 0 0 0 1px #ffb37b;
 }
 #cameraAdjust .choices button {
   height: auto;
@@ -2255,23 +2258,13 @@ dialog.cameraPanel::backdrop {
 .heatTools select {
   width: 100%;
 }
-#interference.digital {
-  background-image:
-    repeating-conic-gradient(
-      from 90deg,
-      #18314c88 0 25%,
-      transparent 0 75%,
-      #a6beba44 0
-    ),
-    repeating-conic-gradient(
-      from 180deg,
-      #28364999 0 25%,
-      transparent 0 75%,
-      #bdced766 0
-    );
-  background-size:
-    51px 31px,
-    83px 46px;
+#lensWeather, #breakup {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  image-rendering:pixelated;
 }
 @media (orientation: portrait) and (max-width: 540px) {
   #menu nav button {

@@ -279,7 +279,7 @@ test("Reversing hundreds of times over terrain seams never grows the tile pool, 
     detail.coarse(false);
     root.traverse((m) => {
       const g = m.geometry;
-      if (!Number.isFinite(g.drawRange.count)) return;
+      if (!Number.isFinite(g.drawRange.count) || !g.drawRange.count) return;
       for (const offset of [0, g.drawRange.count - 6]) {
         const a = g.index.array[offset];
         const j = (a - Math.floor(a / (n + 1))) * 6;

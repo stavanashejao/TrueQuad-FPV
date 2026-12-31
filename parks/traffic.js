@@ -1,36 +1,15 @@
 import * as T from "three";
 import { parks } from "./catalog.js";
 
-// Y is up. Surface gradients below are evaluated by the rendering shader and
-// by the collision code on the same clock. Keep the legacy river flat.
-export function swell(x, z, t) {
-  const k = Math.min(
-    1,
-    Math.max(0, (Math.max(Math.abs(x), Math.abs(z)) - 1150) / 350),
-  );
-  return (
-    k *
-    (0.29 * Math.sin(0.032 * x + 0.082 * z - 0.93 * t) +
-      0.13 * Math.sin(0.12 * x - 0.05 * z - 1.22 * t) +
-      0.21 * Math.sin(0.012 * t))
-  );
-}
-export const swellVertex = `
-uniform float clock, surf;
-uniform vec2 origin;
-varying vec3 pos;
-void main(){
-  pos=position;
-  pos.xz+=origin;
-  vec2 p=pos.xz;
-  float k=surf*clamp((max(abs(p.x),abs(p.y))-1150.)/350.,0.,1.);
-  pos.y=k*(.29*sin(.032*p.x+.082*p.y-.93*clock)+.13*sin(.12*p.x-.05*p.y-1.22*clock)+.21*sin(.012*clock));
-  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
-}`;
+import { WaterField } from "./water.js";
+
+// Standalone itinerary previews have no weather or bathymetry.
+const preview = new WaterField(2, () => -25);
+export const swell = (x,z,t) => preview.height(x,z,t);
 
 // A closed-form schedule keeps contacts independent of draw frequency.
 // Rail stock shuttles between termini. Vessels follow two separate loops.
-export function vehicles(id, path) {
+export function vehicles(id, path, surface=swell) {
   const train = id < 2;
   const centre = train
     ? id === 0
@@ -67,14 +46,14 @@ export function vehicles(id, path) {
         this.sin = Math.sin(this.yaw);
         if (id === 2) {
           const p = this.position;
-          p.y = y + swell(p.x, p.z, t);
+          p.y = y + surface(p.x, p.z, t);
           this.velocity.y =
-            (swell(
+            (surface(
               p.x + this.velocity.x * 0.005,
               p.z + this.velocity.z * 0.005,
               t + 0.005,
             ) -
-              swell(
+              surface(
                 p.x - this.velocity.x * 0.005,
                 p.z - this.velocity.z * 0.005,
                 t - 0.005,
@@ -202,8 +181,8 @@ export function deckDwell(previous, info, sim, dt) {
     : 0;
 }
 
-export function traffic(scene, id, path) {
-  const actors = vehicles(id, path);
+export function traffic(scene, id, path, surface=swell) {
+  const actors = vehicles(id, path, surface);
   const cube = new T.BoxGeometry(),
     material = new T.MeshPhysicalMaterial({
       metalness: 0.24,

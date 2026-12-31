@@ -123,6 +123,19 @@ assert.equal(
   JSON.parse(localStorage.getItem("apex.build")).altTune.family,
   "inav",
 );
+click('#tabs [data-act="nav:1"]');
+{
+  click('[data-act="packBench"]');
+  click("#storePack");
+  click("#packClimate");
+  click("#packApply");
+  assert.equal(JSON.parse(localStorage.getItem("apex.build")).charge,50);
+  click('[data-act="packBench"]');
+  click("#fullPack");
+  click("#packApply");
+  assert.equal(JSON.parse(localStorage.getItem("apex.build")).charge,100);
+}
+click('[data-act="close"]');
 click('[data-act="nav:5"]');
 function editSystem(key,x){
  const el=document.querySelector('[data-option="'+key+'"]');assert(el,key);el.value=String(x);el.dispatchEvent(new window.Event("input",{bubbles:true}));assert(el.validity.valid,key);
@@ -296,6 +309,14 @@ for (let i = 0; i < 3; i++) {
   wind.dispatchEvent(new window.Event("input", { bubbles: true }));
   assert.equal(document.querySelector("#airRead-wind").value, "170 %");
   assert(!document.querySelector("#wxLoad").textContent.includes("NaN"));
+  const profileRows=document.querySelectorAll(".wxColumn tbody tr");
+  assert.equal(profileRows.length,6);
+  assert(+profileRows[0].cells[1].textContent < +profileRows[4].cells[1].textContent);
+  const beforeHeight=profileRows[1].cells[3].textContent;
+  const elevation=document.querySelector('[data-air="elevation"]');
+  elevation.value="2300";
+  elevation.dispatchEvent(new window.Event("input",{bubbles:true}));
+  assert.notEqual(document.querySelectorAll(".wxColumn tbody tr")[1].cells[3].textContent,beforeHeight);
   click("#wxDefaults");
   assert.equal(wind.value, "100");
   click("#wxApply");
@@ -403,6 +424,13 @@ for (let i = 0; i < 6; i++) {
   click('[data-act="task:' + i + '"]');
 }
 click("#gear");
+click('[data-act="linkPanel"]');
+for(const key of ["videoNoise","radioNoise","polarization","djiRegion","rcPower","packetMode"]){
+  click('[data-act="'+key+':1"]');
+  assert.equal(JSON.parse(localStorage.getItem("apex.build"))[key],1);
+  click('[data-act="'+key+':0"]');
+}
+click('[data-act="close"]');
 click('[data-act="sticks"]');
 click('[data-act="controlMode:2"]');
 click('[data-act="response:0"]');
@@ -719,6 +747,21 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     assert(document.getElementById("videoWarning").hidden);
   }
   document.getElementById("cam").click();
+  if(run===5){
+    const sim=g.info().sim,original=sim.hw;
+    const {hardware}=await import("./garage/parts.js");
+    sim.hw=hardware({vtx:"vtx-2",camera:"camera-0"});
+    if(g.info().view)document.getElementById("cam").click();
+    advance(10);
+    const warning=document.getElementById("videoWarning");
+    assert(!warning.hidden&&!warning.classList.contains("hudOff"));
+    assert.match(warning.textContent,/NO SIGNAL .*Camera \/ VTX mismatch/);
+    assert.equal(sim.rxQuality,1);
+    warning.click();
+    assert(g.info().view && warning.hidden);
+    sim.hw=original;
+    advance(12);
+  }
   const stick = document.getElementById("throttle");
   stick.setPointerCapture = () => {};
   stick.getBoundingClientRect = () => ({
@@ -851,7 +894,13 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   assert.equal(document.getElementById("frameRate").hidden, false);
   g.setDisplay({ refresh: 0, quality: was, meter: 0, color: 1 });
   assert.equal(document.getElementById("frameRate").hidden, true);
+  const {envelope}=await import("./envelope.js");
+  const lens=envelope(pausedState.sim.f,pausedState.sim.hw);
+  g.setCamera({view:0,autoFov:true});
+  assert.equal(spy.camera.fov,lens.fov);
+  if(!venue)assert(pausedState.sim.climbLimit>0&&pausedState.sim.climbLimit<=lens.climb);
   g.setCamera({ view: 0, fov: 35, tilt: 25, video: 3 });
+  assert.equal(g.info().sim.o.autoFov,false);
   assert.equal(spy.camera.fov, 35);
   assert.equal(g.info().view, 0);
   g.setCamera({ view: before, fov: 110, tilt: 8, video: 23 });

@@ -69,38 +69,38 @@ export function frameResponse(s, h, mean) {
     0.001;
   // Excite the frame at each affected shaft frequency. A missing
   // propeller loses its aerodynamic forcing as well as its lift.
-  const faults = [];
+  const faults = s.faultHarmonics ??= new Float64Array(12);
+  let count=0;
   for (let i = 0; i < 4; i++) {
     const loss = s.damage[i],
-      wear = s.motorDamage[i];
+      wear = s.motorDamage[i]+.65*(s.armDamage?.[i]??0)+(s.practice?.shaft[i]??0)*.65;
     if (!loss && !wear) continue;
     const speed = s.rps[i];
     const amp =
       (0.27 * loss * (1 - loss) + 0.044 * wear) * (speed / s.maxSpin) ** 2;
-    if (amp)
-      faults.push([
-        amp,
-        s.rotorPhase[i],
-        speed * sub * 2 * Math.PI * (i % 2 ? 1 : -1),
-      ]);
+    if (amp){
+      faults[count++]=amp;
+      faults[count++]=s.rotorPhase[i];
+      faults[count++]=speed*sub*2*Math.PI*(i%2?1:-1);
+    }
   }
   let sum = 0;
+  const attenuation=1-Math.exp(-2*Math.PI*155*sub);
   for (let j = 0; j < substeps; j++) {
     const phi = s.phase + dr * (j + 0.5);
     let drive = driveScale * (Math.sin(phi) + 0.3 * Math.cos(2 * phi));
-    for (const [amplitude, angle, delta] of faults)
-      drive += amplitude * Math.sin(angle + (j + 0.5) * delta);
+    for(let i=0;i<count;i+=3)drive+=faults[i]*Math.sin(faults[i+1]+(j+.5)*faults[i+2]);
     const midRate =
       (s.flexRate + sub * 0.5 * k * (drive - s.vib)) /
       (1 + sub * 0.15 * natural + k * (sub * 0.5) ** 2);
     s.vib += sub * midRate;
     s.flexRate = 2 * midRate - s.flexRate;
-    s.analog += (1 - Math.exp(-2 * Math.PI * 155 * sub)) * (s.vib - s.analog);
+    s.analog += attenuation * (s.vib - s.analog);
     sum += s.analog;
   }
   s.phase = (s.phase + dr * substeps) % (2 * Math.PI);
   return (
-    (sum / substeps + s.o.loose * 0.0006 * Math.sin(s.t * 2 * Math.PI * 18)) *
+    (sum / substeps + (s.o.loose+80*(s.practice?.loose??0)) * 0.0006 * Math.sin(s.t * 2 * Math.PI * 18)) *
     s.o.mount *
     0.01
   );

@@ -358,15 +358,37 @@ export function weather(obj, p, amount, corner = 0) {
 // lets the chase view show live changes without rebuilding any geometry.
 // 1 frame, 2–6 boards/pack/lens, 7–10 motors, 11–14 guards, 15–18 props.
 export function flightWear() {
-  const levels = new Float32Array(19);
-  function update(s) {
+  const levels = new Float32Array(27);
+  const motion = Array.from({length:levels.length},()=>new T.Matrix4());
+  const pivot = new T.Vector3(), point = new T.Vector3(), inverse = new T.Quaternion();
+  const axis = new T.Vector3(), rotation = new T.Quaternion();
+  function update(s,drone) {
     levels[1] = s.frameDamage || 0;
     for (const [i, k] of ["fc", "esc", "vtx", "pack", "camera"].entries())
       levels[i + 2] = s.ledger?.[k]?.[0] ?? s.o?.wear?.[k]?.[0] ?? 0;
     for (let i = 0; i < 4; i++) {
+      levels[19+i]=s.armDamage?.[i] ?? levels[1];
       levels[7 + i] = s.motorDamage?.[i] || 0;
       levels[11 + i] = s.guardDamage?.[i] || 0;
       levels[15 + i] = s.damage?.[i] || 0;
+    }
+    levels[23]=s.ledger?.gps?.[0]??0;
+    levels[24]=s.ledger?.buzzer?.[0]??0;
+    levels[25]=s.ledger?.rx?.[0]??0;
+    levels[26]=levels[1];
+    if(!s.detached)return;
+    inverse.copy(drone.quaternion).invert();
+    for(let i=1;i<levels.length;i++)if(s.detached[i])levels[i]=-1;
+    for(const a of s.fragments){
+      if(!a.slot)continue;
+      // T(current) R(world axis expressed in mesh space) T(-initial)
+      // maps each original finish around the same moving pivot.
+      pivot.copy(a.origin).sub(drone.position).applyQuaternion(inverse).divideScalar(drone.scale.x);
+      point.copy(a.p).sub(drone.position).applyQuaternion(inverse).divideScalar(drone.scale.x);
+      axis.copy(a.axis).applyQuaternion(inverse);
+      rotation.setFromAxisAngle(axis,a.angle);
+      point.sub(pivot.applyQuaternion(rotation));
+      motion[a.slot].makeRotationFromQuaternion(rotation).setPosition(point);
     }
   }
   function tag(geometry, slot) {
@@ -377,28 +399,36 @@ export function flightWear() {
   function apply(material) {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.wearLevels = { value: levels };
+      shader.uniforms.debris = {value:motion};
       shader.vertexShader =
-        "attribute float wearSlot; uniform float wearLevels[19]; varying vec3 wearPoint; varying vec2 partWear;\n" +
+        "attribute float wearSlot; uniform mat4 debris[27]; uniform float wearLevels[27]; varying vec3 wearPoint; varying vec2 partWear;\n" +
         shader.vertexShader.replace(
+          "#include <beginnormal_vertex>",
+          "#include <beginnormal_vertex>\n if(wearLevels[int(wearSlot)]<0.)objectNormal=mat3(debris[int(wearSlot)])*objectNormal;",
+        ).replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\n wearPoint=position; partWear=vec2(wearLevels[int(wearSlot)],wearSlot);",
+          "#include <begin_vertex>\n wearPoint=position; partWear=vec2(wearLevels[int(wearSlot)],wearSlot); if(partWear.x<0.)transformed=(debris[int(wearSlot)]*vec4(position,1.)).xyz;",
         );
       shader.fragmentShader =
         "varying vec3 wearPoint; varying vec2 partWear;\n" +
         shader.fragmentShader.replace(
           "#include <color_fragment>",
           `#include <color_fragment>
-          if(partWear.x>0.){
+          float severity=abs(partWear.x);
+          if(severity>0.){
             vec3 d=fract(floor(wearPoint*52.)*.1031);
             d+=dot(d,d.yzx+33.33);
             float grain=fract((d.x+d.y)*d.z);
             float board=step(1.5,partWear.y)*(1.-step(4.5,partWear.y));
             vec3 stain=mix(vec3(.16,.069,.018)*(.22+grain), vec3(.009,.006,.005),board);
-            diffuseColor.rgb=mix(diffuseColor.rgb,stain,clamp(sqrt(partWear.x)*1.38+grain*.72-.31,0.,.97));
+            // Fractures do not coat every surface in the same dirt.
+            float dirt=smoothstep(.17,.72,grain);
+            float wear=sqrt(severity)*(.18+.6*dirt);
+            diffuseColor.rgb=mix(diffuseColor.rgb,stain,wear);
           }`,
         );
     };
-    material.customProgramCacheKey = () => "flight-impact-v1";
+    material.customProgramCacheKey = () => "flight-impact-v3";
   }
-  return { update, tag, apply, levels };
+  return { update, tag, apply, levels, motion };
 }

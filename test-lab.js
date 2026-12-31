@@ -40,7 +40,7 @@ test("Wind, pressure, moisture and temperature at fixed conditions", () => {
   assert.equal(calm.wind.length(), 0);
   for (let heading of [0, 90, 180, -90]) {
     let s = create({ heading, gust: 0 }, { speed: 4 });
-    s.step({});
+    s.step({},15); // 25 m world Y, 10 m above the surface at reference wind.
     assert(
       s.wind.distanceTo(
         new V(

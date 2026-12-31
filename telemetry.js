@@ -49,6 +49,14 @@ export const channels = {
   ambient: ["Air temperature", "°C", ["ambient"]],
   cg: ["Thrust center X / Z", "mm", ["centerX", "centerZ"]],
   pressure: ["Air pressure", "hPa", ["pressure"]],
+  elevation: ["Above sea level / local surface","m",["msl","agl"]],
+  altitudeBand: ["Above launch / game limit","m",["abovePad","climbLimit"]],
+  windProfile: ["Mean wind / horizontal gusts included","m/s",["meanWind","instantWind"]],
+  blades: ["Lift offset · FL FR RR RL","mm",["offset1","offset2","offset3","offset4"]],
+  roots: ["Arm wear · FL FR RR RL","%",["root1","root2","root3","root4"]],
+  sea: ["Water elevation","m",["waveY"]],
+  surf: ["Breaking at low altitude","%",["breaker"]],
+  hover: ["Ideal hover / actual mean","RPM",["hoverRPM","avgRPM"]],
   density: ["Air density", "kg/m³", ["density"]],
   wake: ["Wake exposure", "%", ["wash"]],
   accelerometer: [
@@ -154,6 +162,9 @@ function emptySample() {
     frameLoss: 0,
     guardLoss: 0,
     pressure: 0,
+    abovePad:0,climbLimit:0,msl:0,agl:0,meanWind:0,instantWind:0,hoverRPM:0,avgRPM:0,
+    offset1:0,offset2:0,offset3:0,offset4:0,root1:0,root2:0,root3:0,root4:0,
+    waveY:0,breaker:0,
     density: 0,
     centerX: 0,
     centerZ: 0,
@@ -256,6 +267,20 @@ export function sample(s, axis = 2, data = emptySample()) {
   data.guardLoss = Math.max(...s.guardDamage) * 100;
   data.pressure = s.airState.p / 100;
   data.density = s.rho;
+  data.msl=s.weather.alt+s.o.elevation+s.p.y;
+  data.abovePad=s.p.y-s.origin.y;
+  data.climbLimit=s.climbLimit??0;
+  data.agl=s.clearance??s.p.y;
+  data.meanWind=s.meanWind??0;
+  data.instantWind=Math.hypot(s.wind.x,s.wind.z);
+  data.hoverRPM=s.hoverSpin*60;
+  data.avgRPM=(s.rps[0]+s.rps[1]+s.rps[2]+s.rps[3])*15;
+  data.waveY=s.overWater?s.water.local.height:0;
+  data.breaker=s.water?.active?100*s.water.local.breaker:0;
+  for(let i=0;i<4;i++){
+    data["root"+(i+1)]=100*s.armDamage[i];
+    data["offset"+(i+1)]=1000*s.bladeShift[i];
+  }
   data.centerX = s.centerThrust.x * 1000;
   data.centerZ = s.centerThrust.z * 1000;
   data.center = s.centerThrust.toArray(data.center);
@@ -302,6 +327,7 @@ export function record(options, id, experiment = true, amplitude = 0.48) {
     ] ?? 25;
   const weather = {
     alt: id>=21 ? 0 : 100,
+    uniform:id>=21, // Controlled lab trials specify wind at the aircraft.
     indoor,
     speed: id>=21 ? (experiment && id===21 ? 22 : id===27 ? 12 : 4) : id === 7 ? 5 : id === 9 || id === 17 ? 3 : 0,
     az: 0,

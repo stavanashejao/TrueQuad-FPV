@@ -14,7 +14,8 @@ export function flightSound(s, view) {
     occluded = false,
     right,
   } = view;
-  const height = Math.max(0, s.p.y - Math.max(0, floor));
+  const wave = s.water?.active && floor < 0 ? s.water.local : null;
+  const height = Math.max(0, s.p.y - (wave?.height ?? Math.max(0, floor)));
   const speed = active ? s.air.length() : s.wind.length();
   const air = clamp(speed / 32);
   const wash = clamp(s.fx?.wash || 0);
@@ -26,7 +27,8 @@ export function flightSound(s, view) {
   const water = venue
     ? 0
     : Math.exp(-height / (id === 2 ? 48 : 17)) *
-      (floor < 0 ? 1 : Math.exp(-floor / 5) * 0.55);
+      (wave ? clamp(.38 + .46 * Math.min(1,s.water.hs*5) + .14*Math.abs(wave.speed) + .35*wave.breaker)
+        : floor < 0 ? 1 : Math.exp(-floor / 5) * 0.55);
   return {
     rain: venue === 1 ? 0 : (s.director?.rain ?? 0),
     blades: Math.round(s.o.blades),
@@ -47,7 +49,9 @@ export function flightSound(s, view) {
         intact: 1 - s.damage[i],
         fault:
           (s.damage[i] === 1 ? 0 : s.damage[i]) +
-          0.45 * s.motorDamage[i] +
+          0.45 * s.motorDamage[i] + .3*(s.practice?.shaft[i]??0)+.25*(s.practice?.debris[i]??0) +
+          (s.powertrain?.desync?.[i]>0?.65:0) +
+          .08*s.motorDamage[i]*Math.sin((s.rotorPhase?.[i]??0)*3) +
           (i === 0 ? s.o.bearing * 0.003 : 0),
       };
     }),
@@ -72,7 +76,7 @@ export function flightSound(s, view) {
     wind: (chase ? 0.74 : 1) * (0.28 * air + 0.27 * air * air),
     rushHz: 310 + 1760 * air,
     space:
-      venue === 1
+      s.covered ? .52 : venue === 1
         ? 0.65
         : 0.045 + 0.19 * low + (id === 1 ? 0.13 : 0) + 0.2 * (s.fx?.wall || 0),
     bed:

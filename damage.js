@@ -1,3 +1,5 @@
+import {strikeArm} from "./fracture.js";
+import {releaseBlade,breakup} from "./fragments.js";
 import { predict } from "./intelligence/models.js";
 // Virtual component wear. Rotor indices run clockwise from front left
 // when viewed from above, with -Z forward. Damage is an effectiveness
@@ -12,10 +14,12 @@ export function initDamage(s) {
   s.damage = [s.o.fault / 100, 0, 0, 0];
   s.propWear = [0, 0, 0, 0];
   s.motorDamage = [0, 0, 0, 0];
+  s.armDamage = [0,0,0,0];
   s.guardDamage = [0, 0, 0, 0];
   s.frameDamage = 0;
   s.incidents = [];
   s.pending = null;
+  s.practice={shaft:new Float64Array(4), debris:new Float64Array(4),loose:0,overload:0,drift:0};
 }
 export function refreshProps(s) {
   for (let i = 0; i < 4; i++)
@@ -31,13 +35,22 @@ export const faults = {
   shed: ["Broken prop", 1, 0],
   bearing: ["Motor wear", 0, 0.35],
   stop: ["Motor failure", 0, 1],
+  shaft: ["Bent shaft",0,0],
+  debris: ["Tangled grass",0,0],
+  loose: ["Loose flight controller",0,0],
+  overload: ["Flight controller overload",0,0],
+  drift: ["Roll stick drift",0,0],
+  sync: ["ESC desynchronization",0,0],
 };
 export function requestFault(s, key, i, delay = 0) {
   if (key === "repair" || key === "cancel") {
     s.pending = null;
     if (key === "repair") {
-      for (const a of [s.propWear, s.motorDamage, s.guardDamage]) a.fill(0);
+      for (const a of [s.propWear, s.motorDamage, s.guardDamage, s.armDamage]) a.fill(0);
       s.frameDamage = 0;
+      s.practice.shaft.fill(0);s.practice.debris.fill(0);
+      s.practice.loose=s.practice.overload=s.practice.drift=0;
+      s.powertrain.desync.fill(0);
       refreshProps(s);
       log(s, "Repaired in-flight wear", { kind: "repair" });
     } else log(s, "Canceled scheduled fault", { kind: "cancel" });
@@ -59,12 +72,15 @@ export function checkFault(s) {
   const { i, key } = s.pending,
     [name, prop, motor] = faults[key];
   s.pending = null;
+  if(key==="sync"){s.powertrain.desync[i]=.14;s.powertrain.dropouts++;}
+  if(key==="shaft"||key==="debris")s.practice[key][i]=1;
+  if(["loose","overload","drift"].includes(key))s.practice[key]=1;
   s.propWear[i] = add(s.propWear[i], prop);
   s.motorDamage[i] = add(s.motorDamage[i], motor);
   refreshProps(s);
   log(s, short[i] + " · " + name + " · practice", {
     kind: "fault",
-    loss: Math.max(prop, motor),
+    loss: Math.max(prop, motor)||.17,
   });
 }
 // A brush with flexible foliage removes some translational energy. Register
@@ -108,6 +124,7 @@ export function brushTree(s, info, dt) {
         ) * guard
       : 0;
   if (loss) {
+    if(info.density>.8&&speed>5)s.practice.debris[i]=Math.max(s.practice.debris[i],.12*guard);
     s.onLoss?.("prop", i, loss);
     s.propWear[i] = add(s.propWear[i], loss);
     refreshProps(s);
@@ -118,7 +135,7 @@ export function brushTree(s, info, dt) {
 // The contact plane is known, not the exact struck blade. Project the
 // hub locations onto its body-space normal, allowing tied leading edges.
 // Closing speed at each hub includes the pre-impact body rotation.
-export function impactDamage(s, n, v, w) {
+export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01) {
   if (!s.o.damageOn) return;
   const guarded = s.f.duct && s.o.guardOn;
   const side = Math.hypot(n.x, n.z);
@@ -133,12 +150,13 @@ export function impactDamage(s, n, v, w) {
     projection(2),
     projection(3),
   );
+  const contactWeight = i => clip(1 - (projection(i)-leading)/(.22*s.d));
+  const total=contactWeight(0)+contactWeight(1)+contactWeight(2)+contactWeight(3);
   let loss = 0,
     maxSpeed = 0,
     hit = [];
   for (let i = 0; i < 4; i++) {
-    const gap = projection(i) - leading;
-    const proximity = clip(1 - gap / (0.22 * s.d));
+    const proximity = contactWeight(i);
     if (!proximity) continue;
     const x = xs[i] * (s.armX?.[i] ?? s.arm) - s.o.cg * 0.001,
       z = zs[i] * (s.armZ ?? s.arm) - s.cgZ;
@@ -160,6 +178,7 @@ export function impactDamage(s, n, v, w) {
     const load =
       ((proximity * (approach ** 2 - 2.5 ** 2)) / 172) * (1 + 0.25 * severity);
     const protection = guarded ? 0.79 * (1 - s.guardDamage[i]) * side : 0;
+    strikeArm(s,i,x,z,n,approach,proximity/total,protection,restitution);
     if (guarded) s.onLoss?.("guards", i, load * side * 0.7);
     if (guarded) s.guardDamage[i] = add(s.guardDamage[i], load * side * 0.7);
     const spin = clip(s.rps[i] / s.maxSpin);
@@ -169,6 +188,7 @@ export function impactDamage(s, n, v, w) {
       Math.max(0, load - 0.15) *
       (0.13 + 0.34 * exposure) *
       (1 - 0.5 * protection);
+    if(blade>=1 && s.propWear[i]<1)releaseBlade(s,i,x,z);
     s.onLoss?.("prop", i, blade);
     s.onLoss?.("motor", i, bearing);
     loss = Math.max(
@@ -183,6 +203,7 @@ export function impactDamage(s, n, v, w) {
   if (!hit.length) return;
   s.onLoss?.("frame", 0, (s.hw?.build.impact ?? 1) * Math.max(0, maxSpeed ** 2 - 25) / 450);
   s.frameDamage = add(s.frameDamage, (s.hw?.build.impact ?? 1) * Math.max(0, maxSpeed ** 2 - 25) / 450);
+  if(-v.dot(n)>16)breakup(s,-v.dot(n),n);
   refreshProps(s);
   log(s, hit.join(" / ") + " · impact " + maxSpeed.toFixed(1) + " m/s", {
     kind: "impact",

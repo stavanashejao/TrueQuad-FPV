@@ -147,7 +147,7 @@ export function finishPass(renderer) {
     quad.geometry.dispose();
     target = null;
   }
-  function draw(world, eye, focus = 0) {
+  function draw(world, eye, focus = 0, flight=null) {
     if (!renderer.getDrawingBufferSize) return renderer.render(world, eye);
     renderer.getDrawingBufferSize(dimensions);
     const { x, y } = dimensions;
@@ -162,6 +162,7 @@ export function finishPass(renderer) {
         new T.PlaneGeometry(2, 2),
         new T.ShaderMaterial({
           uniforms: {
+            skew: { value: new T.Vector2() }, scan: { value: new T.Vector4() },
             photo: { value: target.texture },
             depthMap: { value: target.depthTexture },
             pixel: { value: new T.Vector2() },
@@ -170,10 +171,15 @@ export function finishPass(renderer) {
           vertexShader:
             "varying vec2 v; void main(){v=uv; gl_Position=vec4(position.xy,0.,1.);}",
           fragmentShader: `
-          varying vec2 v;uniform sampler2D photo,depthMap; uniform vec2 pixel; uniform vec3 lens;
+          varying vec2 v;uniform sampler2D photo,depthMap; uniform vec2 pixel; uniform vec3 lens; uniform vec4 scan; uniform vec2 skew;
           float luma(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}
           void main(){
-            vec4 src=texture2D(photo,v);
+            vec2 uv=v;
+            if(scan.x!=0.||scan.y!=0.||skew.x!=0.||skew.y!=0.){
+              float row=v.y-.5;
+              uv=clamp(v+row*(vec2(scan.x,skew.x)+skew.y*vec2(-row,v.x-.5))+vec2(scan.y*sin(31.*v.y+scan.z),0.),0.,1.);
+            }
+            vec4 src=texture2D(photo,uv);
             float r=1.;
             if(lens.z!=0.){
               float depth=texture2D(depthMap,v).x;
@@ -182,8 +188,8 @@ export function finishPass(renderer) {
               else r+=3.5*smoothstep(.05,.61,d/lens.z-1.);
             }
             vec2 u=pixel*r;
-            vec4 e=texture2D(photo,v+vec2(u.x,0.)),w=texture2D(photo,v-vec2(u.x,0.));
-            vec4 n=texture2D(photo,v+vec2(0.,u.y)),s=texture2D(photo,v-vec2(0.,u.y));
+            vec4 e=texture2D(photo,uv+vec2(u.x,0.)),w=texture2D(photo,uv-vec2(u.x,0.));
+            vec4 n=texture2D(photo,uv+vec2(0.,u.y)),s=texture2D(photo,uv-vec2(0.,u.y));
             vec4 mean=(e+w+n+s)*.25;
             vec2 edge=abs(vec2(luma(e.rgb-w.rgb),luma(n.rgb-s.rgb)));
             vec4 pair=edge.x>edge.y?(n+s)*.5:(e+w)*.5;
@@ -191,6 +197,7 @@ export function finishPass(renderer) {
             c=mix(c,mean,.76*smoothstep(1.,2.,r));
             c.rgb+=max(vec3(0.),mean.rgb-.66)*.105;
             c.rgb*=1.015/(1.+.037*c.rgb);
+            if(scan.w>0.)c.rgb=mix(c.rgb,texture2D(photo,uv-vec2(.017,0.)).rgb,scan.w);
             if(src.a<.08)c.a=src.a;
             gl_FragColor=c;
             #include <colorspace_fragment>
@@ -204,6 +211,16 @@ export function finishPass(renderer) {
     target.setSize(x, y);
     quad.material.uniforms.pixel.value.set(1 / x, 1 / y);
     quad.material.uniforms.lens.value.set(eye.near, eye.far, focus);
+    const scan=quad.material.uniforms.scan.value;
+    const skew=quad.material.uniforms.skew.value.set(0,0);
+    if(flight){
+      const camera=flight.hw?.p.camera;
+      const analog=!camera||camera.type==="Analog";
+      const readout=analog?.004:.002;
+      skew.set(-flight.w.x*readout,flight.w.z*readout).clampScalar(-.035,.035);
+      const shake=Math.min(.004,Math.abs(flight.vibration)*.009*flight.o.cameraVib*.01);
+      scan.set(Math.max(-.022,Math.min(.022,flight.w.y*readout)),shake,flight.phase,analog?.29*Math.max(0,1-(flight.videoPct??100)/70):0);
+    }else scan.set(0,0,0,0);
     renderer.setRenderTarget(target);
     try {
       renderer.render(world, eye);

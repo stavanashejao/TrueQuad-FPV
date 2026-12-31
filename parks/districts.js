@@ -427,6 +427,32 @@ export function districts(scene, id, boxes, path) {
       glow: null,
     });
   }
+  const clip = new T.Frustum(), vp = new T.Matrix4();
+  // Static matrices are shared by the depth prepass and the colour pass.
+  // Switch to the full set for the sun, and use each eye's own frustum.
+  function selectCliffs(eye) {
+    if (eye) clip.setFromProjectionMatrix(vp.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
+    for (const b of batches) {
+      if (!b.full || !b.main.visible) continue;
+      const attr = b.main.instanceMatrix;
+      let count = 0, dirty = false;
+      for (let j = 0; j < b.bounds.length; j++) {
+        if (eye && !clip.intersectsBox(b.bounds[j])) continue;
+        if (b.indices[count] !== j) {
+          dirty = true;
+          b.indices[count] = j;
+          for (let k = 0; k < 16; k++) attr.array[16 * count + k] = b.full[16 * j + k];
+        }
+        count++;
+      }
+      if (dirty) {
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, 16 * count);
+        attr.needsUpdate = true;
+      }
+      b.main.count = b.depth.count = count;
+    }
+  }
   const update = (camera, quality, hour) => {
     let budget = 2;
     function stream(b, key, items, material, d, limit) {
@@ -459,6 +485,7 @@ export function districts(scene, id, boxes, path) {
       stream(b, "glow", b.lights, lamp, d, [215, 380, 670, 820][quality]);
     }
   };
+  update.selectCliffs = selectCliffs;
   update.bindSurfaces = (shared, vs, fs) => {
     const natural = rockMaterial=new T.ShaderMaterial({
       uniforms: shared,
@@ -475,6 +502,18 @@ export function districts(scene, id, boxes, path) {
       const front=b.depth=new T.InstancedMesh(rockCube,rockDepth,b.main.count);
       front.name="Cliff depth";
       front.instanceMatrix=b.main.instanceMatrix;
+      front.boundingSphere = b.main.boundingSphere.clone();
+      b.full = b.main.instanceMatrix.array.slice();
+      b.indices = Uint16Array.from({length:b.main.count}, (_, i) => i);
+      b.main.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      // Displaced rounded box reaches at most .5375 times each dimension.
+      // Only the rock shader uses this batch and it ignores instance colour.
+      b.bounds = Array.from(b.indices, i => {
+        const a = b.full, k = 16*i;
+        const centre = new T.Vector3(a[k+12], a[k+13], a[k+14]);
+        const size = new T.Vector3(a[k], a[k+5], a[k+10]).multiplyScalar(1.076);
+        return new T.Box3().setFromCenterAndSize(centre, size);
+      });
       front.renderOrder=-3;
       front.visible=false;
       scene.add(front);

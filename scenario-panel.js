@@ -75,6 +75,19 @@ function dayPath(hour) {
  <circle cx="${hour * 16}" cy="${y(hour)}" r="4" fill="white"/>
  <g fill="#ccdae8" font-size="10" text-anchor="middle"><text x="96" y="64">06</text><text x="192" y="64">12</text><text x="288" y="64">18</text></g></svg>`;
 }
+function columnPreview(load, sim){
+  const peak=Math.max(.1,...load.levels.map(r=>r.wind));
+  const rows=load.levels.map(r=>`<tr>
+    <th scope="row">${r.height} m</th>
+    <td><i aria-hidden="true" style="width:${(r.wind*100/peak).toFixed(1)}%"></i><b>${r.wind.toFixed(1)}</b></td>
+    <td>${r.density.toFixed(3)}</td><td>${Math.round(r.hover).toLocaleString("en-US")}</td></tr>`).join("");
+  return `<div class="wxColumn"><strong>${icon(Wind,17)} Wind by height</strong>
+    <table aria-label="Virtual wind and hover by height">
+     <thead><tr><th>AGL</th><th>m/s</th><th>kg/m³</th><th>Hover RPM</th></tr></thead>
+     <tbody>${rows}</tbody>
+    </table>
+    <small>${sim?.ext?.c?.wind?"The firmware wind override takes priority in flight. ":""}Heights are above the local surface. Wind is the horizontal mean before gusts and shelter. Hover assumes intact rotors in still air.</small></div>`;
+}
 export function weatherEditor({
   panel,
   close,
@@ -157,13 +170,18 @@ export function weatherEditor({
     const params = values();
     for (const [key,,unit] of fields)
       root.querySelector("#airRead-" + key).value = params[key] + " " + unit;
-    const load = siteLoad({...options, ...params}, base, n.mode === "off" ? null : sky, sim?.p.y);
+    const agl=sim?Math.max(0,sim.clearance??sim.p.y-(sim.groundHeight??0)):10;
+    const load = siteLoad({...options,...params},base,n.mode==="off"?null:sky,sim?.p.y??agl,agl,
+      sim?.localRoughness ?? base.roughness);
     const { speed, temperature, rho, weight, drag, tilt } = load;
     $("Load").innerHTML = "<strong>Virtual airframe · " + Math.round(load.mass*1000) +
       " g</strong><span>" + temperature.toFixed(1) + " °C · " + rho.toFixed(3) + " kg/m³ · " +
       speed.toFixed(1) + " m/s mean</span><span>Body drag " + drag.toFixed(2) + " N · " +
       Math.round(100*drag/weight) + "% of weight · " + tilt.toFixed(1) + "° equivalent tilt</span>" +
-      "<small>At rest in the mean map wind. Gusts, obstacles, rotor drag and firmware overrides can change the result.</small>" +
+      "<span>"+Math.round(load.msl)+" m above sea level · "+(sim?load.agl.toFixed(1)+" m AGL":"10 m above map datum")+"</span>"+
+      "<span>Still hover · "+Math.round(load.rpm).toLocaleString("en-US")+" RPM · "+load.power.toFixed(1)+" W shaft power</span>"+
+      (base.indoor?"":'<span>'+load.size+'″ frame · Game climb limit '+Math.floor(sim?.climbLimit??load.climb)+' m above launch</span>')+
+      columnPreview(load,sim) +
       (load.wet ? "<span>" + (temperature < 0 ? "Ice can build up unevenly on the rotors." :
         "Rain can load the blades and reach exposed boards.") + "</span>" : "");
     $("Preview").textContent =
@@ -260,6 +278,7 @@ export function healthReport(s) {
    })
    .join("")}</div>
  <small>RPM and thrust show the last simulated step. Changes take effect on resume.</small>
+ <small>ESC protection ${d.derated?"active":"normal"} · Motor overload ${pct(Math.max(...d.saturation))} · Loose fragments ${s.fragments?.length??0}</small>
  <small>Frame wear ${pct(s.frameDamage)} · ${s.o.damageOn ? "Damage on" : "New damage off"}</small>
  <small>Wetness ${pct(d.wet)} · Ice ${pct(d.ice)} · ESC ${Math.round(d.esc)} °C · VTX ${Math.round(d.vtx)} °C</small>
  ${warnings.length ? "<p>" + warnings.join(" ") + "</p>" : ""}
@@ -277,7 +296,7 @@ export function damageEditor({
 }) {
   const pending = s.pending;
   const wear =
-    s.frameDamage ||
+    s.frameDamage || s.practice?.loose || s.practice?.overload || s.practice?.drift || s.practice?.shaft.some(Boolean) || s.practice?.debris.some(Boolean) || s.powertrain?.desync?.some(Boolean) ||
     Math.max(...s.propWear, ...s.motorDamage, ...s.guardDamage);
   panel(
     "Damage & repairs",
@@ -296,7 +315,7 @@ export function damageEditor({
  ${select("faultDelay", "When", { 0: "Immediately", 3: "In 3 seconds", 10: "In 10 seconds", 30: "In 30 seconds" }, 3)}
  <button class="btn" id="injectFault">Apply practice fault</button>`
  }
- ${wear || pending ? `<button class="btn" id="repairFault">${icon(Wrench, 18)} Repair rotors and frame · clear schedule</button>` : ""}
+ ${wear || pending ? `<button class="btn" id="repairFault">${icon(Wrench, 18)} Clear drills and repair flight wear</button>` : ""}
  <p>Drills can cause loss of control. Repairs preserve your flight state and the configured starting fault. ${s.hw ? "Shop parts keep collision wear after the flight. Buy replacements in Repairs for a lasting fix." : "Restart clears in-flight damage."}</p>`
      : "<p>Use Free Flight to schedule faults or repair components.</p>"
  }

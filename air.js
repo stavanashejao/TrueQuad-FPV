@@ -12,15 +12,19 @@ export function atmosphere(h, offset = 0, humidity = 0, pressure = 0) {
   const dew = vapor > 0 ? 243.12*log/(17.62-log) : -Infinity;
   return { T, p, dew, rho: (p - vapor) / (287.05 * T) + vapor / (461.5 * T) };
 }
+import {meanAt} from "./altitude.js";
+import {localFlow} from "./local-flow.js";
 export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
   const { t, o, weather, director: sky } = s;
-  if (!o.windOn || weather.indoor) return out.set(0, 0, 0);
-  const height = Math.max(0, p.y - Math.max(floor, 0));
-  let speed = Math.max(
-    0,
-    (weather.speed * o.wind * (sky?.speed ?? 1)) / 100 +
-      o.shear * Math.min(5, height / 10),
-  );
+  if (!o.windOn || weather.indoor) {
+    if(p===s.p)s.meanWind=0;
+    return out.set(0,0,0);
+  }
+  const height = Math.max(0, p.y - (floor===-100 ? 0 : floor) -
+    (s.water?.active?s.water.offset(s.p,p):0));
+  // Above water use wave roughness in place of the land coefficient.
+  const z0=s.localRoughness??weather.roughness??.03;
+  let speed = meanAt(weather,o,sky,height,z0);
   const c = s.ext?.c,
     custom = c?.wind;
   let updraft = 0;
@@ -41,6 +45,7 @@ export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
     speed = adjusted * Math.cos(z);
     updraft = adjusted * Math.sin(z);
   }
+  if(p===s.p)s.meanWind=speed;
   const angle = custom
       ? ((c.SIM_WIND_DIR + 90) * Math.PI) / 180
       : weather.az + (sky?.turn ?? 0) + (o.heading * Math.PI) / 180,
@@ -76,7 +81,7 @@ export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
     s.gradeX = Number.isFinite(x) ? x / 6 : 0;
     s.gradeZ = Number.isFinite(z) ? z / 6 : 0;
   }
-  const grade = o.shelterOn ? (s.gradeX ?? 0) * cs + (s.gradeZ ?? 0) * sn : 0;
+  const grade = o.shelterOn && !s.overWater ? (s.gradeX ?? 0) * cs + (s.gradeZ ?? 0) * sn : 0;
   const ridge = grade
     ? speed * Math.min(0.65, Math.max(-0.3, grade)) * Math.exp(-height / 24)
     : 0;
@@ -86,23 +91,32 @@ export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
         Math.max(0, 1 - (t - s.treeTime) / 0.85) *
         Math.max(0, cs * s.treeX + sn * s.treeZ)
       : 0;
-  const flow = speed * (1 - 0.7 * lee) * (1 - 0.3 * canopy);
-  const rough = ed + 0.15 * speed * lee + 0.17 * speed * canopy;
-  return out.set(
-    flow * cs +
+  if(s.parkAir && p===s.p && s.tick%16===0)localFlow(s,wall,wx,wz,height);
+  const local=o.shelterOn&&s.parkAir&&!custom;
+  const tail=local?s.trafficWake??0:0;
+  const field=local?s.parkFlow:null;
+  if(field && p===s.p)field.solve(p,t,cs,sn,speed);
+  const grid=field?.active ? field.at(p) : null;
+  const squeeze=local&&!field?(s.reflection??0)*Math.abs(cs*wz-sn*wx)*.14:0;
+  const flow = speed * (1+(local?(s.localGust??0)+squeeze:0))* (1 - 0.7 * lee) * (1 - 0.3 * canopy);
+  const separation=local?Math.max(0,-grade)*Math.exp(-height/16):0;
+  const rough = Math.min(.22,separation*.23)*speed + tail + ed + 0.15 * speed * lee + 0.17 * speed * canopy;
+  out.set(
+    flow * (cs+(grid?.x??0)) +
       pulse +
       gust * (Math.sin(1.72 * u) + 0.38 * Math.sin(7 * z)) +
       rough * Math.cos(11 * z + u),
-    updraft +
+    updraft + flow * (grid?.y??0) +
       o.draft +
-      ridge +
+      ridge + (local?.17*speed*lee*Math.sin(2.7*u-z):0) +
       (sky?.draft ?? 0) +
       lift +
       thermal +
       gust * 0.32 * Math.cos(2.3 * u + z) +
       rough * Math.sin(16 * u - z),
-    flow * sn +
+    flow * (sn+(grid?.z??0)) - (local?(s.seaBreeze??0)*Math.min(speed,3)*.4:0) +
       gust * (Math.cos(1.25 * z) + 0.19 * Math.cos(14 * u)) +
       rough * Math.sin(10 * z + u),
   );
+  return s.water?.active ? s.water.couple(s.p,p,out) : out;
 }

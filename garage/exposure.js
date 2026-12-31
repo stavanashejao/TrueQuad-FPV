@@ -25,24 +25,28 @@ export function exposure(s, d, h, idle) {
   if(!(h>0) || s.faultEvent) return;
   const b=s.hw?.build;
   const rain=unit(s.weather?.indoor ? 0 : s.director?.rain ?? 0);
+  // Local wetness lingers after a shower. Independent of board coating.
+  s.groundWet=unit((s.groundWet??0)+(rain-(s.groundWet??0))*-Math.expm1(-h/(rain?4:95)));
   const ice=d.ambient<0 ? rain : 0;
   d.film += (rain-ice-d.film)*-Math.expm1(-h*(rain ? 2.5 : .45));
   d.ice += (ice-d.ice)*-Math.expm1(-h*(ice ? .7 : d.ambient>0 ? .25 : .016));
   // Approximate board surface temperature, with a thermal lag after a cold soak.
   d.surface += (d.ambient-d.surface)*-Math.expm1(-h/32);
   const condensed = unit(((s.airState?.dew ?? -100)-d.surface)/5);
-  const wetIn = (rain*.043 + .026*condensed)*(b?.ingress ?? 1);
+  const wetIn = (rain*(.043+.012*unit((s.air?.length()??0)/20)) + .026*condensed)*(b?.ingress ?? 1);
   const dry = (1-rain)*(.012+unit((d.ambient-5)/45)*.022);
   d.wet=unit(d.wet+h*(wetIn*(1-d.wet)-dry*d.wet));
   d.moisture=Math.max(0,d.moisture+h*(d.wet>.68 ? 1 : -.35));
   if(!b) return;
   const p=s.hw.p;
-  for(const key of ["fc","esc","pack","vtx"]) if(s.ledger[key][0]>=1)
+  for(const key of ["fc","esc","pack","vtx","rx"]) if(s.ledger[key]?.[0]>=1)
     return stop(s,key,"Repair "+key.toUpperCase()+" before flight",0,false,false);
   if(b.over) return stop(s,b.over,b.over.toUpperCase()+" overvoltage");
   if(b.under) return stop(s,b.under,b.under.toUpperCase()+" below starting voltage",0,false,false);
   if(d.moisture>3) return stop(s,"fc","Wet flight controller");
-  d.auxDose=dose(d.auxDose,b.regulator/b.rail,h);
+  // Only regulated video draws from the virtual FC accessory budget.
+  const baseLoad = b.regulator - p.vtx.watts - p.power.mw * .003;
+  d.auxDose=dose(d.auxDose,(baseLoad+(d.directVideo?0:d.videoWatts*d.videoScale))/b.rail,h);
   if(d.auxDose>.08) return stop(s,"fc","Regulator overload");
   if(s.o.heatOn && d.vtx>110) return stop(s,"vtx","Video transmitter overheated");
   if(!idle && !b.controlOK)

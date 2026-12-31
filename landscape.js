@@ -7,7 +7,7 @@ import {
   contactDisc,
 } from "./parks/graphics.js";
 import { skyLighting } from "./weather-view.js";
-import { swellVertex } from "./parks/traffic.js";
+import { WaterField, shelf } from "./parks/water.js";
 import { terrainPatches, terrainDetail } from "./terrain-mesh.js";
 import * as T from "three";
 import { clamp } from "./physics.js";
@@ -19,7 +19,7 @@ import {
   skySource,
   groundVS,
   groundFS,
-  oceanFS,
+  oceanFS, swellVertex,
 } from "./surfaces.js";
 const v = (...a) => new T.Vector3(...a);
 const colors = (hex) =>
@@ -68,6 +68,8 @@ function outcrops(scene, stones, shared) {
     bins.get(key).matrices.push(...m.matrix.elements);
   }
   for (const b of bins.values()) b.matrices = new Float32Array(b.matrices);
+  const bounds=new T.Sphere(),frustum=new T.Frustum(),vp=new T.Matrix4();
+  const prevQ=new T.Quaternion();
   const rocks = new T.InstancedMesh(
     new T.IcosahedronGeometry(1, 0),
     material,
@@ -79,17 +81,25 @@ function outcrops(scene, stones, shared) {
   const group = new T.Group();
   group.add(rocks);
   scene.add(group);
-  let previous;
-  return (p, quality) => {
-    if (previous === quality && last.distanceToSquared(p) < 24 ** 2) return;
+  let previous, fov, aspect;
+  return (camera, quality, mirror=null, depth=false) => {
+    const p=camera.position;
+    if (!mirror && !depth && previous === quality && last.distanceToSquared(p) < 1 && fov===camera.fov && aspect===camera.aspect && Math.abs(prevQ.dot(camera.quaternion))>.9999)return;
+    prevQ.copy(camera.quaternion);fov=camera.fov;aspect=camera.aspect;
+    if(!depth){const eye=mirror??camera;frustum.setFromProjectionMatrix(vp.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));}
     last.copy(p);
-    previous = quality;
+    previous = mirror||depth?undefined:quality;
     const range = [240, 415, 680, 870][quality] + cell * 0.71 + 28;
     let i = 0;
     for (const b of bins.values()) {
       if ((p.x - b.x) ** 2 + (p.z - b.z) ** 2 > range ** 2) continue;
-      rocks.instanceMatrix.array.set(b.matrices, i);
-      i += b.matrices.length;
+      const src=b.matrices,dst=rocks.instanceMatrix.array;
+      for(let j=0;j<src.length;j+=16){
+        const c=bounds.center.set(src[j+12],src[j+13],src[j+14]);
+        bounds.radius=1.05+.03*c.distanceTo(p)+1.41*Math.hypot(src[j+8],src[j+9],src[j+10]);
+        if(!depth&&!frustum.intersectsSphere(bounds))continue;
+        for(let k=0;k<16;k++)dst[i++]=src[j+k];
+      }
     }
     rocks.count = i / 16;
     if (i) {
@@ -97,7 +107,7 @@ function outcrops(scene, stones, shared) {
       attr.clearUpdateRanges();
       attr.addUpdateRange(0, i);
       attr.needsUpdate = true;
-      rocks.computeBoundingSphere();
+      rocks.frustumCulled=false;
     }
   };
 }
@@ -301,7 +311,7 @@ export async function landscape(
   const mirrorGround=land.real?null:new T.ShaderMaterial({
     uniforms:shared, defines:{BELOW_WATER_VIEW:1},vertexShader:groundVS,fragmentShader:groundFS,
   });
-  const levels = terrainDetail(terrain, N, horizonMaterial);
+  const levels = terrainDetail(terrain, N, horizonMaterial, scene);
   terrain.name = "Terrain";
   scene.add(terrain);
   const waterTarget = new T.WebGLRenderTarget(
@@ -315,17 +325,18 @@ export async function landscape(
   // Dense local water rings follow the eye on a snapped grid. The outer
   // rings extend beyond every shoreline, including from the far corner.
   const ocean = id === 2;
-  const sea = new T.PlaneGeometry(
-    2,
-    2,
-    ocean ? 144 : 1,
-    ocean ? 144 : 1,
-  ).rotateX(-Math.PI / 2);
+  const previewSea = new WaterField(id,ground);
+  const table = new T.DataTexture(shelf,128,1,T.RGBAFormat,T.FloatType);
+  table.needsUpdate=true;
+  const side = ocean ? 144 : 112;
+  const sea = new T.PlaneGeometry(2,2,side,side).rotateX(-Math.PI/2);
   const vertices = sea.attributes.position;
-  const offset = (a) =>
-    ocean
-      ? 216 * a + Math.sign(a) * 12 * Math.max(0, Math.abs(a) * 72 - 48) ** 2
-      : a * 7300;
+  const offset = (a) => {
+    const i = Math.round(Math.abs(a)*side/2);
+    // 25 cm sampling across the centre. Wider rings resolve long swell.
+    const j=Math.max(0,i-32), k=Math.max(0,i-side/2+10);
+    return Math.sign(a)*(.25*i+.11*j*j+7.3*k**3);
+  };
   for (let j = 0; j < vertices.count; j++)
     vertices.setXYZ(j, offset(vertices.getX(j)), 0, offset(vertices.getZ(j)));
   const origin = new T.Vector2();
@@ -336,6 +347,11 @@ export async function landscape(
         ...shared,
         gridSize: { value: N + 1 },
         seaFloor: { value: seaFloor },
+        shoalTable: { value: table },
+        waves: { value: previewSea.modes },
+        waveHeight: { value: 0 },
+        seaWind: { value: new T.Vector2() },
+        extinction: { value: [v(.33,.115,.17),v(.28,.39,.65),v(.3,.088,.056)][id] },
         origin: { value: origin },
         surf: { value: id === 2 ? 1 : 0 },
         wash: { value: wash },
@@ -409,10 +425,12 @@ export async function landscape(
     if (actor) v.set(actor.position.x, actor.position.z, actor.cos, -actor.sin);
     else v.set(0, 0, 0, 0);
   }
+  let selectCliffs;
   function hideTransient(depth=false) {
-    levels.coarse(true,depth?null:mirrorGround);
+    selectCliffs?.(depth ? null : mirrorCam);
+    levels.coarse(true,depth?null:mirrorGround,depth?null:mirrorCam);
     forest.fine.visible = false;
-    forest.secondary(true,depth);
+    forest.secondary(true,depth,depth?null:mirrorCam);
     for (const m of omit) {
       m.userData.savedVisible = m.visible;
       m.visible = false;
@@ -425,6 +443,8 @@ export async function landscape(
     for (const m of omit) m.visible = m.userData.savedVisible;
   }
   const bakedSun = new T.Vector3();
+  const lastMirror = new T.Vector3(), lastRotation = new T.Quaternion();
+  let lastMirrorTime=-Infinity, lastMirrorFov, lastMirrorAspect;
   function bake(renderer) {
     const size = Math.min(
       tier.shadow === 2 ? 3072 : 1536,
@@ -548,6 +568,7 @@ export async function landscape(
         stuff.boxes,
       );
       stuff.updateDistricts?.bindSurfaces(shared, groundVS, groundFS);
+      selectCliffs = stuff.updateDistricts?.selectCliffs;
       if (stuff.cliffs) {
         stuff.cliffs.material.dispose();
         stuff.cliffs.material = new T.ShaderMaterial({
@@ -566,6 +587,8 @@ export async function landscape(
       horizonMaterial?.dispose();
       mirrorGround?.dispose();
       forest.dispose();
+      table.dispose();
+      seaFloor.dispose();
       waterTarget.dispose();
       atlas?.dispose();
     },
@@ -588,35 +611,43 @@ export async function landscape(
         .multiplyScalar(skySource.intensity);
       contact(sim);
       shared.clock.value = t;
+      const field = sim?.water ?? previewSea;
+      if (field===previewSea) field.setWind(sim?.wind.x??0,sim?.wind.z??0);
+      const uniforms=water.material.uniforms;
+      uniforms.waves.value=field.pack(t);
+      uniforms.waveHeight.value=field.hs;
+      uniforms.seaWind.value.set(field.x,field.z);
       if (sim) {
         shared.rotorFlow.value.set(
           sim.p.x,
           sim.p.y,
           sim.p.z,
-          Math.max(0, sim.up.y) * Math.min(1, sim.motor * 2),
+          Math.max(0,sim.up.y)*Math.min(1,sim.thrust&&sim.tick?
+            Math.sqrt(Math.max(0,sim.thrust[0]+sim.thrust[1]+sim.thrust[2]+sim.thrust[3])/(sim.mass*9.80665)):sim.motor*2),
         );
         shared.breeze.value.set(sim.wind.x, sim.wind.z);
         wash.set(
           sim.p.x,
           sim.p.z,
-          Math.exp(-Math.max(0, sim.p.y) * 1.45) *
-            Math.min(1.45, sim.throttle * 3),
+          sim.p.y>6 ? 0 : Math.exp(-Math.max(0, sim.p.y-field.height(sim.p.x,sim.p.z,t)) * 1.45) *
+            Math.min(1.45, shared.rotorFlow.value.w),
           0,
         );
         speedXZ.set(sim.v.x, sim.v.z);
       }
-      if (ocean)
-        origin.set(
-          Math.round(cam.position.x / 3) * 3,
-          Math.round(cam.position.z / 3) * 3,
-        );
+      origin.set(Math.round(cam.position.x * 4) / 4, Math.round(cam.position.z * 4) / 4);
       const wet = levels.update(cam, current.quality, current.water);
       // Refresh the depth atlas at intervals as the sun moves.
       details.update(cam.position, current);
       particles(sim, current);
       forest.update(cam, current.vegetation);
-      rockBatches(cam.position, current.quality);
-      if (tier.shadow && (!atlas || bakedSun.dot(sun) < 0.995)) bake(renderer);
+      rockBatches(cam,current.quality);
+      if (tier.shadow && (!atlas || bakedSun.dot(sun) < 0.995)){
+        rockBatches(cam,current.quality,null,true);
+        bake(renderer);
+        rockBatches(cam,current.quality);
+      }
+      selectCliffs?.(cam);
       const reflections = wet && current.water > 0;
       water.material.uniforms.reflecting.value =
         reflections && mirrorReady ? 1 : 0;
@@ -631,6 +662,15 @@ export async function landscape(
         -cam.matrixWorld.elements[9] > Math.sin(diagonal)
       )
         return;
+      // Static camera: reuse the projected reflection briefly. Never skip a
+      // changed projection, time reversal or a fast pass.
+      if(mirrorReady && t>=lastMirrorTime && t-lastMirrorTime<.125 &&
+        cam.fov===lastMirrorFov && cam.aspect===lastMirrorAspect &&
+        cam.position.distanceToSquared(lastMirror)<.0025 &&
+        Math.abs(cam.quaternion.dot(lastRotation))>.999999)return;
+      lastMirror.copy(cam.position);
+      lastRotation.copy(cam.quaternion);
+      lastMirrorFov=cam.fov;lastMirrorAspect=cam.aspect;lastMirrorTime=t;
       mirrorCam.copy(cam);
       mirrorCam.position.y *= -1;
       mirrorCam.quaternion.x *= -1;
@@ -647,6 +687,7 @@ export async function landscape(
       renderer.setRenderTarget(waterTarget);
       // Reflections only need the base forest. The additional near-camera
       // branches and streamed grass would otherwise be submitted twice.
+      rockBatches(cam,current.quality,mirrorCam);
       hideTransient();
       try {
         renderer.render(scene, mirrorCam);
@@ -654,6 +695,8 @@ export async function landscape(
         water.material.uniforms.reflecting.value = 1;
       } finally {
         restoreTransient();
+        selectCliffs?.(cam);
+        rockBatches(cam,current.quality);
         renderer.setRenderTarget(null);
         shared.vibrance.value = amount;
         water.visible = true;

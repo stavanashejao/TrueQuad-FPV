@@ -26,7 +26,7 @@ export function mixFirmware(s, cmd, direction, deflection) {
   const idle = tune?.idle ?? (ap ? 0 : (alt?.idle ?? 0.045));
   const span = 1 - idle;
   let throttle = s.throttle;
-  if (s.o.assist) {
+  if (s.o.assist || s.braking) {
     throttle = ap
       ? copterThrust(alt.c, throttle)
       : clamp((throttle - idle) / span);

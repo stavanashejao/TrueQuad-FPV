@@ -1,3 +1,5 @@
+import {outputMW,videoSupply} from "./video-supply.js";
+import { Pack, fatigue } from "./service-life.js";
 import { exposure } from "./garage/exposure.js";
 import { lagFactor } from "./intelligence/lag.js";
 import { evaluate } from "./propellers.js";
@@ -24,6 +26,13 @@ export class Power {
   constructor(s, ambient) {
     this.ambient = ambient;
     this.pack = ambient;
+    this.battery = new Pack(s);
+    this.desync = new Float64Array(4);
+    this.dropouts = 0;
+    this.derated=false;
+    this.saturation=new Float64Array(4);
+    this.startTemp=ambient;
+    this.gyroBias=this.baroError=this.compassError=0;
     this.surface=ambient;
     this.film=this.ice=this.wet=this.moisture=0;
     this.auxDose=this.leadDose=this.packDose=0;
@@ -53,9 +62,11 @@ export class Power {
   motor(s, i, desired, max, h, voltage = s.volts) {
     const o = s.o;
     if (s.obstruction || s.faultEvent) return 0;
+    if(this.desync[i]>0)desired=0;
     const spread = [-1, 0.4, 1, -0.4][i] * o.motorSpread * 0.01;
     const wear = s.motorDamage[i];
-    const bearing = (i === 0 ? o.bearing / 100 : 0) + wear;
+    const debris=s.practice?.debris[i]??0;
+    const bearing = (i === 0 ? o.bearing / 100 : 0) + wear + (s.practice?.shaft[i]??0)*.55 + debris;
     const hot = o.heatOn ? clip(1 - (this.temp[i] - 70) * 0.005, 0.55, 1) : 1;
     // Quasi-static shaft power ceiling for a per-channel ESC current budget.
     // Transient acceleration current is still reflected in pack sag.
@@ -85,7 +96,7 @@ export class Power {
     if (s.bend && max > 0 && this.steady !== "hover")
       desired = max * rotorFraction(clip(desired / max, 0, 1), s.bend);
     const command = clip(
-      desired * (1 + spread) * (1 - wear),
+      desired * (1 + spread) * (1 - wear) * (1-.47*debris),
       (s.tune?.idle ??
         (s.alt?.ap ? s.alt.c.MOT_SPIN_MIN : (s.alt?.idle ?? 0.045))) * limit,
       limit,
@@ -118,7 +129,14 @@ export class Power {
     const useful = Math.max(0, shaft + kinetic);
     this.torque[i] =
       torque + (moment * (w - old)) / h + torque * this.friction[i];
-    this.rotorPower[i] = (useful + friction) / (s.o.efficiency * 0.01);
+    // Reduced efficiency knee above the synthetic motor load rating.
+    // Reuse the overload model's current proxy and split the additional
+    // heat from input power. No extra battery drain outside the solve.
+    const motor=s.hw?.p.motor;
+    const load=motor ? Math.abs(this.torque[i])*motor.kv*(Math.PI/30)/Math.max(2.5,motor.g*.28):0;
+    const knee=this.saturation[i]=clip((load-1)/1.8,0,1);
+    const eta=s.o.efficiency*.01*(1-.12*knee*knee);
+    this.rotorPower[i] = (useful + friction) / eta;
     this.losses[i] = this.rotorPower[i] - useful;
   }
   idle(s, h, airspeed = 0) {
@@ -134,22 +152,26 @@ export class Power {
     const parts = s.hw?.p;
     const cold = o.heatOn ? 1+.031*Math.max(0,10-this.pack) : 1;
     const resistance = o.sagOn
-      ? (o.resistance * 0.001 * f.cells * cold * (1 + (s.ledger?.pack[0] ?? 0)) + (s.hw?.build?.seriesR ?? 0))
+      ? (o.resistance * 0.001 * f.cells * cold * (1+.6*this.battery.age) * (1 + (s.ledger?.pack[0] ?? 0)) + (s.hw?.build?.seriesR ?? 0))
       : 0;
     // Heat and RF share the video supply. Other accessories are counted once.
     // Loaners have generic video. A fixed wattage replaces the old fixed
     // 1.3 A load which charged six-cell quads over 30 W for electronics.
     const rated = parts ? parts.power.mw * 0.001 : 0.1;
     const tx = s.tick ? s.ext?.radio : s.ext?.standby;
-    const rf = tx ? tx.mw * 0.001 : rated;
+    const recovering = this.videoHold > 0;
+    const rf = recovering ? 0 : outputMW(parts, tx) * 0.001;
     const video =
-      tx && !rf ? 0 : parts ? parts.vtx.watts + 3 * rf : 2.2 + 3 * rf;
+      tx?.mw === 0 ? 0 : recovering ? 0.2 : parts ? parts.vtx.watts + 3 * rf : 2.2 + 3 * rf;
     const auxiliary =
       1.8 + (parts ? s.hw.watts - (parts.vtx.watts + 3 * rated) : 0);
     const escIdle = 0.18;
     this.videoScale = o.heatOn ? clip(1 - 0.025 * (this.vtx - 68), 0.42, 1) : 1;
-    this.escScale = o.heatOn ? clip(1 - 0.018 * (this.esc - 85), 0.38, 1) : 1;
-    const electronics = auxiliary + escIdle + video * this.videoScale;
+    if(!o.heatOn || this.esc<78)this.derated=false;
+    else if(this.esc>=100)this.derated=true;
+    this.escScale = o.heatOn ? clip(1 - 0.018 * (this.esc - 85), 0.38, this.derated?.73:1) : 1;
+    const leakage=2.5*Math.max(0,this.wet-.2)**2;
+    const electronics = auxiliary + escIdle + video * this.videoScale+leakage;
     this.electronics = electronics;
     this.videoWatts = video;
     this.rf = rf;
@@ -237,19 +259,30 @@ export class Power {
     s.amps = this.limited ? open / (2 * resistance) : demand / s.volts;
     this.polar +=
       (1 - Math.exp(-h / 0.85)) * (0.25 * resistance * s.amps - this.polar);
+    const nominal=s.ext?.c.SIM_BATT_CAP_AH*1000 || f.capacity*o.capacity*.01;
+    videoSupply(s,this,h);
+    this.battery.observe(s,this,h,nominal);
     s.energy = Math.max(
       0,
       s.energy -
         (s.amps * h) /
-          (3.6 *
-            (s.ext?.c.SIM_BATT_CAP_AH * 1000 ||
-              f.capacity * o.capacity * 0.01)),
+          (3.6 * nominal * this.battery.capacity),
     );
     this.thermalLimit = false;
     exposure(s,this,h,idle);
+    if(!idle)fatigue(s,this,h);
+    if(h && (idle || s.tick%16===0)){
+      const hot=o.heatOn ? .22*(this.esc-this.startTemp)+.78*(this.surface-this.startTemp) : 0;
+      const motion=s.air.lengthSq();
+      const pressure=s.rho*.5*motion;
+      this.baroError+=(hot*.013-.018*pressure/(s.rho*9.80665)-this.baroError)*-Math.expm1(-5*(idle?h:16*h));
+      this.compassError=parts?.gps.compass ? 6*Math.tanh(s.amps/65)*Math.sin(s.heading.y+.45) : 0;
+      this.gyroBias=o.noise>0 ? hot*.000044 : 0;
+    }
     if (!o.heatOn) return;
     const air = idle ? idleAir : s.air.length();
     const ambient = this.ambient;
+    const forced=s.coolingScale??1;
     // Approximate prop-driven convection by local tip speed. Sheltered
     // electronics see less forced air than an exposed motor bell.
     const motorG = parts ? parts.motor.g / 4 : f.mass * 0.048;
@@ -278,7 +311,7 @@ export class Power {
       );
       this.escHeat += bridge;
       const cooling =
-        area * (0.065 + 0.092 * Math.sqrt(air) + 0.038 * Math.sqrt(tip));
+        area * (0.065 + forced*(0.092 * Math.sqrt(air) + 0.038 * Math.sqrt(tip)));
       this.temp[i] = temperature(
         this.temp[i],
         ambient,
@@ -290,7 +323,7 @@ export class Power {
       if (this.temp[i] > 70) this.thermalLimit = true;
     }
     const cover=s.hw?.build?.cooling ?? 1;
-    const flow = Math.sqrt(air + 0.016 * wash);
+    const flow = forced * Math.sqrt(air + 0.016 * wash);
     this.pack = temperature(
       this.pack,
       ambient,

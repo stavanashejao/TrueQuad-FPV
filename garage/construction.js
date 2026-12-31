@@ -9,6 +9,7 @@ export const construction = {
   mount: ["Hub fit", "Fit adapter", "Direct only"],
   routing: ["Serial ports", "Auto", "GPS + RX shared", "GPS disconnected"],
   antenna: ["Video antenna", "Clear", "Shadowed", "Bent"],
+  videoRail: ["VTX supply", "Auto", "Pack", "5 V regulator", "9 V regulator"],
 };
 export function cleanBuild(raw) {
   return Object.fromEntries(Object.entries(construction).map(([k, [, ...list]]) =>
@@ -50,8 +51,15 @@ export function buildSpec(p, raw) {
     ingress:[1,.5,.12][cover], cooling:[1,.985,.9][cover],
   };
 }
+export function hubClearance(a){
+  const [fl,fr,rr,rl]=a.armX;
+  return Math.min(fl+fr,rl+rr,Math.hypot(fl-rl,2*a.armZ),
+    Math.hypot(fr-rr,2*a.armZ),Math.hypot(fl+rr,2*a.armZ),
+    Math.hypot(fr+rl,2*a.armZ))-a.d;
+}
 export function interference(a, hw) {
-  const gap = 2 * Math.min(a.armZ, ...a.armX) - a.d;
+  // Check every hub pair. Swept frames offset front and rear laterally.
+  const gap=hubClearance(a);
   return gap <= 0 ? "Overlapping propellers" :
     a.f.duct && a.d > hw.p.frame.diam*.0254+.001 ? "Prop hits duct" :
     hw.build.unseated ? "Hub does not fit" : "";

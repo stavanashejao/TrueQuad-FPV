@@ -24,7 +24,11 @@ export class Pacer {
   reset() {
     this.forecast.reset();
     this.last = this.start = this.next = this.mirror = -Infinity;
-    this.frames = this.fast = this.mid = this.spare = 0;
+    this.slowRun = 0;
+    this.frames = this.spare = 0;
+    this.spanStart = -Infinity;
+    this.samples = 0;
+    this.panel = 0;
     this.hz = 60;
     this.overload = this.cooldown = this.fps = 0;
   }
@@ -32,25 +36,53 @@ export class Pacer {
     if (!Number.isFinite(this.start)) this.start = now;
     const gap = now - this.last;
     this.last = now;
-    if (this.mode !== 1 && this.mode !== 3 && gap > 0) {
-      if (gap < 9.7 && ++this.fast >= 6) this.hz = 120;
-      else if (gap >= 9.7 && gap < 12.6 && ++this.mid >= 8 && this.fast < 6)
-        this.hz = 90;
+    // Long stalls can make the one-second window wait several seconds for
+    // four resize events. Require sustained pressure and ignore a lone hitch.
+    const budget = this.mode === 3 ? 1000 / 30 : 1000 / 60;
+    this.slowRun =
+      Number.isFinite(gap) && gap > budget * 1.8 ? this.slowRun + 1 : 0;
+    if (this.slowRun === 6 && this.scale > 0.7) {
+      this.scale = 0.7;
+      this.spare = 0;
+    }
+    // A short interval following a late callback is not evidence of a
+    // faster panel. Measure elapsed time over a complete sample window.
+    if (!Number.isFinite(this.spanStart)) this.spanStart = now;
+    else if (++this.samples === 16) {
+      this.panel = 16000 / Math.max(1, now - this.spanStart);
+      this.spanStart = now;
+      this.samples = 0;
+      if (this.mode !== 1 && this.mode !== 3 && !this.cooldown)
+        this.hz =
+          this.panel > 104
+            ? 120
+            : this.panel > 77
+              ? 90
+              : this.panel >= 56 && this.panel <= 64
+                ? 60
+                : this.hz;
     }
     if (!this.mode && !this.cooldown)
       this.forecast.observe(gap, 1000 / this.hz);
-    const period = 1000 / (this.mode === 3 ? 30 : this.mode === 1 || this.cooldown ? 60 : 120);
+    const period =
+      1000 /
+      (this.mode === 3 ? 30 : this.mode === 1 || this.cooldown ? 60 : 120);
     // RAF timestamps drift slightly even on a locked panel. Don't skip a
     // real refresh for arriving 1 ms early, then draw twice in quick succession.
     // Keep the phase accumulator for panel rates higher than the chosen cap.
-    if (now + Math.max(0.6, period * 0.18) < this.next) return false;
-    // Preserve phase at fractional display periods. Skip missed slots.
-    this.next = now - this.next > period ? now + period : this.next + period;
+    // At or below the cap, accept every callback, including fractional
+    // refresh rates such as 119.88 Hz. Keep phase when downsampling.
+    const native = this.panel > 0 && this.panel <= 1040 / period;
+    if (!native && now + Math.max(0.6, period * 0.18) < this.next) return false;
+    this.next =
+      native || now - this.next > period * 2
+        ? now + period
+        : this.next + period;
     this.frames++;
     const ms = now - this.start;
     if (ms >= 900) {
       this.fps = Math.round((1000 * (this.frames - 1)) / ms);
-      const target = this.mode===3 ? 30 : this.cooldown ? 60 : this.hz;
+      const target = this.mode === 3 ? 30 : this.cooldown ? 60 : this.hz;
       // Auto gives a struggling high-refresh GPU a longer frame budget
       // before re-probing. Explicit 120 keeps asking for every available draw.
       if (this.cooldown) {
@@ -78,7 +110,6 @@ export class Pacer {
       }
       this.frames = 1;
       this.start = now;
-      this.mid = this.fast = 0;
     }
     return true;
   }

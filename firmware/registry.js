@@ -99,7 +99,7 @@ export function resolve(f, raw = {}) {
   if (f === "ap") c.VTX_FREQ = bands[c.VTX_BAND][c.VTX_CHANNEL];
   return c;
 }
-export function video(c, f, armed = true, first = false) {
+export function video(c, f, armed = true, first = false, failsafe = false) {
   if (!c?.video) return null;
   if (f === "ap")
     return {
@@ -108,7 +108,7 @@ export function video(c, f, armed = true, first = false) {
     };
   const pit = c.pit,
     low =
-      !armed &&
+      !armed && !failsafe &&
       (c.vtx_low_power_disarm === 1 || (first && c.vtx_low_power_disarm === 2));
   const ch = pit && c.vtx_pit_mode_chan ? c.vtx_pit_mode_chan : c.vtx_channel;
   let mhz = bands[c.vtx_band - 1]?.[ch - 1] || c.vtx_freq || 5800;

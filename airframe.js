@@ -1,3 +1,5 @@
+import { sensitivity } from "./altitude.js";
+import { bladeTable } from "./blade-sections.js";
 import { principalInertia } from "./dynamics.js";
 import { curves } from "./propellers.js";
 import { zs as zdir } from "./damage.js";
@@ -128,6 +130,7 @@ export function airframe(opt, hw) {
   const f = model.f;
   model.mass = (f.mass * opt.weight) / 1e5;
   model.d = (f.diam * 0.0254 * opt.diameter) / 100;
+  model.sections = bladeTable((hw?.p.prop.nominalPitch ?? f.pitch)*.0254*opt.pitch*.01/model.d);
   model.arm = (f.span * 0.001 * opt.span) / 100 / Math.sqrt(8);
   const aspect = f.aspect ?? 1;
   model.armZ = model.arm * Math.sqrt(2 - aspect ** 2);
@@ -186,6 +189,9 @@ export function airframe(opt, hw) {
     (1 + 0.006 * (opt.pitch - 100)) *
     (1 + 0.17 * (opt.blades - 3)) *
     sq(opt.profile * 0.01);
+  model.staticCT=model.ct;
+  model.staticCP=model.cp;
+  model.reSlope=sensitivity(model.d);
   // Similar pack shapes scale in frontal area as volume^(2/3). Treat
   // the exposed battery as one fifth of the baseline CdA (synthetic).
   const packArea = hw ? (hw.p.pack.g / hw.p.frame.packMass) ** (2 / 3) : 1;

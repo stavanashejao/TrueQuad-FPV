@@ -4,7 +4,8 @@ import { fields } from "./settings.js";
 export const lensFields = fields.filter(([key]) =>
   ["tilt", "fov", "video", "cameraVib", "blur"].includes(key),
 );
-export function videoDelay(vtx) {
+export function videoDelay(vtx,goggles=0) {
+  if(goggles===1 && vtx?.n3Delay)return vtx.n3Delay;
   return vtx?.delay ?? 3; // Analog loaner, milliseconds.
 }
 export function cameraSettings(raw, fallback) {
@@ -84,4 +85,11 @@ export class PoseBuffer {
     this.vibration = b.vibration + mix * (a.vibration - b.vibration);
     this.heading = b.heading + mix * (a.heading - b.heading);
   }
+}
+
+// Limit the change in receiver buffering to a fraction of elapsed flight
+// time. A sudden quality change must never play the pose history backwards.
+export function bufferDelay(previous, target, seconds) {
+  const elapsed = Math.max(0, seconds);
+  return previous + Math.max(-200 * elapsed, Math.min(300 * elapsed, target - previous));
 }

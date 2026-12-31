@@ -10,7 +10,7 @@ export const sightings = [
   ["Breaching whale", "Surf Point", 38, 15],
 ];
 const tau = 2 * Math.PI;
-export function sceneEvent(scene, id) {
+export function sceneEvent(scene, id, surface=swell) {
   const [name, site, period, duration] = sightings[id],
     park = parks[id];
   const { x, y, z } = park.districts.find((d) => d.name === site);
@@ -187,12 +187,12 @@ export function sceneEvent(scene, id) {
         const a = models[0],
           h = Math.sin(u * tau * 2 - 0.95),
           px = x + u * 95 - 48;
-        a.position.set(px, swell(px, anchor.z, t) + 4.8 * h - 3, anchor.z);
+        a.position.set(px, surface(px, anchor.z, t) + 4.8 * h - 3, anchor.z);
         a.rotation.z = 0.77 * Math.cos(u * tau * 2 - 0.95);
         const ring = group.children[1],
           j = (u * 2 + 0.35) % 1;
         const cx = px - (j * 95) / 2;
-        ring.position.set(cx, swell(cx, anchor.z, t) + 0.1, anchor.z);
+        ring.position.set(cx, surface(cx, anchor.z, t) + 0.1, anchor.z);
         ring.scale.setScalar(3 + 13 * j);
         ring.material.opacity = 0.73 * (1 - j);
       }
@@ -224,7 +224,7 @@ const programme = [
     ["stars", "Pier fireworks", "Ferris Pier", 72, 27, 0, -140],
   ],
 ];
-function vignette(scene, id, params, ground, quiet) {
+function vignette(scene, id, params, ground, quiet,surface) {
   const [kind, name, site, period, duration, dx, dz] = params,
     park = parks[id];
   const d = park.districts.find((p) => p.name === site);
@@ -420,7 +420,7 @@ function vignette(scene, id, params, ground, quiet) {
         }
       } else if (kind === "ship") {
         const z = 230 * (u - 0.65),
-          y = swell(anchor.x, anchor.z + z, t);
+          y = surface(anchor.x, anchor.z + z, t);
         part(0, y + 1, z, 13, 6, 65, 0x273c56);
         part(0, y + 0.15, z, 13.1, 0.74, 65.1, 0xdc4929);
         part(0, y + 8, z - 24, 11, 8, 9, 0xece7de);
@@ -496,10 +496,10 @@ function vignette(scene, id, params, ground, quiet) {
     },
   };
 }
-export function parkEvents(scene, id, ground, quiet = false) {
+export function parkEvents(scene, id, ground, quiet = false,surface=swell) {
   const events = [
-    sceneEvent(scene, id),
-    ...programme[id].map((p) => vignette(scene, id, p, ground, quiet)),
+    sceneEvent(scene, id,surface),
+    ...programme[id].map((p) => vignette(scene, id, p, ground, quiet,surface)),
   ];
   // Replay changes only this scenic clock. It never changes the world clock,
   // vehicle physics, weather, rewards or a stored best time.

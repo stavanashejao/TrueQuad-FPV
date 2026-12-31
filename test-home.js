@@ -37,7 +37,7 @@ test("Every digital link resolves stored auto power with a live RF output and co
     const s = fly("bf", parts);
     s.powertrain.idle(s, 0.05, 0);
     assert(s.powertrain.rf > 0);
-    if (p.power.auto) assert.equal(s.powertrain.videoWatts, 4.8);
+    if (p.power.auto) assert.equal(s.powertrain.videoWatts, vtx.id==="vtx-5" ? 6.3 : 4.8);
     s.step();
     assert(s.powertrain.rf > 0);
   }

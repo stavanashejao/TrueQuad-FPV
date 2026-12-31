@@ -4,6 +4,7 @@ import { parks } from "./catalog.js";
 // One pool of point sprites centred on a ground cell. Reconstruct motion
 // from time, phase and wind, keeping the pool independent of map area.
 export function airDetails(scene, id, ground, shared) {
+  const waveSample={};
   const geometry = new T.BufferGeometry();
   let state = parks[id].seed;
   const seed = new Float32Array(480 * 3);
@@ -52,7 +53,7 @@ export function airDetails(scene, id, ground, shared) {
         tint=vec3(.96,.68,.41);px=24.;
       }else if(kind<2.5){
         float k=fract(fly*1.32+q.z);
-        xz=(q.xy-.5)*6.+breeze*k*.16;
+        xz=rotorFlow.xz-center+(q.xy-.5)*6.+breeze*k*.16;
         h=k*(1.-k)*5.;
         tint=vec3(.81,.98,1.);px=14.;
       }else{
@@ -80,6 +81,7 @@ export function airDetails(scene, id, ground, shared) {
       new T.PlaneGeometry(23, 68, 56, 35),
       new T.ShaderMaterial({
         side: T.DoubleSide,
+        forceSinglePass:true,
         transparent: true,
         depthWrite: false,
         uniforms: shared,
@@ -156,9 +158,12 @@ export function airDetails(scene, id, ground, shared) {
     if (!tier.effects || !s || tier.quality === 0) return;
     const { x, y, z } = s.p,
       base = ground(x, z),
-      h = y - Math.max(0, base);
+      wave = base < 0 && s.water && y<6 ? waveSample : null,
+      level = wave ? s.water.height(x,z,shared.clock.value,base,wave) : Math.max(0,base),
+      h = y - level;
     const wind = Math.hypot(s.wind.x, s.wind.z);
-    const splash =
+    const breaking = (wave?.breaker??0) > .25;
+    const splash = breaking ||
       (base < 0 && h < 2 && (s.v.length() > 4 || s.motor > 0.25)) ||
       (h < 6 &&
         cascades.some(
@@ -168,10 +173,10 @@ export function airDetails(scene, id, ground, shared) {
         ));
     const snow = id === 0 && base > 310 && s.director?.rain > 0.04;
     if (!splash && !snow && (h > 11 || base < 0)) return;
-    u.baseY.value = Math.max(0, base);
+    u.baseY.value = level;
     u.kind.value = splash ? 2 : snow ? 3 : id === 1 ? 1 : 0;
     u.strength.value = splash
-      ? 0.43
+      ? (breaking ? .68*wave.breaker : .43)
       : snow
         ? 0.75
         : id === 1

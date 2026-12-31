@@ -163,6 +163,13 @@ void main(){
  float width=instanceMatrix[2].z;
  float i=position.x,j=position.y,t=position.z;
  float bush=step(h,3.49);
+ // Entire shoots collapse to a point outside these exact shader radii.
+ // Reject before expensive hashing, turbulence and trig in the swept margin.
+ if(i>=0.){
+   vec3 delta=cameraPosition-root-vec3(0.,.47*h,0.);
+   float limit=reach*(j==0.?1.:.225);
+   if(dot(delta,delta)>limit*limit){gl_Position=vec4(2.,2.,2.,1.);return;}
+ }
  float k=key+i*13.721;
  float taper=.45+.41*hash(key+8.3);
  float a=key+i*2.39996+(hash(k)-.5)*.98;
@@ -230,6 +237,7 @@ void main(){
  p.xz+=clamp(breeze,vec2(-12.),vec2(12.))*gust*height*height*(.0045+.019*bush);
  world=root+p*h;
  vec3 offset=world-rotorFlow.xyz;
+ offset.xz-=clamp(breeze,vec2(-8.),vec2(8.))*clamp(-offset.y,0.,3.)*.06;
  float spread=.35+.3*max(0.,-offset.y);
  float blast=rotorFlow.w*(1.-smoothstep(0.,3.,-offset.y))*step(offset.y,0.)*(1.-smoothstep(.1,spread,length(offset.xz)));
  world.xz+=offset.xz*inversesqrt(.01+dot(offset.xz,offset.xz))*blast*height*.14;

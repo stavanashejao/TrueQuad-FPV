@@ -4,9 +4,9 @@
 
 ## Build it. Tune it. Fly it.
 
-**[Download Android 1.13.1](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.13.1/TrueQuad-FPV-1.13.1.apk)** · [How flight audio works](FLIGHT-AUDIO-1.13.md) · [Explore the parks and performance tests](PARKS-DEVELOPMENT.md) · [1.12 missions and race circuits](FLIGHT-PARKS-1.12.md)
+**[Download Android 1.14](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14.apk)** · [Altitude, wind and water](WATER.md) · [Video and radio](RF-MODEL.md) · [Explore the parks and performance tests](PARKS-DEVELOPMENT.md) · [1.12 missions and race circuits](FLIGHT-PARKS-1.12.md)
 
-Cut the throttle over Cascade Falls. Listen for each motor winding down, the wind rushing past the camera and the train passing below. Try 30 new freestyle lines, practice one race section at a time and use keyframes to film your run. Replay your flight with the sound of the props and air from the selected camera.
+Skim the surf in a 3″ toothpick. Fly the same stretch in a 10″ cruiser. Watch the shoreline change in the lens, feel the crosswind on the climb and check the battery after the turn.
 
 **How many props will you break before you nail that gap?**
 
@@ -16,9 +16,9 @@ Here, you can afford to find out.
 
 **TrueQuad FPV** is a free, open-source first-person view drone simulator for Android and the web. You choose the parts, tune the flight controller, and fly the quad you just built. When something feels wrong, you can pause, read the flight data, and find out why.
 
-[![Android 1.13.1 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.13.1/TrueQuad-FPV-1.13.1.apk?label=Android%201.13.1%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.13.1/TrueQuad-FPV-1.13.1.apk)
+[![Android 1.14 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.14/TrueQuad-FPV-1.14.apk?label=Android%201.14%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14.apk)
 
-**[Download Android 1.13.1](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.13.1/TrueQuad-FPV-1.13.1.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
+**[Download Android 1.14](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
 
 ## Chase the train. Dive the falls. Land on a moving ferry.
 
@@ -93,28 +93,29 @@ Under **Tune → GPS**, the three virtual controller profiles have different [re
 
 ## Android download
 
-**[Download TrueQuad-FPV-1.13.1.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.13.1/TrueQuad-FPV-1.13.1.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.13.1) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.13.1/TrueQuad-FPV-1.13.1-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.13.1/TrueQuad-FPV-1.13.1-source.zip)
+**[Download TrueQuad-FPV-1.14.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.14) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.14/TrueQuad-FPV-1.14-source.zip)
 
-**New in 1.13.1** · Hear the difference between brushing leaves and striking a branch. Open **Pause → Sound** to isolate the motors. Replay a flight with the camera beside the track to hear the quad pass.
+**New in 1.14** · Try **Pause → Camera → By size**, then open **Pause → Weather** to compare wind and hover power at six heights. Choose **Manual FOV** to keep your own lens setting.
 
 ![The in-flight pause menu](docs/views/flight-pause.jpg)
 
-**Already playing on Android 1.5–1.13?** Get the 1.13.1 game content directly. Open **Game updates → Check for updates → Install changes → Restart game**. On some older builds, Game updates is under Settings. A newer menu may show a glowing download icon instead. Tap it and keep the game open.
+**Already playing on Android 1.5–1.13.1?** Get the 1.14 game content directly. Open **Game updates → Check for updates → Install changes → Restart game**. On some older builds, Game updates is under Settings. A newer menu may show a glowing download icon instead. Tap it and keep the game open.
 
 | Your installed app | [Signed game update](ota/README.md) |
 | --- | --- |
-| 1.5 | Pack 5 |
-| 1.6 | Pack 4 |
-| 1.7 | Pack 7 |
-| 1.8 | Pack 4 |
-| 1.9 | Pack 3 |
-| 1.10 | Pack 2 |
-| 1.11 | Pack 1 |
-| 1.12 | Pack 1 |
-| 1.13 | Pack 1 |
-| 1.13.1 | Bundled |
+| 1.5 | Pack 6 |
+| 1.6 | Pack 5 |
+| 1.7 | Pack 8 |
+| 1.8 | Pack 5 |
+| 1.9 | Pack 4 |
+| 1.10 | Pack 3 |
+| 1.11 | Pack 2 |
+| 1.12 | Pack 2 |
+| 1.13 | Pack 2 |
+| 1.13.1 | Pack 1 |
+| 1.14 | Bundled |
 
-You can skip earlier packs. An OTA changes the game content and keeps your installed app version. A phone showing 1.7 with Pack 7 has the 1.13.1 game content. If an update takes a few minutes to appear, reopen the game and check again.
+You can skip earlier packs. An OTA changes the game content and keeps your installed app version. A phone showing 1.7 with Pack 8 has the 1.14 game content. If an update takes a few minutes to appear, reopen the game and check again.
 
 **When to install the APK** · Use the APK on 1.4 or earlier. On versions before 1.12, install it for improved Android display mode selection. Versions before 1.9 also need it for background downloads while the app is open. Android frame rates, sound and controller feedback still need physical device testing.
 
@@ -170,7 +171,7 @@ Want to help? [Report a reproducible issue](https://github.com/stavanashejao/Tru
 - **Shop** has unlimited development credits and 212 illustrated cards. Compare frame sizes at a common scale from the 73 mm Pico to the 446 mm Summit. Rotate the [3D preview](docs/views/workshop.png), inspect LEDs, and check [visible damage](docs/views/repairs.png) after a crash. Buy parts first. Only the first build and newly purchased or replaced flight controllers require setup.
 - **Response test** compares the equipped controller with its reference settings on identical stick inputs. See [315 virtual trials, example logs and limitations](RESPONSE.md) and the [workshop guide](WORKSHOP.md).
 
-![Paused flight with a live field of view and FPV tilt panel](docs/views/camera-panel.png)
+[See the current camera panel](docs/views/camera-panel.png)
 
 
 ## New in Android 1.3
@@ -202,6 +203,20 @@ Equip your build in **Shop** or pick a free practice quad in **Hangar**, then re
 The four props use the selected blade count and spin in opposing pairs at a deliberately slow display speed. The preview uses the same base geometry as the chase camera. The shop fits the quad to the available area. Switch to Scale to compare actual relative sizes. The menu is framed for detail. Flight uses the simulated shaft speeds. The menu stops rendering the quad during flight and while a dialog is open.
 
 [See the Halo 3.5″ menu](docs/views/alpine-valley.jpg)
+
+## What changed in Android 1.14
+
+- **See the size difference.** With the same stock lens, a 3″ toothpick gets a 98° vertical view and a 10″ cruiser gets 66°. The view follows the camera mount in replay. Manual field of view remains available.
+- **Fly the valley twice.** Hold your altitude as you cross a ridge. The distance to the terrain changes the wind. Height above launch sets the gameplay ceiling, while elevation changes the air density and power needed to hover. [Compare seven virtual climbs](WATER.md).
+- **Read the water.** Wind builds waves over time. Look for breaking crests near shore, spray and wakes. Water contact and the visible surface share a wave model.
+- **Trace a dropout.** The video feed and control link can fade independently. Try flying behind trees or a ridge and compare the indications. A mismatched camera and transmitter show a signal warning. [Explore the link models](RF-MODEL.md).
+- **Inspect a hard landing.** Check which arm took the impact and how prior damage affected it. [Review simulation checks and limitations](VALIDATION.md).
+
+| Pause → Camera | Pause → Weather |
+| --- | --- |
+| ![Size-based field of view and manual control for a 3-inch camera setup](docs/views/camera-panel.png) | ![Wind, air density and hover RPM at six heights](docs/views/wind-height.png) |
+
+The flight limits are game design choices. These virtual measurements cannot establish a real quad’s operating limits. [Release tests](TESTS.md) cover the software. Sustained Android frame rates still require device testing.
 
 ## What changed in Android 1.13.1
 
@@ -250,10 +265,10 @@ These controls only affect the simulation. Even **Save and Reboot** preserves yo
 | --- | --- |
 | Sticks & modes | Pick a response curve, change flight mode or set stick release and throttle behavior. |
 | Gamepad | Calibrate, invert axes, assign buttons or test vibration. |
-| Camera | Choose FPV or chase, adjust field of view, tilt, video delay and vibration. |
+| Camera | Choose FPV or chase and an automatic or manual field of view. Adjust tilt, video delay and vibration. |
 | Graphics | Adjust detail, resolution, blur, color and frame pacing. Actual refresh depends on your device. |
 | Sound | Balance the motors, wind, music and effects. |
-| Weather | Change conditions outdoors. In the indoor gym, this space holds Vibration. |
+| Weather | Change outdoor conditions and compare the wind at six heights. In the indoor gym, this space holds Vibration. |
 | More | Inspect the live physics, replay, tune response or damage. Find quad setup, thermal tests and the flight guide here. |
 
 ![In-game PID Tuning panel showing profile controls, sliders and an axis table](docs/views/tuning.png)
@@ -367,6 +382,7 @@ The Android wrapper uses the normal `VIBRATE` permission with the selected joyst
 - [garage/](garage/) contains the catalog, compatibility rules, credits and persistent wear, the radio display and the INAV and Copter models.
 - `game.js` handles rendering and input scheduling with the adaptive draw budget in `pacing.js`. `practice.js`, `world.js`, `landmarks.js`, `landscape.js` and `craft.js` construct geometry. `controller.js` contains the independent gamepad adapter and calibration. `rumble.js` handles actuator output and `menu-quad.js` renders the menu preview. Android source is in `android/`.
 - Source verification uses Node 24 and npm. With dependencies installed, run `npm run check-source`. This command executes tests directly against source. It neither packages an APK nor publishes anything. Run `node experiments.js` for measurements and `node benchmark.js` for local timing. The optional propeller fit script uses Python 3 and NumPy.
+- [Altitude, wind and water](WATER.md) compares camera views, climb limits, hover power and simulated weather across the three parks.
 - [Flight study](FLIGHT-STUDY.md) gives evidence and units. [Edition 1](FLIGHT-STUDY-1.md) records the earlier flight model. [Test report](TESTS.md) records actual checks and missing validation. [Coverage matrix](COVERAGE.md) describes assumptions and computational cost.
 
 ## Licensing

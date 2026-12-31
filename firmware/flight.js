@@ -202,14 +202,18 @@ export class VirtualSystems {
     for (const k of ["pitch", "roll", "yaw", "throttle"]) {
       const pulse =
         k === "throttle"
-          ? 1000 + 1000 * (input.throttle ?? s.trim)
+          ? 1000 + 1000 * (input.throttle ??
+            (s.trim+(input.lift??0)*((input.lift??0)>0?1-s.trim:s.trim)))
           : 1500 + 500 * (input[k] || 0);
       if (pulse < c.rx_min_usec || pulse > c.rx_max_usec) {
         this.rejected = true;
         return this.held;
       }
     }
-    return (this.held = input);
+    // Keep an independent last-good sample when the touch input mutates.
+    this.held.pitch=input.pitch;this.held.roll=input.roll;this.held.yaw=input.yaw;
+    this.held.throttle=input.throttle;this.held.lift=input.lift;
+    return input;
   }
   shape(s, target, e, pitch, roll) {
     const { c, f, h } = this,

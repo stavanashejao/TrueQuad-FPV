@@ -402,7 +402,9 @@ function chassis(hw, wear, paint = null, swatch = null) {
         if (v === 0 && base === 0)
           cyl(x, -thick * 1.3, z, pad * 0.73, thick * 1.29, dark, 8);
       }
-      if (cut && i === 0) {
+      const corner = wear.arms?.some(Boolean) ? wear.arms[i] : i===0 ? cut : 0;
+      if (corner) {
+        const cut = corner;
         for (const [n, f] of [0.47, 0.52, 0.552].entries())
           strut(
             f,
@@ -2012,7 +2014,7 @@ export function partModel(p, wear = {}) {
   const losses = wear[p.k] || [0],
     amount = Math.max(0, ...losses),
     i = losses.indexOf(amount);
-  if (p.k === "frame" && (amount || wear.guards?.some(Boolean)))
+  if (p.k === "frame" && (amount || wear.guards?.some(Boolean) || wear.arms?.some(Boolean)))
     return chassis(hardware({ frame: p.id }), wear).mesh;
   if (p.k === "prop") return prop(p, null, amount, i);
   return weather(cleanPart(p), p, amount, i);

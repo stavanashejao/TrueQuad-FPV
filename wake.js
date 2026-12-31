@@ -71,7 +71,10 @@ export class Wake {
         const travel = age * seg.vi;
         const ratio = travel / (4 * d);
         seg.distance = travel * (1 + 0.22 * (1 - Math.exp(-ratio)));
+        // Core spreading weakens older rings. Account for separation
+        // from the tilted axis when projecting the induced velocity.
         const radius = 0.53 * d + 0.13 * seg.distance;
+        seg.core = d * Math.sqrt(.15**2 + .20*age);
         seg.radius2 = radius * radius;
         seg.spread = (1 + ratio) ** 2;
         seg.evaluated = t;
@@ -87,14 +90,15 @@ export class Wake {
       const r2 = norm2 / seg.radius2;
       if (cross && seg.source !== i && r2 < 12) {
         // The assigned circulation is a proxy using the induced speed and
-        // distance shed per packet. Axial projection omits radial velocity.
+        // distance shed per packet. Project both ring components onto the receiving shaft.
         const zeta = x * seg.dir.x + y * seg.dir.y + z * seg.dir.z;
         const radial = Math.sqrt(
           Math.max(0, norm2 - zeta * zeta),
         );
         const gamma = (seg.vi * seg.vi * period) / seg.spread;
         air +=
-          ringAxial(radial, zeta, 0.5 * d, gamma, 0.15 * d) * seg.dir.dot(up);
+          ringAxial(radial, zeta, 0.5 * d, gamma, seg.core,seg.dir.dot(up),
+            radial>1e-8?(x*up.x+y*up.y+z*up.z-zeta*seg.dir.dot(up))/radial:0);
       }
       if (r2 > 8) continue;
       const alignment = Math.max(0, seg.dir.dot(up));
@@ -113,7 +117,9 @@ export class Wake {
         0.45 * (1 - Math.exp(-other * 1.4)),
     );
     const time = Math.max(0.008, d / Math.max(vi, 0.6));
-    this.exposure[i] += (1 - Math.exp(-h / time)) * (target - this.exposure[i]);
+    // During escape, entrained flow clears over a longer interval.
+    const clearing=target<this.exposure[i]?1+this.exposure[i]:1;
+    this.exposure[i] += (1 - Math.exp(-h / (time*clearing))) * (target - this.exposure[i]);
     // A separate noise stream prevents changes in the wake from resampling the gyro.
     this.seed = (Math.imul(1664525, this.seed) + 1013904223) >>> 0;
     const decay = Math.exp(-h / (2 * time));
@@ -130,12 +136,12 @@ export class Wake {
 const azimuth = Array.from({ length: 12 }, (_, i) =>
   Math.cos(((i + 0.5) * Math.PI) / 6),
 );
-export function ringAxial(r, z, radius, circulation, core) {
+export function ringAxial(r, z, radius, circulation, core, axial=1, radial=0) {
   let sum = 0;
   for (const c of azimuth) {
     const dist2 =
       r * r + radius * radius - 2 * r * radius * c + z * z + core * core;
-    sum += (radius * (radius - r * c)) / (dist2 * Math.sqrt(dist2));
+    sum += (radius * ((radius - r * c)*axial + z*c*radial)) / (dist2 * Math.sqrt(dist2));
   }
   return (circulation * sum) / (2 * azimuth.length);
 }

@@ -1,0 +1,291 @@
+// Virtual link margins. Distances are ideal endpoints in metres, not field predictions.
+// [FCC scenario, CE scenario, reference mW, fade span dB, recovery seconds]
+import {outputMW} from "./video-supply.js";
+export const videoModels = {
+  "vtx-0": [4000, 4000, 1000, 32, 0],
+  "vtx-1": [4800, 4800, 1600, 34, 0],
+  "vtx-2": [10000, 6000, 100, 13, 0.42],
+  "vtx-3": [15000, 8000, 100, 12, 0.42],
+  "vtx-4": [4000, 4000, 100, 15, 0.28],
+  "vtx-5": [6000, 6000, 100, 21, 0.12],
+  "vtx-6": [1600, 1600, 100, 22, 0.12],
+  "vtx-7": [2600, 2600, 100, 16, 0.28],
+};
+export const radios = {
+  "ELRS 2.4 GHz": [12000, 2.4],
+  "ELRS 900 MHz": [20000, 0.915],
+  Crossfire: [24000, 0.868],
+  "4-in-1": [1800, 2.4],
+};
+const unit = (x) => Math.min(1, Math.max(0, x));
+const cell = 48,
+  key = (x, z) => x * 65536 + z;
+
+// Index once per park. Traverse crossed cells only, testing each solid once.
+export function pathSampler(ground, boxes, trees, rocks = []) {
+  const grid = new Map();
+  let serial = 0;
+  function add([x, y, z, w, h, d], wood = false) {
+    const box = {
+      min: [x - w, y - h, z - d],
+      max: [x + w, y + h, z + d],
+      wood,
+      last: 0,
+    };
+    for (
+      let i = Math.floor((x - w) / cell);
+      i <= Math.floor((x + w) / cell);
+      i++
+    )
+      for (
+        let j = Math.floor((z - d) / cell);
+        j <= Math.floor((z + d) / cell);
+        j++
+      ) {
+        const k = key(i, j);
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(box);
+      }
+  }
+  for (const b of boxes) add(b);
+  for (const tree of trees) {
+    const [x, y, z, h] = tree,
+      r = (tree.width ?? 0.2) * h;
+    add([x, y + h * 0.59, z, r, h * 0.41, r], true);
+    add([x, y + h * 0.09, z, 0.016 * h, 0.09 * h, 0.016 * h], true);
+  }
+  for (const [x, y, z, r] of rocks)
+    add([x, y, z, 0.78 * r, 0.52 * r, 0.78 * r]);
+  return function trace(a, b) {
+    serial++;
+    const origin = [a.x, a.y, a.z],
+      v = [b.x - a.x, b.y - a.y, b.z - a.z];
+    const distance = Math.hypot(...v);
+    let foliage = 0,
+      solid = 0,
+      walls = 0,
+      ridge = 0,
+      buried = 0;
+    let x = Math.floor(a.x / cell),
+      z = Math.floor(a.z / cell);
+    const sx = Math.sign(v[0]),
+      sz = Math.sign(v[2]);
+    let tx = sx ? ((x + (sx > 0)) * cell - a.x) / v[0] : Infinity;
+    let tz = sz ? ((z + (sz > 0)) * cell - a.z) / v[2] : Infinity;
+    for (;;) {
+      const entries = grid.get(key(x, z));
+      if (entries)
+        for (const obj of entries) {
+          if (obj.last === serial) continue;
+          obj.last = serial;
+          let lo = 0,
+            hi = 1;
+          for (let j = 0; j < 3; j++) {
+            const l = obj.min[j] - origin[j],
+              h = obj.max[j] - origin[j];
+            if (!v[j]) {
+              if (l > 0 || h < 0) {
+                hi = -1;
+                break;
+              }
+            } else {
+              lo = Math.max(lo, (v[j] > 0 ? l : h) / v[j]);
+              hi = Math.min(hi, (v[j] > 0 ? h : l) / v[j]);
+            }
+          }
+          if (hi <= lo) continue;
+          if (obj.wood) foliage += (hi - lo) * distance;
+          else {
+            walls++;
+            solid += (hi - lo) * distance;
+          }
+        }
+      if (Math.min(tx, tz) >= 1) break;
+      if (tx < tz) {
+        x += sx;
+        tx += cell / Math.abs(v[0]);
+      } else {
+        z += sz;
+        tz += cell / Math.abs(v[2]);
+      }
+    }
+    const steps = Math.min(1024, Math.ceil(Math.hypot(v[0], v[2]) / 3));
+    for (let i = 1; i < steps; i++) {
+      const f = i / steps,
+        depth = ground(a.x + v[0] * f, a.z + v[2] * f) - (a.y + v[1] * f);
+      if (depth > 0) {
+        ridge = Math.max(depth, ridge);
+        buried += distance / steps;
+      }
+    }
+    const d = distance || 1;
+    return {
+      distance,
+      foliage,
+      walls,
+      solid,
+      ridge,
+      buried,
+      dx: v[0] / d,
+      dy: v[1] / d,
+      dz: v[2] / d,
+    };
+  };
+}
+
+function margin(path, range, ghz, noise, rain, tilt) {
+  const { distance, foliage, walls, solid, ridge, buried } = path;
+  const penetration = Math.pow(ghz / 5.8, 0.52);
+  const terrain =
+    ridge > 0 ? 9 + 18 * Math.log10(1 + ridge) + 0.19 * buried : 0;
+  const shadow =
+    (foliage * (1.45 + rain * 0.85) + walls * 15 + solid * 0.95 + terrain) *
+    penetration;
+  const ripple =
+    unit(distance / 60) *
+    (0.5 + 0.5 * Math.sin(distance * ghz * 0.7)) *
+    (1.2 + Math.min(5, walls + foliage * 0.4));
+  return (
+    20 * Math.log10(range / Math.max(1, distance)) -
+    shadow -
+    ripple -
+    noise -
+    rain * distance * 0.00025 * penetration -
+    tilt
+  );
+}
+
+export function evaluate(path, s, tx) {
+  const parts = s.hw?.p,
+    o = s.o,
+    build = s.hw?.build;
+  const model = videoModels[parts?.vtx.id] ?? videoModels["vtx-0"];
+  const mw = s.powertrain.videoHold > 0 ? 0 : outputMW(parts,tx);
+  const ghz = tx?.mhz ? tx.mhz / 1000 : o.band === 2.4 ? 2.4 : 5.8;
+  const rain = unit(s.director?.rain ?? 0);
+  const tilt = s.t ? 1 - unit(Math.abs(s.up?.y ?? 1)) : 0;
+  const [range, band] = radios[parts?.rx.link] ?? radios["ELRS 2.4 GHz"];
+  const noise = [0, 10, 24][o.videoNoise] ?? 0;
+  const polarization = [0, 3, 20][o.polarization] ?? 0;
+  const antenna =
+    (build?.signal ?? 1) *
+    (1 - (s.ledger?.vtx[0] ?? 0)) *
+    s.powertrain.videoScale;
+  const reach =
+    ((model[+(o.djiRegion === 1)] * Math.sqrt(mw / model[2]) * 5.8) / ghz) *
+    antenna;
+  const alignment = unit(
+    Math.abs(
+      (path.dx ?? 0) * (s.up?.x ?? 0) +
+        (path.dy ?? 0) * (s.up?.y ?? 0) +
+        (path.dz ?? 0) * (s.up?.z ?? 0),
+    ),
+  );
+  const nullDb =
+    unit(path.distance / 30) *
+    Math.min(18, -10 * Math.log10(Math.max(0.01, 1 - alignment * alignment)));
+  const diversity = parts?.rx.id === "rx-1" && nullDb > 3;
+  const rate =
+    [0, 50, 150, 250][o.packetMode] ||
+    ({ "rx-0": 250, "rx-1": 100, "rx-2": 150, "rx-3": 50 }[parts?.rx.id] ??
+      150);
+  const videoMargin = margin(
+    path,
+    reach,
+    ghz,
+    noise + polarization,
+    rain,
+    tilt * 7 + nullDb,
+  );
+  const radioMargin = margin(
+    path,
+    range,
+    band,
+    ([0, 12, 30][o.radioNoise] ?? 0) +
+      (Math.abs(ghz - band) < 0.09 && mw > 0 ? 8 : 0),
+    rain,
+    tilt * 4 +
+      (diversity ? 3 : nullDb) +
+      (o.packetMode ? 5 * Math.log10(rate / 150) : 0),
+  );
+  const video =
+    build?.videoOK === false || !reach || s.powertrain.videoHold>0
+      ? 0
+      : unit(videoMargin / model[3]) *
+        s.powertrain.videoScale *
+        (1 - (s.ledger?.camera[0] ?? 0)) *
+        antenna ** 0.35;
+  const lostRC = build?.controlOK === false || s.ledger?.rx?.[0]>=1;
+  const telemetry =
+    lostRC ? 0 : unit((radioMargin - 6) / 14);
+  const backoff =
+    o.rcPower === 1 && telemetry > 0.8
+      ? Math.min(12, Math.max(0, radioMargin - 18))
+      : 0;
+  const rc =
+    lostRC ? 0 : unit((radioMargin - backoff) / 14);
+  return {
+    video,
+    rc,
+    recovery: model[4],
+    telemetry,
+    rate,
+    antenna: diversity ? 2 : 1,
+    backoff,
+  };
+}
+
+// Fixed solver clock for packet delivery, independent of rendering and HUD.
+const safe = { lift: -1, throttle: 0, pitch: 0, roll: 0, yaw: 0 };
+export class ReceiverLink {
+  next = 0;
+  last = -Infinity;
+  held = safe;
+  sample = {};
+  sequence = 0;
+  seed = 317;
+  lost = false;
+  reset() {
+    this.next = 0;
+    this.lost = false;
+    this.seed = 317;
+    this.sequence = 0;
+    this.last = -Infinity;
+    this.held = safe;
+  }
+  capture(input) {
+    const x = this.sample;
+    x.lift = input.lift;
+    x.throttle = input.throttle;
+    x.pitch = input.pitch;
+    x.yaw = input.yaw;
+    x.roll = input.roll;
+    this.held = x;
+  }
+  read(input, t, quality, rate = 0) {
+    if (!rate && quality === 1) {
+      this.last = t;
+      this.lost = false;
+      this.capture(input);
+      this.next = t;
+      return input;
+    }
+    if (t >= this.next) {
+      const period = 1 / (rate || 100);
+      this.next = (t - this.next >= period ? t : this.next) + period;
+      // Correlated two-state loss. Preserve steady-state delivery probability.
+      this.seed = (Math.imul(1664525, this.seed) + 1013904223) >>> 0;
+      this.sequence = this.seed / 4294967296;
+      const memory = Math.exp(-period / 0.018);
+      this.lost =
+        quality <= 0 ||
+        (quality < 1 &&
+          this.sequence >= quality * (1 - memory) + (this.lost ? 0 : memory));
+      if (!this.lost) {
+        this.capture(input);
+        this.last = t;
+      }
+    }
+    return t - this.last > 0.25 ? safe : this.held;
+  }
+}

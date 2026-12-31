@@ -140,8 +140,8 @@ export function skyMask(ground, boxes = [], trees = []) {
       }
     const rays = [];
     outer: for (let i = 0; i < count; i++) {
-      const az = i * 2.39996323 + time / 5500,
-        el = ((12 + ((i * 37) % 65)) * Math.PI) / 180;
+      const az = i * 2.39996323 + time / (4900+137*(i%9)),
+        el = ((12 + ((i * 37) % 65) + 5*(Math.sin(time/3300+i)-Math.sin(i))) * Math.PI) / 180;
       const dx = Math.cos(az) * Math.cos(el),
         dz = Math.sin(az) * Math.cos(el),
         dy = Math.sin(el);
@@ -149,9 +149,9 @@ export function skyMask(ground, boxes = [], trees = []) {
         if (ground(p.x + dx * d, p.z + dz * d) > p.y + dy * d) continue outer;
       for (const [x, y, z, w, h, b, leaf] of nearby) {
         if (y + h <= p.y || (leaf && i % 3 === 0)) continue;
-        const a = (x - p.x) / dx,
+        const a = (x - p.x) / (dx || 1e-10),
           c = (z - p.z) / (dz || 1e-10);
-        const u = w / Math.abs(dx),
+        const u = w / Math.abs(dx || 1e-10),
           v = b / Math.abs(dz || 1e-10);
         if (
           Math.max(0, a - u, c - v, (y - h - p.y) / dy) <
@@ -180,7 +180,7 @@ export class Receiver {
   sample(s, now) {
     const part = s.hw?.p.gps;
     const c = s.ext?.f === "ap" ? s.ext.c : null;
-    if (!part?.g || s.hw?.build?.gpsOff || s.weather.indoor || c?.SIM_GPS_DISABLE) {
+    if (!part?.g || s.ledger?.gps?.[0]>=1 || s.hw?.build?.gpsOff || s.weather.indoor || c?.SIM_GPS_DISABLE) {
       this.sats = this.progress = 0;
       this.hdop = Infinity;
       this.locked = false;

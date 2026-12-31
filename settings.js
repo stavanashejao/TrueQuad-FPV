@@ -11,7 +11,7 @@ export const controls = [
         100,
         0,
         230,
-        "Scales the map wind before shear and gusts.",
+        "Sets the background wind at 10 m above the surface, before added shear and gusts.",
       ],
       [
         "heading",
@@ -42,12 +42,12 @@ export const controls = [
       ],
       [
         "shear",
-        "Wind shear",
+        "Extra wind shear",
         "m/s per 10 m",
         0,
         -2,
         2,
-        "Changes horizontal wind with height above the surface.",
+        "Adds to the natural wind profile up to 50 m. Negative values can weaken wind aloft.",
       ],
       [
         "eddy",
@@ -610,6 +610,12 @@ import { navigation } from "./navigation.js";
 import { cleanLayout } from "./firmware/layout.js";
 export function validated(o, n) {
   const result = { ...initial, ...o };
+  for(const key of ["videoNoise","radioNoise","polarization","djiRegion"]){
+    if(!Number.isInteger(result[key])||result[key]<0||result[key]>(key==="djiRegion"?1:2))result[key]=0;
+  }
+  if(![0,1,2,3].includes(result.packetMode))result.packetMode=0;
+  result.djiGoggles = result.djiGoggles===1?1:0;
+  if(![0,1].includes(result.rcPower))result.rcPower=0;
   if(o.navigation)result.navigation=navigation(o.navigation);
   if(o.osd)result.osd=cleanLayout(o.osd);
   if (o.extensions) result.extensions = clean(o.extensions);

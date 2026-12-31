@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
-import { resolve, pack, unpack, registry } from "../firmware/registry.js";
+import { resolve, pack, unpack, registry, video } from "../firmware/registry.js";
 import { screen } from "../firmware/display.js";
 import { predictor, kalman } from "../firmware/filters.js";
 import { current } from "../firmware/sensors.js";
@@ -39,6 +39,9 @@ try {
     "const uint16_t AP_VideoTX::VIDEO_CHANNELS",
     "};",
   ).split("=")[1];
+  // The decision is independent of user-configurable power table values.
+  const rules = [bf("io/vtx.c"), inav("io/vtx.c")].map((text) =>
+    code(text, "if (!ARMING_FLAG(ARMED) && !failsafeIsActive()", "{").slice(3));
   const source = `
 #include <stdio.h>
 #include <stdint.h>
@@ -74,7 +77,19 @@ typedef struct {int enabled,channel_min,channel_max;} screen_t;
 screen_t screens[4];
 #define get_screen(i) screens[i]
 uint16_t channels[11][8]=${bands}};
+#define ARMING_FLAG(x) (x)
+#define failsafeIsActive() fail
+#define VTX_LOW_POWER_DISARM_ALWAYS 1
+#define VTX_LOW_POWER_DISARM_UNTIL_FIRST_ARM 2
 int main(void){
+ struct {int lowPowerDisarm;} settings;
+ for(int mode=0; mode<3; mode++)
+ for(int ARMED=0; ARMED<=1; ARMED++)
+ for(int WAS_EVER_ARMED=0; WAS_EVER_ARMED<=1; WAS_EVER_ARMED++)
+ for(int fail=0;fail<=1;fail++) {
+  settings.lowPowerDisarm=mode;
+  printf("%d %d\\n",${rules[0]},${rules[1]});
+ }
  for(unsigned n=0;n<65536;n++){
  unsigned x=OSD_X(n),y=OSD_Y(n),p=0;
  for(int j=1;j<=3;j++)if(VISIBLE_IN_OSD_PROFILE(n,j))p|=1<<(j-1);
@@ -116,6 +131,17 @@ int main(void){
     .split("\n");
   let i = 0;
   const next = () => rows[i++].split(" ").map(Number);
+  for (const mode of [0,1,2])
+    for (const armed of [false,true])
+      for (const ever of [false,true])
+        for (const fail of [false,true]) {
+          const pair = next();
+          for (const [idx,f] of ["bf","inav"].entries()) {
+            const profile = resolve(f,{video:1,vtx_power:4,vtx_low_power_disarm:mode});
+            assert.equal(video(profile,f,armed,!ever,fail).mw,pair[idx]?25:400);
+          }
+        }
+  console.log("Matched 48 tagged low-power decisions across mode, arm history and failsafe flags.");
   for (let n = 0; n < 65536; n++) {
     const [x, y, b, v, xy] = next();
     assert.deepEqual(unpack(n), [x, y, b, v]);

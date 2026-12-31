@@ -156,7 +156,7 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
       grams * [1, 0.74, 1.06, 1.28][j],
       ["Balanced", "Bi-blade", "High pitch", "Four-blade"][j] +
         " · polycarbonate",
-      { base, blades, pitch: Math.round((pitch / p) * 100) },
+      { base, blades, nominalPitch:p, pitch: Math.round((pitch / p) * 100) },
     );
   }
 });
@@ -225,22 +225,26 @@ for (const [i, name] of ["True X", "Stretch X", "Wide X", "Deadcat"].entries())
     ["Equal arms", "Long pitch axis", "Wide roll axis", "Swept front arms"][i],
     { aspect: [1, 0.946, 1.055, 1][i], sweep: i === 3 ? 0.055 : 0 },
   );
+import { supplyLimits } from "../video-supply.js";
 for (const [i, [name, type, g, delay, powers]] of [
   ["TBS Unify class", "Analog", 3.5, 3, [25, 100, 400, 1000]],
   ["Rush Tank class", "Analog", 6, 4, [25, 400, 800, 1600]],
-  ["DJI O4", "DJI", 7, 24],
-  ["DJI O4 Pro", "DJI", 24, 18],
+  ["DJI O4", "DJI", 5.1, 20],
+  ["DJI O4 Pro", "DJI", 15.6, 15],
   ["Avatar HD V2", "Walksnail", 16, 27],
-  ["Freestyle V2", "HDZero", 22, 8],
+  ["Freestyle V2", "HDZero", 22.3, 8],
   ["Whoop Lite", "HDZero", 5, 9],
-  ["Avatar Mini", "Walksnail", 7, 25],
+  ["Avatar Mini V3", "Walksnail", 7, 25],
 ].entries()) {
-  add("vtx", i, name, 50 + i * 25, g, type + " · 5.8 GHz · " + delay + " ms", {
+  const { min, max } = supplyLimits["vtx-" + i];
+  add("vtx", i, name, 50 + i * 25, g, type + " · 5.8 GHz · " + delay + " ms · " + min + "–" + max + " V", {
     type,
     delay,
     powers,
-    // 4.8 W digital budget includes 3 × 0.1 W of synthetic RF load.
-    watts: powers ? 1 : 4.5,
+    // 6 W at the Freestyle V2 lower factory power step. The slope
+    // inside its specified 6–15 W envelope remains a game assumption.
+    watts: powers ? 1 : i===5 ? 6 : 4.5,
+    ...(type==="DJI" ? {n3Delay:i===2?24:19} : {}),
   });
 }
 for (const mw of [25, 100, 400, 800, 1000, 1600])
@@ -254,8 +258,8 @@ for (const [i, [name, type, g, fov]] of [
   ["Phoenix 2 class", "Analog", 8, 92],
   ["Nano low light", "Analog", 1.8, 86],
   ["Micro racing", "Analog", 4, 106],
-  ["O4 wide", "DJI", 3, 96],
-  ["O4 Pro wide", "DJI", 8, 108],
+  ["O4 wide", "DJI", 3.1, 96],
+  ["O4 Pro wide", "DJI", 16.4, 108],
   ["Avatar nano", "Walksnail", 3, 101],
   ["Avatar micro", "Walksnail", 5, 108],
   ["HDZero nano", "HDZero", 2, 91],

@@ -114,7 +114,7 @@ export function instruments(ex, s, dt) {
     z.history.push([
       t + c.SIM_BARO_DELAY * 0.001,
       alt +
-        t * c.SIM_BARO_DRIFT +
+        (s.powertrain.baroError??0) + t * c.SIM_BARO_DRIFT +
         c.SIM_BARO_GLITCH +
         ex.navNoise() * c.SIM_BARO_RND,
     ]);
@@ -130,7 +130,7 @@ export function gpsPacket(ex, s) {
   const { p, origin, v } = s,
     t = s.t + s.powertrain.idleTime,
     alt = p.y - origin.y;
-  z.sats = c.SIM_GPS_DISABLE || t < c.SIM_GPS_LOCKTIME ? 0 : c.SIM_GPS_NUMSATS;
+  z.sats = s.ledger?.gps?.[0]>=1 || c.SIM_GPS_DISABLE || t < c.SIM_GPS_LOCKTIME ? 0 : c.SIM_GPS_NUMSATS;
   z.lock = z.sats >= 4;
   if (t >= z.next && z.lock) {
     z.next = t + 1 / c.SIM_GPS_HZ;
@@ -151,7 +151,7 @@ export function gpsPacket(ex, s) {
     });
   }
   while (z.gps.length && z.gps[0].due <= t) z.fix = z.gps.shift();
-  if (!z.lock) z.fix = null;
+  if (!z.lock) {z.fix = null; z.gps.length=0;z.next=t;}
 }
 export function current(ex, s, h) {
   const { c, f } = ex;

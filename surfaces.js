@@ -344,6 +344,63 @@ void main(){
  gl_FragColor=vec4(air(distant,pos),1.);
  #endif
 }`;
+const bedGLSL = `float bed(vec2 uv){
+ // Match the two triangles in world.ground, including their shared diagonal.
+ vec2 coord=uv/6.;
+ if(gridSize!=505.)coord-=sign(uv)*max(abs(uv)-1152.,vec2(0.))/12.;
+ vec2 grid=clamp(coord+(gridSize-1.)*.5,vec2(1.),vec2(gridSize-2.));
+ vec2 f=fract(grid),i=(floor(grid)+.5)/gridSize;
+ float s=1./gridSize;
+ float a=texture2D(seaFloor,i).r,b=texture2D(seaFloor,i+vec2(s,0.)).r;
+ float c=texture2D(seaFloor,i+vec2(0.,s)).r,d=texture2D(seaFloor,i+vec2(s)).r;
+ return f.x+f.y<=1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);
+}
+`;
+// The camera grid is dense only inside the near field. Band-limit the
+// distant geometry, retaining capillary detail in the pixel normals.
+export const swellVertex = `
+uniform vec2 origin;
+uniform vec4 waves[10];
+uniform sampler2D seaFloor, shoalTable;
+uniform float gridSize, surf, waveHeight;
+varying vec3 pos;
+varying vec4 surface;
+${bedGLSL}
+void main(){
+ vec2 x=position.xz+origin;
+ float radius=max(abs(position.x),abs(position.z));
+ if(radius>340.){pos=vec3(x.x,0.,x.y);surface=vec4(0.);gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);return;}
+ float bedY=bed(x), h=max(0.,-bedY);
+ float coast=surf*smoothstep(1150.,1500.,max(abs(x.x),abs(x.y)));
+ vec4 shelf=vec4(0.,0.,1.,1.);
+ if(coast>0.){
+   float f=127.*sqrt(min(1.,h/25.));
+   int i=min(126,int(f));
+   shelf=mix(texelFetch(shoalTable,ivec2(i,0),0),texelFetch(shoalTable,ivec2(i+1,0),0),f-float(i));
+ }
+ float y=0.;
+ vec2 slope=vec2(0.);
+ float energy=sqrt(waveHeight*waveHeight+.44*coast*coast);
+ for(int j=0;j<10;j++){
+   vec4 mode=waves[j];
+   float amp=mode.w;
+   float phase=dot(x,mode.xy)+mode.z;
+   if(j==0){amp*=shelf.z*coast;phase+=shelf.x;}
+   if(j==1){amp*=shelf.w*coast;phase+=shelf.y;}
+   float size=1./length(mode.xy);
+   amp*=1.-smoothstep(12.+size*20.,21.+size*39.,radius);
+   y+=amp*sin(phase);
+   slope+=amp*cos(phase)*mode.xy;
+ }
+ float limit=min(1.,.39*h/max(.001,.5*energy));
+ float gain=max(limit,.24*(1.-smoothstep(0.,.14,bedY)));
+ float crest=y/max(.001,energy);
+ float breaker=(1.-smoothstep(.7,2.3,h/max(.001,energy)))*smoothstep(0.,.15,energy);
+ pos=vec3(x.x,clamp(y*gain,-.65,.65),x.y);
+ surface=vec4(slope*gain,breaker,crest);
+ gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+}`;
+
 export const oceanFS =
   lightingGLSL +
   skySource +
@@ -369,35 +426,43 @@ vec2 hullWater(vec2 x,vec4 vessel,float halfBeam,float halfLength,float noise){
 }
 uniform vec2 speedXZ;
 varying vec3 pos;
-float bed(vec2 uv){
- // Match the two triangles in world.ground, including their shared diagonal.
- vec2 coord=uv/6.;
- if(gridSize!=505.)coord-=sign(uv)*max(abs(uv)-1152.,vec2(0.))/12.;
- vec2 grid=clamp(coord+(gridSize-1.)*.5,vec2(1.),vec2(gridSize-2.));
- vec2 f=fract(grid),i=(floor(grid)+.5)/gridSize;
- float s=1./gridSize;
- float a=texture2D(seaFloor,i).r,b=texture2D(seaFloor,i+vec2(s,0.)).r;
- float c=texture2D(seaFloor,i+vec2(0.,s)).r,d=texture2D(seaFloor,i+vec2(s)).r;
- return f.x+f.y<=1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);
+${bedGLSL}
+uniform vec2 seaWind;
+uniform vec3 extinction;
+varying vec4 surface;
+// Expanding, decaying capillary rings. Stable tiled impact positions.
+vec2 drops(vec2 x){
+ vec2 cell=floor(x);
+ vec3 seed=textureLod(noiseMap,(cell+.5)/256.,0.).rgb;
+ float age=fract(seed.z+clock*1.47);
+ vec2 delta=fract(x)-.5-(seed.xy-.5)*.32;
+ float r=length(delta);
+ float wave=r-.31*age;
+ return delta/max(r,.001)*cos(132.*wave)*exp(-wave*wave*650.)*(1.-age);
 }
 void main(){
  vec3 ray=normalize(pos-cameraPosition);
  float d=length(cameraPosition-pos);
  vec2 x=pos.xz;
  float depth=max(0.,pos.y-bed(x));
- float wind=clamp(length(breeze)*.136,0.,1.);
- vec2 axis=vec2(.48,.11)+breeze;
- vec2 u=dot(axis,axis)>.000001?normalize(axis):vec2(1.,0.);
- vec2 q=mat2(u.x,-u.y,u.y,u.x)*x;
- vec2 s=q-vec2(.53,.11)*clock*(.32+wind);
- vec2 large=texture2D(noiseMap,s*vec2(.024,.046)).rg-.5;
- vec2 small=texture2D(noiseMap,(q.yx+clock*.19)*vec2(.106,.19)).gr-.5;
- vec2 ripples=large+small*.52+.95*(texture2D(noiseMap,s*vec2(.0043,.0074)+large*.0018).gb-.5);
- ripples=mat2(u.x,u.y,-u.y,u.x)*ripples;
- float chop=(.043+.105*wind+.074*surf+.055*rain)*mix(1.,.52,smoothstep(15.,540.,d));
- vec2 slope=ripples*chop;
- float fade=surf*clamp((max(abs(x.x),abs(x.y))-1150.)/350.,0.,1.);
- slope-=fade*(.29*vec2(.032,.082)*cos(dot(vec2(.032,.082),x)-clock*.93)+.13*vec2(.12,-.05)*cos(dot(vec2(.12,-.05),x)-clock*1.22));
+ float wind=clamp(length(seaWind)*.105,0.,1.);
+ vec2 u=wind>.0001?normalize(seaWind):vec2(1.,0.);
+ // Advect in world space. Changing heading cannot spin the texture
+ // around the origin. Fast and slow ripples have independent phases.
+ // Two overlapping advections reset only at zero weight. This bounds
+ // historical displacement when a gust shifts direction during a long flight.
+ vec2 age=fract(vec2(clock*.19)+vec2(0.,.5))-.5;
+ float blend=smoothstep(.0,.5,abs(age.x));
+ vec2 drift=u*(1.25+2.3*wind);
+ vec2 large=mix(texture2D(noiseMap,(x-drift*age.x)*.0054).rg,
+                texture2D(noiseMap,(x-drift*age.y)*.0054).rg,blend)-.5;
+ vec2 small=texture2D(noiseMap,(x+vec2(.14,-.09)*clock)*.026).gr-.5;
+ vec2 capillary=texture2D(noiseMap,(x+vec2(.19,.074)*clock+large*.016)*.084).gb-.5;
+ vec2 ripples=large+small*.65+capillary*.29;
+ ripples+=u*dot(u,ripples)*.42;
+ float chop=(.012+.128*wind+.03*surf+.035*rain)*mix(1.,.39,smoothstep(8.,220.,d));
+ vec2 slope=ripples*chop-surface.xy;
+ if(rain>.005&&detailLevel>.5&&d<24.)slope+=.19*rain*drops(x*1.65)*(1.-smoothstep(8.,24.,d));
  vec2 away=x-wash.xy+speedXZ*.042;
  float radius=length(away);
  float agitation=wash.z*exp(-radius*1.14);
@@ -406,32 +471,41 @@ void main(){
  vec2 trail=vec2(0.);
  if(surf>.5 && d<520.)trail=(hullWater(x,ferry,6.5,19.5,small.r)+hullWater(x,speedboat,1.3,3.5,small.r))*(1.-smoothstep(360.,520.,d));
  slope+=trail.y*small*.22;
- float swell=sin(depth*5.4+clock*1.85+large.x*3.+foamNoise);
- float shore=1.-smoothstep(.04,.56+surf*1.26,depth+foamNoise*.27+surf*large.r*.29);
- slope+=shore*swell*.05;
+ // The breaker is tied to crest phase, with a wider aerated swash
+ // across shallow ground and a narrow wet edge over exposed sand.
+ float shore=1.-smoothstep(.03,.21+.36*surf,depth+.06*large.x);
+ float breaking=surface.z*smoothstep(-.07,.42,surface.w+large.x*.24);
+ float whitecaps=smoothstep(.56,.92,wind)*smoothstep(.38,.75,surface.w)*smoothstep(.04,.16,length(slope));
+ float froth=clamp(.31*shore+breaking*.87+whitecaps*.69,0.,1.);
+ slope+=froth*(small+large)*.18;
  vec3 normal=normalize(vec3(slope.x,1.,slope.y));
  vec3 reflected=reflect(ray,normal);
  vec3 env=panorama(reflected);
  vec4 p=mirrorVP*vec4(pos,1.);
  vec2 uv=p.xy*.5/max(.001,p.w)+.5;
- // Fade toward the panorama outside a cached reflection instead of
- // stretching edge pixels during a fast roll.
- vec2 edge=abs(uv-.5);
- float coverage=(1.-smoothstep(.415,.495,max(edge.x,edge.y)))*step(.01,p.w);
- if(reflecting>.5)env=mix(env,texture2D(mirrorMap,clamp(uv+slope*.39,.002,.998)).rgb,coverage);
+ vec2 sampleUV=uv+slope*.32;
+ float coverage=(1.-smoothstep(.415,.495,max(abs(sampleUV.x-.5),abs(sampleUV.y-.5))))*step(.01,p.w);
+ if(reflecting>.5)env=mix(env,texture2D(mirrorMap,clamp(sampleUV,.002,.998)).rgb,coverage);
  float glint=max(dot(reflected,sun),0.);
- float fresnel=pow(clamp(1.-dot(normal,-ray),0.,1.),4.);
+ float fresnel=.02037+.97963*pow(clamp(1.-dot(normal,-ray),0.,1.),5.);
  float light=sunlight(pos);
- vec3 shallow=mix(base,base.r>base.g*.89?vec3(.53,.47,.31):vec3(.18,.72,.67),.65);
- vec3 bedColor=mix(shallow,base,1.-exp(-depth*.35));
- vec3 sea=bedColor*skyTint*(.68+.32*light)*(1.+large.x*.16);
- vec3 substrate=texture2D(sand,x/8.3+slope*.2).rgb*skyTint*vec3(.66,.78,.82);
- sea=mix(sea,substrate,exp(-depth*.94)*(.54+.21*light));
- vec3 reflectedSky=env*(.92+.12*large.r);
- vec3 color=mix(sea,reflectedSky,.11+.82*fresnel);
+ // Water IOR 1.333. Estimate the refracted bottom intercept against a
+ // local horizontal bed. Two-way Beer-Lambert RGB transmittance.
+ vec3 transmitted=refract(ray,normal,.75019);
+ float travel=depth/max(.36,-transmitted.y);
+ vec2 bottom=x+transmitted.xz*min(6.,travel);
+ vec3 trans=exp(-extinction*(travel+depth/max(.52,sun.y)));
+ vec3 substrate=texture2D(sand,bottom/8.3).rgb;
+ vec3 shallows=mix(base,vec3(.18,.78,.71),.65);
+ if(extinction.b>extinction.r)shallows=vec3(.53,.44,.24);
+ float shafts=1.+.15*light*smoothstep(.04,.8,depth)*sin(large.x*9.+small.y*3.)*exp(-depth*.58);
+ vec3 body=mix(base,shallows,exp(-depth*.29));
+ vec3 sea=mix(body,substrate*shafts,trans*.86)*skyTint*(.62+.38*light);
+ vec3 color=mix(sea,env,fresnel);
  color+=light*directC*(.17*pow(glint,47.)+1.92*pow(glint,1240.))*(1.-mist);
- float foam=smoothstep(.39,.95,foamNoise+.31*swell+.19*shore)*shore*(1.-smoothstep(120.,710.,d));
+ float lace=smoothstep(.21,.83,foamNoise+.22*small.y+.27*large.x);
+ float foam=(froth*(.18+lace*.94)+shore*lace*.24)*(1.-smoothstep(120.,710.,d));
  color*=1.-.36*trail.x;
- color=mix(color,skyTint*vec3(.87,.925,.92)*(.7+.28*light),min(1.,foam*(.31+surf*.71)+agitation*.24+trail.y));
+ color=mix(color,skyTint*vec3(.92,.976,1.)*(.71+.27*light),min(1.,foam+agitation*.24+trail.y));
  gl_FragColor=vec4(air(color,pos),1.);
 }`;

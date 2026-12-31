@@ -687,7 +687,7 @@ export class Attempt {
       this.high = Math.max(this.high, p.y);
       ok = Math.abs(this.turn) > tau - 0.19 && this.high - p.y >= s.fall;
     } else if (s.wave) {
-      const h = p.y - swell(p.x, p.z, t);
+      const h = p.y - (sim.water?.height(p.x,p.z,t+(sim.trafficClock??0)) ?? swell(p.x,p.z,t));
       if (
         h >= 0.6 &&
         h < 5 * margin &&

@@ -1,4 +1,5 @@
-// Flight poses, not rendered images. 30 Hz for 45 s at < 300 KiB per flight.
+import { WaterField } from "./water.js";
+// Flight poses, not rendered images. 30 Hz for 45 s at < 330 KiB per flight.
 // All clocks are simulation seconds, including the actor phase at takeoff.
 import { Vector3, Quaternion } from "three";
 import { captureMix } from "../sound.js";
@@ -41,6 +42,8 @@ export class Take {
     this.total = 0;
     this.next = 0;
     this.q = new Quaternion();
+    this.arms = new Uint8Array(4*slots);
+    this.waterWind = new Float32Array(2 * slots);
     this.mix = new Float32Array(channels * slots);
     this.sounds = [];
     this.hasMix = true;
@@ -57,6 +60,12 @@ export class Take {
     this.next += 1 / 30;
     const b = this.buffer,
       i = (this.total++ % slots) * stride;
+    if(s.water){
+      this.hasWater=true;
+      const w=i/stride*2;
+      this.waterWind[w]=s.water.x;
+      this.waterWind[w+1]=s.water.z;
+    }
     b[i] = s.t;
     b[i + 1] = phase;
     b[i + 2] = step;
@@ -72,6 +81,9 @@ export class Take {
     for (let k = 0; k < weatherKeys.length; k++)
       b[i + 21 + k] = s.director?.[weatherKeys[k]] ?? 0;
     for (let k = 0; k < 4; k++) {
+      const loss=Math.round(unit(s.armDamage?.[k]??0)*255);
+      this.arms[i/stride*4+k]=loss;
+      if(loss)this.hasArms=true;
       b[i + 33 + k] = s.rps[k];
       b[i + 37 + k] = s.rotorPhase[k];
       b[i + 41 + k] = s.damage[k];
@@ -93,10 +105,15 @@ export class Take {
     return this.buffer[(Math.max(0, this.total - 1) % slots) * stride];
   }
   toJSON(meta = {}) {
-    const frames = [],
+    const frames = [], arms = [], waterWind = [],
       mix = [];
     for (let i = Math.max(0, this.total - slots); i < this.total; i++) {
       const k = (i % slots) * stride;
+      if(this.hasArms)arms.push(Array.from(this.arms.subarray(i%slots*4,i%slots*4+4)));
+      if(this.hasWater){
+        const w=i%slots*2;
+        waterWind.push([this.waterWind[w],this.waterWind[w+1]]);
+      }
       const m = (i % slots) * channels;
       if (this.hasMix)
         mix.push(
@@ -118,6 +135,8 @@ export class Take {
       version: 1,
       meta,
       weatherKeys,
+      arms: this.hasArms ? arms : undefined,
+      waterWind: this.hasWater ? waterWind : undefined,
       mix: this.hasMix ? mix : undefined,
       sounds: this.sounds.filter(
         ([t]) => t >= this.first - 0.04 && t <= this.last + 0.04,
@@ -162,6 +181,7 @@ export class Take {
       up: new Vector3(0, 1, 0).applyQuaternion(q),
       motor: f(17),
       throttle: f(18),
+      armDamage:Array.from(this.arms.subarray(i/stride*4,i/stride*4+4),n=>n/255),
       frameDamage: f(19),
       director: b[i + 20] ? { now: t } : null,
       rps: four(33),
@@ -172,6 +192,17 @@ export class Take {
       volts: f(50),
       tilt: f(51),
     });
+    if(source.water){
+      // Keep replay independent from the live physics state during seeks.
+      if (this.liveSea!==source.water) {
+        this.liveSea=source.water;
+        this.replaySea=new WaterField(source.water.id,source.water.ground);
+      }
+      const x=i/stride*2,y=j/stride*2, wind=this.waterWind;
+      const at=k=>wind[x+k]+u*(wind[y+k]-wind[x+k]);
+      s.water=this.replaySea;
+      s.water.setWind(this.hasWater?at(0):s.wind.x,this.hasWater?at(1):s.wind.z);
+    }
     // Never inherit the final live flight's air, propwash or thrust.
     const a = (i / stride) * channels,
       b0 = (j / stride) * channels;
@@ -242,6 +273,24 @@ export function restoreFilm(data, meta) {
     tape.buffer.set(row, stride * tape.total++);
   }
   tape.offset = tape.first;
+  if(data.arms!==undefined) {
+    if(!Array.isArray(data.arms)||data.arms.length!==rows.length)
+      throw Error("Invalid arm history");
+    data.arms.forEach((row,i)=>{
+      if(!numbers(row,4)||row.some(v=>v<0||v>255||!Number.isInteger(v)))throw Error("Invalid arm damage");
+      tape.arms.set(row,i*4);
+    });
+    tape.hasArms=true;
+  }
+  if(data.waterWind!==undefined) {
+    if(!Array.isArray(data.waterWind)||data.waterWind.length!==rows.length)
+      throw Error("Invalid water history");
+    data.waterWind.forEach((row,i)=>{
+      if(!numbers(row,2)||Math.hypot(...row)>200)throw Error("Invalid water wind");
+      tape.waterWind.set(row,i*2);
+    });
+    tape.hasWater=true;
+  }
   tape.hasMix = data.mix !== undefined;
   if (tape.hasMix) {
     if (!Array.isArray(data.mix) || data.mix.length !== rows.length)

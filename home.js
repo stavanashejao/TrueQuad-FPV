@@ -65,8 +65,9 @@ export class HomeFlight {
     // Slowly varying correlated position error. Relative position cancels
     // common offset at the mat. Multipath is only a proxy.
     const sigma = (this.dual ? 0.45 : 0.65) * Math.min(5, this.rx.hdop);
-    const biasX = sigma * Math.sin(now * 0.13),
-      biasZ = sigma * Math.cos(now * 0.17);
+    const reflection=(this.sim.reflection??0)*sigma*(this.dual?.6:1.2);
+    const biasX = reflection*(this.sim.reflectX??0)*Math.sin(now*.37)+sigma * Math.sin(now * 0.13),
+      biasZ = reflection*(this.sim.reflectZ??0)*Math.cos(now*.37)+sigma * Math.cos(now * 0.17);
     this.zero ??= [biasX, biasZ];
     const east = pos.east + biasX - this.zero[0],
       north = pos.north + biasZ - this.zero[1];
@@ -81,6 +82,7 @@ export class HomeFlight {
   }
   label() {
     const f = this.fix;
+    if (this.sim.ledger?.gps?.[0]>=1) return "GPS damaged · Repair in Shop";
     if (this.sim.hw?.build.gpsOff && this.installed) return "GPS port unavailable";
     if (!this.installed) return "Fit GPS in Shop → Control";
     if (!f)
@@ -112,6 +114,10 @@ export class HomeFlight {
     const map=scan(p,origin,this.ground,this.boxes,this.trees);
     const top=Math.max(origin.y+this.route.height,map.top);
     this.reason="";
+    if(this.sim.heightLimit!=null&&top>this.sim.heightLimit-.5){
+      this.reason="Return path above climb limit · Take control";
+      return false;
+    }
     if(map.blocked||top>(this.ground.ceiling??980)-10||top>=map.ceiling-.5){
       this.reason="Return path blocked · Take control";
       return false;
@@ -216,7 +222,7 @@ export class HomeFlight {
     try {
       sim.step(
         this.phase ? this.command : input,
-        Math.max(info.floor, 0),
+        sim.water ? info.floor : Math.max(info.floor, 0),
         info.ceiling,
         info.wall,
         info.wx,

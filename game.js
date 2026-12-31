@@ -1,3 +1,4 @@
+import { selectLens, mountOffset, setParkLimit } from "./envelope.js";
 import { parkEvents } from "./parks/events.js";
 import { checkLine } from "./parks/lines.js";
 import { PaceLine } from "./parks/pace-line.js";
@@ -11,7 +12,7 @@ import { gpsPacket } from "./firmware/sensors.js";
 import { launchSite, launchScene } from "./launch.js";
 import { HomeFlight } from "./home.js";
 import { canStart } from "./firmware/flight.js";
-import { PoseBuffer, cameraSettings, videoDelay } from "./flight-camera.js";
+import { bufferDelay, PoseBuffer, cameraSettings, videoDelay } from "./flight-camera.js";
 import { transmitter } from "./garage/radio.js";
 import { Pacer, grade, requestRate } from "./pacing.js";
 import {
@@ -23,6 +24,7 @@ import {
 import { attachSticks } from "./sticks.js";
 import { enterPass } from "./routes.js";
 import { wildlife } from "./wildlife.js";
+import {ParkFlow} from "./park-flow.js";
 import { windField } from "./air.js";
 import { contact } from "./contact.js";
 import { practice } from "./practice.js";
@@ -33,12 +35,16 @@ import { flightCue, AirFeedback, BumpFeedback, MotionFeedback } from "./rumble.j
 import * as T from "three";
 import { FlightLog, lap, collect } from "./firmware/records.js";
 import { link, paint } from "./firmware/display.js";
-import { Flight, signal, clamp, rad, dt } from "./physics.js";
+import { optics } from "./lens-weather.js";
+import { decoder } from "./breakup.js";
+import { pathSampler, evaluate, ReceiverLink } from "./rf.js";
+import { Flight, clamp, rad, dt } from "./physics.js";
 import { landscape } from "./landscape.js";
 import { landmarks, collisionGrid } from "./landmarks.js";
-import {FrameLog} from "./parks/metrics.js";
+import {FrameLog, GPUClock} from "./parks/metrics.js";
 import {graphics,finishPass} from "./parks/graphics.js";
-import {traffic,swell,deckDwell} from "./parks/traffic.js";
+import {WaterField} from "./parks/water.js";
+import {traffic,deckDwell} from "./parks/traffic.js";
 import {raceLine,crossed,gateNormal} from "./parks/race.js";
 import {allFlights as activities, Attempt, departure} from "./parks/activities.js";
 import {parkLife} from "./parks/life.js";
@@ -46,6 +52,7 @@ import {loadPark} from "./parks/load.js";
 import {parks,inside} from "./parks/catalog.js";
 import { course, worlds, tasks } from "./world.js";
 import { brushTree, requestFault } from "./damage.js";
+import {fragmentView,stepFragments} from "./fragments.js";
 import { craft, rotorPose } from "./craft.js";
 import { scenario, clock, fronts } from "./director.js";
 import { precipitation } from "./weather-view.js";
@@ -153,20 +160,23 @@ export async function enterGame({
     training?.world ||
     (await landscape(scene, id, land, o.quality, path, light, o.color,tier,parkOptions));
   const stuff = training?.stuff || landmarks(scene, id, land.ground, path);
-  const fleet=(!venue&&mode===0&&(task||parkOptions.traffic!==false))?traffic(scene,id,path):null;
-  const life=fleet?parkLife(scene,id,fleet,land.ground):null;
+  const sea = venue ? null : new WaterField(id, land.ground);
+  let displaySea = sea;
+  const surfaceAt = (x,z,t) => displaySea.height(x,z,t);
+  const fleet=(!venue&&mode===0&&(task||parkOptions.traffic!==false))?traffic(scene,id,path,surfaceAt):null;
+  const life=fleet?parkLife(scene,id,fleet,land.ground,surfaceAt):null;
   const events=!venue&&mode===0&&!task&&parkOptions.events!==false?
-    parkEvents(scene,id,land.ground,matchMedia("(prefers-reduced-motion: reduce)").matches):[];
+    parkEvents(scene,id,land.ground,matchMedia("(prefers-reduced-motion: reduce)").matches,surfaceAt):[];
   const eventInfo=event=>({...event,...event.schedule(sim.t+skyTime,sim.director?.hour??(light===3?23:14))});
   world.prepare?.(stuff);
   const recorder = new Recorder(),
     pace = new Pacer(o.refresh);
   requestRate(o.refresh);
-  const timings=new FrameLog();
+  const timings=new FrameLog(), gpuClock=new GPUClock();
   let lastScale = 1;
   let inputSampleAt = NaN;
   let sampleToSubmit = NaN;
-  let videoQuality = 1;
+  let videoQuality = 1, extraDelay = 0, delayClock = 0;
   let videoSampleAt = NaN;
   const screen = $("viewport"),
     fpsLabel = $("frameRate");
@@ -192,7 +202,7 @@ export async function enterGame({
     screen.style.filter =
       (blurOn || analog ? "blur(" + combinedBlur + "px)" : "") +
       filter +
-      (analog ? " saturate(.78) contrast(.88) brightness(1.05)" : "");
+      (analog ? " saturate(calc(.78 - var(--fade,0) * .78)) contrast(.88) brightness(1.05)" : "");
   }
   const live = $("liveGraph"),
     scope = $("scope");
@@ -201,6 +211,8 @@ export async function enterGame({
   const shortNames = {
     tracking: "Tracking", motion: "Body rate", pid: "PID + FF", rpm: "RPM",
     output: "Output", volts: "Voltage", thermal: "Heat", motorsHeat: "Motor °C",
+    elevation:"Elevation", altitudeBand:"Climb limit", windProfile:"Wind by height",
+    blades:"Blade load", roots:"Arm wear", sea:"Waves", surf:"Breaking", hover:"Hover RPM",
     wind: "Wind", inflow: "Inflow", torque: "Torque", damage: "Damage",
     props: "Props", drives: "Wear", rotorLift: "Thrust", structure: "Frame",
     weather: "Weather", ambient: "Air temp", cg: "Balance", pressure: "Pressure",
@@ -258,6 +270,44 @@ export async function enterGame({
   const attempt=task?new Attempt(task,path,land.ground,start,rehearsal):null;
   if(attempt)attempt.updateTarget(life.subjects);
   sim.p.y = sim.origin.y = start.y += sim.d * 0.52;
+  const boundary=venue?980:parks[id].ceiling;
+  if(!weather.indoor)setParkLimit(sim,boundary);
+  // Fixed route gates can be above the selected frame's climb band.
+  // Moving targets are not predictable here. Keep the choice with the pilot.
+  const highRoute=sim.heightLimit!=null&&(
+    attempt?.stages.some(s=>!s.actor&&!s.frame&&!s.deck&&s.p&&
+      s.p.y-(s.r??0)*(rehearsal?1.45:1)>sim.heightLimit)||
+    mode===1&&markers.some(p=>p.y-(race?.radius??5)>sim.heightLimit));
+  const pilot = V(start.x,start.y+1.6,start.z);
+  const trace = pathSampler((x,z)=>land.ground(x,z),stuff.boxes,world.items,world.stones);
+  const receiver = new ReceiverLink();
+  const lensWeather=optics($("lensWeather"));
+  if(!venue)sim.parkFlow=new ParkFlow(stuff.boxes);
+  sim.parkAir=!venue;sim.coast=id===2;sim.traffic=fleet?.actors;
+  const decode = decoder($("breakup"));
+  $("breakup").hidden = true;
+  let nextSample = -1, rfPath;
+  function sampleLinks(display=false){
+    const clock=sim.t+sim.powertrain.idleTime;
+    const due=clock>=nextSample;
+    if(!due&&!display)return;
+    if(due){
+      nextSample=clock+.05;
+      rfPath=trace(pilot,sim.p);
+    }
+    const tx=active?sim.ext?.radio:sim.ext?.standby;
+    const {video,rc,recovery,telemetry,rate,antenna,backoff}=evaluate(rfPath,sim,tx);
+    sim.returnQuality=telemetry;sim.rcHz=rate;sim.rxAntenna=antenna;sim.rcBackoff=backoff;
+    blocked=rfPath.ridge>0;
+    const gap=clock-videoSampleAt;
+    videoQuality=!recovery||!Number.isFinite(gap)||video<videoQuality
+      ?video:videoQuality+(video-videoQuality)*-Math.expm1(-gap/recovery);
+    videoSampleAt=clock;
+    sim.videoPct=signalPct=Math.round(100*videoQuality);
+    if(!due)return;
+    sim.rxQuality=rc;
+    if(sim.ext)link(sim.ext,rc,.05);
+  }
   sim.rps.fill(0);
   sim.outputs.fill(0);
   sim.powertrain.speeds.fill(0);
@@ -289,6 +339,7 @@ export async function enterGame({
   const returnButton = $("returnHome");
   function toggleHome() {
     if (closing) return;
+    if (sim.rxQuality===0) return credit(0,"RC link lost","warning");
     if (home.phase) {
       home.stop();
       clear();
@@ -306,12 +357,14 @@ export async function enterGame({
   }
   const firmwareLog = new FlightLog();
   $("firmwareOSD").replaceChildren();
-  if (!venue) sim.terrainHeight = (x, z) => land.ground(x, z);
+  if (!venue) sim.terrainHeight = (x, z) => Math.max(0,land.ground(x, z));
   const radioRoot = $("flightRadio");
   const radio = transmitter(radioRoot, sim.hw?.p.radio.style ?? 1, true);
   radioRoot.hidden = true;
   const biome = venue ? 3 : id;
   sim.director = scenario(conditions, biome, weather.indoor);
+  sim.water = sea;
+  sea?.update(sim,true);
   if (sim.director) sim.refreshAir();
   let announced = sim.director?.history[0],
     incident = null,
@@ -324,7 +377,8 @@ export async function enterGame({
   let radius = sim.arm * 1.58;
   o = sim.o;
   function resolveDelay() {
-    const ms = videoDelay(sim.hw?.p.vtx);
+    selectLens(o,sim.f,sim.hw);
+    const ms = videoDelay(sim.hw?.p.vtx,o.djiGoggles);
     // Older builds stored just the effective delay. Preserve custom values.
     o.autoVideo ??= o.video === ms || (!sim.hw && o.video === 0);
     if (o.autoVideo) o.video = ms;
@@ -337,6 +391,7 @@ export async function enterGame({
   for (const rotor of drone.userData.rotors)
     rotor.scale.setScalar(o.diameter / o.span);
   scene.add(drone);
+  const fragments=fragmentView(scene,drone.userData.accent);
   let sticks = attachSticks(sim),
     keys = new Set();
   const look = V(),
@@ -389,6 +444,7 @@ export async function enterGame({
     firstFrame = true;
   }
   function contextLost(event) {
+    gpuClock.dispose();
     event.preventDefault();
     if(running)pauseOpen();
     useMap();
@@ -397,6 +453,7 @@ export async function enterGame({
     if(!renderer||closing)return;
     // Three recreates WebGL state first. Invalidate generated textures so a
     // restored context cannot sample a stale mirror or shadow attachment.
+    gpuClock.dispose();
     world.invalidate?.();
     lens?.dispose();pace.reset();
     mapDraw=null;
@@ -501,6 +558,7 @@ export async function enterGame({
   }
   function clear() {
     sticks.clear();
+    receiver.reset();
     sim.receiver.samples.length = 0;
     sim.receiver.last = {};
     keys.clear();
@@ -521,6 +579,7 @@ export async function enterGame({
       // No retune or scene rebuild. Keep PID state, active touches, battery,
       // momentum and recording. Never replay old throttle samples in Level.
       Object.assign(o, change);
+      receiver.reset();
       sim.receiver.samples.length = 0;
       sim.receiver.last = {};
       sim.aid.resetBlend();
@@ -562,6 +621,27 @@ export async function enterGame({
     else if (message !== "Severe impact") effect("warning");
     if (won&&!testLine) score += attempt ? (rehearsal ? 0 : 150 + attempt.result(sim,travel).rating) : 150;
     commit(won);
+    // Freeze the flight ledger and pilot inputs at terminal impact. Only
+    // the loose pieces advance during this optional chase-camera cutaway.
+    if(message==="Severe impact"&&sim.detached&&sim.fragments?.length&&!quietMenu&&!mapDraw&&!rendererForTest){
+      const priorView=camMode;
+      camMode=1;
+      $("interference").style.opacity=0;
+      const start=performance.now();
+      let ticks=0;
+      // Keep the chase view clear even when the camera or VTX was lost.
+      $("videoWarning").hidden=true;
+      $("breakup").hidden=true;
+      const showImpact=now=>{
+        const target=Math.min(360,Math.floor((now-start)*.48));
+        while(ticks<target){stepFragments(sim,dt,sim.p.y-sim.d*.52);ticks++}
+        draw(now);
+        if(ticks<360&&!document.hidden)frame=requestAnimationFrame(showImpact);
+        else {camMode=priorView;finish(message,won,info());}
+      };
+      frame=requestAnimationFrame(showImpact);
+      return;
+    }
     finish(message, won, info());
   }
   function resume() {
@@ -591,8 +671,10 @@ export async function enterGame({
     window.removeEventListener("blur", pauseOpen);
     document.removeEventListener("visibilitychange", hidden);
     lens?.dispose();
+    gpuClock.dispose();
     stuff.updateDistricts?.dispose();
     world.dispose();
+    $("viewport").style.removeProperty("--fade");
     $("viewport").style.filter = "";
     live.hidden = true;
     scene.traverse((obj) => {
@@ -621,15 +703,24 @@ export async function enterGame({
   const blended = { p: V(), q: new T.Quaternion() };
 
   // Ease the Level camera offset separately from the physical attitude.
+  const mount=V();
   const manualView = new T.Quaternion();
   let levelView = +o.assist,
     lastViewTime = 0;
   function camera(now) {
     const mix = active ? clamp(acc / dt, 0, 1) : 1;
     const { p, q } = blended;
-    history.sample(p, q, mix, camMode ? 0 : o.video);
+    const type=sim.hw?.p.vtx.type;
+    const extra=o.autoVideo?(type==="DJI"?38:type==="Walksnail"?29:0)*(1-videoQuality)**2:0;
+    const clock=sim.t+mix*dt;
+    extraDelay=active?bufferDelay(extraDelay,extra,clock-delayClock):extra;
+    delayClock=clock;
+    const delay=camMode?0:Math.min(150,o.video+(o.autoVideo?extraDelay:0));
+    sim.displayDelay=Math.round(delay);
+    history.sample(p, q, mix, delay);
     drone.visible = !active || camMode === 1;
     if (!active || camMode) {
+      if (closing && sim.detached) {p.copy(sim.p);q.copy(sim.q);}
       drone.position.copy(p);
       drone.quaternion.copy(q).multiply(turn);
       rotorPose(drone, sim);
@@ -640,12 +731,14 @@ export async function enterGame({
         active,
         sim.meter.alert || sim.recoveryBeep,
       );
+      if (drone.userData.glow && (sim.detached || sim.ledger?.led?.[0]>=1))
+        drone.userData.glow.visible=false;
     }
     const step = clamp((now - lastViewTime) / 180, 0, 1);
     lastViewTime = now;
     levelView += clamp(+o.assist - levelView, -step, step);
     if (!camMode) {
-      cam.position.copy(p);
+      cam.position.copy(p).add(mountOffset(mount,q,sim.arm*Math.SQRT2*2));
       cam.quaternion.copy(q);
       if (levelView > 0) {
         // Preserve the old Level sight line at the default 12 degree mount.
@@ -686,6 +779,9 @@ export async function enterGame({
     } else {
       color();
       dir.set(0, 0, -1).applyAxisAngle(axis, history.heading);
+      // Stay on the free side of the contact plane during the cutaway.
+      if (closing && sim.impactNormal && Math.abs(sim.impactNormal.y)<.8)
+        dir.copy(sim.impactNormal).setY(0).normalize().negate();
       cam.position.copy(p).addScaledVector(dir, -0.92);
       cam.position.y += 0.34;
       cam.position.y = max(
@@ -693,7 +789,7 @@ export async function enterGame({
         0.15,
         land.ground(cam.position.x, cam.position.z) + 0.13,
       );
-      look.copy(p).addScaledVector(dir, 0.56);
+      look.copy(p).addScaledVector(dir, closing && sim.detached ? 0 : .56);
       look.y += 0.054;
       cam.lookAt(look);
     }
@@ -879,7 +975,7 @@ export async function enterGame({
     if (radioRoot.hidden !== hidden) radioRoot.hidden = hidden;
     if (!radioRoot.hidden) radio(input, controller.previous, data);
     if (
-      home.phase &&
+      home.phase && sim.rxQuality>0 &&
       [input.roll, input.pitch, input.lift, input.yaw].some(
         (x) => abs(x) > 0.12,
       )
@@ -911,11 +1007,17 @@ export async function enterGame({
   function check(pointInfo, elapsed) {
     const { p, v, w } = sim,
       speed = v.length(),
-      height = p.y - max(pointInfo.floor, 0);
+      bed = pointInfo.floor,
+      tide = sea && bed < .14 ? sea.height(p.x,p.z,sim.t+skyTime,bed) : 0,
+      wet = !!sea && tide > bed,
+      height = p.y - (wet ? tide : max(bed,0));
     maxSpeed = max(maxSpeed, speed);
     maxHeight = max(maxHeight, height);
-    const tide = id===2 && !venue && mode===0 && pointInfo.floor<0 ? swell(p.x,p.z,sim.t+skyTime) : 0;
-    if (p.y < tide+0.08 && pointInfo.floor < 0) {
+    if (height < 0.08 && wet) {
+      if(sim.ledger&&o.damageOn){
+        const soak=.5*(sim.hw.build.ingress??1);
+        for(const k of ["fc","esc","vtx","camera"])sim.onLoss(k,0,soak);
+      }
       controller.vibrate(flightCue(speed, null, true));
       return end("Water contact");
     }
@@ -940,8 +1042,12 @@ export async function enterGame({
         sim,
         pointInfo.hit ? pointInfo.normal : axis,
         pointInfo.hit ? pointInfo.depth : contactRadius - height,
+        pointInfo.actor?"metal":pointInfo.trunk?"wood":pointInfo.hit?"solid":"soil",
       );
-      if(surface)v.add(surface);
+      if(surface){
+        v.add(surface);
+        if(sim.detached) for(const part of sim.fragments) part.v.add(surface);
+      }
       // Judge the contact and its damage together, before a crash can end play.
       const event = sim.incidents[0] !== incident ? sim.incidents[0] : null;
       if (
@@ -951,7 +1057,7 @@ export async function enterGame({
         event?.kind === "fault"
       )
         controller.vibrate(flightCue(impact, event));
-      if (sim.hw?.p.buzzer.g > 1 && event) effect("warning");
+      if (sim.hw?.p.buzzer.g > 1 && !sim.ledger?.buzzer?.[0] && event) effect("warning");
       touching = true;
       if (impact > 0.4) {
         const surfaceSound = pointInfo.trunk ? "branch" : pointInfo.actor ? "metal" :
@@ -1096,8 +1202,8 @@ export async function enterGame({
       } else previous = side;
     } else if (
       mode === 2 &&
-      p.y < 5 &&
-      pointInfo.floor < 0 &&
+      height < 5 &&
+      wet &&
       hypot(v.x, v.z) > 5
     ) {
       low += hypot(v.x, v.z) * elapsed;
@@ -1141,50 +1247,17 @@ export async function enterGame({
   }
   function hud() {
     const { p, t } = sim,
-      alt = p.y - max(land.ground(p.x, p.z), 0);
+      bed = land.ground(p.x,p.z),
+      alt = p.y - (sea && bed<0 ? sea.height(p.x,p.z,t+skyTime,bed) : max(bed,0));
     const sight = target();
-    blocked = false;
-    for (let j = 1; j < 36; j++) {
-      dir.copy(p).lerp(start, j / 36);
-      if (land.ground(dir.x, dir.z) > dir.y) {
-        blocked = true;
-        break;
-      }
-    }
+    sampleLinks(true);
     const video = sim.hw?.p;
     const tx = active ? sim.ext?.radio : sim.ext?.standby;
-    const strength = Math.sqrt((tx?.mw ?? video?.power.mw ?? 100) / 100);
-    const distance = p.distanceTo(start);
-    const received =
-      (strength
-        ? signal(distance / strength, tx ? tx.mhz / 1000 : o.band, blocked)
-        : 0) *
-      (sim.hw?.build.signal ?? 1) * sim.powertrain.videoScale *
-      (1 - 0.75 * (sim.ledger?.vtx[0] ?? 0)) * (1 - (sim.ledger?.camera[0] ?? 0));
-    const videoTime = t + sim.powertrain.idleTime;
     const linkType = video?.vtx.type ?? "Analog";
-    // Damage and heat affect the raw link. Digital recovery takes successive good samples.
-    const gap = Math.max(0, videoTime - videoSampleAt);
-    const recovery =
-      linkType === "DJI" ? 0.42 : linkType === "Walksnail" ? 0.28 : 0.12;
-    if (
-      !Number.isFinite(gap) ||
-      received < videoQuality ||
-      linkType === "Analog"
-    )
-      videoQuality = received;
-    else
-      videoQuality += (received - videoQuality) * -Math.expm1(-gap / recovery);
-    videoSampleAt = videoTime;
-    signalPct = Math.round(100 * videoQuality);
     sim.homeFix = home.fix;
     sim.groundHeight = sim.p.y - alt;
     sim.pin = waypoint || (pin >= 0 ? sights[pin]?.p : null);
-    sim.displayDelay = camMode ? 0 : o.video;
-    sim.videoPct = signalPct;
-    sim.rxQuality = sim.hw?.build.controlOK === false ? 0 : signal(distance, 2.4, blocked);
-    if (sim.ext)
-      link(sim.ext, sim.rxQuality, Number.isFinite(gap) ? gap : 0.075);
+
     returnButton.hidden = !home.installed;
     returnButton.disabled = !active || !home.ready || !visible(o,"returnHome");
     const gps = $("homeStatus");
@@ -1199,10 +1272,10 @@ export async function enterGame({
       (tx ? tx.mhz + " MHz · " : "") +
       "VTX " +
       signalPct +
-      "%" +
+      "% · RC " + Math.round(sim.rxQuality*100) + "%" +
       (heatLoss > 0 ? " · " + Math.round(sim.powertrain.vtx) + "°C" : "");
     $("bat").textContent =
-      (sim.meter.absent ? "NO BAT · " : sim.ext?.rejected ? "RX LOST · " : "") +
+      (sim.meter.absent ? "NO BAT · " : sim.ext?.rejected || sim.rxQuality===0 ? "RX LOST · " : "") +
       (
         (sim.meter.display ?? sim.volts) /
         (sim.ext?.c.report_cell_voltage ? sim.meter.cells : 1)
@@ -1216,38 +1289,35 @@ export async function enterGame({
         : "");
     const interference = $("interference");
     const digital = !!video && video.vtx.type !== "Analog";
-    interference.classList.toggle("digital", !!digital);
+
     const videoView = camMode ? "chase" : digital ? "digital" : "analog";
     const play = $("play");
     if (play.dataset.videoView !== videoView)
       play.dataset.videoView = videoView;
     // Receiver breakup is a video effect only. Never skip physics or HUD updates.
-    const severity = digital
-      ? Math.max(0, (linkType === "HDZero" ? 80 : 70) - signalPct) * 0.009
-      : (100 - signalPct) * 0.0045;
-    const opacity = Math.min(
-      0.85,
-      (digital ? 0 : 0.09) + severity + heatLoss * (digital ? 0.6 : 0.32),
-    );
-    interference.style.opacity = camMode ? 0 : opacity;
-    const lost = !camMode && (sim.hw?.build.videoOK === false || sim.ledger?.camera[0] >= 1 || (digital && signalPct < 12));
-    interference.classList.toggle("videoLost", lost);
-    if (lost) interference.style.opacity = 1;
+    const mismatch = sim.hw?.build.videoOK === false;
+    const lost = !camMode && (mismatch || !signalPct);
+    const snow = !digital && !mismatch && tx?.mw!==0 && !camMode;
+    interference.classList.toggle("videoLost", lost && !snow);
+    if(snow){
+      const fade=Math.max(0,1-videoQuality*1.4);
+      screen.style.setProperty("--fade",fade.toFixed(2));
+    }else screen.style.removeProperty("--fade");
+    interference.style.opacity = lost ? 1 : snow ? Math.min(.98,.09+(1-videoQuality)**1.6*.89+heatLoss*.32) : 0;
     const warning = $("videoWarning");
     warning.hidden = !lost;
-    if (lost)
-      warning.textContent =
-        (sim.hw?.build.videoOK === false ? "Camera / VTX mismatch" : sim.ledger?.camera[0] >= 1 ? "Camera damaged" : tx?.mw === 0
-          ? "VTX off · Check virtual video power"
-          : "Video signal lost") + " · Tap for chase view";
-    if (opacity > 0 && !camMode) {
-      const staticFrame = Math.floor((t + sim.powertrain.idleTime) * 24);
-      interference.style.backgroundPosition = digital
-        ? (Math.floor((t + sim.powertrain.idleTime) * 89) % 47) +
-          "px " +
-          (Math.floor((t + sim.powertrain.idleTime) * 113) % 31) +
-          "px"
-        : `${(staticFrame * 137) % 317}px ${(staticFrame * 173) % 293}px`;
+    warning.classList.toggle("hudOff", !mismatch && !visible(o,"videoWarning"));
+    if (lost) {
+      const reason = mismatch ? (video.camera.type!==linkType ||
+        (linkType==="DJI" && +video.vtx.id.at(-1)+1!==+video.camera.id.at(-1))
+        ? "Camera / VTX mismatch" : "Incompatible VTX power")
+        : sim.ledger?.camera[0]>=1 ? "Camera damaged" : sim.powertrain.videoHold>0?"VTX "+sim.powertrain.videoState+" · "+sim.powertrain.videoVolts.toFixed(1)+" V": tx?.mw===0 ? "VTX off" : linkType+" link lost";
+      warning.textContent = "NO SIGNAL · "+reason+" · Tap for chase view";
+
+    }
+    if (snow) {
+      const frame = Math.floor((t+sim.powertrain.idleTime)*24);
+      interference.style.backgroundPosition = (frame*137%317)+"px "+(frame*173%293)+"px";
     }
     if (sim.crashStopped) $("bat").textContent += " · MOTORS STOPPED";
     else if (sim.tune?.leveling) $("bat").textContent += " · RECOVERY";
@@ -1329,10 +1399,14 @@ export async function enterGame({
               ][stickLayout(o)]
         : "WASD fly   •   E / Q throttle   •   Z / X yaw   •   H center   •   P pause";
     const limit=venue?1100:parks[id].half;
-    const high=p.y>(venue?980:parks[id].ceiling)-70;
-    if (max(abs(p.x), abs(p.z)) > limit-max(100,sim.v.length()*4) || high) {
+    const high=sim.heightLimit==null?p.y>910:
+      sim.heightLimit-p.y<Math.min(30,.1*sim.climbLimit)||(sim.braking && sim.v.y>2);
+    if(!active&&highRoute&&!home.blocked){
+      $("toast").textContent="Route above "+Math.floor(sim.climbLimit)+" m limit · Try a larger quad";
+      $("toast").hidden=false;
+    } else if (max(abs(p.x), abs(p.z)) > limit-max(100,sim.v.length()*4) || high) {
       const direction = abs(p.x)>abs(p.z) ? p.x>0?"west":"east" : p.z>0?"north":"south";
-      $("toast").textContent = high?"Ceiling · Descend":"Map edge · Turn "+direction;
+      $("toast").textContent = high?(sim.climbLimit?"Climb limit · "+Math.floor(sim.climbLimit)+" m above launch":"Ceiling · Descend"):"Map edge · Turn "+direction;
       $("toast").hidden = false;
     } else if (blocked && t > toastTime) {
       $("toast").textContent = "Ridge blocking video";
@@ -1372,14 +1446,18 @@ export async function enterGame({
         home.fix ? sim.origin : null,
         target(),
       );
+    lensWeather(sim,now,camMode||!signalPct||!tier.effects,light===3,sim.covered);
+    decode(mapDraw?backup:screen,camMode?"Analog":sim.hw?.p.vtx.type??"Analog",signalPct,now);
   }
   function renderWorld(now, film=null, shot=null) {
     const state=film||sim, phase=film?.phase??skyTime, gate=film?.step??step;
+    displaySea = state.water ?? sea;
     fleet?.draw(state.t+phase,cam.position,tier.effects&&tier.quality>0,state.wind);
     life?.draw(state.t+phase,cam.position);
     paceLine?.draw(state.t,!!film);
     flock?.(state.t + phase, state);
     for(const event of events)event.draw(state.t+phase,cam.position,state.director?.hour??(light===3?23:14));
+    displaySea = sea;
     stuff.update?.(state);
     stuff.updateDistricts?.(cam.position,o.quality,state.director?.hour??(light===3?23:14));
     stuff.blades.forEach(
@@ -1392,6 +1470,7 @@ export async function enterGame({
       group.visible = !film && i >= gate && i < gate + 3;
       ring.material.color.setHex(i === gate ? 0xff6515 : 0x495d68);
     });
+    fragments(null);
     drone.visible = false;
     // Keep the near-camera rain volume out of shadow and reflection passes.
     rain(null, state.wind);
@@ -1402,12 +1481,13 @@ export async function enterGame({
       film?Boolean(tier.water):pace.reflection(now,tier.water),
       state,photographing?1:pace.scale,fleet?.actors,
     );
+    if(!film)fragments(sim.fragments, true);
     drone.visible = film ? shot!=="FPV" : !active || camMode === 1;
     rain(tier.effects&&!(id===0&&state.p.y>310&&!venue&&o.quality>0)?state.director:null, state.wind, Math.min(o.quality,2));
     if(!venue&&tier.post&&(pace.scale>.72||photographing)){
       const focus=film?(shot==="FPV"?0:state.p.distanceTo(cam.position)):photographing?Math.min(90,Math.max(4,target()?.distanceTo(cam.position)||20)):0;
       world.linearOutput?.(true);
-      try{lens.draw(scene,cam,focus)}finally{world.linearOutput?.(false)}
+      try{lens.draw(scene,cam,focus,!film&&!camMode&&active&&!photographing?sim:null)}finally{world.linearOutput?.(false)}
     }else renderer.render(scene, cam);
     if (!film && o.meter && Number.isFinite(inputSampleAt))
       sampleToSubmit = performance.now() - inputSampleAt;
@@ -1439,6 +1519,7 @@ export async function enterGame({
         frame = requestAnimationFrame(loop);
         return;
       }
+      nextSample=-1;
       active = true;
       projection();
       effect("start");
@@ -1450,10 +1531,7 @@ export async function enterGame({
       // Batch fixed 50 ms electrical steps without running the flight loop.
       idleSeconds += elapsed;
       while (idleSeconds >= 0.05) {
-        const cooling =
-          o.windOn && !weather.indoor
-            ? weather.speed * o.wind * 0.01 * (sim.director?.speed ?? 1)
-            : 0;
+        const cooling = sim.wind.length();
         sim.powertrain.idle(sim, 0.05, cooling);
         if (sim.faultEvent) return end(sim.faultEvent.what);
         if (sim.ext?.f === "ap") gpsPacket(sim.ext, sim);
@@ -1469,8 +1547,11 @@ export async function enterGame({
       let info = acc >= dt ? detect(sim.p, radius) : null;
       while (acc >= dt && !closing) {
         try {
+          sim.covered=info.ceiling-sim.p.y<16;
           const lastPhase = home.phase;
-          home.step(input, info);
+          sim.trafficClock=skyTime;
+          sampleLinks();
+          home.step(receiver.read(input,sim.t,sim.rxQuality,sim.rcHz), info);
           if(sim.faultEvent) {
             recorder.push(sim);
             controller.vibrate(flightCue(0,sim.faultEvent));
@@ -1519,8 +1600,12 @@ export async function enterGame({
         const info=measure?renderer?.info:null;
         const auto=info?.autoReset;
         if(info){info.autoReset=false;info.reset()}
-        try{draw(now)}finally{if(info)info.autoReset=auto}
-        if(measure&&!mapDraw)timings.add(now,performance.now()-before,sampleToSubmit,info,world.detailCount?.());
+        if(measure)gpuClock.begin(renderer,timings);
+        try{draw(now)}finally{
+          if(measure)gpuClock.end();
+          if(info)info.autoReset=auto;
+        }
+        if(measure&&!mapDraw)timings.add(now,performance.now()-before,sampleToSubmit,info,world.detailCount?.(),pace.scale);
         lastIdleFrame = now;
       }
       if (now > uiTime || firstFrame) {
@@ -1552,7 +1637,7 @@ export async function enterGame({
       }
       if (
         active &&
-        sim.hw?.p.buzzer.g &&
+        sim.hw?.p.buzzer.g && !sim.ledger?.buzzer?.[0] &&
         (sim.meter.c ? sim.meter.alert : sim.energy < 0.14) &&
         sim.t >= nextBeep
       ) {
@@ -1644,7 +1729,7 @@ export async function enterGame({
       cam.fov=shot==="FPV"?o.fov:48;
       cam.updateProjectionMatrix();
       if(shot==="FPV"){
-        cam.position.copy(p);
+        cam.position.copy(p).add(mountOffset(mount,q,sim.arm*Math.SQRT2*2));
         cam.quaternion.copy(q);
         cam.rotateX(state.tilt*rad);
       }else{
@@ -1698,8 +1783,10 @@ export async function enterGame({
         sim.director.update(0);
       }
       sim.refreshAir();
+      if(!sim.tick)sea?.update(sim,true);
       announced = sim.director?.history[0];
-      windField(sim, land.ground(sim.p.x, sim.p.z), Infinity, 0, 0);
+      const bed=land.ground(sim.p.x,sim.p.z);
+      windField(sim, sea?sea.prepare(sim,bed):bed, Infinity, 0, 0);
       firstFrame = true;
     },
     practiceFault(key, corner, delay) {
@@ -1763,6 +1850,7 @@ export async function enterGame({
       }
       pace.reset();
       syncHud();
+      gpuClock.dispose();
       timings.reset();
       if (o.meter) fpsLabel.textContent = "Measuring FPS";
       $("sticks").hidden = !!o.hideSticks;
@@ -1777,9 +1865,12 @@ export async function enterGame({
       if (running || closing)
         throw new Error("Pause before adjusting the camera.");
       const settings = cameraSettings(values, { ...o, view: camMode });
+      settings.autoFov=values.autoFov??(values.fov==null?o.autoFov:false);
+      selectLens(settings,sim.f,sim.hw);
       settings.autoVideo =
         values.autoVideo ?? (values.video == null ? o.autoVideo : false);
-      if (settings.autoVideo) settings.video = videoDelay(sim.hw?.p.vtx);
+      settings.djiGoggles = (values.djiGoggles ?? o.djiGoggles)===1?1:0;
+      if (settings.autoVideo) settings.video = videoDelay(sim.hw?.p.vtx,settings.djiGoggles);
       Object.assign(o, settings);
       camMode = settings.view;
       projection();
@@ -1790,6 +1881,7 @@ export async function enterGame({
       if (running || closing)
         throw new Error("Pause before changing the quad.");
       sim.retune(options);
+      nextSample=-1;
       if (signature(o) !== signature(sim.o)) coach = new FlightCoach();
       home.next = 0;
       home.sample();
@@ -1808,6 +1900,7 @@ export async function enterGame({
       o = sim.o;
       syncHud();
       resolveDelay();
+      if(!weather.indoor)setParkLimit(sim,boundary);
       paintMode();
       spins.fill(0);
       radius = sim.arm * 1.58;

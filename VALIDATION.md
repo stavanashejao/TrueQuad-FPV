@@ -1,76 +1,97 @@
-# What the flight model gets right and where it breaks down
+# TrueQuad FPV | What changed and what passed
 
-These 1,260 trials use the game’s simulation code. They test physical limits, repeatability and differences between configurations. They do not measure the feel of a physical quad. Apart from the limited [comparison with four flight logs](RESPONSE.md#independent-log-checks), there is no paired real-aircraft ground truth for these builds. Treat all temperatures, currents, damage and response figures below as virtual measurements.
+This report records an intermediate development pass included in TrueQuad FPV 1.14. See [release checks](TESTS.md) for the packaged version.
 
-| Trials | Reproduce with the project dependencies installed | Raw results |
-| ---: | --- | --- |
-| 511 | `node flight-study.js docs` runs 14 scenarios for each of 7 frames and 5 controllers, plus 3 unpowered drops per frame | [Flight and damage](docs/flight-trials.csv) |
-| 378 | The same command varies 7 frames, 3 video setups, 3 loads, 2 airspeeds and 3 temperatures | [Thermal bench](docs/thermal-trials.csv) |
-| 56 | The same command varies roll control on 7 frames with 8 configurations | [Tune sensitivity](docs/tune-trials.csv) |
-| 315 | `node response-study.js > docs/response-study.csv` varies 7 frames, 5 profiles, 3 axes and 3 stick amplitudes | [Step response](docs/response-study.csv) |
+Green means that a named, reproducible check passed within the scope shown. Yellow marks a model that still needs evidence or has incomplete coverage. Red marks a performance target that remains unmet in the available environment.
 
-The archived flight series uses TrueQuad, two Betaflight versions, INAV and the Copter game preset. The step series swaps TrueQuad for the Copter reference. The [flight study](FLIGHT-STUDY.md) covers units and aerodynamic assumptions. [Tests and device limits](TESTS.md) are separate from these parameter sweeps.
-
-See the [additional realism audit](REALISM.md) for real-log motor errors, controller coverage and tree contacts.
-
-## Flight, wind and failures
-
-Free-flight tests start at 120 m with the floor moved out of reach. The solver advances at 480 Hz. The strike test applies a single 9 m/s normal impact with 1 m/s tangential velocity, then integrates the response in free space. This isolates the contact impulse from subsequent bounces. Fault cases introduce a single fault at 0.2 s. Hover and fault cases have level assistance. The other trials use rate control.
-
-| Test | Observation | Interpretation |
+| Area | Green in this revision | Remaining gap |
 | --- | --- | --- |
-| Drop from rest for 1 s with zero rotor speed and drag disabled | All seven frames at standard mass and 30% more mass fell 4.903325 m and reached 9.80665 m/s down. | Matches `g t² / 2` and `g t`. The test also checks zero accelerometer specific force. |
-| Restore air resistance | Drops shrank to 4.316–4.750 m. The 301.9 g Halo fell 4.417 m. | Drag opposes descent. In contrast, zero throttle starts with spinning rotors, residual thrust and idle control. |
-| Two-second assisted hover | All 70 standard and heavy cases stayed within 1 cm vertically. | This checks the calculated hover initialization in still air. It would overstate real pilot precision. |
-| 0.25 s full throttle on Halo with TrueQuad | At 301.9 g the quad gained 0.825 m and reached 7.49 m/s up. At 392.47 g it gained 0.606 m and reached 5.57 m/s. | More mass lowers acceleration for similar thrust. The controller also encounters drive limits. |
-| 6 m/s crosswind for 1 s | Median horizontal displacement was 0.813 m. Halo with TrueQuad moved 1.244 m. | The air-relative velocity changes drag. Separate gust tests include fluctuating wind and a pulse over 1.5 s, so distances are not a matched-duration comparison. |
-| Descent at the ideal induced velocity for 80 ticks | With no lateral motion the median peak wake score was 95.6%. Adding lateral speed at 1.25 times induced velocity reduced it to 10.1%. | Lateral movement helps leave the modeled wake. This is an exposure score, not a percentage of thrust lost or a prediction of vortex ring onset. |
-| Halo with TrueQuad and one affected rotor | Peak body rate over 0.6 s was 51°/s for the bent prop, 89°/s for the bearing fault and 303°/s for a motor stop. The strike produced 560°/s. | Asymmetric thrust and contact torque disturb the attitude. Peak rate combines all three axes. Damage fractions and contact impulses use synthetic material properties. |
+| Local air | A time-dependent 3D grid carries wind past nearby structures. Four rotor positions sample the field. | Yellow for full-scale CFD and measured flight accuracy. |
+| Impacts | Fitted parts separate and move independently. Repairs persist by inventory ID. | Yellow for material fracture, component-to-component collision and continued flight after a structural failure. |
+| Video | All eight supply profiles pass upper and lower boundary checks. Actual simulated output feeds the power display. | Yellow for measured voltage transients, proprietary video processing and RF performance. |
+| Firmware | Selected tagged calculations match. The extended settings audit found 923 observable responses. | Yellow for exhaustive firmware equivalence. |
+| Graphics | All seven fixed views kept identical RGB values and used fewer draw calls and triangles. | Red for verified, sustained 60 or 120 FPS. The software renderer stalled in every park. No Android phone was available. |
 
-The drop checks use [NASA Glenn’s vacuum model](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-fall-without-air-resistance/) and [fall with drag](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/falling-object-with-air-resistance/). The [wake model](wake.js) approximates induced flow and recirculation. It does not resolve individual blade vortices.
+## Rendering and responsiveness
 
-## Controller response
+The scheduler estimates refresh over 16 intervals. A late callback followed by a short interval previously caused false high-refresh detection and unnecessary adaptive reductions. Synthetic tests ran for 60 seconds at 59.94, 60, 90, 119.88, 120 and 144 Hz with zero, 1.2 and 2.8 ms of timestamp jitter. After the first second there were zero skipped callbacks up to 120 Hz and exactly 24 deliberate skips per second at 144 Hz. In the 119.88 Hz case with 1.2 ms jitter the previous scheduler skipped 2,487 callbacks after warm-up. These tests measure scheduling logic only.
 
-On the Halo 3.5″ with the virtual Betaflight 2026.12.2 profile, a 48% roll pulse commands 171.84°/s. Each row starts fresh. A dash means the response never met the settling criterion during the pulse. See [measurement definitions and all three axes](RESPONSE.md).
+The renderer culls terrain in 12 by 12 cell blocks and tests individual cliff instances against each camera. Distant terrain shares one index buffer and reuses the exact source triangles, with separate passes for shadows and reflections. The pool never grows during repeated turns once its capacity is reached. No preset thresholds or texture resolutions were reduced in this pass.
 
-| Change from reference | Rise ms | Overshoot | Settling ms | RMS tracking error °/s |
-| --- | ---: | ---: | ---: | ---: |
-| Reference | 18.75 | 22.74% | 127.08 | 18.13 |
-| Lower P | 66.67 | 33.42% | — | 40.34 |
-| Higher P | 14.58 | 66.70% | — | 28.75 |
-| Zero D and D Max | 16.67 | 70.74% | — | 41.73 |
-| Zero feedforward | 27.08 | 17.52% | 91.67 | 21.60 |
-| Zero I | 18.75 | 21.87% | 110.42 | 17.83 |
-| Slower gyro filter | 18.75 | 40.68% | 227.08 | 22.60 |
-| Extra processing and sensor delay | 16.67 | 82.62% | — | 61.12 |
+| Ultra reference at 640 × 360 | Draw calls before → after | Triangles before → after | Changed RGB pixels |
+| --- | --- | --- | --- |
+| Alpine waterfall | 236 → 199 | 518,212 → 489,402 | 0 |
+| Alpine train | 295 → 274 | 765,684 → 734,770 | 0 |
+| Alpine glacier | 125 → 122 | 239,052 → 234,824 | 0 |
+| Canyon industrial | 292 → 245 | 537,812 → 528,186 | 0 |
+| Canyon rally | 240 → 229 | 383,608 → 370,464 | 0 |
+| Coast ferry | 341 → 261 | 342,012 → 338,184 | 0 |
+| Coast cave | 311 → 282 | 421,490 → 401,150 | 0 |
 
-The first crossing can be fast even as overshoot worsens. Removing I slightly reduces average error here but raises residual body rate from 0.11 to 2.85°/s. A single score would miss that trade-off. A gain change, filtering and delay can produce similar symptoms. Compare their individual traces in **Pause → Response test**. Some Copter reference runs remain unstable on the smaller frames. The game preset is a distinct starting point. These comparisons do not establish firmware equivalence.
+The totals across these seven independent views fell by 12.4% in draw calls and 3.46% in triangles. The comparison uses fixed weather, pose and time, full preset scale and no HUD. It covers the exact captures in base and final. It makes no promise of identical pixels at every pose.
 
-## Power and heat
+### Real gameplay stress sample
 
-The previous voltage feedback could alternate between large and small currents under sustained throttle. The [electrical solver](systems.js) now evaluates shaft load and acceleration energy together with terminal voltage before committing one motor update. Each trial uses the same previous rotor state. The high-voltage solution satisfies `U (Uoc − U) = R P(U)` when feasible. At the maximum-power boundary the pack is limited. The per-channel ESC ceiling is quasi-static and does not constrain every transient. Large current peaks are particularly uncertain. In the Atlas 10″ TrueQuad test the largest voltage change between adjacent steps in the last quarter of the full-throttle trial was 0.021 V. The [regression](test-flight-systems.js) also checks charge, voltage drop and feasible power balance across all seven builds.
+Chromium SwiftShader, 736 × 390 mobile viewport, Ultra in rain, 21–25 draws, including startup and instrumentation. These short runs retained existing adaptive resolution. The previous sample is in prior.log and the new rendering pass in ultra.log. The optional GPU meter was added afterward and exercised separately in field-tools.log. These are draw intervals on a CPU renderer. They cannot predict phone performance or isolate an individual optimization.
 
-Open **Pause → Thermal test** or **Hangar → Thermal test**. The separate bench uses the same electrical and heat equations with a fixed rotor operating point every 50 ms. It runs for up to 180 s or until depletion. Hover fixes nominal hover RPM subject to available drive. High load uses 78% drive. The airflow control changes cooling without integrating aircraft motion, PID or aerodynamic loading. On the flight Ready screen the electronics consume power and heat up with stopped motors. Pausing freezes the live state. The first stick input starts the existing airborne scenario at its initial rotor speeds.
+| Park | Previous → new FPS | New median / P95 ms | Intervals over 100 ms | Peak calls before → after |
+| --- | --- | --- | --- | --- |
+| Alpine Valley | 1.17 → 0.91 | 566.6 / 2,516.6 | 19 | 232 → 188 |
+| Red Canyon | 1.78 → 1.74 | 400.0 / 1,799.9 | 19 | 138 → 73 |
+| Pacific Coast | 1.53 → 1.35 | 566.7 / 2,383.2 | 21 | 205 → 164 |
 
-For each thermal node, `C dT/dt = Q − K (T − Tamb)`. The exact update per constant interval uses heat input in W, conductance in W/K and thermal capacity in J/K. The pack dissipates `I²R`. The ESC draws idle power and receives a share of each rotor’s conversion loss capped at that loss, using `I²Rbridge + 0.008 I U` as an estimate. The remaining conversion loss heats the motor. Video heat uses electrical input less modeled radiated power. Conductance depends on part size, airspeed and approximate rotor airflow. The model has no detailed enclosure, thermal contact, phase current or chemistry simulation.
+The measured average rate was lower on all three runs. There is no demonstrated speedup in this environment. Hardware verification needs sustained frame presentation data for both 16.67 and 8.33 ms budgets, including fast turns near vegetation, rain, thermal load and the actual render scale.
 
-**Halo with the simulated O4 option at 30.04°C ambient**. All six runs lasted 180 s. These values are peak temperatures in °C.
+With the frame counter enabled, **Pause → Graphics & FPS → Save frame timings** exports per-draw scale and optional GPU milliseconds. On supported WebGL2 contexts the meter samples once per eight draws using [disjoint timer queries](https://developer.mozilla.org/en-US/docs/Web/API/EXT_disjoint_timer_query). There are at most three pending queries. The game skips unavailable samples, drops invalid ones and records missing values as null. Results exclude Android composition, display queue time and touch latency. The automated export check collected one timer result in 18 intervals, enough to verify the path only. The test also exercised WebGL context loss and recovery.
 
-| Load | Air m/s | Hottest motor | ESC | VTX | First heat limit |
-| --- | ---: | ---: | ---: | ---: | --- |
-| Powered idle | 0 | 30.04 | 31.98 | 87.67 | 49.05 s |
-| Powered idle | 10 | 30.04 | 30.57 | 46.84 | None |
-| Hover | 0 | 37.06 | 33.11 | 67.23 | None |
-| Hover | 10 | 34.13 | 31.52 | 46.02 | None |
-| High | 0 | 56.83 | 39.75 | 61.73 | None |
-| High | 10 | 47.87 | 35.62 | 45.59 | None |
+## Airflow and impacts
 
-The stopped motors stay at ambient while the transmitter heats up without propeller cooling. Under high load the motor losses grow, while more air reaches the transmitter. Across the matrix 139 of 378 runs reached a modeled heat limit. Limits start above 68°C for video power, 70°C for motor speed and 85°C for ESC authority. The video choices are Unify-class analog at 25 or 1,000 mW and the O4 game option. All limits, cooling coefficients, heat capacities and video loads are illustrative. **None are manufacturer thresholds or safe operating temperatures.**
+The moving 15 × 15 × 15 staggered grid has 1.5 m spacing and advances at up to 15 Hz. It transports face velocities, adds an explicit viscous term and solves the pressure correction with 16 red-black relaxation passes. The projection enforces zero normal velocity on represented solid faces. In the symmetric wall test the RMS divergence after projection was below 10% of its input for each of 40 updates. The test also checks crosswind symmetry, upward deflection, differing rotor samples, time reversal and zero wind. The method follows the principles in [Bridson and Müller-Fischer, Fluid Simulation for Computer Graphics](https://www.cs.ubc.ca/~rbridson/fluidsimulation/fluids_notes.pdf).
 
-[Saemi, Whitson and Benedict’s wind-tunnel measurements](https://www.mdpi.com/2226-4310/11/5/401) motivate airflow-dependent cooling. [Texas Instruments](https://www.ti.com/lit/an/slyt664/slyt664.pdf) describes MOSFET losses. [DJI’s O3 low-power guidance](https://support.dji.com/help/content?customId=en-us03400007240&documentType=artical&lang=en&paperDocType=paper&re=US&spaceId=34) illustrates the idle problem for a different product. None supplies calibration for these virtual parts.
+Only nearby static obstacle boxes enter this field. Wind shear, thermal motion, trees, vehicle wakes, rotor-induced flow and gusts are separate approximations. The coarse local grid, numerical diffusion and bounded coupling limit accuracy. There is no blade-resolved solution, wind tunnel validation or certification for aircraft design.
 
-## Device-dependent effects
+The 60-second simulated gust trial used 1,200 obstacle boxes per family. Fixed physics clocks, finite state, normalized attitudes and fault checks passed. For eight steps at 480 Hz the Node CPU times at P95 were 1.88 ms for Betaflight, 1.72 ms for INAV and 1.12 ms for Copter. The slowest batch reached 97.64 ms. See flow.log for memory samples and flight.log for separate flight scenarios.
 
-The wake signal and thrust relative to weight control pulse strength and timing. The model emitted 35 wake cues in the 35 vertical wake trials and 8 in the 35 lateral trials. Hover produced none. Crosswind produced 10, so an isolated cue cannot diagnose a vertical wake. The CSV counts requested cues before driver filtering. Impact speed and actual damage events override weaker pulses. Actuator output stays outside the physics loop. See [phone and gamepad settings](README.md#flight-vibration) for device limits.
+Severe impacts move the original fitted mesh vertices around independent pivots. Camera, battery, motors, arms, canopy, guards, boards, receiver, GPS and buzzer have individual trajectories when fitted and released. Prop fragments retain their simplified geometry. The short cutaway applies gravity, mass-dependent drag, ground contact and the local side-impact plane. Directional release thresholds, launch velocities and material properties are synthetic. There is no continuous fracture solver, debris-to-debris contact or persistent debris world. Tests cover the seven main frame classes, missing accessories, independent repair, one-time ejection, mesh transforms, visual smoke tests and disabled damage. The crash directory contains the WebGL views.
 
-The [midnight comparison](docs/views/night.png) uses the same scene and time as the [earlier view](docs/views/night-before.png). Night visibility changes the rendered light and shadow response only. Real Android display contrast, haptics, sustained frame rate and perceived flight feel still require physical testing.
+## Video and reference checks
+
+The garage offers a virtual VTX supply selector. The game tracks the loaded pack and an idealized regulated supply. Outside the modeled interval the picture drops and the warning identifies the supply state. Control reception remains independent. A 380 ms restart hold, ideal regulators, a common digital Auto reference, thermal response and breakup patterns are simulation assumptions. Published limits constrain the game model. They do not specify exact shutdown, recovery or failure behavior.
+
+| Model | Input interval used | Basis |
+| --- | --- | --- |
+| TBS Unify class | 6–36 V | [Representative PRO32 HV manual](https://www.team-blacksheep.com/media/files/tbs-unify-pro32-manual.pdf) |
+| Rush Tank class | 7–36 V | [Representative Tank Solo distributor listing](https://openelab.io/a/s/products/rush-tank-solo) |
+| DJI O4 | 3.7–13.2 V | [DJI specifications](https://www.dji.com/o4-air-unit/specs) |
+| DJI O4 Pro | 7.4–26.4 V | [DJI specifications](https://www.dji.com/o4-air-unit/specs) |
+| Avatar HD V2 | 6–25.2 V | [Caddx](https://www.caddxfpv.com/products/walksnail-avatar-hd-kit-v2-32g) |
+| Freestyle V2 | 7–25 V | [HDZero](https://docs.hd-zero.com/freestyle-v2) |
+| Whoop Lite | 2.8–13 V | [HDZero](https://docs.hd-zero.com/ru/whoop-lite) |
+| Avatar Mini V3 | 3.1–13 V | [Caddx](https://www.caddxfpv.com/products/walksnail-avatar-hd-mini-vtx-v3) |
+
+The reference check extracts the low-power decision from [Betaflight 2026.12.2](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/io/vtx.c) and [INAV 9.0.1](https://github.com/iNavFlight/inav/blob/9.0.1/src/main/io/vtx.c). All 48 combinations of mode, armed state, history and failsafe flags agreed under the test table. Actual flight currently exposes ready and armed states. Some combinations are isolated function tests only. The table maps power choices to synthetic transmitter steps. [Copter 4.6.3](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AP_VideoTX/AP_VideoTX.cpp) contributed 88 channel frequencies.
+
+The 923 extension rows comprise 163 Betaflight, 131 INAV and 629 Copter identifiers, including display coordinates and switches. The response audit demonstrates a changed simulation output under selected inputs. The separate firmware.csv contains 375 tuning trials. Do not sum these counts to claim unique firmware coverage. The independent source checks cover selected OSD encodings, meter readings, filter pairs, screen conditions and video decisions. No physical transmitter, flight controller, or live aircraft was used.
+
+## Reproduce
+
+Run the following from the source directory with the project dependencies, Chromium, Playwright, Pillow and NumPy installed. The reference test also needs a C compiler and network access to the pinned upstream sources. The web verification command creates local web assets only.
+
+```sh
+npm run verify
+node checks/cadence.mjs
+node --expose-gc checks/flow-stability.mjs
+node checks/flight-performance.mjs
+node checks/virtual-systems-reference.mjs
+node checks/extension-audit.mjs
+node firmware-audit.js
+export CHROMIUM=/usr/bin/chromium
+python3 checks/fixed-ultra.py final
+python3 checks/compare-ultra.py base final
+python3 checks/fixed-ultra.py crash crash
+SAMPLES=3 python3 checks/profile-parks.py ultra 0:3 1:3 2:3
+python3 checks/field-tools.py field
+node checks/read-frames.mjs 60 field/sample.json
+```
+
+Use the base directory in the checks archive for the image comparison. Exact pixel matching depends on the browser, renderer and driver. The evidence archive contains the logs, measurements, original and final screenshots and the incremental patch. The software test log includes a web bundle size warning. Use these settings only inside the simulator.
