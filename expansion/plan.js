@@ -212,38 +212,123 @@ export function compile(meta, data) {
     frame: true,
   });
   const low = (i) => ({ ...gap(i), gap: null, surf: true, r: width });
-  const chain = [0, 2, 4, 6].map(gap);
-  const tour = [gap(0), gap(5), gap(8), stop(1)];
-  const signature = {
-    frame: [shot(), gap(2), shot(), gap(4), shot()],
-    photo: [snap(0), snap(2), snap(4), stop(1)],
-    reveal: [snap(1), gap(2), snap(5)],
-    dive: [0, 2, 4].flatMap((i) => [
-      { p: gaps[i].p.clone().add(new V(0, 22, 0)), r: 7, label: "Climb" },
-      { p: gaps[i].p, r: 5, label: "Dive", down: 2 },
-      {
-        p: gaps[i].p.clone().add(new V(0, 0, 10)),
-        r: 6,
-        label: "Recover",
-        level: true,
-      },
-    ]),
-    surf: [low(0), low(2), low(4), stop(1)],
-    chain,
-    low: [...chain, gap(8)],
-    land: [stop(1), stop(2), stop(0)],
-    tour,
-    combo: [
-      gap(0),
-      {
-        p: gaps[0].p.clone().add(new V(0, 8, 0)),
-        r: 15,
-        label: "Roll",
-        axis: 2,
-      },
-      gap(1),
-    ],
-  }[data.kind];
+  // G main span, X offset window, P photo, F/B lead/trailing subject,
+  // D dive, S low pass, H precision hover, R roll, A flip, L landing.
+  const route = [
+    "F G0 X2 B G9 F",
+    "D0 D1 D8 L0",
+    "P0 F G3 P8 F",
+    "P0 G1 P4 B P7",
+    "F G2 P4 X6 F L0",
+    "G0 R X1 A P2",
+    "P0 X1 P4 G5 P7 L0",
+    "D0 G3 X7 D2 G4",
+    "P1 G2 P3 X5 P9 L0",
+    "D0 X2 D4 G6 F",
+    "X1 X4 G5 X7",
+    "P0 G1 P2 X5 P6",
+    "T G1 T X5 F",
+    "F G2 F P6 F G8",
+    "J G2 B G4 J G7",
+    "G0 F X4 B G7 F",
+    "F G1 F X3 F G9",
+    "B G1 F G3 B X7 F",
+    "F P1 G2 F P4",
+    "F S2 B S6 F G8",
+    "F G1 P3 F G5 P6 L0",
+    "W P1 X3 W P8 W",
+    "S2 S6 S8 L0",
+    "P0 G1 P3 X5 P7",
+    "G0 G1 X2 G3 G4 X5 G6 X7 H4",
+    "X1 G2 X3 G5 X7",
+    "G0 H1 X2 G4 H6 G9 L0",
+    "F X1 F G2 R F",
+    "P0 F X1 P3 G7 P9",
+    "G0 X3 G5 X6 G8 L1",
+    "S1 S2 S3 X5 S8 H9",
+    "F X1 B G2 T G5",
+    "H0 L0 H1 L1 H2 L2",
+    "P0 G1 P2 P4 P5 G3",
+    "H0 G1 L1 H3 X5 L2",
+    "H0 G1 X2 R G4 D6 F G10 L0",
+  ][n - 1];
+  function stages(script) {
+    return script.split(" ").flatMap((token) => {
+      const cmd = token[0],
+        i = Number(token.slice(1)),
+        g = gaps[i * 2];
+      const pos = (dy, dz = 0) => g.p.clone().add(new V(0, dy, dz));
+      switch (cmd) {
+        case "T":
+          return { ...shot(), both: true, label: "Keep both in frame" };
+        case "J":
+          return {
+            ...shot(),
+            jump: true,
+            seconds: 1.75,
+            label: "Film takeoff through landing",
+          };
+        case "W":
+          return {
+            ...shot(),
+            photo: true,
+            seconds: 0.5,
+            label: "Photograph bird",
+          };
+        case "F":
+          return shot();
+        case "B":
+          return { ...shot(), actor: "tail", label: "Trailing " + meta.actor };
+        case "G":
+          return gap(i * 2);
+        case "X":
+          return gap(i * 2 + 1);
+        case "S":
+          return {
+            ...low(i * 2),
+            label: districts[i].name + " · south 2–16 m",
+          };
+        case "P":
+          return snap(i);
+        case "L":
+          return stop(i);
+        case "H":
+          return {
+            p: pos(0, approach * 0.66),
+            hover: true,
+            seconds: 2,
+            r: small ? 0.8 : 1.8,
+            label: "Hover level · 2 s",
+          };
+        case "R":
+        case "A":
+          return {
+            p: pos(9, approach * 0.45),
+            r: 15,
+            label: cmd === "R" ? "Roll" : "Flip",
+            axis: cmd === "R" ? 2 : 0,
+          };
+        case "D":
+          return [
+            { p: pos(25, 14), r: 6, label: "Climb above " + districts[i].name },
+            { p: pos(1, 14), r: 4, label: "Dive >2 m/s", down: 2 },
+            { p: pos(0, 8), r: 3, label: "Level out", level: true },
+          ];
+        default:
+          throw Error(token);
+      }
+    });
+  }
+  const signature = stages(route);
+  const select = (i) => (i + n) % districts.length;
+  const clean = [11, 22].includes(n);
+  const maxAgl = n === 26 ? 6 : null;
+  const rule = clean
+    ? " · Avoid all obstacle contact."
+    : maxAgl
+      ? " · Stay below 6 m."
+      : "";
+
   add(
     meta.challenge,
     data.kind === "frame" ? "Cinematography" : "Signature",
@@ -251,44 +336,90 @@ export function compile(meta, data) {
       (data.kind === "surf"
         ? " · Cross southbound 2–16 m above terrain."
         : "") +
-      (data.kind === "combo" ? " · Use Acro." : ""),
+      (signature.some((s) => s.axis !== undefined) ? " · Use Acro." : "") +
+      rule,
     signature,
   );
+  Object.assign(tasks[0], { clean, maxAgl });
   add(
-    "Through the keyholes",
+    districts[select(3)].name + " keyholes",
     "Precision",
     "Clear both faces of each span and the offset shortcut.",
-    [gap(0), gap(3), gap(6)],
+    [gap(0), gap(2 * select(1) + 1), gap(2 * select(3))],
   );
   add(
-    "Contact sheet",
+    districts[select(5)].name + " portfolio",
     "Cinematography",
     "Steady the marker in the centre and tap the shutter at three viewpoints.",
-    [snap(1), snap(3), snap(5)],
+    [
+      snap(1),
+      snap(2 + (n % (districts.length - 2))),
+      snap(2 + ((n + 2) % (districts.length - 2))),
+    ],
     1,
   );
   add(
-    "Bring it home",
+    districts[2].name + " reserve run",
     "Survival",
     "Pass the marked spans and land with at least 15% battery.",
-    [gap(4), gap(7), { ...stop(0), reserve: 0.15 }],
+    [gap(4), gap(2 * select(6) + 1), { ...stop(0), reserve: 0.15 }],
     2,
   );
   if (count > 4)
     add(
-      "Subject lock",
+      meta.actor + " tracking",
       "Cinematography",
       "Frame the " + meta.actor + " for 1.5 s. Clear the span and reacquire.",
-      [shot(), gap(0), shot()],
+      [shot(), gap(2 * select(0)), shot()],
     );
   if (count > 5)
     add(
-      "The long way",
+      districts[9].name + " traverse",
       "Exploration",
       "Visit the outer spans before settling on the second pad.",
       [gap(10), gap(14), gap(18), stop(1)],
       3,
     );
+  if (n === 36) {
+    const drills = [
+      "H0 L0",
+      "G1 X1 G1",
+      "X2 H2",
+      "G3 X3",
+      "X4 G4 X4",
+      "R5 A5",
+      "D6 G6",
+      "H7 G7 H7",
+      "F G8 F",
+      "X9 H9",
+      "G10 X10 G10",
+      "H11 R11 H11",
+      "P12 G12 L0",
+    ];
+    drills.forEach((script, i) =>
+      add(
+        "Lesson " + (i + 1) + " · " + districts[i].name,
+        "Academy",
+        [
+          "Brake gently. Hold level below 0.65 m/s for two seconds, then land.",
+          "Cross the span, reverse through the slot, then cross the span again.",
+          "Centre the narrow gap. Stop inside the hover marker.",
+          "Align early and carry momentum to the smaller window.",
+          "Alternate openings. Keep both edges of the truss in sight.",
+          "Use Acro. Complete one roll then one pitch flip in the marked zone.",
+          "Climb, descend at more than 2 m/s and level out before the gate.",
+          "Hold station, cross the span and brake back into the hover zone.",
+          "Keep the pacer centred for 1.5 seconds before and after the span.",
+          "Use a small quad. Clear both faces and brake into a hover.",
+          "Chain three crossings. Practise the turn between each approach.",
+          "Compare settling before and after an Acro roll. Repeat with another tune.",
+          "Frame the marker, tap the shutter, clear the span and return to base.",
+        ][i],
+        stages(script),
+        i,
+      ),
+    );
+  }
   const names = [
     "Roll",
     "Yaw",

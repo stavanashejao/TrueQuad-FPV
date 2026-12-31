@@ -137,7 +137,7 @@ export async function enterGame({
     land = training?.land || await loadPark(id),
     path = training?.path || course(id, land.ground);
   const compact=venue ? undefined : models.get(id);
-  const local=compact?scenery(scene,compact,light,{...parkOptions,speed:missionIndex<0&&mode===0?parkOptions.speed:1,traffic:missionIndex>=0||parkOptions.traffic!==false}):null;
+  const local=compact?scenery(scene,compact,light,{...parkOptions,quality:o.quality,speed:missionIndex<0&&mode===0?parkOptions.speed:1,traffic:missionIndex>=0||parkOptions.traffic!==false}):null;
   let race=!venue&&mode===1?custom||parks[id].races[compact?Math.max(0,raceIndex):raceIndex]:null;
   if(race)path.markers=race.gates||raceLine(race);
   if(race&&testLine&&practiceGate>0&&!custom){
@@ -163,6 +163,7 @@ export async function enterGame({
   const world =
     local?.world || training?.world ||
     (await landscape(scene, id, land, o.quality, path, light, o.color,tier,parkOptions));
+  if(local)await world.ready;
   const stuff = local?.stuff || training?.stuff || landmarks(scene, id, land.ground, path);
   const sea = venue || (compact&&!compact.spec.water) ? null : new WaterField(compact?compact.spec.biome:id, land.ground);
   let displaySea = sea;
@@ -1144,7 +1145,12 @@ export async function enterGame({
       const before=attempt.index;
       if(attempt.motion&&(pointInfo.hit||touching))attempt.motion.clear();
       const key=attempt.current?.actor;
-      if(key){life.subjects[key].pose(sim.t);attempt.updateTarget(life.subjects)}
+      if(task.clean&&!rehearsal&&lifted&&(pointInfo.hit||(pointInfo.actor&&height<contactRadius)))return end("Obstacle contact");
+      if(key){
+        life.subjects[key].pose(sim.t);
+        if(attempt.current.both)life.subjects.tail.pose(sim.t);
+        attempt.updateTarget(life.subjects);
+      }
       attempt.tick(sim,lastPosition,elapsed,settled,detectMap,flightMode(o)===0);
       if(attempt.failure)return end(attempt.failure);
       if(attempt.won)return end(task.name+" complete",true);

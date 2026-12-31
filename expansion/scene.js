@@ -1,3 +1,5 @@
+import { finish } from "./finish.js";
+import { streets, design } from "./places.js";
 import * as T from "three";
 import { vehicleContact } from "../parks/traffic.js";
 const V = T.Vector3,
@@ -82,6 +84,7 @@ export function construct(model) {
             : [metal, concrete, 0x8a533b][(i + n) % 3];
     const base = Math.min(y - b, g(x, z)),
       top = y + b;
+    const organic = [5, 12, 19, 20, 21, 22, 23, 24, 25, 29].includes(n);
     for (const side of [-1, 1]) {
       box(
         x + side * (a + t * 0.5),
@@ -90,32 +93,58 @@ export function construct(model) {
         t,
         top - base,
         d * 2,
-        wall,
+        organic ? design(n).a : wall,
+        true,
+        organic ? "stone" : "box",
       );
-      box(
-        x + side * (a + t * 0.45),
-        y,
-        z,
-        t * 0.76,
-        b * 1.7,
-        2 * d + 0.04,
-        ink,
-        false,
-        "glass",
-      );
+      if (organic) {
+        for (let j = 0; j < 4; j++)
+          box(
+            x + side * (a + t * 1.2),
+            base + ((top - base) * (j + 0.5)) / 4,
+            z,
+            t * 2.1,
+            (top - base) * 0.34,
+            d * 2,
+            design(n).a,
+            false,
+            "stone",
+          );
+      }
+      if ([1, 3, 6, 13, 16, 17, 28, 34, 36].includes(n))
+        box(
+          x + side * (a + t * 0.45),
+          y,
+          z,
+          t * 0.76,
+          b * 1.7,
+          2 * d + 0.04,
+          ink,
+          false,
+          "glass",
+        );
     }
-    box(x, top + t * 0.5, z, 2 * a + 2 * t, t, d * 2, wall);
     box(
       x,
       top + t * 0.5,
       z,
-      2 * a,
-      t * 0.44,
-      2 * d + 0.07,
-      light,
-      false,
-      "glass",
+      2 * a + 2 * t,
+      t,
+      d * 2,
+      organic ? design(n).a : wall,
     );
+    if ([1, 13, 16, 36].includes(n))
+      box(
+        x,
+        top + t * 0.5,
+        z,
+        2 * a,
+        t * 0.44,
+        2 * d + 0.07,
+        light,
+        false,
+        "glass",
+      );
     if (y - b > g(x, z) + 0.03) box(x, y - b - t / 2, z, a * 2, t, d * 2, wall);
     if (n >= 19 && n <= 24) {
       for (let k = -2; k <= 2; k++)
@@ -128,6 +157,7 @@ export function construct(model) {
           d * 2.3,
           n === 19 ? 0xd7eff8 : rock,
           true,
+          "stone",
         );
     }
   };
@@ -139,7 +169,7 @@ export function construct(model) {
     if (g(x, z) < y - 0.1)
       box(x, y - 0.29, z, o * 2 + w * 1.5, 0.58, q * 2.7, 0x6c5040);
     const surface = (x, z) => Math.max(y, g(x, z));
-    if (!room)
+    if ([1, 2, 4, 13, 16, 17, 18, 26, 32, 36].includes(n))
       box(
         x,
         y + 0.014,
@@ -150,23 +180,22 @@ export function construct(model) {
         [0x504e4b, 0xa89981, 0x76665f][n % 3],
         false,
       );
-    for (const k of [-1, 1])
-      box(
-        x + w * 0.85 * k,
-        y + 0.04,
-        z,
-        0.1,
-        0.03,
-        q * 1.98,
-        ink,
-        false,
-        "glass",
-      );
+    if ([13, 16, 18, 36].includes(n))
+      for (const k of [-1, 1])
+        box(
+          x + w * 0.85 * k,
+          y + 0.04,
+          z,
+          0.1,
+          0.03,
+          q * 1.98,
+          ink,
+          false,
+          "glass",
+        );
     if (i < s.finds.length) {
       const p = path.secrets[i].p;
-      for (const sign of [-1, 1])
-        box(m + sign * w * 0.62, p.y, far, w * 0.1, h * 0.8, w, metal);
-      box(m, p.y + h * 0.43, far, w * 1.35, h * 0.07, w, ink);
+
       box(m, p.y, far, w * 0.29, h * 0.24, w * 0.29, 0xffcd34, false, "gem");
       for (let j = 0; j < 3; j++)
         box(
@@ -745,6 +774,7 @@ export function construct(model) {
     return g(x, z);
   }
   s.districts.forEach(identity);
+  streets(model, box, generator(s.seed + 17));
   return { draw, boxes };
 }
 function motion(scene, model, rate, enabled) {
@@ -753,36 +783,79 @@ function motion(scene, model, rate, enabled) {
   const train = ["train", "freight"].includes(actor),
     boat = ["yacht", "speedboat"].includes(actor),
     fixed = ["fan", "blind", "lift", "crane", "lantern"].includes(actor);
+  // Precomputed clear loops. Local centre, radii and harmonic offsets in half-widths.
+  const [cx, cz, rx, rz, hx, hz] = [
+    [0.275369, 0.153836, 0.347736, 0.107727, 0.016, 0.013],
+    [-0.386016, 0.539408, 0.269897, 0.172046, 0.053, 0.048],
+    [0.0, 0.13, 0.43, 0.59, 0.053, 0.048],
+    [0.404414, -0.346315, 0.39228, 0.166842, 0.053, 0.048],
+    [0.101415, -0.066738, 0.655988, 0.573952, 0.053, 0.048],
+    [0.0, 0.13, 0.43, 0.59, 0.053, 0.048],
+    [0.0, 0.13, 0.43, 0.59, 0.053, 0.048],
+    [-0.097426, -0.126983, 0.640449, 0.585018, 0.053, 0.048],
+    [0.117478, -0.015962, 0.657119, 0.585899, 0.053, 0.048],
+    [0.0, 0.13, 0.43, 0.59, 0.053, 0.048],
+    [-0.522528, 0.085054, 0.201936, 0.589999, 0.053, 0.048],
+    [0.153195, 0.060526, 0.655536, 0.589501, 0.053, 0.048],
+    [0.094908, 0.042783, 0.613995, 0.521648, 0.053, 0.048],
+    [0.038193, -0.155347, 0.654531, 0.491497, 0.053, 0.048],
+    [-0.246789, 0.030887, 0.285045, 0.243374, 0.053, 0.048],
+    [-0.245134, -0.034375, 0.285147, 0.205075, 0.053, 0.048],
+    [-0.11501, -0.13094, 0.643656, 0.578542, 0.053, 0.048],
+    [0.412698, 0.143207, 0.216983, 0.572277, 0.053, 0.048],
+    [0.153195, 0.060526, 0.655536, 0.589501, 0.053, 0.048],
+    [-0.031226, 0.002155, 0.489571, 0.555818, 0.053, 0.048],
+    [0.0, 0.13, 0.43, 0.59, 0.053, 0.048],
+    [0.153195, 0.060526, 0.655536, 0.589501, 0.053, 0.048],
+    [0.265218, -0.063347, 0.542561, 0.583521, 0.053, 0.048],
+    [0.153195, 0.060526, 0.655536, 0.589501, 0.053, 0.048],
+    [0.43195, -0.18445, 0.312427, 0.277699, 0.053, 0.048],
+    [-0.255459, -0.56679, 0.440001, 0.134693, 0.016, 0.013],
+    [-0.233404, -0.318343, 0.50657, 0.088543, 0.016, 0.013],
+    [-0.417817, 0.43704, 0.121238, 0.106344, 0.016, 0.013],
+    [-0.372073, 0.07337, 0.260815, 0.377416, 0.016, 0.013],
+    [-0.277519, -0.00498, 0.520019, 0.552383, 0.053, 0.048],
+    [-0.007639, 0.09931, 0.643899, 0.589164, 0.053, 0.048],
+    [0.126797, -0.086723, 0.651667, 0.589925, 0.053, 0.048],
+    [0.0, 0.13, 0.43, 0.59, 0.053, 0.048],
+    [0.0, 0.13, 0.43, 0.59, 0.053, 0.048],
+    [0.0, 0.13, 0.43, 0.59, 0.053, 0.048],
+    [0.141871, 0.083553, 0.298389, 0.260022, 0.053, 0.048],
+  ][n - 1];
+  const airborne = actor === "bird" || actor === "cabin";
+  const altitude = (x, z) =>
+    boat ? 0.3 : g(x, z) + (train ? 9 : airborne ? 22 : 0.12);
   const route = new T.CatmullRomCurve3(
-    Array.from({ length: 32 }, (_, i) => {
-      const a = (tau * i) / 32,
-        x = H * (0.55 * Math.sin(a) + 0.08 * Math.sin(a * 3 + n)),
-        z =
-          H *
-          (boat
-            ? 0.86 + 0.055 * Math.cos(a)
-            : 0.5 * Math.cos(a) + 0.08 * Math.sin(n + a * 4));
-      return new V(
-        x,
-        boat
-          ? 0.3
-          : Math.max(0.3, g(x, z)) +
-              (train
-                ? 9
-                : actor === "cabin"
-                  ? 25
-                  : actor === "bird"
-                    ? 14
-                    : 0.12),
-        z,
-      );
+    Array.from({ length: 128 }, (_, i) => {
+      const a = (tau * i) / 128;
+      const x =
+        H *
+        (boat
+          ? 0.55 * Math.sin(a)
+          : cx + rx * Math.sin(a) + hx * Math.sin(3 * a + n));
+      const z =
+        H *
+        (boat
+          ? 0.86 + 0.055 * Math.cos(a)
+          : cz + rz * Math.cos(a) + hz * Math.sin(n + 4 * a));
+      return new V(x, altitude(x, z), z);
     }),
     true,
   );
+  route.arcLengthDivisions = 512;
   const length = route.getLength(),
     count = train ? 4 : [13, 15, 16, 17, 18, 20, 32].includes(n) ? 2 : 1;
   const speed =
-    rate * (actor === "runner" ? 2 : boat ? 7 : s.room ? 1 : train ? 14 : 16);
+    rate *
+    (actor === "runner"
+      ? 2
+      : boat || actor === "BMX"
+        ? 7
+        : s.room
+          ? 1
+          : train
+            ? 14
+            : 16);
   const lead = [],
     objects = [];
   if (enabled)
@@ -797,17 +870,14 @@ function motion(scene, model, rate, enabled) {
           y: 0,
           rx: H,
           rz: H,
-          height: 1,
+          height: fixed || actor === "bird" ? 0 : 1,
           position: new V(),
           velocity: new V(),
           spin: 0,
         };
-      const geo = new T.BoxGeometry();
+      const colors = [];
       function part(x, y, z, w, h, d, color) {
-        const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color }));
-        m.scale.set(w, h, d);
-        m.position.set(x, y, z);
-        mesh.add(m);
+        colors.push(color);
         body.push([x, y, z, w, h, d]);
       }
       if (fixed || actor === "bird") {
@@ -834,20 +904,86 @@ function motion(scene, model, rate, enabled) {
         for (const sign of [-1, 1])
           part(sign * 0.67, 0.79, l / 2, 0.41, 0.19, 0.15, 0xffe194);
       }
+      if (
+        !fixed &&
+        actor !== "bird" &&
+        !["bike", "BMX", "cycle", "runner"].includes(actor)
+      ) {
+        const l = body[0][5];
+        for (const sign of [-1, 1]) {
+          if (!boat)
+            for (const axle of [-1, 1])
+              part(
+                sign * (train ? 1.35 : 0.94),
+                0.3,
+                axle * l * 0.32,
+                0.28,
+                0.6,
+                0.65,
+                0x171c22,
+              );
+          if (train)
+            for (let i = 0; i < 6; i++)
+              part(
+                sign * 1.36,
+                1.52,
+                -4 + i * 1.55,
+                0.045,
+                0.64,
+                1.23,
+                0xbadae9,
+              );
+          if (boat) part(sign * 0.91, 1.33, 0, 0.07, 0.06, l * 0.9, 0xf3eedb);
+          part(sign * 0.66, 0.86, -l / 2, 0.36, 0.19, 0.1, 0xd12226);
+        }
+        part(
+          0,
+          train ? 2.13 : 1.82,
+          0,
+          train ? 2.8 : 1.65,
+          0.11,
+          l * (train ? 0.97 : 0.53),
+          k ? 0xede3c4 : accent,
+        );
+      }
+      const vehicle = new T.InstancedMesh(
+        new T.BoxGeometry(),
+        new T.MeshLambertMaterial(),
+        body.length,
+      );
+      const matrix = new T.Matrix4();
+      body.forEach(([x, y, z, w, h, d], i) => {
+        vehicle.setMatrixAt(i, matrix.makeScale(w, h, d).setPosition(x, y, z));
+        vehicle.setColorAt(i, new T.Color(colors[i]));
+      });
+      mesh.add(vehicle);
       const dir = new V(),
         anchor = s.districts[1];
       a.pose = (t) => {
         if (t === a.last) return a;
         a.last = t;
         const u = ((speed * t - k * (train ? 11 : 13)) / length + 1) % 1;
+        // Avoid the two temporary vectors allocated by Curve.getTangentAt per tick.
         route.getPointAt(u, a.position);
-        route.getTangentAt(u, dir);
+        route
+          .getPointAt((u + 0.0001) % 1, dir)
+          .sub(a.position)
+          .normalize();
+        if (!airborne) a.position.y = altitude(a.position.x, a.position.z);
         a.velocity.copy(dir).multiplyScalar(speed);
         let angle = Math.atan2(dir.x, dir.z);
         if (fixed) {
           const dy = actor === "fan" ? 0 : Math.sin(t) * 1.1;
-          a.position.set(anchor.x + 2, anchor.y + 2.85 + dy, anchor.z);
-          a.velocity.set(0, actor === "fan" ? 0 : Math.cos(t) * 1.1, 0);
+          a.position.set(
+            anchor.x,
+            anchor.y + s.height * 0.66 + dy * (s.small ? 0.3 : 0.72),
+            anchor.z + s.approach * 0.63,
+          );
+          a.velocity.set(
+            0,
+            actor === "fan" ? 0 : Math.cos(t) * 1.1 * (s.small ? 0.3 : 0.72),
+            0,
+          );
           angle = t * (actor === "fan" ? 3 : 0.33);
           a.spin = actor === "fan" ? 3 : 0.33;
         }
@@ -872,6 +1008,7 @@ function motion(scene, model, rate, enabled) {
   if (!fixed && !boat && actor !== "bird" && actor !== "cabin") {
     const road = new T.BufferGeometry(),
       points = [],
+      uv = [],
       indices = [],
       dir = new V(),
       p = new V();
@@ -881,31 +1018,42 @@ function motion(scene, model, rate, enabled) {
       for (const side of [-1, 1])
         points.push(
           p.x + side * dir.z * (train ? 2 : 4),
-          p.y - 0.06,
+          altitude(p.x, p.z) - 0.06,
           p.z - side * dir.x * (train ? 2 : 4),
         );
+      uv.push(0, (i * length) / 2048, 1, (i * length) / 2048);
       const j = i * 2;
       if (i) indices.push(j - 2, j - 1, j, j - 1, j + 1, j);
     }
     road.setAttribute("position", new T.Float32BufferAttribute(points, 3));
     road.setIndex(indices);
-    scene.add(
-      new T.Mesh(
-        road,
-        new T.MeshBasicMaterial({
-          color: train
-            ? 0x655047
-            : [14, 15, 29].includes(n)
-              ? 0xaf7746
-              : 0x444950,
-          side: T.DoubleSide,
-        }),
-      ),
-    );
+    road.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    const roadMat = new T.MeshLambertMaterial({ side: T.DoubleSide });
+    road.computeVertexNormals();
+    roadMat.onBeforeCompile = (sh) => {
+      sh.vertexShader =
+        "varying vec2 strip;\n" +
+        sh.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nstrip=uv;",
+        );
+      sh.fragmentShader =
+        "varying vec2 strip;\n" +
+        sh.fragmentShader.replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+        float x=abs(strip.x-.5);
+        float f=fract(strip.y);
+        ${train ? "diffuseColor.rgb=abs(x-.18)<.018?vec3(.6):fract(f*10.)<.32?vec3(.14,.077,.035):vec3(.065);" : [14, 15, 29].includes(n) ? "diffuseColor.rgb=vec3(.36,.14,.055)*(.78+.22*smoothstep(.025,.09,abs(x-.2)));" : "diffuseColor.rgb=(abs(x-.457)<.009||(x<.012&&f<.49))?vec3(.89,.83,.66):vec3(.059,.067,.078);"}
+        diffuseColor.rgb*=.82+.18*fract(dot(floor(strip*510.),vec2(.28,.64)));`,
+        );
+    };
+
+    scene.add(new T.Mesh(road, roadMat));
   }
   return {
     actors: lead,
-    subjects: { lead: lead[0] },
+    subjects: { lead: lead[0], tail: lead.at(-1) },
     probe: (p, r, t, info) => vehicleContact(lead, p, r, t, info),
     draw(t) {
       lead.forEach((a, i) => {
@@ -920,6 +1068,7 @@ export function scenery(scene, model, light, options = {}) {
   const { spec: s, path, ground: g } = model,
     { n, half: H, accent: ink } = s,
     night = light === 3;
+  const theme = design(n);
   const { boxes, draw } = construct(model),
     sky = new T.Color(
       [0xffdcb6, 0xfca376, 0x88d6ff, 0x17284b][light] ?? 0x88d6ff,
@@ -966,44 +1115,32 @@ export function scenery(scene, model, light, options = {}) {
     }),
   );
   dome.frustumCulled = false;
-  dome.renderOrder = -50;
+  dome.renderOrder = 800;
   scene.add(dome);
-  const palette = [0x436435, 0xc18247, 0x5f8a48];
-  const urban =
-    n <= 4 || [6, 8, 9, 10, 11, 13, 16, 18, 27, 28, 30, 32, 36].includes(n);
-  const land = new T.PlaneGeometry(2 * H, 2 * H, g.N, g.N).rotateX(
-    -Math.PI / 2,
-  );
+
+  const resolution = g.heights.every((h) => h === g.heights[0]) ? 8 : g.N;
+  const land = new T.PlaneGeometry(
+    2 * H,
+    2 * H,
+    resolution,
+    resolution,
+  ).rotateX(-Math.PI / 2);
   const pos = land.attributes.position,
     colors = [];
   for (let j = 0; j < pos.count; j++) {
     const y = g.heights[j];
     pos.setY(j, y);
     const c = new T.Color(
-      y < 0
-        ? 0xb7a66c
-        : s.room
-          ? 0xb99b7e
-          : urban
-            ? 0x666972
-            : n === 24
-              ? 0x474a53
-              : y > 142
-                ? 0xe7f4ff
-                : y > 72
-                  ? 0x838384
-                  : palette[s.biome],
+      y < 0 ? 0xb7a66c : n === 19 && y > 65 ? 0xf6fcff : theme.c,
     );
     c.multiplyScalar(
-      0.85 + 0.12 * Math.sin(j * 713 + n) + 0.09 * Math.cos(pos.getZ(j) * 0.09),
+      0.94 + 0.09 * Math.sin(j * 713 + n) + 0.06 * Math.cos(pos.getZ(j) * 0.09),
     );
     colors.push(c.r, c.g, c.b);
   }
   land.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   land.computeVertexNormals();
-  scene.add(
-    new T.Mesh(land, new T.MeshLambertMaterial({ vertexColors: true })),
-  );
+
   const water = s.water
     ? new T.Mesh(
         new T.PlaneGeometry(H * 3, H * 3).rotateX(-Math.PI / 2),
@@ -1042,63 +1179,55 @@ export function scenery(scene, model, light, options = {}) {
     });
     scene.add(water);
   }
-  const rand = generator(s.seed),
-    matrix = new T.Matrix4();
-  for (let i = 0; i < 72; i++) {
-    const a = (tau * i) / 72,
-      z = Math.cos(a) * H * 1.58,
-      x = Math.sin(a) * H * 1.58,
-      l = (urban ? 90 : s.room ? 10 : H * 0.5) * (0.32 + rand());
-    draw.push([
-      x,
-      l * 0.28,
-      z,
-      H * 0.24,
-      l,
-      H * 0.25,
-      urban ? 0x536079 : 0x637476,
-      urban ? "box" : "peak",
-    ]);
-  }
-  const batches = new Map();
-  for (const item of draw) {
-    const [x, , z, , , , , kind] = item,
-      key = kind + ":" + Math.floor(x / 180) + ":" + Math.floor(z / 180);
-    if (!batches.has(key)) batches.set(key, []);
-    batches.get(key).push(item);
-  }
-  const cube = new T.BoxGeometry(),
-    leaf = new T.DodecahedronGeometry(0.6),
-    peak = new T.ConeGeometry(0.87, 1, 6),
-    mat = new T.MeshLambertMaterial(),
-    glow = new T.MeshBasicMaterial();
-  for (const items of batches.values()) {
-    const k = items[0][7],
-      batch = new T.InstancedMesh(
-        k === "peak" ? peak : k === "leaf" || k === "gem" ? leaf : cube,
-        k === "gem" || k === "glass" ? glow : mat,
-        items.length,
-      );
-    items.forEach(([x, y, z, a, b, c, color], i) => {
-      batch.setMatrixAt(i, matrix.makeScale(a, b, c).setPosition(x, y, z));
-      batch.setColorAt(i, new T.Color(color));
-    });
-    batch.computeBoundingSphere();
-    scene.add(batch);
-  }
+  const details = finish(
+    scene,
+    s,
+    light,
+    sky,
+    land,
+    dome,
+    draw,
+    generator(s.seed),
+    options,
+    g,
+  );
+  const { leaf, matrix } = details;
+  const weather = { x: 0, z: 0 };
+  const motifs = {
+    rain: ["Rain curtain", 0x9dc7e2, 0.025, 0.78],
+    paper: ["Newsprint gust", 0xeee0c9, 0.29, 0.08],
+    gull: ["Gulls banking", 0xfff8ee, 0.75, 0.1],
+    kite: ["Festival kites", 0xff3e25, 0.52, 0.68],
+    dust: ["Dust devil", 0xc99261, 0.25, 0.16],
+    leaf: ["Leaf spiral", n === 25 ? 0xffc6cb : 0x9eb956, 0.19, 0.07],
+    spark: ["Welding sparks", 0xffb331, 0.047, 0.17],
+    smoke: ["Drifting smoke", 0xafacaa, 0.62, 0.86],
+    flag: ["Pennant run", theme.b, 0.51, 0.3],
+    snow: ["Snow squall", 0xeefaff, 0.11, 0.11],
+    mist: ["Spillway spray", 0x8cd0eb, 0.18, 0.3],
+  };
   const events =
     options.events === false
       ? []
       : [0, 1].map((i) => {
           const anchor = path.destinations[i + 1].p.clone(),
-            name = i ? "Amber drift" : "Blue hour",
+            [title, color, size, height] = motifs[theme.event],
+            name = s.districts[i + 1].name + " · " + title,
             period = 19 + i * 4;
           const mesh = new T.InstancedMesh(
             leaf,
-            new T.MeshBasicMaterial({ color: i ? 0xffbb23 : 0x58ffff }),
+            new T.MeshBasicMaterial({
+              color,
+              transparent: true,
+              opacity: ["smoke", "mist", "dust"].includes(theme.event)
+                ? 0.27
+                : 0.92,
+              depthWrite: false,
+            }),
             18,
           );
           scene.add(mesh);
+          mesh.frustumCulled = false;
           let shift = i * 9;
           const schedule = (t) => {
             const phase = (t + shift) % period;
@@ -1120,17 +1249,32 @@ export function scenery(scene, model, light, options = {}) {
             draw(t) {
               mesh.visible = schedule(t).active;
               if (!mesh.visible) return;
-              for (let j = 0; j < 18; j++)
+              const down = ["snow", "rain", "paper", "leaf"].includes(
+                theme.event,
+              );
+              const phase = schedule(t).phase;
+              for (let j = 0; j < 18; j++) {
+                const age =
+                  (phase * (theme.event === "rain" ? 1.6 : 0.34) + j * 0.618) %
+                  1;
+                const a = j * 2.4 + phase * (i ? 2 : -1);
+                const r = (1 + age * 3) * (s.small ? 0.3 : 1);
+                const k =
+                  Math.min(1, phase * 3, 3 * (7 - phase)) *
+                  Math.sin(age * Math.PI);
                 mesh.setMatrixAt(
                   j,
                   matrix
-                    .makeScale(0.11, 0.11, 0.11)
+                    .makeScale(k * size, k * height, k * size * 0.4)
                     .setPosition(
-                      anchor.x + Math.sin(j + t) * 2,
-                      anchor.y + Math.cos(j + 2 * t),
-                      anchor.z + j * 0.3,
+                      anchor.x + r * Math.sin(a) + weather.x * age * 0.4,
+                      anchor.y +
+                        (down ? 1 - age : age) * (s.small ? 1 : 6) +
+                        Math.cos(a) * 0.36,
+                      anchor.z + r * Math.cos(a) + weather.z * age * 0.4,
                     ),
                 );
+              }
               mesh.instanceMatrix.needsUpdate = true;
             },
           };
@@ -1148,8 +1292,12 @@ export function scenery(scene, model, light, options = {}) {
     world: {
       items: [],
       stones: [],
-      dispose() {},
+      ready: details.ready,
+      dispose: details.dispose,
       reflect(renderer, cam, t, flag, state) {
+        weather.x = state.wind?.x || 0;
+        weather.z = state.wind?.z || 0;
+        details.tick(t, Math.hypot(state.wind?.x || 0, state.wind?.z || 0));
         if (water) {
           const axis = state.wind || { x: 0, z: 0 };
           const intensity = Math.min(

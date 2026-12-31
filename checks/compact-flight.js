@@ -17,7 +17,8 @@ window.fly = async (i) => {
   const { spec, path, ground } = model,
     scene = new T.Scene(),
     cam = new T.PerspectiveCamera(83, 240 / 135, 0.045, 5000);
-  const { world, stuff, life, events } = scenery(scene, model, m.light);
+  const { world, stuff, life, events } = scenery(scene, model, m.light, {quality: 0});
+  await world.ready;
   const probe = collisionGrid(stuff.boxes, world, { ground }, path.pad);
   const l = path.launches[0],
     s = new Flight(
@@ -55,6 +56,7 @@ window.fly = async (i) => {
       triangles = Math.max(triangles, gpu.info.render.triangles);
     }
   }
+  world.dispose();
   scene.traverse((o) => {
     o.geometry?.dispose();
     o.material?.dispose();

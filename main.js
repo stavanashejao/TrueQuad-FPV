@@ -1532,7 +1532,7 @@ function controls(back) {
 }
 function pilot() {
   const discoveries=stats.expanded||[];
-  const total=i=>catalog.reduce((sum,m)=>sum+parkProfile[m.profile][i],0);
+  const total=i=>catalog.reduce((sum,m)=>sum+parkProfile[m.profile][i]+(m.n===36?[9,5,10,0,0,0,13][i]:0)+([33,34,35].includes(m.n)?[0,2,4,0,0,0,0][i]:0),0);
   const wins=(list,kind)=>list.slice(0,3).flat().filter(t=>stats.missions?.[t.id]?.wins).length+
     Object.keys(stats.missions||{}).filter(key=>key.startsWith("tq.")&&key.includes("."+kind)&&stats.missions[key].wins&&new RegExp("\\."+kind+"[0-9]+$").test(key)).length;
   let values = [

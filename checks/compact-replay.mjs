@@ -58,5 +58,6 @@ for (const m of catalog) {
   const a = run(30),
     b = run(60);
   assert.deepEqual(a, b, m.id);
+  assert.deepEqual(a, run(120), m.id);
   console.log(m.id, a.length, "identical checkpoints and film roundtrip");
 }

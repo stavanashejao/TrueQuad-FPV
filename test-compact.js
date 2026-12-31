@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { catalog, compile } from "./expansion/plan.js";
 import { exportClip } from "./parks/film.js";
 import { Attempt } from "./parks/activities.js";
-import { scenery } from "./expansion/scene.js";
+import { scenery, construct } from "./expansion/scene.js";
 import { Scene } from "three";
 
 test("36 independent parks keep all objectives finite and actor trajectories rewindable", () => {
@@ -17,6 +17,13 @@ test("36 independent parks keep all objectives finite and actor trajectories rew
     assert.throws(() => compile(m, { ...data, id: "unknown" }));
     const model = compile(m, data),
       { spec, path, ground } = model;
+    for (const item of construct(model).draw) {
+      assert(item.slice(0, 7).every(Number.isFinite), m.id + " " + item);
+      assert(
+        item.slice(3, 6).every((x) => x > 0 && x <= spec.side * 2),
+        m.id + " " + item,
+      );
+    }
     const scene = new Scene();
     const { life } = scenery(scene, model, m.light);
     for (const a of life.actors) {

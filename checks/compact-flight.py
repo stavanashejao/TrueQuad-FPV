@@ -23,6 +23,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         check=True,
     )
     shutil.copytree("map-packs", Path(folder) / "map-packs")
+    shutil.copytree("public/terrain", Path(folder) / "terrain")
     os.chdir(folder)
     server = ThreadingHTTPServer(("127.0.0.1", 0), Local)
     threading.Thread(target=server.serve_forever, daemon=True).start()

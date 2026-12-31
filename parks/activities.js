@@ -518,6 +518,7 @@ export class Attempt {
     this.angle = null;
     this.high = -Infinity;
     this.pass = 0;
+    this.launchSeen = false;
     this.framed = false;
     this.spun = this.runLength = 0;
   }
@@ -536,7 +537,7 @@ export class Attempt {
         ? " " + Math.round((Math.abs(this.turn) * 360) / tau) + "°"
         : s.wave
           ? " " + Math.floor(this.hold) + "m"
-          : s.deck
+          : s.deck || s.hover
             ? " " + this.hold.toFixed(1) + "s"
             : s.land
               ? " " + Math.round(s.reserve * 100) + "% min"
@@ -551,6 +552,11 @@ export class Attempt {
     s.p.copy(s.deck ? a.pad : a.position);
     if (!s.deck) s.p.y += a.height ?? 1.1;
     if (s.offset) s.p.x += s.offset;
+    if(s.both){
+      this.other ??= V();
+      this.other.copy(actors.tail.position);
+      this.other.y+=actors.tail.height;
+    }
     this.phase = a.phaseIndex;
     this.spin = a.spin;
   }
@@ -564,9 +570,17 @@ export class Attempt {
     if (!this.current) this.won = true;
   }
   frame(sim, detect) {
-    const s = this.current,
-      p = sim.p;
-    const dist = sight.subVectors(s.p, p).length();
+    const s=this.current;
+    if(!this.visible(s,sim,detect))return false;
+    if(!s.both)return true;
+    const error=this.framingError;
+    if(!this.visible(s,sim,detect,this.other))return false;
+    this.framingError=Math.max(error,this.framingError);
+    return true;
+  }
+  visible(s,sim,detect,target=s.p){
+    const p = sim.p;
+    const dist = sight.subVectors(target, p).length();
     if (
       dist < 4 ||
       dist > (s.far ?? 65) * (this.practice ? 1.4 : 1) ||
@@ -625,6 +639,10 @@ export class Attempt {
       this.failure = "Position discontinuity";
       return;
     }
+    if(!this.practice&&this.task.maxAgl&&p.y-this.ground(p.x,p.z)>this.task.maxAgl){
+      this.failure="Above the eaves";
+      return;
+    }
     if (s.reserve && sim.energy < s.reserve) {
       this.failure = "Reserve depleted";
       return;
@@ -638,6 +656,11 @@ export class Attempt {
     } else if(s.trick!==undefined){
       ok=this.motion.tick(s,from,sim,dt,acro,this.practice);
       if(ok && this.index===2 && t-this.splits[1]<=12)this.points+=60;
+    } else if (s.hover) {
+      const stable = p.distanceToSquared(s.p) <= (s.r * margin) ** 2 &&
+        v.lengthSq() <= (0.65 * margin) ** 2 && sim.up.y >= 0.94;
+      this.hold = stable ? this.hold + dt : 0;
+      ok = this.hold >= s.seconds;
     } else if (s.deck) {
       this.hold = deck;
       ok = deck >= 1.5;
@@ -646,7 +669,14 @@ export class Attempt {
       this.nextSample = t + 0.049;
       const elapsed = Math.min(0.055, t - this.lastSample);
       this.lastSample = t;
+      const jumpClock=t%7;
       const seen = this.frame(sim, detect);
+      if(s.jump){
+        if(!seen){this.hold=0;this.launchSeen=false}
+        if(seen && jumpClock>6.75)this.launchSeen=true;
+        if(jumpClock>2.2&&jumpClock<6.75){this.hold=0;this.launchSeen=false}
+        if(!this.launchSeen)return;
+      }
       this.framed = seen;
       if (seen) {
         this.lost = 0;

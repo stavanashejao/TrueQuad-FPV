@@ -17,6 +17,7 @@ window.capture = async (i) => {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(82, 512 / 288, 0.04, 4500);
   const { world, stuff, life, events } = scenery(scene, model, m.light);
+  await world.ready;
   const probe = collisionGrid(stuff.boxes, world, { ground }, path.pad);
   const l = path.launches[0],
     sim = new Flight(
@@ -63,6 +64,7 @@ window.capture = async (i) => {
   if (!(distance > 0.35) || !Number.isFinite(distance))
     throw Error("Movement probe failed " + m.id + " " + distance);
   const disposed = new Set();
+  world.dispose();
   scene.traverse((o) => {
     for (const obj of [o.geometry, o.material, o.isInstancedMesh ? o : null])
       if (obj && !disposed.has(obj)) {

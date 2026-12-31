@@ -12,7 +12,7 @@ for (const m of catalog) {
   );
   const { tasks, path, ground } = model,
     { life } = scenery(new Scene(), model, m.light);
-  for (const task of tasks) {
+  for (const task of [...tasks, ...model.tricks]) {
     const a = new Attempt(task, path, ground, task.start.p);
     const sim = {
       energy: 1,
@@ -44,8 +44,51 @@ for (const m of catalog) {
           sim.p.z -= 0.25;
           tick(old);
         }
+      } else if (s.trick !== undefined) {
+        const d = s.place,
+          k = s.trick;
+        for (let j = 0; j < 82 && a.current === s; j++) {
+          const old = sim.p.clone(),
+            u = Math.min(1, j / 64),
+            turn = 2 * Math.PI * u;
+          sim.p.set(d.x, d.y + d.rise + 2, d.z + 6 - 12 * u);
+          if (k === 7) {
+            sim.p.x += 16 * Math.cos(turn);
+            sim.p.z = d.z + 16 * Math.sin(turn);
+          }
+          if ([2, 3, 6].includes(k)) sim.p.y += 10 * (1 - u);
+          sim.up.y =
+            k === 2 || k === 0 || [3, 4, 5].includes(k) ? Math.cos(turn) : 1;
+          sim.w.set(
+            [3, 4, 5].includes(k) ? 4 : k === 2 && j > 30 ? 4 : 0,
+            k === 1 ? 4 : 0,
+            k === 0 || (k === 2 && j <= 30) ? 4 : 0,
+          );
+          sim.v.set(0, [2, 3, 6].includes(k) ? -6.25 : 0, -7.5);
+          if (j >= 64) {
+            sim.w.set(0, 0, 0);
+            sim.v.y = 0;
+            sim.p.z -= (j - 64) * 0.05;
+          }
+          tick(j ? old : sim.p);
+        }
+      } else if (s.hover) {
+        sim.v.x = 1.5;
+        for (let j = 0; j < 90; j++) tick(sim.p);
+        assert.equal(a.hold, 0);
+        sim.v.x = 0;
+        for (let j = 0; j < 90 && a.current === s; j++) tick(sim.p);
       } else if (s.frame) {
         sim.p.z += 10;
+        if (s.both) {
+          a.other.copy(s.p);
+          a.other.z += 25;
+          assert(!a.frame(sim));
+          a.other.copy(s.p);
+          a.other.x += 2;
+        }
+        if (s.jump) sim.t = (Math.floor(sim.t / 7) + 1) * 7 - 0.28;
+        assert(!a.frame(sim, () => ({ hit: true })));
         for (let j = 0; j < 90 && a.current === s; j++) {
           tick(sim.p);
           if (s.photo) a.shutter(sim);
@@ -56,7 +99,7 @@ for (const m of catalog) {
         sim.energy = 1;
         a.land(sim);
       } else if (s.axis !== undefined) {
-        sim.w.z = 6;
+        sim.w.setComponent(s.axis, 6);
         for (let j = 0; j < 60 && a.current === s; j++) tick(sim.p);
       } else {
         if (s.surf) {
@@ -74,5 +117,9 @@ for (const m of catalog) {
     expired.tick(sim, sim.p, 0.01, 0, null, true);
     assert(expired.failure && !expired.won, task.id);
   }
-  console.log(m.id, tasks.length, "score and timeout fixtures passed");
+  console.log(
+    m.id,
+    tasks.length + model.tricks.length,
+    "score and timeout fixtures passed",
+  );
 }
