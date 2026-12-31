@@ -272,7 +272,7 @@ function loaner(frame) {
   }
   for (const key of [
     "quality",
-    "shadows","foliage","effects",
+    "shadows","foliage","effects","bloom",
     "resolution",
     "reflections",
     "refresh",
@@ -337,7 +337,7 @@ function parkedBuild() {
       navigation:parked.navigation,
       ledMode: parked.ledMode,
       resolution: o.resolution,
-      shadows:o.shadows, foliage:o.foliage, effects:o.effects,
+      shadows:o.shadows, foliage:o.foliage, effects:o.effects, bloom:o.bloom,
       reflections: o.reflections,
       blur: o.blur,
       quality,
@@ -1391,7 +1391,8 @@ function displayChoices() {
     choices("Shadows","shadows",[["Auto"],["Baked"],["Soft"],["Fine"]])+
     choices("Vegetation","foliage",[["Auto"],["Low"],["Medium"],["High"]])+
     choices("Water reflections", "reflections", [["Sky"], ["Auto"],["Low"],["High"]]) +
-    choices("Ambient particles & camera effects","effects",[["Off"],["On"]])+
+    choices("Particles & camera effects","effects",[["Off"],["On"]])+
+    choices("Emissive bloom · High / Ultra","bloom",[["Off"],["On"]])+
     "<h4>FPV picture</h4>" +
     slider([
       "blur",
@@ -1399,7 +1400,7 @@ function displayChoices() {
       "%",
       0,
       100,
-      "Blur increases with rotation and low-altitude speed.",
+      "Edge blur above 60 km/h with effects on High or Ultra.",
     ]) +
     choices("Night visibility", "night", [["Dim"], ["Moonlight"], ["Bright"]]) +
     choices("Color grade", "color", [["Natural"], ["Vivid"], ["Punch"]]) +
@@ -2515,6 +2516,7 @@ document.addEventListener("click", async (e) => {
     case "shadows":
     case "foliage":
     case "effects":
+    case "bloom":
     case "reflections":
     case "night":
     case "refresh":

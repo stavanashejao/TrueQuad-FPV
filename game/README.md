@@ -207,6 +207,8 @@ npm run dev
 
 Open the local address Vite prints, usually [http://localhost:5173](http://localhost:5173). On first launch choose **Halo 3.5″** in the workshop. Tap **Review build → Buy & equip**. Select **Betaflight → Flash virtually**, choose **Level**, then tap **Equip & finish**. Use **Tune** next to **Shop** when you want to adjust the controller. Then try **Alpine Valley → Start Flight**. If performance is limited, select **Eco** in Settings. Progress and settings stay on the device. To run the automated source checks, use `npm run check-source`.
 
+**Development graphics.** [Compare flight lighting, review preset limits and see the 39-map render checks](FLIGHT-LIGHTING.md). High and Ultra add adjustable emissive bloom and optional edge blur above 60 km/h.
+
 ## Inspect the quad
 
 Equip your build in **Shop** or pick a free practice quad in **Hangar**, then return to **Fly**. Drag the hovering 3D quad to rotate it, or focus it and use the left and right arrow keys. Tap the quad to speed up the propellers. With reduced motion enabled, the preview stays still until you rotate it.

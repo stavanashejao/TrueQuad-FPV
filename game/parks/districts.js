@@ -473,7 +473,10 @@ export function districts(scene, id, boxes, path) {
         budget--;
       }
     }
-    lamp.color.setHex(hour < 6 || hour >= 18 ? 0xffc65c : 0xffedbf);
+    const afterDark = hour < 6 || hour >= 18;
+    lamp.color
+      .setHex(afterDark ? 0xffc65c : 0xffedbf)
+      .multiplyScalar(afterDark ? 3.4 : 1.1);
     for (const b of batches) {
       const d = (camera.x - b.x) ** 2 + (camera.z - b.z) ** 2;
       if (b.natural)
@@ -525,7 +528,9 @@ export function districts(scene, id, boxes, path) {
     if (asphalt) {
       asphalt.onBeforeCompile = (shader) => {
         shader.uniforms.wetness = shared.rain;
-        shader.uniforms.grit = shared.soilSurface;
+        const mapped = shared.pavement?.value && shared.aggregate?.value;
+        shader.uniforms.grit = mapped ? shared.aggregate : shared.soilSurface;
+        shader.uniforms.pavement = shared.pavement;
         shader.vertexShader =
           "varying vec2 road;\n" +
           shader.vertexShader.replace(
@@ -533,13 +538,15 @@ export function districts(scene, id, boxes, path) {
             "#include <begin_vertex>\nroad=position.xz;",
           );
         shader.fragmentShader =
-          "uniform float wetness;uniform sampler2D grit;varying vec2 road;\n" +
+          "uniform float wetness;uniform sampler2D grit,pavement;varying vec2 road;\n" +
           shader.fragmentShader
             .replace(
               "#include <color_fragment>",
               `
           #include <color_fragment>
-          vec2 n=texture2D(grit,road*.13).rb;
+          vec3 stone=texture2D(grit,road*.13).rgb;
+          vec2 n=stone.rb;
+          ${mapped ? "diffuseColor.rgb*=clamp(texture2D(pavement,road*.13).rgb*2.45+.18,.51,1.47);" : ""}
           float t=(length(road/vec2(68.,43.))-1.)*52.;
           float tyre=1.-smoothstep(.12,.28,abs(abs(t)-.94)+.09*n.x);
           float crack=1.-smoothstep(.016,.09,abs(sin(road.x*.7+sin(road.y*.5)+n.x*.55)));
@@ -550,7 +557,12 @@ export function districts(scene, id, boxes, path) {
             )
             .replace(
               "#include <roughnessmap_fragment>",
-              "#include <roughnessmap_fragment>\nroughnessFactor=mix(.68+.29*n.y,.115,film);",
+              "#include <roughnessmap_fragment>\nroughnessFactor=mix(.24+.72*n.y,.115,film);",
+            )
+            .replace(
+              "#include <normal_fragment_maps>",
+              `#include <normal_fragment_maps>
+              normal=normalize(normal+mat3(viewMatrix)*vec3(stone.x-.5,0.,.5-stone.y)*(.45-.25*film));`,
             );
       };
     }

@@ -1,3 +1,4 @@
+import { cameraProfile } from "./parks/film-light.js";
 import { BoundaryReturn, impactFailure } from "./flight-outcome.js";
 import {models} from "./expansion/plan.js";
 import {scenery} from "./expansion/scene.js";
@@ -45,7 +46,7 @@ import { Flight, clamp, rad, dt } from "./physics.js";
 import { landscape } from "./landscape.js";
 import { landmarks, collisionGrid } from "./landmarks.js";
 import {FrameLog, GPUClock} from "./parks/metrics.js";
-import {graphics,finishPass} from "./parks/graphics.js";
+import {graphics,finishPass,adaptiveDetail} from "./parks/graphics.js";
 import {WaterField} from "./parks/water.js";
 import {traffic,deckDwell} from "./parks/traffic.js";
 import {raceLine,crossed,gateNormal} from "./parks/race.js";
@@ -138,7 +139,7 @@ export async function enterGame({
     land = training?.land || await loadPark(id),
     path = training?.path || course(id, land.ground);
   const compact=venue ? undefined : models.get(id);
-  const local=compact?scenery(scene,compact,light,{...parkOptions,quality:o.quality,tier:graphics(o),speed:missionIndex<0&&mode===0?parkOptions.speed:1,traffic:missionIndex>=0||parkOptions.traffic!==false}):null;
+  const local=compact?scenery(scene,compact,light,{...parkOptions,renderer,quality:o.quality,tier:graphics(o),speed:missionIndex<0&&mode===0?parkOptions.speed:1,traffic:missionIndex>=0||parkOptions.traffic!==false}):null;
   let race=!venue&&mode===1?custom||parks[id].races[compact?Math.max(0,raceIndex):raceIndex]:null;
   if(race)path.markers=race.gates||raceLine(race);
   if(race&&testLine&&practiceGate>0&&!custom){
@@ -159,11 +160,12 @@ export async function enterGame({
   const flock = compact || training || parkOptions.wildlife===false ? null : wildlife(scene, id, land, path);
   const { sites, pad, markers } = path;
   let tier=graphics(o);
-  const lens=renderer?finishPass(renderer):null;
+  let lensDetail=adaptiveDetail(tier);
+  const lens=renderer?finishPass(renderer,venue?null:cameraProfile(id)):null;
   let photographing=false;
   const world =
     local?.world || training?.world ||
-    (await landscape(scene, id, land, o.quality, path, light, o.color,tier,parkOptions));
+    (await landscape(scene, id, land, o.quality, path, light, o.color,tier,{...parkOptions,renderer}));
   if(local)await world.ready;
   const stuff = local?.stuff || training?.stuff || landmarks(scene, id, land.ground, path);
   const sea = venue || (compact&&!compact.spec.water) ? null : new WaterField(compact?compact.spec.biome:id, land.ground);
@@ -188,25 +190,14 @@ export async function enterGame({
     fpsLabel = $("frameRate");
   fpsLabel.hidden = !o.meter;
   let filter = training || compact ? grade(o.color) : "";
-  let oldBlur = -1,
-    oldCamera = -1,
-    oldAnalog = false;
-  function color(blur = 0) {
-    const b = Math.round(blur * 4) / 4;
-    const blurOn = o.blur && !camMode;
+  let oldCamera = -1, oldAnalog = false;
+  function color() {
     const analog = !camMode && (sim.hw?.p.vtx.type ?? "Analog") === "Analog";
-    if (
-      oldBlur === (blurOn ? b : -1) &&
-      oldCamera === camMode &&
-      oldAnalog === analog
-    )
-      return;
+    if (oldCamera === camMode && oldAnalog === analog) return;
     oldAnalog = analog;
     oldCamera = camMode;
-    oldBlur = blurOn ? b : -1;
-    const combinedBlur = Math.hypot(blurOn ? b : 0, analog ? 0.55 : 0);
     screen.style.filter =
-      (blurOn || analog ? "blur(" + combinedBlur + "px)" : "") +
+      (analog ? "blur(0.55px) " : "") +
       filter +
       (analog ? " saturate(calc(.78 - var(--fade,0) * .78)) contrast(.88) brightness(1.05)" : "");
   }
@@ -803,17 +794,7 @@ export async function enterGame({
         history.vibration *
           (o.cameraVib * 0.01 + (sim.ledger?.camera[0] ?? 0) * 0.08),
       );
-      color(
-        o.blur
-          ? Math.min(
-              3,
-              o.blur *
-                (0.0025 * sim.w.length() +
-                  (0.00075 * sim.v.length()) /
-                    Math.max(1, sim.p.y - land.ground(sim.p.x, sim.p.z))),
-            )
-          : 0,
-      );
+      color();
     } else {
       color();
       dir.set(0, 0, -1).applyAxisAngle(axis, history.heading);
@@ -1571,10 +1552,10 @@ export async function enterGame({
     if(!film)fragments(sim.fragments, true);
     drone.visible = film ? shot!=="FPV" : !active || camMode === 1;
     rain(tier.effects&&!(id===0&&state.p.y>310&&!venue&&o.quality>0)?state.director:null, state.wind, Math.min(o.quality,2));
-    if(!venue&&tier.post&&(pace.scale>.72||photographing)){
+    if(!venue&&lensDetail(pace.scale,photographing).post){
       const focus=film?(shot==="FPV"?0:state.p.distanceTo(cam.position)):photographing?Math.min(90,Math.max(4,target()?.distanceTo(cam.position)||20)):0;
       world.linearOutput?.(true);
-      try{lens.draw(scene,cam,focus,!film&&!camMode&&active&&!photographing?sim:null)}finally{world.linearOutput?.(false)}
+      try{lens.draw(scene,cam,focus,!film&&!camMode&&active&&!photographing?sim:null,tier)}finally{world.linearOutput?.(false)}
     }else renderer.render(scene, cam);
     if (!film && o.meter && Number.isFinite(inputSampleAt))
       sampleToSubmit = performance.now() - inputSampleAt;
@@ -1894,7 +1875,7 @@ export async function enterGame({
       if (Number.isFinite(changes.blur))
         o.blur = Math.max(0, Math.min(100, changes.blur));
       for (const key of [
-        "quality", "effects","shadows","foliage",
+        "quality", "effects","bloom","shadows","foliage",
         "resolution",
         "reflections",
         "refresh",
@@ -1912,7 +1893,7 @@ export async function enterGame({
             (["quality","refresh","shadows","foliage","reflections"].includes(key)?3:key === "hideSticks" ||
             key === "meter" ||
             key === "radioHud" ||
-            key === "effects"
+            key === "bloom" || key === "effects"
               ? 1
               : 2)
         )
@@ -1925,6 +1906,7 @@ export async function enterGame({
         night: o.night,
       });
       tier=graphics(o);
+      lensDetail=adaptiveDetail(tier);
       if(!tier.post)lens?.dispose();
       if (pace.mode !== o.refresh) {
         pace.mode = o.refresh;

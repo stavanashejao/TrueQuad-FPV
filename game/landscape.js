@@ -1,3 +1,4 @@
+import { materialLoader, loadRadiance } from "./parks/materials.js";
 import { liftFraction, rotorEffect } from "./parks/interaction.js";
 import {boulder} from "./parks/organic.js";
 import { waterVisibility } from "./water-visibility.js";
@@ -135,7 +136,7 @@ export async function landscape(
   const { N, coords, heights, ground } = land;
   const world = worlds[id],
     area = areas[id],
-    loader = new T.TextureLoader();
+    load = materialLoader(parkOptions.renderer,quality);
   const [
     sky,
     gravel,
@@ -149,6 +150,9 @@ export async function landscape(
     leafFloor,
     rockSurface,
     soilSurface,
+    radiance,
+    pavement,
+    aggregate,
   ] = await Promise.all(
     [
       worlds[light === 3 ? 2 : light].sky,
@@ -163,13 +167,15 @@ export async function landscape(
       id === 1 ? "red_sand" : "leafy_grass",
       world.rock + "_surface",
       world.ground + "_surface",
+      "@radiance",
+      id===1 && quality>0 ? "asphalt_02" : null,
+      id===1 && quality>0 ? "asphalt_02-n" : null,
     ].map(async (file) => {
       if (!file) return null;
+      if (file === "@radiance") return loadRadiance(worlds[light === 3 ? 2 : light].sky, quality);
       let tex;
       try {
-        tex = await loader.loadAsync(
-          (file.startsWith("/") ? file : "/terrain/" + file) + ".jpg",
-        );
+        tex = await load(file);
       } catch (err) {
         console.warn("Fallback surface", file, err.message);
         tex = new T.DataTexture(
@@ -200,9 +206,13 @@ export async function landscape(
   seaFloor.needsUpdate = true;
   const shared = {
     sky: { value: sky },
+    skyRadiance: { value: radiance ?? sky },
+    useRadiance: { value: 0 },
     skyLight: { value: new T.Color() },
     rockSurface: { value: rockSurface },
     soilSurface: { value: soilSurface },
+    pavement: {value:pavement},
+    aggregate: {value:aggregate},
     ambientMap: { value: null },
     diameter: { value: 2 * ground.half },
     detailLevel: { value: quality },
@@ -592,6 +602,9 @@ export async function landscape(
       }
     },
     dispose() {
+      radiance?.dispose();
+      pavement?.dispose();
+      aggregate?.dispose();
       depthOnly.dispose();
       details.dispose();
       levels.dispose();
@@ -606,6 +619,7 @@ export async function landscape(
     reflect(renderer, cam, t, active, sim, scale = 1, actors) {
       const current = choose(scale);
       shared.detailLevel.value = current.quality;
+      shared.useRadiance.value = radiance && current.post ? 1 : 0;
       shared.fastShadow.value = tier.shadow < 2 || current !== tier ? 1 : 0;
       if (ocean) {
         boat(ferry, actors?.[0]);
@@ -614,6 +628,10 @@ export async function landscape(
       illuminate(sim?.director, sim?.o?.night);
       const weather = sim?.director;
       shared.cloudTravel.value.set(weather?.windX ?? 0, weather?.windZ ?? 0);
+      scene.userData.solarDirection = sun;
+      scene.userData.solarPower = weather
+        ? clamp(weather.sun*6)*(1-clamp(weather.rain*.9+weather.mist*.7))
+        : (light===3?0:1);
       shared.nightSky.value = weather ? clamp(-weather.sun * 4) : (light===3?1:0);
       shared.aurora.value = id===0 && parkOptions.aurora!==false && current.effects && current.quality>0 ? .82 : 0;
       const skySource = probe(sim?.director);
@@ -650,7 +668,7 @@ export async function landscape(
       updateSea(cam,origin);
       const wet = levels.update(cam, current.quality, current.water);
       // Refresh the depth atlas at intervals as the sun moves.
-      details.update(cam.position, current);
+      details.update(cam.position, current, cam);
       particles(sim, current);
       forest.update(cam, current.vegetation);
       if (tier.shadow && (!atlas || bakedSun.dot(sun) < 0.995)){

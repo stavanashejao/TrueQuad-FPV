@@ -1,3 +1,4 @@
+import { patchGLSL, radianceGLSL } from "./parks/materials.js";
 import {washGLSL} from "./parks/interaction.js";
 import learnedDetail from "./intelligence/detail.json" with { type: "json" };
 // Texture colors here are display-referred, including the aerial mosaics.
@@ -26,7 +27,7 @@ vec3 finishColor(vec3 c){
  float amount=vibrance*(1.-.6*smoothstep(.25,.85,range))*(1.-.44*lowLight);
  vec3 vivid=c+(c-vec3(y))*(.54*amount);
  vivid+=(vivid-.37)*(.105*amount)+.021*amount;
- vivid=clamp(vivid,0.,1.);
+ vivid=clamp(vivid,0.,linearTarget>.5?1.65:1.);
  // Only the main offscreen lens pass expects linear light. The mirror
  // texture and the canvas receive display-referred terrain and foliage.
  if(linearTarget>.5)return mix(vivid/12.92,pow((vivid+.055)/1.055,vec3(2.4)),step(vec3(.04045),vivid));
@@ -75,7 +76,7 @@ vec3 air(vec3 color,vec3 pos){
  tint+=directC*(.09*glow+.21*haze);
  return finishColor(mix(color,tint,1.-exp(-d*thickness-.68*haze))+directC*shafts*glow*(1.-exp(-d*.034)));
 }`;
-export const skySource = `
+export const skySource = radianceGLSL + `
 uniform sampler2D sky;
 uniform float offset,aurora,skyMotion;
 vec3 panorama(vec3 dir){
@@ -83,6 +84,13 @@ vec3 panorama(vec3 dir){
  vec2 dx=dFdx(uv),dy=dFdy(uv);
  dx.x-=round(dx.x);dy.x-=round(dy.x);
  vec3 col=textureGrad(sky,uv,dx,dy).rgb;
+ if(useRadiance>.5 && nightSky<.98) {
+   vec3 radiance=skyEnergy(uv,dx,dy);
+   float sunlit=max(0.,dot(dir,sun));
+   float gold=(1.-smoothstep(.19,.62,sun.y))*(1.-mist);
+   col=mix(col,sqrt(radiance/(.65+radiance)),.22*(1.-nightSky));
+   col+=vec3(.22,.106,.028)*gold*pow(sunlit,9.)*(1.-rain);
+ }
  if(dynamicSky>.5){
   float cloud=cloudLayer(cameraPosition.xz+dir.xz*540./max(.09,dir.y));
   float rim=pow(max(dot(dir,sun),0.),12.);
@@ -151,6 +159,7 @@ varying vec3 pos,n;
 varying float shade;
 uniform sampler2D gravel,rock,sand,aerial,horizon,leafFloor;
 uniform sampler2D rockSurface,soilSurface,ambientMap;
+ ${patchGLSL}
 uniform float extent,diameter;
 uniform vec3 skyLight;
 uniform int biome;
@@ -181,6 +190,7 @@ void main(){
  w/=dot(w,vec3(1.));
  vec2 uv=pos.xz;
  float patchiness=texture2D(gravel,uv/91.).r-.45;
+ if(detailLevel>.5)patchiness+=.21*(groundPatch(uv*.035+pos.y*.018)-.5);
  // Coarse filtered normal and colour samples beyond the near material
  // zone. Explicit mip levels keep texture derivatives stable across LODs.
  float transition=mix(360.,1040.,detailLevel/3.);
@@ -316,6 +326,8 @@ void main(){
  N=normalize(N+(gradient-N*dot(gradient,N))*mix(.38,1.18,nearMap));
  N=bumped(N,pos,detail*.086);
  float rough=clamp(mix(dot(rr,w),soil.b,meadow),.22,.94);
+ // Small material cavities keep relief in indirect light.
+ float pore=nearMap*clamp(.34-dot(albedo,vec3(.21,.72,.07)),0.,.34);
  // Wind-sculpted sand relief fades before the grooves become subpixel.
  if((biome==1||shore>.02)&&d<27.){
  float mask=(biome==1?meadow:shore)*(1.-smoothstep(5.,26.,d));
@@ -330,7 +342,7 @@ void main(){
  rough=mix(rough,.15,moisture);
  float moss=(1.-meadow)*smoothstep(.22,.72,N.y)*smoothstep(.42,.66,field.g+patchiness+.09*rain);
  if(biome!=1 && pos.y<310.)albedo=mix(albedo,vec3(.19,.32,.135),moss*.74);
- float ao=1.;
+ float ao=1.-pore*.31;
  #if !defined(STONE_ONLY)
  ao-=.34*texture2D(ambientMap,uv/diameter+.5).r;
  #endif

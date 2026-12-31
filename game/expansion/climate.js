@@ -128,6 +128,10 @@ export function climateSystem(
     dome.material.uniforms.lightColor.value
       .copy(sun.color)
       .multiplyScalar((0.15 + 0.85 * daylight) * (1 - cloud * 0.94));
+    scene.userData.solarDirection = direction;
+    scene.userData.solarPower = s.room
+      ? 0
+      : T.MathUtils.smoothstep(sunHeight, 0, 0.18) * (1 - cloud);
     sun.intensity = (0.64 + 1.76 * daylight) * (1 - cloud * 0.72);
     ambient.intensity = 0.87 + 0.54 * daylight;
     if (haze) haze(d, tier, t, daylight, cloud);
@@ -136,6 +140,13 @@ export function climateSystem(
     if (renderer?.shadowMap) {
       renderer.shadowMap.enabled = !!shadow;
       owner = renderer;
+    }
+    const shadowSize = tier.shadow === 2 ? 1024 : 512;
+    if (shadow && sun.shadow.mapSize.x !== shadowSize) {
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      sun.shadow.mapSize.setScalar(shadowSize);
+      previousShadow = false;
     }
     sun.castShadow = !!shadow;
     sun.shadow.intensity = 0.55 * (1 - cloud * 0.75);
@@ -179,7 +190,7 @@ export function climateSystem(
       );
       details.tick(t, state, cam, tier);
       grass?.(cam, tier);
-      understory?.update(cam.position, tier);
+      understory?.update(cam.position, tier, cam);
       particles?.(state, tier);
       water?.update(renderer, cam, t, flag, state, tier);
     },

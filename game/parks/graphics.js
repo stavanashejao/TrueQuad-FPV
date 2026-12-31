@@ -1,3 +1,4 @@
+import { fullScreen, highlights, motionStrength } from "./film-light.js";
 import * as T from "three";
 import probes from "./probes.json" with { type: "json" };
 
@@ -22,6 +23,7 @@ export function graphics(o) {
     pixels: [540000, 1200000, 2100000, 3200000][q],
     dpr: [0.8, 1.25, 1.8, 2][q],
     effects: o.effects !== 0,
+    bloom: q >= 2 && o.effects !== 0 && o.bloom !== 0,
     post: q >= 2 && o.effects !== 0,
   };
 }
@@ -121,7 +123,7 @@ export function contactDisc(scene, ground) {
     const { x, z, y } = s.p,
       h = ground(x, z),
       agl = Math.max(0, y - h);
-    disc.visible = h > 0 && agl < 1.8;
+    disc.visible = h >= 0 && agl < 1.8;
     if (!disc.visible) return;
     disc.position.set(x, h + 0.012, z);
     disc.material.uniforms.opacity.value = 0.64 * Math.exp(-2.45 * agl);
@@ -135,42 +137,72 @@ export function contactDisc(scene, ground) {
   };
 }
 
-// One-pass edge antialiasing and local highlight glow. A depth texture
+// A profiled park also gets a downsampled bloom pass. A depth texture
 // enables aperture blur for stills only. No history or motion vectors.
-export function finishPass(renderer) {
-  let target, scene, cam, quad;
+export function finishPass(renderer, profile = null) {
+  let target, scene, cam, quad, glow;
+  const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const velocity = new T.Vector3();
   const dimensions = new T.Vector2();
   function dispose() {
     if (!target) return;
     target.dispose();
+    glow?.dispose();
+    glow = null;
     quad.material.dispose();
     quad.geometry.dispose();
     target = null;
   }
-  function draw(world, eye, focus = 0, flight=null) {
+  function draw(world, eye, focus = 0, flight = null, tier = null) {
     if (!renderer.getDrawingBufferSize) return renderer.render(world, eye);
     renderer.getDrawingBufferSize(dimensions);
     const { x, y } = dimensions;
+    const hdr =
+      profile &&
+      tier?.quality === 3 &&
+      (renderer.extensions?.has?.("EXT_color_buffer_float") ||
+        renderer.extensions?.has?.("EXT_color_buffer_half_float"));
+    const emit = !!profile && tier?.bloom !== false;
+    if (
+      target &&
+      (!!hdr !== (target.texture.type === T.HalfFloatType) || !!glow !== emit)
+    )
+      dispose();
     if (!target) {
       target = new T.WebGLRenderTarget(x, y, {
+        type: hdr ? T.HalfFloatType : T.UnsignedByteType,
         depthTexture: new T.DepthTexture(x, y),
       });
-      target.texture.colorSpace = T.SRGBColorSpace;
+      target.texture.colorSpace = hdr
+        ? T.LinearSRGBColorSpace
+        : T.SRGBColorSpace;
+      if (emit) glow = highlights(target, hdr);
       scene = new T.Scene();
       cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       quad = new T.Mesh(
         new T.PlaneGeometry(2, 2),
         new T.ShaderMaterial({
+          toneMapped: false,
+          defines: profile ? { PARK_FILM: 1, EMISSIVE_GLOW: emit ? 1 : 0 } : {},
           uniforms: {
-            skew: { value: new T.Vector2() }, scan: { value: new T.Vector4() },
+            halation: { value: glow?.target.texture ?? null },
+            balance: { value: profile },
+            toneMappingExposure: { value: 1 },
+            motion: { value: new T.Vector4() },
+            skew: { value: new T.Vector2() },
+            scan: { value: new T.Vector4() },
             photo: { value: target.texture },
             depthMap: { value: target.depthTexture },
             pixel: { value: new T.Vector2() },
             lens: { value: new T.Vector3() },
           },
-          vertexShader:
-            "varying vec2 v; void main(){v=uv; gl_Position=vec4(position.xy,0.,1.);}",
+          vertexShader: fullScreen,
           fragmentShader: `
+          #ifdef PARK_FILM
+          #include <tonemapping_pars_fragment>
+          uniform sampler2D halation;
+          uniform vec4 balance,motion;
+          #endif
           varying vec2 v;uniform sampler2D photo,depthMap; uniform vec2 pixel; uniform vec3 lens; uniform vec4 scan; uniform vec2 skew;
           float luma(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}
           void main(){
@@ -195,8 +227,28 @@ export function finishPass(renderer) {
             vec4 pair=edge.x>edge.y?(n+s)*.5:(e+w)*.5;
             vec4 c=mix(src,pair,.28*smoothstep(.07,.4,max(edge.x,edge.y)));
             c=mix(c,mean,.76*smoothstep(1.,2.,r));
+            #ifdef PARK_FILM
+            if(motion.w>0. && dot(v-.5,v-.5)>.0256){
+              vec2 p=2.*uv-1.;
+              vec2 direction=motion.xy+p*motion.z;
+              float smear=smoothstep(.32,1.08,length(2.*v-1.))*motion.w;
+              vec2 trail=direction*pixel*smear;
+              vec3 streak=textureLod(photo,uv-trail,0.).rgb+textureLod(photo,uv+trail,0.).rgb;
+              c.rgb=mix(c.rgb,.5*streak,.42*smoothstep(0.,.6,smear));
+            }
+            #if EMISSIVE_GLOW
+            c.rgb+=.22*textureLod(halation,uv,0.).rgb+.13*textureLod(halation,uv,1.9).rgb;
+            #endif
+            vec3 printColor=max(vec3(0.),c.rgb*balance.rgb);
+            float luminance=luma(printColor);
+            printColor=max(vec3(0.),mix(vec3(luminance),printColor,balance.w));
+            float peak=max(printColor.r,max(printColor.g,printColor.b));
+            float shoulder=mix(.44*smoothstep(.01,.24,luminance),1.,smoothstep(.72,1.52,peak));
+            c.rgb=mix(printColor,ACESFilmicToneMapping(printColor),shoulder);
+            #else
             c.rgb+=max(vec3(0.),mean.rgb-.66)*.105;
             c.rgb*=1.015/(1.+.037*c.rgb);
+            #endif
             if(scan.w>0.)c.rgb=mix(c.rgb,texture2D(photo,uv-vec2(.017,0.)).rgb,scan.w);
             if(src.a<.08)c.a=src.a;
             gl_FragColor=c;
@@ -211,21 +263,50 @@ export function finishPass(renderer) {
     target.setSize(x, y);
     quad.material.uniforms.pixel.value.set(1 / x, 1 / y);
     quad.material.uniforms.lens.value.set(eye.near, eye.far, focus);
-    const scan=quad.material.uniforms.scan.value;
-    const skew=quad.material.uniforms.skew.value.set(0,0);
-    if(flight){
-      const camera=flight.hw?.p.camera;
-      const analog=!camera||camera.type==="Analog";
-      const readout=analog?.004:.002;
-      skew.set(-flight.w.x*readout,flight.w.z*readout).clampScalar(-.035,.035);
-      const shake=Math.min(.004,Math.abs(flight.vibration)*.009*flight.o.cameraVib*.01);
-      scan.set(Math.max(-.022,Math.min(.022,flight.w.y*readout)),shake,flight.phase,analog?.29*Math.max(0,1-(flight.videoPct??100)/70):0);
-    }else scan.set(0,0,0,0);
-    renderer.setRenderTarget(target);
+    const scan = quad.material.uniforms.scan.value;
+    const skew = quad.material.uniforms.skew.value.set(0, 0);
+    if (flight) {
+      const camera = flight.hw?.p.camera;
+      const analog = !camera || camera.type === "Analog";
+      const readout = analog ? 0.004 : 0.002;
+      skew
+        .set(-flight.w.x * readout, flight.w.z * readout)
+        .clampScalar(-0.035, 0.035);
+      const shake = Math.min(
+        0.004,
+        Math.abs(flight.vibration) * 0.009 * flight.o.cameraVib * 0.01,
+      );
+      scan.set(
+        Math.max(-0.022, Math.min(0.022, flight.w.y * readout)),
+        shake,
+        flight.phase,
+        analog ? 0.29 * Math.max(0, 1 - (flight.videoPct ?? 100) / 70) : 0,
+      );
+    } else scan.set(0, 0, 0, 0);
+    const destination = renderer.getRenderTarget?.() ?? null;
+    const finish = quad.material;
     try {
+      renderer.setRenderTarget(target);
       renderer.render(world, eye);
+      if (profile) {
+        const motion = finish.uniforms.motion.value.set(0, 0, 0, 0);
+        if (flight?.v && !focus && !reduced?.matches) {
+          const radius = motionStrength(flight.v.length(), flight.o.blur);
+          if (radius > 0) {
+            velocity.copy(flight.v).transformDirection(eye.matrixWorldInverse);
+            motion.set(-velocity.x, -velocity.y, -velocity.z, radius);
+          }
+        }
+      }
+      if (glow) {
+        glow.update(eye, world, x, y, tier?.quality === 3);
+        quad.material = glow.material;
+        renderer.setRenderTarget(glow.target);
+        renderer.render(scene, cam);
+      }
     } finally {
-      renderer.setRenderTarget(null);
+      quad.material = finish;
+      renderer.setRenderTarget(destination);
     }
     renderer.render(scene, cam);
   }
@@ -240,6 +321,7 @@ export function adaptiveDetail(tier) {
     quality: Math.min(1, tier.quality),
     water: tier.autoWater ? 0 : tier.water,
     vegetation: tier.autoTrees ? 0 : tier.vegetation,
+    bloom: false,
     post: false,
   };
   let reduced = false;

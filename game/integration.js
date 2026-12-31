@@ -462,6 +462,10 @@ click('[data-act="response:1"]');
 click('[data-act="controlMode:1"]');
 click('[data-act="close"]');
 click('[data-act="flightDisplay"]');
+for (const bloom of [0,1]) {
+  click('[data-act="bloom:'+bloom+'"]');
+  assert.equal(JSON.parse(localStorage.getItem("apex.build")).bloom,bloom);
+}
 click('[data-act="quality:0"]');
 click('[data-act="close"]');
 click('[data-act="close"]');
@@ -792,6 +796,7 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   }
   if (!g.info().view) {
     assert.equal(document.getElementById("play").dataset.videoView, run >= 5 ? "digital" : "analog");
+    if (run < 5) assert.match(document.getElementById("viewport").style.filter,/^blur\(0\.55px\)/);
     assert.match(document.getElementById("link").textContent, /VTX 100%/);
     assert(!document.getElementById("interference").classList.contains("videoLost"));
     assert(document.getElementById("videoWarning").hidden);
@@ -915,7 +920,10 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     pad.axes[2] = 0.5;
     advance(8);
     assert(g.info().sim.setpoint[2] < 0);
-    assert(document.getElementById("viewport").style.filter.startsWith("blur"));
+    // Digital FPV uses the velocity-dependent lens pass only. The entire
+    // CSS canvas must stay sharp, even with 60% blur during a yaw input.
+    assert.equal(g.info().sim.o.blur,60);
+    assert.doesNotMatch(document.getElementById("viewport").style.filter,/blur\(/);
     document.getElementById("scope").click();
     advance(10);
     assert(document.getElementById("legend").textContent.includes("gyro"));
@@ -949,12 +957,14 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     color: 2,
     resolution: 1,
     reflections: 0,
+    bloom: 0,
     blur: 40,
     weight: 200,
   });
   assert.equal(pausedState.sim.o.refresh, 2);
   assert.equal(pausedState.sim.o.resolution, 1);
   assert.equal(pausedState.sim.o.reflections, 0);
+  assert.equal(pausedState.sim.o.bloom, 0);
   assert.equal(pausedState.sim.o.blur, 40);
   assert.equal(pausedState.sim.o.quality, (was + 1) % 3);
   assert.equal(pausedState.sim.o.weight, 100);

@@ -882,11 +882,10 @@ function motion(scene, model, rate, enabled, climate) {
             ? 14
             : 16);
   const lead = [],
-    objects = [];
+    colors = [];
   if (enabled)
     for (let k = 0; k < count; k++) {
-      const mesh = new T.Group(),
-        body = [],
+      const body = [],
         a = {
           id: k ? "tail" + k : "lead",
           body,
@@ -900,7 +899,6 @@ function motion(scene, model, rate, enabled, climate) {
           velocity: new V(),
           spin: 0,
         };
-      const colors = [];
       function part(x, y, z, w, h, d, color) {
         colors.push(color);
         body.push([x, y, z, w, h, d]);
@@ -971,24 +969,6 @@ function motion(scene, model, rate, enabled, climate) {
           k ? 0xede3c4 : accent,
         );
       }
-      const vehicle = new T.InstancedMesh(
-        bevel(0.085),
-        new T.MeshPhysicalMaterial({
-          roughness: 0.4,
-          metalness: 0.16,
-          clearcoat: 0.65,
-          clearcoatRoughness: 0.18,
-        }),
-        body.length,
-      );
-      const matrix = new T.Matrix4();
-      body.forEach(([x, y, z, w, h, d], i) => {
-        vehicle.setMatrixAt(i, matrix.makeScale(w, h, d).setPosition(x, y, z));
-        vehicle.setColorAt(i, new T.Color(colors[i]));
-      });
-      vehicle.castShadow = true;
-      vehicle.receiveShadow = true;
-      mesh.add(vehicle);
       const dir = new V(),
         anchor = s.districts[1];
       a.pose = (t) => {
@@ -1033,10 +1013,96 @@ function motion(scene, model, rate, enabled, climate) {
         a.y = a.position.y;
         return a;
       };
+      // Local sphere encloses every corner of every oriented body piece.
+      a.radius = Math.max(
+        ...body.map(([x, y, z, w, h, d]) =>
+          Math.hypot(
+            Math.abs(x) + w / 2,
+            Math.abs(y) + h / 2,
+            Math.abs(z) + d / 2,
+          ),
+        ),
+      );
       lead.push(a.pose(0));
-      objects.push(mesh);
-      scene.add(mesh);
     }
+  // The contact solver owns the pose. Stream the same transforms for
+  // every car, window, wheel and lamp in a single draw per pass.
+  let fleet;
+  const transform = new T.Matrix4();
+  const bound = new T.Sphere();
+  let drawnAt;
+  function draw(time) {
+    if (!fleet) return;
+    for (const a of lead) a.pose(time);
+    if (time === drawnAt) return;
+    drawnAt = time;
+    fleet.boundingSphere.makeEmpty();
+    let i = 0;
+    for (const a of lead) {
+      fleet.boundingSphere.union(bound.set(a.position, a.radius));
+      const { cos: c, sin: r, position: p } = a;
+      for (const [x, y, z, w, h, d] of a.body) {
+        transform.set(
+          c * w,
+          0,
+          r * d,
+          p.x + c * x + r * z,
+          0,
+          h,
+          0,
+          p.y + y,
+          -r * w,
+          0,
+          c * d,
+          p.z - r * x + c * z,
+          0,
+          0,
+          0,
+          1,
+        );
+        fleet.setMatrixAt(i++, transform);
+      }
+    }
+    fleet.instanceMatrix.needsUpdate = true;
+  }
+  if (colors.length) {
+    const shell = bevel(0.085);
+    const paint = new T.MeshPhysicalMaterial({
+      roughness: 0.4,
+      metalness: 0.16,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.18,
+    });
+    const lamps = colors.map((c) => (c === 0xffe194 || c === 0xd12226 ? 1 : 0));
+    shell.setAttribute(
+      "lamp",
+      new T.InstancedBufferAttribute(new Uint8Array(lamps), 1),
+    );
+    paint.onBeforeCompile = (shader) => {
+      shader.uniforms.dusk = climate.dusk;
+      shader.vertexShader =
+        "attribute float lamp; varying float lightMask;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nlightMask=lamp;",
+        );
+      shader.fragmentShader =
+        "uniform float dusk; varying float lightMask;\n" +
+        shader.fragmentShader.replace(
+          "#include <emissivemap_fragment>",
+          "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*lightMask*(.16+4.*dusk);",
+        );
+    };
+    fleet = new T.InstancedMesh(shell, paint, colors.length);
+    fleet.name = "Moving fleet";
+    fleet.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    colors.forEach((color, i) => fleet.setColorAt(i, new T.Color(color)));
+    fleet.castShadow = fleet.receiveShadow = true;
+    // A cached spawn sphere would cull actors later on the loop.
+    fleet.boundingSphere = new T.Sphere();
+    draw(0);
+    scene.add(fleet);
+  }
   if (!fixed && !boat && actor !== "bird" && actor !== "cabin") {
     const road = new T.BufferGeometry(),
       points = [],
@@ -1065,6 +1131,7 @@ function motion(scene, model, rate, enabled, climate) {
       roughness: 0.89,
     });
     road.computeVertexNormals();
+    const asphalt = !train && ![14, 15, 29].includes(n) && climate.roadPbr;
     roadMat.onBeforeCompile = (sh) => {
       sh.vertexShader =
         "varying vec2 strip;\n" +
@@ -1074,6 +1141,9 @@ function motion(scene, model, rate, enabled, climate) {
         );
       Object.assign(sh.uniforms, climate);
       sh.fragmentShader =
+        (asphalt
+          ? "uniform sampler2D roadTex,roadPbr;uniform float roadReady;\n"
+          : "") +
         "uniform float rainfall;varying vec2 strip;\n" +
         sh.fragmentShader
           .replace(
@@ -1087,13 +1157,28 @@ function motion(scene, model, rate, enabled, climate) {
         float edge=1.-smoothstep(.009-dx,.009+dx,abs(x-.457));
         float centre=(1.-smoothstep(.011-dx,.011+dx,x))*(1.-smoothstep(.23-dy,.23+dy,abs(f-.25)));
         ${train ? "diffuseColor.rgb=mix(mix(vec3(.065),vec3(.14,.077,.035),1.-smoothstep(.16-dy*10.,.16+dy*10.,abs(fract(f*10.)-.2))),vec3(.48),1.-smoothstep(.018-dx,.018+dx,abs(x-.18)));" : [14, 15, 29].includes(n) ? "diffuseColor.rgb=vec3(.36,.14,.055);" : "diffuseColor.rgb=mix(vec3(.059,.067,.078),vec3(.89,.83,.66),max(edge,centre)*(.88+.12*wear)*(1.-smoothstep(.012,.05,dx)));"}
+        vec3 roadData=vec3(.5,.5,.88);
+        ${
+          asphalt
+            ? `vec2 pavement=strip*vec2(2.,1.);
+        roadData=mix(roadData,texture2D(roadPbr,pavement).rgb,roadReady);
+        vec3 stone=texture2D(roadTex,pavement).rgb;
+        diffuseColor.rgb*=mix(vec3(1.),clamp(.51+stone*7.,.55,1.56),roadReady*(1.-max(edge,centre)));`
+            : ""
+        }
         vec2 grit=floor(strip*447.);
         float grain=fract(sin(dot(grit,vec2(125.21,78.43)))*2772.);
         diffuseColor.rgb*=(.93+.07*wear-.23*wet-.25*tyre*(1.-smoothstep(.01,.055,dx)))+(.26*grain-.13)*(1.-smoothstep(.0003,.0024,dx));`,
           )
           .replace(
             "#include <roughnessmap_fragment>",
-            "#include <roughnessmap_fragment>\nroughnessFactor=mix(.88,.14,wet);",
+            "#include <roughnessmap_fragment>\nroughnessFactor=mix(roadData.b,.14,wet);",
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            `#include <normal_fragment_maps>
+             vec3 grainSlope=mat3(viewMatrix)*vec3(roadData.x-.5,0.,.5-roadData.y);
+             normal=normalize(normal+grainSlope*(1.-wet)*.53);`,
           );
     };
     roadMat.customProgramCacheKey = () => "track" + n;
@@ -1105,13 +1190,7 @@ function motion(scene, model, rate, enabled, climate) {
     actors: lead,
     subjects: { lead: lead[0], tail: lead.at(-1) },
     probe: (p, r, t, info) => vehicleContact(lead, p, r, t, info),
-    draw(t) {
-      lead.forEach((a, i) => {
-        a.pose(t);
-        objects[i].position.copy(a.position);
-        objects[i].rotation.y = a.angle;
-      });
-    },
+    draw,
   };
 }
 export function scenery(scene, model, light, options = {}) {

@@ -5,7 +5,7 @@ import { catalog, compile } from "./expansion/plan.js";
 import { exportClip } from "./parks/film.js";
 import { Attempt } from "./parks/activities.js";
 import { scenery, construct } from "./expansion/scene.js";
-import { Scene } from "three";
+import { Matrix4, Scene, Vector3 } from "three";
 
 test("36 independent parks keep all objectives finite and actor trajectories rewindable", () => {
   assert.equal(new Set(catalog.map((m) => m.id)).size, 36);
@@ -26,6 +26,33 @@ test("36 independent parks keep all objectives finite and actor trajectories rew
     }
     const scene = new Scene();
     const { life } = scenery(scene, model, m.light);
+    const fleet = scene.getObjectByName("Moving fleet");
+    assert.ok(fleet.isInstancedMesh);
+    assert.equal(fleet.geometry.attributes.lamp.count, fleet.count);
+    const matrix = new Matrix4(),
+      pos = new Vector3();
+    for (const time of [0, 9.8, 37, 9.8]) {
+      life.draw(time);
+      let i = 0;
+      for (const a of life.actors)
+        for (const [x, y, z, w, h, d] of a.body) {
+          fleet.getMatrixAt(i++, matrix);
+          pos.setFromMatrixPosition(matrix);
+          assert.ok(fleet.boundingSphere.containsPoint(pos));
+          assert.ok(
+            pos.distanceTo(
+              new Vector3(x, y, z)
+                .applyAxisAngle(new Vector3(0, 1, 0), a.angle)
+                .add(a.position),
+            ) < 0.0001,
+          );
+          assert.ok(
+            pos.setFromMatrixScale(matrix).distanceTo(new Vector3(w, h, d)) <
+              0.00001,
+          );
+        }
+      assert.equal(i, fleet.count);
+    }
     for (const a of life.actors) {
       const sample = (t) => a.pose(t).position.toArray();
       const first = sample(13.6);

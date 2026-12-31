@@ -1,3 +1,9 @@
+import {
+  materialLoader,
+  loadRadiance,
+  leafLight,
+  radianceGLSL,
+} from "../parks/materials.js";
 import { canvasFabric, shelter, frond } from "./forms.js";
 import { boulder, bevel, stitch, horizonApron } from "../parks/organic.js";
 import { grove, crown } from "./canopy.js";
@@ -21,6 +27,7 @@ export function finish(
   const { n, half: H } = s,
     p = design(n),
     night = light === 3;
+  const load = materialLoader(options.renderer, options.quality);
   const loaded = new Map();
   const textures = [],
     jobs = [];
@@ -38,50 +45,70 @@ export function finish(
       /jsdom/i.test(globalThis.navigator?.userAgent || "")
     )
       return;
-    const request = new Promise((resolve) => {
-      const tex = new T.TextureLoader().load(
-        "/terrain/" + name + ".jpg",
-        (t) => {
-          t.colorSpace = T.SRGBColorSpace;
-          t.wrapS = t.wrapT = T.RepeatWrapping;
-          apply(t);
-          resolve(t);
-        },
-        undefined,
-        () => resolve(),
-      );
-      textures.push(tex);
-    });
+    const request = load(name).then(
+      (t) => {
+        t.colorSpace = T.SRGBColorSpace;
+        t.wrapS = t.wrapT = T.RepeatWrapping;
+        // Anisotropy only pays for colour viewed at shallow grazing angles.
+        // Leave normals, sky and alpha masks on the hardware mip sampler.
+        if (
+          t.isCompressedTexture ||
+          !/(-n|_surface|_alpha|puresky)$/.test(name)
+        )
+          t.anisotropy = [1, 1, 2, 2][options.quality ?? 2];
+        textures.push(t);
+        apply(t);
+        return t;
+      },
+      () => undefined,
+    );
     loaded.set(name, request);
     jobs.push(request);
   };
-  photo(
-    [
-      "kloppenheim_06_puresky",
-      "qwantani_sunset_puresky",
-      "kloofendal_48d_partly_cloudy_puresky",
-      "kloppenheim_06_puresky",
-    ][light],
-    (tex) => {
-      const m = dome.material;
-      m.uniforms.clouds = { value: tex };
-      m.fragmentShader =
-        "uniform sampler2D clouds;\n" +
-        m.fragmentShader.replace(
-          "gl_FragColor=vec4(col,1.);",
-          `
+  const panorama = [
+    "kloppenheim_06_puresky",
+    "qwantani_sunset_puresky",
+    "kloofendal_48d_partly_cloudy_puresky",
+    "kloppenheim_06_puresky",
+  ][light];
+  const radiance = { value: null },
+    useRadiance = { value: 0 };
+  if (!s.room)
+    jobs.push(
+      loadRadiance(panorama, options.quality ?? 2).then((tex) => {
+        if (tex) {
+          radiance.value = tex;
+          textures.push(tex);
+        }
+      }),
+    );
+  photo(panorama, (tex) => {
+    const m = dome.material;
+    m.uniforms.clouds = { value: tex };
+    m.uniforms.skyRadiance = radiance;
+    m.uniforms.useRadiance = useRadiance;
+    m.fragmentShader =
+      radianceGLSL +
+      "uniform sampler2D clouds;\n" +
+      m.fragmentShader.replace(
+        "gl_FragColor=vec4(col,1.);",
+        `
  vec2 st=vec2(atan(d.z,d.x)*.159155+${((n * 0.381) % 1).toFixed(4)},.5+asin(clamp(d.y,-1.,1.))*.31831);
- vec3 rgb=texture2D(clouds,st+vec2(drift,0.)).rgb*mix(vec3(.05,.085,.19),vec3(1.16),day);
+ st.x+=drift;
+ vec2 dx=dFdx(st),dy=dFdy(st);
+ dx.x-=round(dx.x);dy.x-=round(dy.x);
+ vec3 rgb=textureGrad(clouds,st,dx,dy).rgb;
+ if(useRadiance>.5)rgb=mix(rgb,skyEnergy(st,dx,dy),.24*day);
+ rgb*=mix(vec3(.05,.085,.19),vec3(1.16),day);
  rgb=mix(rgb,horizon*(.5+rgb.g),cover*.74);
  float golden=day*(1.-smoothstep(.26,.68,solar.y))*(1.-cover);
  rgb*=mix(vec3(1.),vec3(1.4,.81,.58),golden*(1.-smoothstep(.04,.65,d.y)));
  col=mix(col,rgb,.81*smoothstep(-.085,.23,d.y));
  col+=lightColor*(.16*pow(a,26.)+.61*pow(a,410.)+.85*smoothstep(.9992,.99955,a))*(1.-cover);
  gl_FragColor=vec4(col,1.);`,
-        );
-      m.needsUpdate = true;
-    },
-  );
+      );
+    m.needsUpdate = true;
+  });
 
   const low = options.quality === 0;
   const wind = {
@@ -90,6 +117,36 @@ export function finish(
   };
   const branches = grove(scene, draw, wind, photo);
   const weather = { rainfall: { value: 0 }, dusk: { value: night ? 1 : 0 } };
+  if (
+    !low &&
+    ![14, 15, 29].includes(n) &&
+    ![
+      "train",
+      "freight",
+      "yacht",
+      "speedboat",
+      "bird",
+      "cabin",
+      "fan",
+      "blind",
+      "lift",
+      "crane",
+      "lantern",
+    ].includes(s.actor)
+  ) {
+    weather.roadPbr = { value: null };
+    weather.roadTex = { value: null };
+    weather.roadReady = { value: 0 };
+    photo("asphalt_02", (tex) => {
+      weather.roadTex.value = tex;
+      if (weather.roadPbr.value) weather.roadReady.value = 1;
+    });
+    photo("asphalt_02-n", (tex) => {
+      tex.colorSpace = T.NoColorSpace;
+      weather.roadPbr.value = tex;
+      if (weather.roadTex.value) weather.roadReady.value = 1;
+    });
+  }
   const paved = [6, 8, 10, 28, 31].includes(n);
   const file = {
     soil: n === 4 || n === 11 ? "sandy_gravel" : "red_sand",
@@ -318,11 +375,12 @@ export function finish(
         );
       };
     });
-  const glow = new T.MeshBasicMaterial();
+  const glow = new T.MeshBasicMaterial({ color: new T.Color(2.7, 2.7, 2.7) });
   // Recessed sign housings and backlit segmented panels. The face treatment
   // applies to large advertising panels, leaving the small gate lights clear.
   const signage = new T.MeshBasicMaterial();
   signage.onBeforeCompile = (sh) => {
+    sh.uniforms.dusk = weather.dusk;
     sh.vertexShader =
       "varying vec2 panel; varying float span;\n" +
       sh.vertexShader.replace(
@@ -332,7 +390,7 @@ export function finish(
     span=length(instanceMatrix[1].xyz);`,
       );
     sh.fragmentShader =
-      "varying vec2 panel; varying float span;\n" +
+      "varying vec2 panel; varying float span; uniform float dusk;\n" +
       sh.fragmentShader.replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -345,7 +403,8 @@ export function finish(
       float ink=smoothstep(.12,.18,sin(floor(panel.x*7.)*55.+floor(panel.y*14.)*2.))*pixel;
       vec3 display=diffuseColor.rgb*(.54+.55*panel.y)+vec3(.64*border+.46*ink*(1.-smoothstep(.012,.034,fwidth(panel.x))));
       diffuseColor.rgb=mix(vec3(.017,.019,.025),display,frame);
-    }`,
+    }
+    diffuseColor.rgb*=1.+1.4*dusk;`,
       );
   };
   const surfaces = new T.MeshStandardMaterial({
@@ -364,6 +423,7 @@ export function finish(
  diffuseColor.rgb*=.52+min(.64,lobes*3.3)+min(.42,leafLight*2.4);
  #endif`,
     );
+    leafLight(shader);
     Object.assign(shader.uniforms, wind);
     shader.vertexShader =
       "uniform vec3 airMotion;\n" +
@@ -377,6 +437,7 @@ export function finish(
     side: T.DoubleSide,
   });
   palmSkin.onBeforeCompile = (sh) => {
+    leafLight(sh);
     Object.assign(sh.uniforms, wind);
     sh.vertexShader =
       "uniform vec3 airMotion;\n" +
@@ -430,7 +491,8 @@ export function finish(
  float damage=texture2D(map,faceUv*.24+vec2(.22,.69)).r;
  diffuseColor.rgb*=.84+.21*smoothstep(.03,.36,damage);
  float nearWall=1.-smoothstep(8.,44.,length(localP-cameraPosition));
- vec2 groove=texture2D(surfaceNormal,faceUv).rg-.5;
+ vec3 surface=texture2D(surfaceNormal,faceUv).rgb;
+ vec2 groove=surface.rg-.5;
  vec3 relief=axis.y>.65?vec3(groove.x,0.,groove.y):axis.x>.65?vec3(0.,groove.y,groove.x):vec3(groove,0.);
  #endif`,
       );
@@ -443,13 +505,23 @@ export function finish(
       );
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <roughnessmap_fragment>",
-        `#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.17,rainfall*(.45+.35*sin(localP.x*.82+sin(localP.z))));`,
+        `#include <roughnessmap_fragment>\n
+ #ifdef USE_MAP
+ roughnessFactor=mix(roughnessFactor,clamp(surface.b,.18,.97),nearWall);
+ #endif
+ roughnessFactor=mix(roughnessFactor,.17,rainfall*(.45+.35*sin(localP.x*.82+sin(localP.z))));`,
       );
+      if (isBuilding)
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <emissivemap_fragment>",
+          "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.7,.93,.34)*windowLight;",
+        );
       shader.fragmentShader =
         "uniform sampler2D surfaceNormal;uniform float rainfall,dusk;varying vec3 localP;varying vec3 axis;varying vec2 face;\n" +
         shader.fragmentShader.replace(
           "#include <color_fragment>",
           `#include <color_fragment>
+ float windowLight=0.;
  vec2 coords=axis.y>.65?localP.xz:face;
  vec2 cell=coords/vec2(2.2,3.15);
  vec2 f=fract(cell);
@@ -462,6 +534,7 @@ export function finish(
  vec2 blur=min(vec2(.45),.5*fwidth(cell)+.009);
  vec2 lit=smoothstep(vec2(.12,.22)-blur,vec2(.12,.22)+blur,f)*(1.-smoothstep(vec2(.91,.84)-blur,vec2(.91,.84)+blur,f));
  float h=fract(sin(dot(floor(cell),vec2(17.6,33.71)))*132.795);
+ windowLight=dusk*step(.65,h)*lit.x*lit.y;
  vec3 sight=normalize(localP-cameraPosition);
  vec3 reflection=reflect(sight,normalize(axis));
  vec3 win=mix(vec3(.015,.027,.044),vec3(.33,.62,.91),smoothstep(-.29,.49,reflection.y)*(.61+.39*h));
@@ -626,6 +699,7 @@ export function finish(
     weather,
     ready: Promise.all(jobs),
     tick(t, state, cam, tier) {
+      useRadiance.value = radiance.value && tier.post ? 1 : 0;
       weather.rainfall.value = state.director?.rain ?? 0;
       if (state.director)
         weather.dusk.value =

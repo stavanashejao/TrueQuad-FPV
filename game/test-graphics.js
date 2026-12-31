@@ -120,7 +120,22 @@ test("Understory uploads two cells at a time, reuses a bounded pool and reproduc
   for (let i = 0; i < 26; i++) terrain.update(p, high);
   const before = data(),
     pool = new Set(group.children);
-  assert.equal(before.length, 49);
+  assert.equal(terrain.size(), 49);
+  assert.equal(before.length, 1);
+  assert.ok(before[0].length >= 49 * 28 * 16);
+  const instances = group.children[0],
+    version = instances.instanceMatrix.version;
+  terrain.update(p, high);
+  assert.equal(instances.instanceMatrix.version, version);
+  const camera = new T.PerspectiveCamera(80, 1.7, 0.1, 100);
+  camera.position.copy(p);
+  camera.updateMatrixWorld();
+  terrain.update(p, high, camera);
+  assert.ok(instances.count > 0 && instances.count * 16 < before[0].length);
+  assert.equal(
+    instances.instanceMatrix.updateRanges[0].count,
+    instances.count * 16,
+  );
   for (let j = 0; j < 600; j++) {
     p.x = Math.sin(j * 0.11) * 1750;
     p.z = Math.cos(j * 0.11) * 1770;

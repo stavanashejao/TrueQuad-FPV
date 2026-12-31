@@ -1,3 +1,4 @@
+import { patchGLSL } from "../parks/materials.js";
 import * as T from "three";
 
 // Triplanar strata, weathered patches and packed normal XY + roughness.
@@ -11,22 +12,22 @@ export function geology(photo, s, profile, low, weather, file) {
     roughness: 0.84,
   });
   const mineral = new T.MeshStandardMaterial({ roughness: 0.85 });
-  const hasFloorNormals =
-    !low &&
-    file &&
-    !["cliff_side", "leafy_grass", "red_sand", "aerial_grass_rock"].includes(
-      file,
-    );
+  const hasFloorNormals = !low && !!file;
+  const packed = ["cliff_side", "red_sand", "aerial_grass_rock"].includes(file)
+    ? file + "_surface"
+    : file + "-n";
   const maps = {
+    mapped: { value: 0 },
     micro: { value: null },
     cliff: { value: null },
     relief: { value: null },
   };
   const rockFile = desert ? "rock_face_03" : "cliff_side";
   if (hasFloorNormals)
-    photo(file + "-n", (t) => {
+    photo(packed, (t) => {
       t.colorSpace = T.NoColorSpace;
       maps.micro.value = t;
+      maps.mapped.value = 1;
     });
   photo(rockFile, (t) => (maps.cliff.value = t));
   if (!low)
@@ -47,7 +48,8 @@ export function geology(photo, s, profile, low, weather, file) {
  ${solid ? "site=(instanceMatrix*vec4(position,1.)).xyz;upward=normalize(mat3(instanceMatrix)*(normal/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz))));" : "site=position;upward=normal;"}`,
         );
       sh.fragmentShader =
-        `varying vec3 site,upward;uniform sampler2D cliff,relief,micro;uniform float rainfall;
+        patchGLSL +
+        `uniform float mapped;varying vec3 site,upward;uniform sampler2D cliff,relief,micro;uniform float rainfall;
  vec3 strata(sampler2D tex,vec3 pos,vec3 w){
  return texture2D(tex,pos.zy).rgb*w.x+texture2D(tex,pos.xz).rgb*w.y+texture2D(tex,pos.xy).rgb*w.z;
  }
@@ -61,6 +63,8 @@ export function geology(photo, s, profile, low, weather, file) {
  vec3 P=site*.145;
  vec3 gritNormal=vec3(0.);
  float groundGrain=.5;
+ float floorRoughness=.84;
+ float variation=${low ? ".5" : "groundPatch(site.xz*.23+site.y*.13+" + s.n + ".)"};
  float detailRange=1.-smoothstep(16.,90.,length(site-cameraPosition));
  float fleck=texture2D(cliff,(site.xz+site.y*.28)*.021).g;
  float stoneWeight=${solid ? "1." : natural ? "1.-smoothstep(.34,.96,N.y+.52*(fleck-.18))" : "0."};
@@ -89,7 +93,9 @@ export function geology(photo, s, profile, low, weather, file) {
  vec3 sampleA=texture2D(map,fineUv).rgb;
  ${
    hasFloorNormals
-     ? `vec2 microN=texture2D(micro,fineUv).xy-.5;
+     ? `vec3 grainTex=mix(vec3(.5,.5,.84),texture2D(micro,fineUv).rgb,mapped);
+ floorRoughness=grainTex.z;
+ vec2 microN=grainTex.xy-.5;
  gritNormal=vec3(microN.x,0.,-microN.y);`
      : ""
  }
@@ -120,14 +126,14 @@ export function geology(photo, s, profile, low, weather, file) {
  #endif
  diffuseColor.rgb=mix(diffuseColor.rgb,wall,stoneWeight);
  // Blend materials after removing hard transitions between adjacent pads.
- float wet=rainfall*(.29+.71*smoothstep(.047,.27,fleck+.065*groundGrain)*max(0.,N.y));
- diffuseColor.rgb*=1.-wet*.32;
+ float wet=rainfall*(.29+.71*smoothstep(.047,.27,fleck+.065*groundGrain+.18*(variation-.5))*max(0.,N.y));
+ diffuseColor.rgb*=(.91+.18*variation)*(1.-wet*.32);
  `,
           )
           .replace(
             "#include <roughnessmap_fragment>",
             `#include <roughnessmap_fragment>
- roughnessFactor=mix(clamp(detail.z+.08-fleck+.19*(groundGrain-.5),.36,.98),.13,wet);`,
+ roughnessFactor=mix(clamp(mix(floorRoughness,detail.z,stoneWeight)+.08-fleck+.19*(groundGrain-.5),.36,.98),.13,wet);`,
           )
           .replace(
             "#include <normal_fragment_maps>",

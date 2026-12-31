@@ -263,6 +263,7 @@ Three HDR skies integrated to nine spherical harmonic coefficients each
 by checks/bake-park-light.mjs. Kloppenheim 06 Pure Sky, Qwantani Sunset
 Pure Sky and Kloofendal 48d Partly Cloudy Pure Sky by Greg Zaal and Jarod Guest.
 OpenGL normals and roughness packed into RGB textures at 512 x 512.
+HDR radiance panoramas encoded to 512 x 256 log RGB by checks/pack-sky.mjs.
 Aerial Grass Rock by Rob Tuytel. Red Sand by Rohit Seervi.
 Cliff Side by James Ray Cock, Jenelle van Heerden and Dario Barresi.
 Rock Face 03 by Dario Barresi and Rico Cilliers.
@@ -364,7 +365,9 @@ Qwen3 and Whisper weights are optional user imports, excluded from the distribut
 
 === Surface photographs and OpenGL normals · Poly Haven · CC0 ===
 https://polyhaven.com/license
-1K diffuse and nor_gl sources. Resampled and compressed for the mobile renderer.
+1K diffuse, nor_gl and rough sources. Normal XY and roughness share 512px RGB maps.
+checks/pack-surfaces.py also encodes 16 diffuse photographs as mipmapped ETC2
+textures in KTX1 containers, using the existing binary asset route (*.ktx.bin).
 https://polyhaven.com/a/asphalt_02
 https://polyhaven.com/a/brick_wall_005
 https://polyhaven.com/a/concrete_floor_02

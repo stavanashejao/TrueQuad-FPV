@@ -198,7 +198,7 @@ export function airDetails(scene, id, ground, shared, park=parks[id], floor, lau
 
 // Detail meshes are streamed in a bounded window. No colliders depend on
 // these disposable props. Never change the density of the obstacle forest.
-export function groundDetails(scene, id, ground, park=parks[id]) {
+export function groundDetails(scene, id, ground, park = parks[id]) {
   const root = new T.Group();
   root.name = "Understory";
   scene.add(root);
@@ -207,18 +207,44 @@ export function groundDetails(scene, id, ground, park=parks[id]) {
     roughness: 0.87,
     flatShading: false,
   });
+  // Stream independent 20 m cells into a single instanced draw. The CPU
+  // store survives culling, and only a changed visible set dirties the GPU.
+  const maxCells = 49,
+    capacity = 28 * 2;
+  const batch = new T.InstancedMesh(group, material, maxCells * capacity);
+  batch.instanceColor = new T.InstancedBufferAttribute(
+    new Float32Array(maxCells * capacity * 3),
+    3,
+  );
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  batch.instanceColor.setUsage(T.DynamicDrawUsage);
+  batch.count = 0;
+  batch.frustumCulled = false;
+  batch.visible = false;
+  root.add(batch);
+  const vp = new T.Matrix4(),
+    frustum = new T.Frustum(),
+    point = new T.Vector3();
   const records = new Map(),
     free = [];
   const matrix = new T.Matrix4(),
     color = new T.Color();
   function fill(x, z) {
-    const b = free.pop() || new T.InstancedMesh(group, material, 84);
+    const b = free.pop() || {
+      transforms: new Float32Array(capacity * 16),
+      colors: new Float32Array(capacity * 3),
+      bounds: new T.Box3(),
+      shown: false,
+    };
+    b.bounds.makeEmpty();
+    b.shown = false;
     const put = (px, y, pz, sx, sy, sz, c) => {
-      b.setMatrixAt(
-        b.count,
-        matrix.makeScale(sx, sy, sz).setPosition(px, y, pz),
-      );
-      b.setColorAt(b.count++, color.setHex(c));
+      matrix
+        .makeScale(sx, sy, sz)
+        .setPosition(px, y, pz)
+        .toArray(b.transforms, b.count * 16);
+      b.bounds.expandByPoint(point.set(px, y, pz));
+      color.setHex(c).toArray(b.colors, b.count++ * 3);
     };
     let seed = Math.imul(x, 84821) ^ Math.imul(z, 8971) ^ park.seed;
     const rand = () =>
@@ -258,12 +284,7 @@ export function groundDetails(scene, id, ground, park=parks[id]) {
         );
       }
     }
-    if (b.count) {
-      b.instanceMatrix.needsUpdate = true;
-      b.instanceColor.needsUpdate = true;
-      b.computeBoundingSphere();
-    }
-    root.add(b);
+    if (b.count) b.bounds.expandByScalar(0.4);
     records.set(x + ":" + z, { x, z, b });
   }
   let lastX,
@@ -271,50 +292,49 @@ export function groundDetails(scene, id, ground, park=parks[id]) {
     lastR,
     ready = false;
   return {
-    update(p, tier) {
-      const x = Math.floor(p.x / 20),
-        z = Math.floor(p.z / 20);
-      const r =
-        p.y - ground(p.x, p.z) > 60
-          ? -1
-          : [-1, 1, 2, 3][
-              tier.vegetation +
-                (tier.quality === 3 && tier.vegetation === 2 ? 1 : 0)
-            ];
-      if (ready && lastX === x && lastZ === z && lastR === r) return;
-      lastX = x;
-      lastZ = z;
-      lastR = r;
-      ready = true;
-      for (const [k, cell] of records) {
-        if (Math.abs(cell.x - x) <= r && Math.abs(cell.z - z) <= r) continue;
-        root.remove(cell.b);
-        records.delete(k);
-        free.push(cell.b);
+    update(p, tier, eye) {
+      const moving =
+        !ready ||
+        lastX !== Math.floor(p.x / 20) ||
+        lastZ !== Math.floor(p.z / 20);
+      const prevR = lastR;
+      stream(p, tier);
+      let dirty = moving || prevR !== lastR;
+      if (eye)
+        frustum.setFromProjectionMatrix(
+          vp.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse),
+        );
+      for (const { b } of records.values()) {
+        const show = b.count > 0 && (!eye || frustum.intersectsBox(b.bounds));
+        if (show !== b.shown) dirty = true;
+        b.shown = show;
       }
-      let uploads = 0;
-      for (let ring = 0; ring <= r; ring++)
-        for (let u = -ring; u <= ring; u++)
-          for (let v = -ring; v <= ring; v++) {
-            if (
-              Math.max(Math.abs(u), Math.abs(v)) !== ring ||
-              records.has(x + u + ":" + (z + v))
-            )
-              continue;
-            if (uploads === 2) {
-              ready = false;
-              return;
-            }
-            fill(x + u, z + v);
-            uploads++;
-          }
+      if (!dirty) return;
+      let count = 0;
+      const { instanceMatrix, instanceColor } = batch;
+      for (const { b } of records.values()) {
+        if (!b.shown) continue;
+        instanceMatrix.array.set(
+          b.transforms.subarray(0, b.count * 16),
+          count * 16,
+        );
+        instanceColor.array.set(b.colors.subarray(0, b.count * 3), count * 3);
+        count += b.count;
+      }
+      batch.count = count;
+      batch.visible = count > 0;
+      if (!count) return;
+      for (const attr of [instanceMatrix, instanceColor]) {
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, count * attr.itemSize);
+        attr.needsUpdate = true;
+      }
     },
     size() {
       return records.size;
     },
     dispose() {
-      for (const b of free) b.dispose();
-      for (const { b } of records.values()) b.dispose();
+      batch.dispose();
       group.dispose();
       material.dispose();
       root.clear();
@@ -322,4 +342,41 @@ export function groundDetails(scene, id, ground, park=parks[id]) {
       free.length = 0;
     },
   };
+  function stream(p, tier) {
+    const x = Math.floor(p.x / 20),
+      z = Math.floor(p.z / 20);
+    const r =
+      p.y - ground(p.x, p.z) > 60
+        ? -1
+        : [-1, 1, 2, 3][
+            tier.vegetation +
+              (tier.quality === 3 && tier.vegetation === 2 ? 1 : 0)
+          ];
+    if (ready && lastX === x && lastZ === z && lastR === r) return;
+    lastX = x;
+    lastZ = z;
+    lastR = r;
+    ready = true;
+    for (const [k, cell] of records) {
+      if (Math.abs(cell.x - x) <= r && Math.abs(cell.z - z) <= r) continue;
+      records.delete(k);
+      free.push(cell.b);
+    }
+    let uploads = 0;
+    for (let ring = 0; ring <= r; ring++)
+      for (let u = -ring; u <= ring; u++)
+        for (let v = -ring; v <= ring; v++) {
+          if (
+            Math.max(Math.abs(u), Math.abs(v)) !== ring ||
+            records.has(x + u + ":" + (z + v))
+          )
+            continue;
+          if (uploads === 2) {
+            ready = false;
+            return;
+          }
+          fill(x + u, z + v);
+          uploads++;
+        }
+  }
 }

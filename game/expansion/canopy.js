@@ -1,3 +1,4 @@
+import { leafLight } from "../parks/materials.js";
 import * as T from "three";
 import { boulder } from "../parks/organic.js";
 
@@ -83,6 +84,7 @@ export function grove(scene, draw, wind, photo) {
       },
     );
     mat.onBeforeCompile = (sh) => {
+      leafLight(sh);
       Object.assign(sh.uniforms, wind);
       sh.vertexShader =
         "uniform vec3 airMotion;uniform float detailRange;\n" +
@@ -221,6 +223,7 @@ export function meadow(scene, ground, seed, climate, launches = []) {
   });
   const range = { value: 0 };
   mat.onBeforeCompile = (sh) => {
+    leafLight(sh);
     Object.assign(sh.uniforms, climate, { radiusGrass: range });
     sh.vertexShader =
       "uniform float clock,radiusGrass;uniform vec2 breeze;uniform vec4 rotorFlow;\n" +
