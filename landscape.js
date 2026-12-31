@@ -1,3 +1,4 @@
+import { liftFraction, rotorEffect } from "./parks/interaction.js";
 import {boulder} from "./parks/organic.js";
 import { waterVisibility } from "./water-visibility.js";
 import { groundDetails, airDetails } from "./parks/atmosphere.js";
@@ -415,6 +416,7 @@ export async function landscape(
     if (
       node.name === "Cascade" ||
       node.name === "Wind particles" ||
+      node.name === "Rotor spray and dust" ||
       node.name === "Understory" ||
       node.name === "Near contact"
     )
@@ -626,22 +628,22 @@ export async function landscape(
       uniforms.waves.value=field.pack(t);
       uniforms.waveHeight.value=field.hs;
       uniforms.seaWind.value.set(field.x,field.z);
-      if (sim) {
+      if (!sim) {
+        wash.set(0, 0, 0, 1);
+        shared.rotorFlow.value.set(0, 0, 0, 0);
+        shared.breeze.value.set(0, 0);
+        speedXZ.set(0, 0);
+      } else {
         shared.rotorFlow.value.set(
           sim.p.x,
           sim.p.y,
           sim.p.z,
-          Math.max(0,sim.up.y)*Math.min(1,sim.thrust&&sim.tick?
-            Math.sqrt(Math.max(0,sim.thrust[0]+sim.thrust[1]+sim.thrust[2]+sim.thrust[3])/(sim.mass*9.80665)):sim.motor*2),
+          Math.min(1, liftFraction(sim)),
         );
         shared.breeze.value.set(sim.wind.x, sim.wind.z);
-        wash.set(
-          sim.p.x,
-          sim.p.z,
-          sim.p.y>6 ? 0 : Math.exp(-Math.max(0, sim.p.y-field.height(sim.p.x,sim.p.z,t)) * 1.45) *
-            Math.min(1.45, shared.rotorFlow.value.w),
-          0,
-        );
+        if (current.effects && sim.p.y < 6 && ground(sim.p.x, sim.p.z) < 0)
+          rotorEffect(wash, sim, field.height(sim.p.x, sim.p.z, t));
+        else wash.set(0, 0, 0, 1);
         speedXZ.set(sim.v.x, sim.v.z);
       }
       origin.set(Math.round(cam.position.x * 4) / 4, Math.round(cam.position.z * 4) / 4);

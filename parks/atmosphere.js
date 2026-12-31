@@ -1,9 +1,12 @@
 import * as T from "three";
+import {surfacePlume} from "./interaction.js";
 import { parks } from "./catalog.js";
 
 // One pool of point sprites centred on a ground cell. Reconstruct motion
 // from time, phase and wind, keeping the pool independent of map area.
-export function airDetails(scene, id, ground, shared, park=parks[id]) {
+export function airDetails(scene, id, ground, shared, park=parks[id], floor, launches=[]) {
+  const kind=park.n===19?"snow":floor==="sand"||floor==="soil"?floor:floor&&floor!=="grass"?"sealed":id===1?"soil":"grass";
+  const plume=surfacePlume(scene,shared,kind)
   const waveSample={};
   const geometry = new T.BufferGeometry();
   let state = park.seed;
@@ -60,7 +63,7 @@ export function airDetails(scene, id, ground, shared, park=parks[id]) {
         h=mod(q.z*15.-clock*1.9,15.);
         tint=vec3(.91,.97,1.);px=11.;
       }
-      float blast=rotorFlow.w*(1.-smoothstep(.2,2.,length(xz)));
+      float blast=rotorFlow.w*(1.-smoothstep(.2,2.,length(center+xz-rotorFlow.xz)))*(1.-smoothstep(.15,2.,rotorFlow.y-baseY));
       xz+=blast*(q.xy-.5)*2.;h+=blast*q.y;
       vec4 eye=viewMatrix*vec4(center.x+xz.x,baseY+h,center.y+xz.y,1.);
       alpha=strength*(1.-smoothstep(9.,16.,length(xz)))*smoothstep(.4,2.,-eye.z)*smoothstep(.03,.25,h);
@@ -155,12 +158,15 @@ export function airDetails(scene, id, ground, shared, park=parks[id]) {
         tier.effects && tier.quality > 0 && near < 180 ** 2;
     }
     pool.visible = false;
+    plume(null,tier);
     if (!tier.effects || !s || tier.quality === 0) return;
     const { x, y, z } = s.p,
       base = ground(x, z),
       wave = base < 0 && s.water && y<6 ? waveSample : null,
       level = wave ? s.water.height(x,z,shared.clock.value,base,wave) : Math.max(0,base),
       h = y - level;
+    const onPad = launches.some(({p}) => Math.max(Math.abs(x-p.x), Math.abs(z-p.z)) < (park.small ? 0.7 : 2));
+    if (!onPad) plume(s,tier,base,level);
     const wind = Math.hypot(s.wind.x, s.wind.z);
     const breaking = (wave?.breaker??0) > .25;
     const splash = breaking ||
@@ -174,19 +180,19 @@ export function airDetails(scene, id, ground, shared, park=parks[id]) {
     const snow = id === 0 && (base > 310 || park.n===19) && s.director?.rain > 0.04;
     if (!splash && !snow && (h > 11 || base < 0)) return;
     u.baseY.value = level;
-    u.kind.value = splash ? 2 : snow ? 3 : id === 1 ? 1 : 0;
+    u.kind.value = splash ? 2 : snow ? 3 : kind==="sand"||kind==="soil" ? 1 : 0;
     u.strength.value = splash
       ? (breaking ? .68*wave.breaker : .43)
       : snow
         ? 0.75
-        : id === 1
-          ? Math.min(0.36, 0.026 * wind + 0.16 * s.motor)
+        : u.kind.value===1
+          ? Math.min(0.36, 0.026 * wind + 0.16 * s.motor)*(1-(s.director?.rain??0))
           : 0.56;
     pool.geometry.setDrawRange(
       0,
       ([0, 80, 170, 270][tier.quality] * (snow ? 1.6 : 1)) | 0,
     );
-    pool.visible = true;
+    pool.visible = u.strength.value>0 && (splash || snow || kind!=="sealed");
   };
 }
 

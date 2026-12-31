@@ -29,7 +29,8 @@ function sprays(pine) {
     for (const k of [0.55, 1, 1.25, 0.84])
       rgb.push(shade * k, shade * k, shade * k);
     if (pine) uv.push(0.5, 0.33, 0.355, 0.525, 0.5, 0.715, 0.655, 0.525);
-    else uv.push(0, 0, 0, 1, 1, 1, 1, 0);
+    // Isolate one photographed spray. The radial tip always points away from the trunk.
+    else uv.push(0.16, 0.76, 0.56, 0.97, 0.997, 0.72, 0.56, 0.52);
     index.push(a, a + 1, a + 2, a, a + 2, a + 3);
   };
   for (let j = 0; j < (pine ? 28 : 42); j++) {
@@ -41,7 +42,7 @@ function sprays(pine) {
       z = Math.sin(u) * rad;
     const len = pine ? 0.53 * (1 - f) + 0.075 : 0.24 + 0.065 * Math.sin(j * 44);
     const drop = pine ? -0.18 : 0.08 * Math.cos(17 * j);
-    blade(x, y, z, u, len, drop, pine ? 0.108 : 0.078, 0.98);
+    blade(x, y, z, u, len, drop, pine ? 0.108 : 0.126, 0.98);
     for (const sign of [-1, 1])
       blade(
         x + len * 0.32 * Math.cos(u),
@@ -50,7 +51,7 @@ function sprays(pine) {
         u + sign * 0.63,
         len * 0.64,
         drop * 0.86,
-        0.052,
+        pine ? 0.052 : 0.086,
         1.2,
       );
   }
@@ -72,13 +73,15 @@ export function grove(scene, draw, wind, photo) {
       vertexColors: true,
       side: T.DoubleSide,
     });
-    if (pine)
-      photo("fir_tree_01_twig_alpha", (t) => {
+    photo(
+      pine ? "fir_tree_01_twig_alpha" : "jacaranda_tree_leaves_alpha",
+      (t) => {
         t.colorSpace = T.NoColorSpace;
         mat.alphaMap = t;
-        mat.alphaTest = 0.24;
+        mat.alphaTest = pine ? 0.24 : 0.29;
         mat.needsUpdate = true;
-      });
+      },
+    );
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, wind);
       sh.vertexShader =
@@ -162,4 +165,127 @@ export function crown(pine, far = false) {
   }
   g.computeVertexNormals();
   return g;
+}
+
+// One small field anchored to world cells. Rebuild transforms only on a
+// cell crossing. The boundary of the patch is outside the vertex fade.
+export function meadow(scene, ground, seed, climate, launches = []) {
+  const v = [],
+    rgb = [];
+  for (let j = 0; j < 9; j++) {
+    const a = j * 2.4,
+      dx = Math.cos(a),
+      dz = Math.sin(a),
+      h = 0.46 + 0.46 * Math.abs(Math.sin(j * 4.36));
+    const x = dx * 0.22,
+      z = dz * 0.22;
+    v.push(
+      x - dz * 0.048,
+      0,
+      z + dx * 0.048,
+      x + dz * 0.048,
+      0,
+      z - dx * 0.048,
+      x + dx * 0.11,
+      h * 0.6,
+      z + dz * 0.11,
+      x + dz * 0.048,
+      0,
+      z - dx * 0.048,
+      x + dx * 0.2,
+      h * 0.63,
+      z + dz * 0.2,
+      x + dx * 0.11,
+      h * 0.6,
+      z + dz * 0.11,
+      x + dx * 0.2,
+      h * 0.63,
+      z + dz * 0.2,
+      x + dx * 0.39,
+      h,
+      z + dz * 0.39,
+      x + dx * 0.11,
+      h * 0.6,
+      z + dz * 0.11,
+    );
+    for (const c of [0.18, 0.21, 0.79, 0.19, 0.83, 0.79, 0.81, 1.2, 0.84])
+      rgb.push(c * 0.95, c, c * 0.78);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(v, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+  geo.computeVertexNormals();
+  const mat = new T.MeshLambertMaterial({
+    side: T.DoubleSide,
+    vertexColors: true,
+  });
+  const range = { value: 0 };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, climate, { radiusGrass: range });
+    sh.vertexShader =
+      "uniform float clock,radiusGrass;uniform vec2 breeze;uniform vec4 rotorFlow;\n" +
+      sh.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+ vec3 origin=instanceMatrix[3].xyz;
+ float top=position.y*position.y;
+ vec2 delta=origin.xz-rotorFlow.xz;
+ float wash=rotorFlow.w*(1.-smoothstep(.12,2.4,length(origin-rotorFlow.xyz)));
+ float wave=.48+.23*sin(clock*2.5+origin.x*.91+origin.z*.68)+.13*sin(clock*3.62-origin.z*2.);
+ vec2 swing=wave*breeze/max(6.,length(breeze))+wash*delta/max(.1,length(delta));
+ transformed.xz+=swing*top;
+ transformed.y*=1.-min(.53,.37*length(swing)*top);
+ transformed*=1.-smoothstep(radiusGrass*.62,radiusGrass,distance(cameraPosition,origin));`,
+      );
+  };
+  const field = new T.InstancedMesh(geo, mat, 121 * 9);
+  field.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  field.name = "Wind grass";
+  field.frustumCulled = false;
+  field.visible = false;
+  scene.add(field);
+  const m = new T.Matrix4(),
+    tint = new T.Color();
+  let lastX, lastZ, lastR;
+  return (cam, tier) => {
+    const p = cam.position,
+      r = [0, 6, 10][tier.vegetation];
+    field.visible = r > 0 && p.y - ground(p.x, p.z) < r;
+    if (!field.visible) return;
+    const x = Math.floor(p.x / 2),
+      z = Math.floor(p.z / 2);
+    if (lastR === r && x === lastX && z === lastZ) return;
+    lastR = r;
+    lastX = x;
+    lastZ = z;
+    range.value = r;
+    field.count = 0;
+    for (let j = z - r / 2; j <= z + r / 2; j++) {
+      for (let i = x - r / 2; i <= x + r / 2; i++) {
+        let a = (Math.imul(i, 37159) ^ Math.imul(j, 97193) ^ seed) >>> 0;
+        const rand = () =>
+          (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296;
+        tufts: for (let k = 0; k < 9; k++) {
+          const px = i * 2 + rand() * 2,
+            pz = j * 2 + rand() * 2;
+          const y = ground(px, pz),
+            h = 0.086 + rand() ** 2 * 0.23;
+          if (y < 0.45 || Math.abs(ground(px + 0.25, pz) - y) > 0.125) continue;
+          for (const { p } of launches)
+            if (Math.max(Math.abs(px - p.x), Math.abs(pz - p.z)) < 2)
+              continue tufts;
+          m.makeScale(0.28, h, 0.28).setPosition(px, y - 0.006, pz);
+          field.setMatrixAt(field.count, m);
+          field.setColorAt(
+            field.count++,
+            tint
+              .setHex(rand() < 0.3 ? 0x98ad35 : 0x619425)
+              .multiplyScalar(0.72 + rand() * 0.48),
+          );
+        }
+      }
+    }
+    field.instanceMatrix.needsUpdate = true;
+    if (field.count) field.instanceColor.needsUpdate = true;
+  };
 }

@@ -1,3 +1,8 @@
+import {
+  rotorEffect,
+  liftFraction,
+  surfacePlume,
+} from "./parks/interaction.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
@@ -113,4 +118,75 @@ test("A moving coastal camera blends weather, falls back to sky reflections and 
   assert.equal(gpu.shadowMap.enabled, false);
   assert.deepEqual(model.ground.heights, heights);
   world.dispose();
+});
+
+function hoverState() {
+  return {
+    p: new T.Vector3(2, 0.2, 0),
+    v: new T.Vector3(),
+    wind: new T.Vector3(),
+    arm: 0.15,
+    motor: 0.55,
+    up: new T.Vector3(0, 1, 0),
+    mass: 1,
+    tick: 1,
+    thrust: new Float64Array(4).fill(9.80665 / 4),
+    director: { rain: 0, sun: 0.8 },
+  };
+}
+
+test("Wash scales with normal thrust, size and clearance and respects replay motor activity", () => {
+  const s = hoverState();
+  const pressure = () => rotorEffect(new T.Vector4(), s, 0).z;
+  assert.equal(liftFraction(s), 1);
+  const low = pressure();
+  s.p.y = 1;
+  const high = pressure();
+  assert.ok(high > 0 && high < low);
+  s.arm = 0.24;
+  assert.ok(pressure() > high);
+  s.p.y = 12;
+  assert.equal(pressure(), 0);
+  const replay = Object.create(s);
+  replay.motor = 0;
+  assert.equal(liftFraction(replay), 0);
+  s.up.y = -1;
+  assert.equal(liftFraction(s), 0);
+  assert.equal(s.thrust[0], 9.80665 / 4);
+});
+
+test("Wet sand suppresses dust, unpowered impacts throw spray and cheaper profiles bound the draw", () => {
+  const scene = new T.Scene();
+  const update = surfacePlume(scene, {}, "sand");
+  const cloud = scene.children[0];
+  const u = cloud.material.uniforms;
+  const s = hoverState();
+  const tier = { quality: 3, effects: true };
+  update(s, tier, 1, 0);
+  assert.ok(cloud.visible);
+  const dry = u.density.value;
+  assert.equal(u.spray.value, 0);
+  assert.equal(
+    cloud.geometry.drawRange.count,
+    cloud.geometry.attributes.position.count,
+  );
+  s.director.rain = 0.7;
+  update(s, tier, 1, 0);
+  assert.ok(u.density.value > 0 && u.density.value < dry);
+  s.thrust.fill(0);
+  update(s, tier, -1, 0);
+  assert.equal(cloud.visible, false);
+  s.v.y = -5;
+  tier.quality = 1;
+  update(s, tier, -1, 0);
+  assert.ok(cloud.visible);
+  assert.equal(u.spray.value, 1);
+  assert.ok(cloud.geometry.drawRange.count < 100);
+  tier.effects = false;
+  update(s, tier, -1, 0);
+  assert.equal(cloud.visible, false);
+  tier.effects = true;
+  tier.quality = 0;
+  update(s, tier, -1, 0);
+  assert.equal(cloud.visible, false);
 });

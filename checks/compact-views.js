@@ -144,3 +144,67 @@ window.coastalStudy = async () => {
   });
   return { views, resources: { ...renderer.info.memory } };
 };
+
+// Fixed time and camera. Compare only one physical driver at a time.
+window.surfaceStudy = async (index) => {
+  const meta = catalog[index];
+  const model = compile(
+    meta,
+    await (await fetch("/map-packs/" + meta.id + ".json")).json(),
+  );
+  const { spec, path, ground } = model;
+  const scene = new T.Scene(),
+    cam = new T.PerspectiveCamera(72, 16 / 9, 0.03, 4096);
+  const { world } = scenery(scene, model, 2, { quality: 3 });
+  await world.ready;
+  const ocean = index === 20;
+  const foot = ocean
+    ? new T.Vector3(0, 0, spec.half * 0.86)
+    : path.launches[0].p.clone();
+  if (!ocean) {
+    const heading = path.launches[0].aim.clone().sub(foot);
+    heading.y = 0;
+    foot.addScaledVector(heading.normalize(), 6);
+  }
+  foot.y = Math.max(0, ground(foot.x, foot.z));
+  const state = {
+    p: foot.clone().add(new T.Vector3(0, 0.22, 0)),
+    wind: new T.Vector3(),
+    v: new T.Vector3(),
+    arm: 0.15,
+    motor: 0,
+    up: new T.Vector3(0, 1, 0),
+    director: { hour: 14, sun: 0.81, rain: 0, mist: 0, windX: 0, windZ: 0 },
+  };
+  cam.position.copy(foot).add(new T.Vector3(0.8, 1.32, 2.1));
+  cam.lookAt(foot);
+  const views = {};
+  function draw(name) {
+    world.reflect(renderer, cam, 2.74, true, state);
+    renderer.render(scene, cam);
+    if (name) views[name] = renderer.domElement.toDataURL("image/png");
+  }
+  // Finish streamed near detail before comparing.
+  for (let i = 0; i < 25; i++) world.reflect(null, cam, 2.74, false, state);
+  draw("idle");
+  state.motor = 0.67;
+  draw("powered");
+  const plume = scene.getObjectByName("Rotor spray and dust");
+  if (!plume.visible || plume.material.uniforms.spray.value !== +ocean)
+    throw Error("Wrong plume");
+  state.wind.x = 6;
+  draw("gust");
+  state.director.rain = 0.96;
+  draw("rain");
+  state.motor = 0;
+  state.wind.x = 0;
+  state.director.rain = 0;
+  draw("reset");
+  world.dispose();
+  scene.traverse((o) => {
+    o.geometry?.dispose();
+    o.material?.dispose();
+    if (o.isInstancedMesh) o.dispose();
+  });
+  return { views, resources: { ...renderer.info.memory } };
+};

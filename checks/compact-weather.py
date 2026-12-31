@@ -45,6 +45,33 @@ with sync_playwright() as pw:
             h = ImageChops.difference(frames["day"], image).convert("L").histogram()
             print(name, sum(h[3:]), flush=True)
             assert sum(h[3:]) > 100, name
+    for index, label in [(13, "dust"), (20, "spray"), (24, "grass")]:
+        r = page.evaluate("i=>window.surfaceStudy(i)", index)
+        assert not r["resources"]["geometries"] and r["resources"]["textures"] <= 1
+        samples = {}
+        for name, url in r["views"].items():
+            image = Image.open(io.BytesIO(base64.b64decode(url.split(",")[1]))).convert(
+                "RGB"
+            )
+            image.save(out / (label + "-" + name + ".png"))
+            samples[name] = image
+        for start, end in [
+            ("idle", "powered"),
+            ("powered", "gust"),
+            ("gust", "rain"),
+            ("idle", "reset"),
+        ]:
+            h = (
+                ImageChops.difference(samples[start], samples[end])
+                .convert("L")
+                .histogram()
+            )
+            changed = sum(h[3:])
+            print(label, start, end, changed, flush=True)
+            if end == "reset":
+                assert changed < 20
+            else:
+                assert changed > 100
     browser.close()
     assert not errors, errors[:2]
     assert resources[0] == resources[1] and not resources[1]["geometries"], resources

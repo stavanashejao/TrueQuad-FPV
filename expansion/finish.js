@@ -1,3 +1,4 @@
+import { canvasFabric, shelter, frond } from "./forms.js";
 import { boulder, bevel, stitch, horizonApron } from "../parks/organic.js";
 import { grove, crown } from "./canopy.js";
 import { geology } from "./geology.js";
@@ -20,30 +21,39 @@ export function finish(
   const { n, half: H } = s,
     p = design(n),
     night = light === 3;
+  const loaded = new Map();
   const textures = [],
     jobs = [];
   const photo = (name, apply) => {
+    if (loaded.has(name)) {
+      jobs.push(
+        loaded.get(name).then((t) => {
+          if (t) apply(t);
+        }),
+      );
+      return;
+    }
     if (
       typeof Image === "undefined" ||
       /jsdom/i.test(globalThis.navigator?.userAgent || "")
     )
       return;
-    jobs.push(
-      new Promise((resolve) => {
-        const tex = new T.TextureLoader().load(
-          "/terrain/" + name + ".jpg",
-          (t) => {
-            t.colorSpace = T.SRGBColorSpace;
-            t.wrapS = t.wrapT = T.RepeatWrapping;
-            apply(t);
-            resolve();
-          },
-          undefined,
-          () => resolve(),
-        );
-        textures.push(tex);
-      }),
-    );
+    const request = new Promise((resolve) => {
+      const tex = new T.TextureLoader().load(
+        "/terrain/" + name + ".jpg",
+        (t) => {
+          t.colorSpace = T.SRGBColorSpace;
+          t.wrapS = t.wrapT = T.RepeatWrapping;
+          apply(t);
+          resolve(t);
+        },
+        undefined,
+        () => resolve(),
+      );
+      textures.push(tex);
+    });
+    loaded.set(name, request);
+    jobs.push(request);
   };
   photo(
     [
@@ -63,7 +73,10 @@ export function finish(
  vec2 st=vec2(atan(d.z,d.x)*.159155+${((n * 0.381) % 1).toFixed(4)},.5+asin(clamp(d.y,-1.,1.))*.31831);
  vec3 rgb=texture2D(clouds,st+vec2(drift,0.)).rgb*mix(vec3(.05,.085,.19),vec3(1.16),day);
  rgb=mix(rgb,horizon*(.5+rgb.g),cover*.74);
- col=mix(col,rgb,.95*smoothstep(-.1,.18,d.y));
+ float golden=day*(1.-smoothstep(.26,.68,solar.y))*(1.-cover);
+ rgb*=mix(vec3(1.),vec3(1.4,.81,.58),golden*(1.-smoothstep(.04,.65,d.y)));
+ col=mix(col,rgb,.81*smoothstep(-.085,.23,d.y));
+ col+=lightColor*(.16*pow(a,26.)+.61*pow(a,410.)+.85*smoothstep(.9992,.99955,a))*(1.-cover);
  gl_FragColor=vec4(col,1.);`,
         );
       m.needsUpdate = true;
@@ -77,17 +90,26 @@ export function finish(
   };
   const branches = grove(scene, draw, wind, photo);
   const weather = { rainfall: { value: 0 }, dusk: { value: night ? 1 : 0 } };
-  const { floor: mat, mineral } = geology(photo, s, p, low, weather);
+  const paved = [6, 8, 10, 28, 31].includes(n);
   const file = {
-    soil: "red_sand",
-    stone: "cliff_side",
-    asphalt: "rock_face_03",
-    grass: n === 19 ? "aerial_grass_rock" : "leafy_grass",
-    sand: "aerial_beach_01",
-    wood: "fir_tree_01_bark_diff",
-    tile: "rock_face_03",
+    soil: n === 4 || n === 11 ? "sandy_gravel" : "red_sand",
+    stone: paved ? "concrete_floor_02" : "cliff_side",
+    asphalt: "asphalt_02",
+    grass: [7, 9, 26, 27, 29].includes(n) ? "grass_path_2" : "leafy_grass",
+    sand: "sand_01",
+    wood: "weathered_brown_planks",
+    tile: "concrete_tiles_02",
     carpet: "aerial_grass_rock",
   }[p.floor];
+  const wallFile = [2, 4, 9, 27, 32].includes(n)
+    ? "brick_wall_005"
+    : [7, 26, 29, 33, 35].includes(n)
+      ? "weathered_brown_planks"
+      : "concrete_wall_004";
+  const propFile = [12, 14, 21, 26, 29, 32, 33, 35].includes(n)
+    ? "weathered_brown_planks"
+    : "concrete_floor_02";
+  const { floor: mat, mineral } = geology(photo, s, p, low, weather, file);
   const stone = boulder(0.57, 2, n);
   const rough = new T.MeshStandardMaterial({ roughness: 0.78 });
   const foliage = new T.MeshLambertMaterial();
@@ -95,10 +117,6 @@ export function finish(
   photo(file, (tex) => {
     mat.map = tex;
     mat.needsUpdate = true;
-    if (!low) {
-      rough.map = tex;
-      rough.needsUpdate = true;
-    }
   });
   if (!low && draw.some((a) => a[7] === "leaf" || a[7] === "fir")) {
     photo("fir_tree_01_twig_diff", (tex) => {
@@ -107,7 +125,15 @@ export function finish(
     });
   }
 
-  const span = s.room ? 4 : n === 19 ? 36 : 14;
+  const span = s.room
+    ? 3.5
+    : n === 19
+      ? 24
+      : p.floor === "asphalt"
+        ? 5
+        : p.floor === "sand"
+          ? 7
+          : 9;
   const uv = land.attributes.uv;
   for (let j = 0; j < uv.count; j++)
     uv.setXY(j, (uv.getX(j) * 2 * H) / span, (uv.getY(j) * 2 * H) / span);
@@ -163,8 +189,8 @@ export function finish(
       const v = [],
         c = [],
         idx = [],
-        N = low ? 208 : 384,
-        K = 14;
+        N = low ? 256 : 512,
+        K = low ? 14 : 20;
       for (let j = 0; j <= K; j++)
         for (let i = 0; i <= N; i++) {
           const a = (i / N) * Math.PI * 2,
@@ -269,7 +295,11 @@ export function finish(
       : new T.IcosahedronGeometry(0.61),
     spire = crown(true),
     broad = crown(false),
+    canopy = shelter(n !== 14),
+    fabric = canvasFabric(wind),
+    palm = frond(),
     distant = {
+      palm: frond(true),
       leaf: crown(false, true),
       fir: crown(true, true),
       stone: boulder(0.57, 1, n),
@@ -329,7 +359,9 @@ export function finish(
       "#include <map_fragment>",
       `
  #ifdef USE_MAP
- diffuseColor.rgb*=.58+min(.93,texture2D(map,vMapUv*2.).g*4.);
+ float lobes=texture2D(map,vMapUv*1.8).g;
+ float leafLight=texture2D(map,vMapUv*6.3).g;
+ diffuseColor.rgb*=.52+min(.64,lobes*3.3)+min(.42,leafLight*2.4);
  #endif`,
     );
     Object.assign(shader.uniforms, wind);
@@ -340,14 +372,42 @@ export function finish(
         "#include <begin_vertex>\ntransformed.xz+=airMotion.xz*.01*sin(instanceMatrix[3].x+airMotion.y+position.y*4.)*(.6+position.y);",
       );
   };
+  const palmSkin = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  palmSkin.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, wind);
+    sh.vertexShader =
+      "uniform vec3 airMotion;\n" +
+      sh.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+    float flutter=sin(airMotion.y+instanceMatrix[3].z*.64+position.x*4.);
+    transformed.y+=.056*length(airMotion.xz)*flutter*pow(position.x+.5,2.);
+    transformed.z+=.016*airMotion.z*flutter*(position.x+.5);`,
+      );
+  };
   for (const [m, isBuilding] of [
     [rough, false],
     [surfaces, true],
   ]) {
+    const skin = isBuilding ? wallFile : propFile;
+    const surfaceNormal = { value: null };
+    if (!low) {
+      photo(skin, (tex) => {
+        m.map = tex;
+        m.needsUpdate = true;
+      });
+      photo(skin + "-n", (tex) => {
+        tex.colorSpace = T.NoColorSpace;
+        surfaceNormal.value = tex;
+      });
+    }
     m.customProgramCacheKey = () =>
-      isBuilding ? "building" + night : "masonry";
+      (isBuilding ? "building" : "masonry") + skin;
     m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, weather);
+      Object.assign(shader.uniforms, weather, { surfaceNormal });
       shader.vertexShader =
         "varying vec3 localP;varying vec3 axis;varying vec2 face;\n" +
         shader.vertexShader.replace(
@@ -362,8 +422,23 @@ export function finish(
         `
  #ifdef USE_MAP
  vec2 uvFace=axis.y>.65?localP.xz:axis.x>.65?localP.zy:localP.xy;
- float textureLuma=dot(texture2D(map,uvFace*.19).rgb,vec3(.3,.59,.11));
- diffuseColor.rgb*=.63+min(.73,textureLuma*2.9);
+ vec2 faceUv=uvFace*${skin === "brick_wall_005" ? ".58" : skin === "weathered_brown_planks" ? ".36" : ".21"};
+ vec3 grain=texture2D(map,faceUv).rgb;
+ float textureLuma=dot(grain,vec3(.3,.59,.11));
+ vec3 stain=grain/(textureLuma+.035);
+ diffuseColor.rgb*=mix(vec3(1.),stain,.35)*clamp(.34+textureLuma*${skin === "concrete_wall_004" ? "2.55" : "5.4"},.35,1.68);
+ float damage=texture2D(map,faceUv*.24+vec2(.22,.69)).r;
+ diffuseColor.rgb*=.84+.21*smoothstep(.03,.36,damage);
+ float nearWall=1.-smoothstep(8.,44.,length(localP-cameraPosition));
+ vec2 groove=texture2D(surfaceNormal,faceUv).rg-.5;
+ vec3 relief=axis.y>.65?vec3(groove.x,0.,groove.y):axis.x>.65?vec3(0.,groove.y,groove.x):vec3(groove,0.);
+ #endif`,
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+ #ifdef USE_MAP
+ normal=normalize(normal+mat3(viewMatrix)*relief*nearWall*.84);
  #endif`,
       );
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -371,7 +446,7 @@ export function finish(
         `#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.17,rainfall*(.45+.35*sin(localP.x*.82+sin(localP.z))));`,
       );
       shader.fragmentShader =
-        "uniform float rainfall,dusk;varying vec3 localP;varying vec3 axis;varying vec2 face;\n" +
+        "uniform sampler2D surfaceNormal;uniform float rainfall,dusk;varying vec3 localP;varying vec3 axis;varying vec2 face;\n" +
         shader.fragmentShader.replace(
           "#include <color_fragment>",
           `#include <color_fragment>
@@ -389,10 +464,18 @@ export function finish(
  float h=fract(sin(dot(floor(cell),vec2(17.6,33.71)))*132.795);
  vec3 sight=normalize(localP-cameraPosition);
  vec3 reflection=reflect(sight,normalize(axis));
- vec3 win=mix(vec3(.016,.027,.042),vec3(.32,.53,.68),smoothstep(-.26,.56,reflection.y)*(.6+.4*h));
+ vec3 win=mix(vec3(.015,.027,.044),vec3(.33,.62,.91),smoothstep(-.29,.49,reflection.y)*(.61+.39*h));
+ float recess=smoothstep(.2,.3,f.y)*(1.-smoothstep(.69,.86,f.y));
+ float blind=.5+.5*sin(f.y*132.);
+ win*=.67+.33*recess;
+ win+=vec3(.09,.073,.055)*step(.67,h)*blind*(1.-smoothstep(.01,.029,blur.y));
  win=mix(win,h>.65?vec3(1.5,1.,.46):win*.25,dusk);
  win*=.54+.46*smoothstep(0.,max(.015,blur.x),abs(f.x-.515));
- diffuseColor.rgb=mix(diffuseColor.rgb,win,lit.x*lit.y);
+ float sill=(1.-smoothstep(.004,.032+blur.y,abs(f.y-.20)))*lit.x;
+ diffuseColor.rgb=mix(diffuseColor.rgb*(1.+sill*.55),win,lit.x*lit.y);
+ #ifdef USE_MAP
+ nearWall*=1.-lit.x*lit.y;
+ #endif
  }`
      : `diffuseColor.rgb*=.955+.045*cos(coords.x*122.+coords.y*137.)*(1.-smoothstep(3.,18.,length(localP-cameraPosition)));`
  }`,
@@ -402,6 +485,7 @@ export function finish(
   const batches = new Map();
   const solids = new Set([
     "trunk",
+    "canopy",
     "box",
     "stone",
     "facade",
@@ -447,27 +531,41 @@ export function finish(
     const k = items[0][7],
       green = k === "leaf" || k === "fir";
     const geo =
-      { leaf: broad, fir: spire, roof, stone, tank, trunk, gem: leaf }[k] ||
-      (k === "glass" ? cube : softened);
+      {
+        canopy,
+        palm,
+        leaf: broad,
+        fir: spire,
+        roof,
+        stone,
+        tank,
+        trunk,
+        gem: leaf,
+      }[k] || (k === "glass" ? cube : softened);
     const batch = new T.InstancedMesh(
       geo,
-      k === "stone"
-        ? mineral
-        : k === "trunk"
-          ? bark
-          : green
-            ? foliage
-            : k === "glass"
-              ? signage
-              : k === "gem"
-                ? glow
-                : k === "facade"
-                  ? surfaces
-                  : rough,
+      k === "canopy"
+        ? fabric
+        : k === "palm"
+          ? palmSkin
+          : k === "stone"
+            ? mineral
+            : k === "trunk"
+              ? bark
+              : green
+                ? foliage
+                : k === "glass"
+                  ? signage
+                  : k === "gem"
+                    ? glow
+                    : k === "facade"
+                      ? surfaces
+                      : rough,
       items.length,
     );
-    items.forEach(([x, y, z, a, b, c, color], i) => {
+    items.forEach(([x, y, z, a, b, c, color, , yaw], i) => {
       matrix.makeScale(a, b, c);
+      if (k === "palm") matrix.premultiply(rotation.makeRotationY(yaw));
       if (green || k === "stone")
         matrix.premultiply(rotation.makeRotationY(x * 2.4 + z));
       batch.setMatrixAt(i, matrix.setPosition(x, y, z));
@@ -559,6 +657,10 @@ export function finish(
       trunk.dispose();
       spire.dispose();
       broad.dispose();
+      canopy.dispose();
+      fabric.dispose();
+      palm.dispose();
+      palmSkin.dispose();
       Object.values(distant).forEach((g) => g.dispose());
       leaf.dispose();
       stone.dispose();

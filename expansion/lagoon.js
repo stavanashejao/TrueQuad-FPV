@@ -1,3 +1,4 @@
+import { rotorEffect, washGLSL } from "../parks/interaction.js";
 import * as T from "three";
 import { WaterField } from "../parks/water.js";
 
@@ -31,6 +32,10 @@ export function lagoon(scene, s, ground, sky, solar) {
     sky: { value: sky },
     solar: { value: solar },
     bedMap: { value: bed },
+    rain: { value: 0 },
+    wash: { value: new T.Vector4() },
+    velocity: { value: new T.Vector2() },
+    sunPower: { value: 1 },
     energy: { value: 0 },
     wind: { value: new T.Vector2() },
     image: { value: null },
@@ -66,13 +71,34 @@ export function lagoon(scene, s, ground, sky, solar) {
     fragmentShader:
       sample +
       `varying vec3 pt;varying vec2 slope;uniform float strength,clock,energy;
- uniform vec2 wind;uniform vec3 solar,sky;uniform mat4 viewProj;uniform sampler2D image;
+ uniform vec2 wind,velocity;uniform vec4 wash;uniform float rain,sunPower;
+ ${washGLSL}
+ vec2 rainfall(vec2 x){
+ vec2 cell=floor(x);
+ vec3 seed=fract(vec3(cell.xyx)*vec3(.1031,.11369,.13787));
+ seed+=dot(seed,seed.yzx+19.19);
+ seed=fract((seed.xxy+seed.yzz)*seed.zyx);
+ float life=fract(seed.z+clock*1.75);
+ vec2 delta=fract(x)-.5-(seed.xy-.5)*.21;
+ float r=length(delta),wave=r-.36*life;
+ return delta/max(.002,r)*cos(wave*128.)*exp(-wave*wave*440.)*(1.-life)*(1.-smoothstep(.28,.39,r));
+ }
+ uniform vec3 solar,sky;uniform mat4 viewProj;uniform sampler2D image;
  void main(){
  vec3 view=normalize(cameraPosition-pt);
  float depth=max(.0,pt.y-floorAt(pt.xz));
- vec2 p=pt.xz-wind*clock*.17;
- vec2 cap=vec2(cos(p.x*2.7+p.y*1.3+clock),sin(p.y*4.-clock*2.+p.x));
- vec2 grad=slope+cap*(.013+.06*min(1.,energy))*(1.-smoothstep(30.,130.,length(cameraPosition-pt)));
+ float distanceToEye=length(cameraPosition-pt);
+ float gust=min(1.,length(wind)*.1);
+ vec2 dir=wind/max(.25,length(wind));
+ // Bounded offsets avoid a jump on a wind change late in a flight.
+ vec2 p=pt.xz-dir*(.24*sin(clock*.72)+.14*sin(clock*1.36));
+ float macro=sin(dot(pt.xz,vec2(.64,.53))-.91*clock);
+ vec2 cap=vec2(cos(p.x*2.7+p.y*1.3+clock+macro),sin(p.y*4.-clock*2.+p.x+macro*.45));
+ vec2 fine=vec2(sin(7.1*p.x+4.3*p.y-clock*4.2+cap.y),cos(11.7*p.y+3.2*p.x-clock*2.1+cap.x));
+ vec2 grad=slope+(cap+.47*fine*(1.-smoothstep(8.,38.,distanceToEye)))*(.012+.061*gust+.03*energy)*(1.-smoothstep(30.,130.,distanceToEye));
+ vec3 ring=rotorRings(pt.xz,wash,velocity,wind,clock);
+ grad+=ring.xy;
+ if(rain>.004&&distanceToEye<19.)grad+=.22*rain*rainfall(pt.xz*1.9)*(1.-smoothstep(7.,19.,distanceToEye));
  vec3 normal=normalize(vec3(-grad.x,1.,-grad.y));
  vec3 r=reflect(-view,normal);
  vec3 reflected=mix(sky,vec3(.055,.22,.51)*sky.b,smoothstep(.03,.8,r.y));
@@ -85,8 +111,12 @@ export function lagoon(scene, s, ground, sky, solar) {
  }
  float f=.035+.92*pow(1.-clamp(dot(view,normal),0.,1.),5.);
  vec3 base=mix(vec3(.01,.37,.32),vec3(.003,.055,.108),1.-exp(-depth*.42))*(.12+sky.b);
- float foam=(1.-smoothstep(.05,.35+energy,depth))*(.47+.28*cap.x+.21*cap.y);
- vec3 c=mix(base,reflected,f)+pow(max(0.,dot(r,solar)),260.)*vec3(1.,.83,.53);
+ float edge=.32+.12*macro+.11*cap.y+energy;
+ float surf=1.-smoothstep(.03,edge+.13,depth);
+ float foam=clamp(surf*(.58+.23*cap.x+.12*fine.y+.1*macro)+ring.z+smoothstep(.24,.47,length(grad))*gust*.34,0.,1.);
+ base*=1.+.12*macro*exp(-depth*.46);
+ base=mix(base,vec3(.025,.51,.42)*(.15+sky.b),.52*exp(-depth*.23));
+ vec3 c=mix(base,reflected,f)+sunPower*pow(max(0.,dot(r,solar)),260.)*vec3(1.,.83,.53);
  c=mix(c,vec3(.81,.92,.96)*sky.b,foam);
  c=mix(c,sky,smoothstep(${(H * 0.8).toFixed(1)},${(2 * H).toFixed(1)},length(cameraPosition-pt))*.86);
  if(cameraPosition.y<0.)c=mix(base*.68,vec3(.0,.15,.18),.63);
@@ -121,6 +151,21 @@ export function lagoon(scene, s, ground, sky, solar) {
       if (sea === field) field.setWind(x, z);
       u.clock.value = t;
       u.wind.value.set(x, z);
+      const d = state.director;
+      u.rain.value = tier.effects && tier.quality > 0 ? (d?.rain ?? 0) : 0;
+      u.sunPower.value = d
+        ? T.MathUtils.smoothstep(d.sun, -0.09, 0.32) * (1 - 0.82 * (d.rain ?? 0))
+        : T.MathUtils.smoothstep(sky.b, 0.08, 0.37);
+      u.velocity.value.set(state.v?.x ?? 0, state.v?.z ?? 0);
+      const location = state.p,
+        bedY = ground(location.x, location.z);
+      if (tier.effects && bedY < 0 && location.y < 6)
+        rotorEffect(
+          u.wash.value,
+          state,
+          sea.height(location.x, location.z, t, bedY),
+        );
+      else u.wash.value.set(0, 0, 0, 1);
       u.energy.value = sea.hs;
       u.modes.value = sea.pack(t);
       u.origin.value.set(eye.position.x, eye.position.z);

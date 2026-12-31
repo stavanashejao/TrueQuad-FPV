@@ -1,3 +1,4 @@
+import {washGLSL} from "./parks/interaction.js";
 import learnedDetail from "./intelligence/detail.json" with { type: "json" };
 // Texture colors here are display-referred, including the aerial mosaics.
 // Keep the sky, reflected lighting, terrain and water in that same space.
@@ -315,6 +316,15 @@ void main(){
  N=normalize(N+(gradient-N*dot(gradient,N))*mix(.38,1.18,nearMap));
  N=bumped(N,pos,detail*.086);
  float rough=clamp(mix(dot(rr,w),soil.b,meadow),.22,.94);
+ // Wind-sculpted sand relief fades before the grooves become subpixel.
+ if((biome==1||shore>.02)&&d<27.){
+ float mask=(biome==1?meadow:shore)*(1.-smoothstep(5.,26.,d));
+ float phase=dot(pos.xz,vec2(14.,24.))+bend*2.+patchiness*4.+.45*sin(pos.x*3.8+pos.z);
+ float ridge=sin(phase)*mask;
+ N=normalize(N+vec3(.052,0.,.081)*ridge);
+ albedo*=1.+ridge*.044;
+ }
+
  float pooling=smoothstep(.22,.8,.5+patchiness*2.8+soil.r-.5+grit)*smoothstep(.25,.99,N.y);
  float moisture=rain*(.34+.66*pooling);
  rough=mix(rough,.15,moisture);
@@ -410,6 +420,7 @@ uniform sampler2D mirrorMap,seaFloor,noiseMap,sand;
 uniform mat4 mirrorVP;
 uniform float reflecting,surf,gridSize;
 uniform vec4 wash,ferry,speedboat;
+${washGLSL}
 // Wake centre and forward direction come from the moving deck schedule.
 // A hull contact band and a pair of divergent crests share the foam map.
 vec2 hullWater(vec2 x,vec4 vessel,float halfBeam,float halfLength,float noise){
@@ -463,10 +474,9 @@ void main(){
  float chop=(.012+.128*wind+.03*surf+.035*rain)*mix(1.,.39,smoothstep(8.,220.,d));
  vec2 slope=ripples*chop-surface.xy;
  if(rain>.005&&detailLevel>.5&&d<24.)slope+=.19*rain*drops(x*1.65)*(1.-smoothstep(8.,24.,d));
- vec2 away=x-wash.xy+speedXZ*.042;
- float radius=length(away);
- float agitation=wash.z*exp(-radius*1.14);
- slope+=normalize(away+.0001)*agitation*(sin(radius*28.-clock*19.)*.19+small.r*.27);
+ vec3 rings=rotorRings(x,wash,speedXZ,seaWind,clock);
+ float agitation=rings.z*2.3;
+ slope+=rings.xy;
  float foamNoise=texture2D(noiseMap,x*.010-clock*.004).b;
  vec2 trail=vec2(0.);
  if(surf>.5 && d<520.)trail=(hullWater(x,ferry,6.5,19.5,small.r)+hullWater(x,speedboat,1.3,3.5,small.r))*(1.-smoothstep(360.,520.,d));

@@ -32,8 +32,19 @@ export function construct(model) {
     light = 0xf6e4b8,
     concrete = 0x9d9c94,
     rock = n === 24 ? 0x27293b : n === 23 ? 0xb85f35 : 0x656570;
-  const box = (x, y, z, a, b, c, color, solid = true, kind = "box") => {
-    draw.push([x, y, z, a, b, c, color, kind]);
+  const box = (
+    x,
+    y,
+    z,
+    a,
+    b,
+    c,
+    color,
+    solid = true,
+    kind = "box",
+    yaw = 0,
+  ) => {
+    draw.push([x, y, z, a, b, c, color, kind, yaw]);
     if (solid) boxes.push([x, y, z, a / 2, b / 2, c / 2]);
   };
   const tree = (x, y, z, l) => {
@@ -1209,6 +1220,7 @@ export function scenery(scene, model, light, options = {}) {
     ambient,
     dome,
     details,
+    path.launches,
   );
   const { leaf, matrix } = details;
   const weather = { x: 0, z: 0 };

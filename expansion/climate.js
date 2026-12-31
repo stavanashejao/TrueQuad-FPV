@@ -1,3 +1,5 @@
+import { meadow } from "./canopy.js";
+import { liftFraction } from "../parks/interaction.js";
 import * as T from "three";
 import { lagoon } from "./lagoon.js";
 import {
@@ -19,6 +21,7 @@ export function climateSystem(
   ambient,
   dome,
   details,
+  launches,
 ) {
   const direction = dome.material.uniforms.solar.value;
   const haze = !s.room && valleyAtmosphere(scene, direction);
@@ -30,7 +33,13 @@ export function climateSystem(
     breeze: { value: new T.Vector2() },
     rotorFlow: { value: new T.Vector4() },
   };
-  const particles = s.room ? null : airDetails(scene, s.biome, g, climate, s);
+  const grass =
+    !s.room && theme.floor === "grass"
+      ? meadow(scene, g, s.seed, climate, launches)
+      : null;
+  const particles = s.room
+    ? null
+    : airDetails(scene, s.biome, g, climate, s, theme.floor, launches);
   const understory =
     !s.room && ["grass", "soil", "sand", "stone"].includes(theme.floor)
       ? groundDetails(scene, theme.floor === "grass" ? 0 : 1, g, s)
@@ -48,6 +57,18 @@ export function climateSystem(
     nightTint = new T.Color(0x1b2a48),
     warm = new T.Color(0xfdb183),
     noon = new T.Color(0x93ceef);
+  const moon = new T.Color(0x829ddd),
+    amber = new T.Color(0xffab60),
+    white = new T.Color(0xfff1d7);
+  const nightSky = new T.Color(0x9db6ef),
+    daySky = new T.Color(0xcbeaff),
+    bounce = new T.Color(
+      theme.floor === "sand"
+        ? 0xdeb080
+        : theme.floor === "grass"
+          ? 0x859866
+          : 0xab9c93,
+    );
   scene.add(sun.target);
   sun.shadow.autoUpdate = false;
   sun.shadow.bias = -0.00032;
@@ -95,9 +116,18 @@ export function climateSystem(
     dome.material.uniforms.cover.value = cloud;
     dome.material.uniforms.day.value = daylight;
     dome.material.uniforms.drift.value = (d?.windX ?? 0) * 0.00008;
-    sun.color.setHex(
-      sunHeight < -0.12 ? 0x9caaff : sunHeight < 0.4 ? 0xffc386 : 0xffefd3,
-    );
+    sun.color
+      .copy(moon)
+      .lerp(amber, T.MathUtils.smoothstep(sunHeight, -0.21, 0.04))
+      .lerp(white, T.MathUtils.smoothstep(sunHeight, 0.1, 0.7));
+    ambient.color
+      .copy(nightSky)
+      .lerp(daySky, daylight)
+      .lerp(storm, 0.4 * cloud);
+    ambient.groundColor.copy(bounce).multiplyScalar(0.51 + 0.49 * daylight);
+    dome.material.uniforms.lightColor.value
+      .copy(sun.color)
+      .multiplyScalar((0.15 + 0.85 * daylight) * (1 - cloud * 0.94));
     sun.intensity = (0.64 + 1.76 * daylight) * (1 - cloud * 0.72);
     ambient.intensity = 0.87 + 0.54 * daylight;
     if (haze) haze(d, tier, t, daylight, cloud);
@@ -145,9 +175,10 @@ export function climateSystem(
         state.p.x,
         state.p.y,
         state.p.z,
-        state.motor || 0,
+        liftFraction(state),
       );
       details.tick(t, state, cam, tier);
+      grass?.(cam, tier);
       understory?.update(cam.position, tier);
       particles?.(state, tier);
       water?.update(renderer, cam, t, flag, state, tier);

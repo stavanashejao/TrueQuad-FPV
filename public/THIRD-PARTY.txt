@@ -361,3 +361,19 @@ English lesson audio generated with Piper using en_US-ljspeech-medium
 https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
 Source dataset LJ Speech (public domain) https://keithito.com/LJ-Speech-Dataset/
 Qwen3 and Whisper weights are optional user imports, excluded from the distribution.
+
+=== Surface photographs and OpenGL normals · Poly Haven · CC0 ===
+https://polyhaven.com/license
+1K diffuse and nor_gl sources. Resampled and compressed for the mobile renderer.
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/brick_wall_005
+https://polyhaven.com/a/concrete_floor_02
+https://polyhaven.com/a/concrete_tiles_02
+https://polyhaven.com/a/concrete_wall_004
+https://polyhaven.com/a/sand_01
+https://polyhaven.com/a/sandy_gravel
+https://polyhaven.com/a/weathered_brown_planks
+https://polyhaven.com/a/grass_path_2
+
+Jacaranda leaf alpha from the CC0 model, reduced to 512 px.
+https://polyhaven.com/a/jacaranda_tree

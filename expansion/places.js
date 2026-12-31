@@ -122,7 +122,8 @@ export function streets(model, box, random) {
           ? [0xe993b0, 0xfaccd0, 0xeebaba][j]
           : [0x285138, 0x477737, 0x789b3d, 0x517629][(j + n) % 4],
         false,
-        pine ? "fir" : "leaf",
+        palm ? "palm" : pine ? "fir" : "leaf",
+        palm ? -u : 0,
       );
     }
   }
@@ -300,7 +301,32 @@ export function streets(model, box, random) {
         case "palms":
           for (let j = 0; j < 7; j++) {
             post(X, j * 4, 3 + (j % 2), a);
-            part(X, 1.5, j * 4, 2, 2, 3, b, "tank");
+            if (
+              !part(
+                X,
+                1.5,
+                j * 4,
+                2,
+                2,
+                3,
+                [b, 0xe68c46, 0x368cb6, 0x35ab87][(i + j) % 4],
+                "canopy",
+              )
+            )
+              continue;
+            for (const side of [-0.84, 0.84])
+              for (const end of [-1.32, 1.32])
+                part(
+                  X + side,
+                  0.25,
+                  j * 4 + end,
+                  0.12,
+                  0.5,
+                  0.12,
+                  iron,
+                  "box",
+                  false,
+                );
           }
           if (n === 3) {
             post(X, 0, 30);
@@ -378,7 +404,8 @@ export function streets(model, box, random) {
         case "training":
           for (let j = 0; j < 9; j++) {
             const t = j * 3.5;
-            if (n === 14) part(X, 2, t, 5, 4, 3.45, j % 2 ? cream : b, "roof");
+            if (n === 14)
+              part(X, 2, t, 5, 4, 3.45, j % 2 ? cream : b, "canopy");
             else if (n === 28 || n === 15)
               part(
                 X,
