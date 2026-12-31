@@ -1,3 +1,5 @@
+import { climateSystem } from "./climate.js";
+import { bevel } from "../parks/organic.js";
 import { finish } from "./finish.js";
 import { streets, design } from "./places.js";
 import * as T from "three";
@@ -35,7 +37,17 @@ export function construct(model) {
     if (solid) boxes.push([x, y, z, a / 2, b / 2, c / 2]);
   };
   const tree = (x, y, z, l) => {
-    box(x, y + l * 0.4, z, l * 0.085, l * 0.8, l * 0.085, 0x614027);
+    box(
+      x,
+      y + l * 0.4,
+      z,
+      l * 0.085,
+      l * 0.8,
+      l * 0.085,
+      0x614027,
+      true,
+      "trunk",
+    );
     for (let j = 0; j < 3; j++)
       box(
         x + (rand() - 0.5) * l * 0.28,
@@ -426,6 +438,8 @@ export function construct(model) {
             r,
             r * 0.52,
             n === 19 ? 0xd6eefc : rock,
+            true,
+            "stone",
           );
         } else tree(xx, Y, zz, (n === 22 ? 18 : 6) + rand() * 9);
       }
@@ -777,7 +791,7 @@ export function construct(model) {
   streets(model, box, generator(s.seed + 17));
   return { draw, boxes };
 }
-function motion(scene, model, rate, enabled) {
+function motion(scene, model, rate, enabled, climate) {
   const { spec: s, ground: g } = model,
     { half: H, n, actor, accent } = s;
   const train = ["train", "freight"].includes(actor),
@@ -947,8 +961,13 @@ function motion(scene, model, rate, enabled) {
         );
       }
       const vehicle = new T.InstancedMesh(
-        new T.BoxGeometry(),
-        new T.MeshLambertMaterial(),
+        bevel(0.085),
+        new T.MeshPhysicalMaterial({
+          roughness: 0.4,
+          metalness: 0.16,
+          clearcoat: 0.65,
+          clearcoatRoughness: 0.18,
+        }),
         body.length,
       );
       const matrix = new T.Matrix4();
@@ -956,6 +975,8 @@ function motion(scene, model, rate, enabled) {
         vehicle.setMatrixAt(i, matrix.makeScale(w, h, d).setPosition(x, y, z));
         vehicle.setColorAt(i, new T.Color(colors[i]));
       });
+      vehicle.castShadow = true;
+      vehicle.receiveShadow = true;
       mesh.add(vehicle);
       const dir = new V(),
         anchor = s.districts[1];
@@ -1028,7 +1049,10 @@ function motion(scene, model, rate, enabled) {
     road.setAttribute("position", new T.Float32BufferAttribute(points, 3));
     road.setIndex(indices);
     road.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    const roadMat = new T.MeshLambertMaterial({ side: T.DoubleSide });
+    const roadMat = new T.MeshStandardMaterial({
+      side: T.DoubleSide,
+      roughness: 0.89,
+    });
     road.computeVertexNormals();
     roadMat.onBeforeCompile = (sh) => {
       sh.vertexShader =
@@ -1037,19 +1061,34 @@ function motion(scene, model, rate, enabled) {
           "#include <begin_vertex>",
           "#include <begin_vertex>\nstrip=uv;",
         );
+      Object.assign(sh.uniforms, climate);
       sh.fragmentShader =
-        "varying vec2 strip;\n" +
-        sh.fragmentShader.replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
-        float x=abs(strip.x-.5);
-        float f=fract(strip.y);
-        ${train ? "diffuseColor.rgb=abs(x-.18)<.018?vec3(.6):fract(f*10.)<.32?vec3(.14,.077,.035):vec3(.065);" : [14, 15, 29].includes(n) ? "diffuseColor.rgb=vec3(.36,.14,.055)*(.78+.22*smoothstep(.025,.09,abs(x-.2)));" : "diffuseColor.rgb=(abs(x-.457)<.009||(x<.012&&f<.49))?vec3(.89,.83,.66):vec3(.059,.067,.078);"}
-        diffuseColor.rgb*=.82+.18*fract(dot(floor(strip*510.),vec2(.28,.64)));`,
-        );
+        "uniform float rainfall;varying vec2 strip;\n" +
+        sh.fragmentShader
+          .replace(
+            "#include <color_fragment>",
+            `#include <color_fragment>
+        float x=abs(strip.x-.5),f=fract(strip.y);
+        float dx=max(.001,.6*fwidth(strip.x)),dy=max(.002,.6*fwidth(strip.y));
+        float wear=sin(strip.y*.74+sin(strip.x*16.+strip.y*.82))*.5+.5;
+        float wet=rainfall*(.42+.58*wear);
+        float tyre=1.-smoothstep(.012,.037+dx,abs(abs(x-.24)-.088));
+        float edge=1.-smoothstep(.009-dx,.009+dx,abs(x-.457));
+        float centre=(1.-smoothstep(.011-dx,.011+dx,x))*(1.-smoothstep(.23-dy,.23+dy,abs(f-.25)));
+        ${train ? "diffuseColor.rgb=mix(mix(vec3(.065),vec3(.14,.077,.035),1.-smoothstep(.16-dy*10.,.16+dy*10.,abs(fract(f*10.)-.2))),vec3(.48),1.-smoothstep(.018-dx,.018+dx,abs(x-.18)));" : [14, 15, 29].includes(n) ? "diffuseColor.rgb=vec3(.36,.14,.055);" : "diffuseColor.rgb=mix(vec3(.059,.067,.078),vec3(.89,.83,.66),max(edge,centre)*(.88+.12*wear)*(1.-smoothstep(.012,.05,dx)));"}
+        vec2 grit=floor(strip*447.);
+        float grain=fract(sin(dot(grit,vec2(125.21,78.43)))*2772.);
+        diffuseColor.rgb*=(.93+.07*wear-.23*wet-.25*tyre*(1.-smoothstep(.01,.055,dx)))+(.26*grain-.13)*(1.-smoothstep(.0003,.0024,dx));`,
+          )
+          .replace(
+            "#include <roughnessmap_fragment>",
+            "#include <roughnessmap_fragment>\nroughnessFactor=mix(.88,.14,wet);",
+          );
     };
-
-    scene.add(new T.Mesh(road, roadMat));
+    roadMat.customProgramCacheKey = () => "track" + n;
+    const strip = new T.Mesh(road, roadMat);
+    strip.receiveShadow = true;
+    scene.add(strip);
   }
   return {
     actors: lead,
@@ -1093,6 +1132,9 @@ export function scenery(scene, model, light, options = {}) {
       side: T.BackSide,
       depthWrite: false,
       uniforms: {
+        cover: { value: 0 },
+        day: { value: 1 },
+        drift: { value: 0 },
         horizon: { value: sky },
         zenith: {
           value: new T.Color([0x4387bc, 0x534778, 0x1766bb, 0x050c24][light]),
@@ -1102,7 +1144,7 @@ export function scenery(scene, model, light, options = {}) {
       },
       vertexShader: `varying vec3 ray;
    void main(){ray=position;gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;}`,
-      fragmentShader: `varying vec3 ray;uniform vec3 horizon,zenith,solar,lightColor;
+      fragmentShader: `varying vec3 ray;uniform float cover,day,drift;uniform vec3 horizon,zenith,solar,lightColor;
    void main(){
     vec3 d=normalize(ray);
     float a=max(dot(solar,d),0.);
@@ -1127,12 +1169,14 @@ export function scenery(scene, model, light, options = {}) {
   ).rotateX(-Math.PI / 2);
   const pos = land.attributes.position,
     colors = [];
+  const sand = new T.Color(0xb7a66c),
+    snow = new T.Color(0xf6fcff);
   for (let j = 0; j < pos.count; j++) {
     const y = g.heights[j];
     pos.setY(j, y);
-    const c = new T.Color(
-      y < 0 ? 0xb7a66c : n === 19 && y > 65 ? 0xf6fcff : theme.c,
-    );
+    const c = new T.Color(theme.c);
+    if (s.water) c.lerp(sand, 1 - T.MathUtils.smoothstep(y, -1.5, 1.2));
+    if (n === 19) c.lerp(snow, T.MathUtils.smoothstep(y, 48, 81));
     c.multiplyScalar(
       0.94 + 0.09 * Math.sin(j * 713 + n) + 0.06 * Math.cos(pos.getZ(j) * 0.09),
     );
@@ -1141,44 +1185,6 @@ export function scenery(scene, model, light, options = {}) {
   land.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   land.computeVertexNormals();
 
-  const water = s.water
-    ? new T.Mesh(
-        new T.PlaneGeometry(H * 3, H * 3).rotateX(-Math.PI / 2),
-        new T.MeshPhongMaterial({
-          color: 0x037f99,
-          specular: 0xc8eefe,
-          shininess: 21,
-        }),
-      )
-    : null;
-  if (water) {
-    water.material.dispose();
-    water.material = new T.ShaderMaterial({
-      side: T.DoubleSide,
-      uniforms: {
-        clock: { value: 0 },
-        amplitude: { value: 0.055 },
-        wind: { value: new T.Vector2() },
-        sky: { value: sky },
-        sun: { value: sun.position.clone().normalize() },
-      },
-      vertexShader: `varying vec3 point;
-   void main(){point=position;gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);}`,
-      fragmentShader: `varying vec3 point;uniform vec3 sun,sky;uniform vec2 wind;uniform float clock,amplitude;
-   void main(){
-    vec2 p=point.xz-wind*clock*.24;
-    vec3 v=normalize(cameraPosition-point);
-    vec3 n=normalize(vec3(amplitude*(cos(p.x*1.4+p.y*1.2+clock)+sin(p.y*2.-clock)),1.,amplitude*sin(p.y*3.7-p.x+clock)));
-    vec3 r=reflect(-v,n);
-    float f=.04+.86*pow(1.-max(0.,dot(n,v)),5.);
-    vec3 c=mix(vec3(.006,.22,.26)*(.15+sky.b),sky,f)+pow(max(0.,dot(r,sun)),220.)*vec3(1.,.88,.65);
-    gl_FragColor=vec4(c,1.);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-   }`,
-    });
-    scene.add(water);
-  }
   const details = finish(
     scene,
     s,
@@ -1190,6 +1196,19 @@ export function scenery(scene, model, light, options = {}) {
     generator(s.seed),
     options,
     g,
+  );
+  const climate = climateSystem(
+    scene,
+    s,
+    g,
+    theme,
+    light,
+    options,
+    sky,
+    sun,
+    ambient,
+    dome,
+    details,
   );
   const { leaf, matrix } = details;
   const weather = { x: 0, z: 0 };
@@ -1284,6 +1303,7 @@ export function scenery(scene, model, light, options = {}) {
     model,
     options.speed || 1,
     options.traffic !== false,
+    details.weather,
   );
   return {
     events,
@@ -1293,29 +1313,12 @@ export function scenery(scene, model, light, options = {}) {
       items: [],
       stones: [],
       ready: details.ready,
-      dispose: details.dispose,
-      reflect(renderer, cam, t, flag, state) {
+      dispose: climate.dispose,
+      display: climate.display,
+      reflect(renderer, cam, t, flag, state, scale) {
         weather.x = state.wind?.x || 0;
         weather.z = state.wind?.z || 0;
-        details.tick(t, Math.hypot(state.wind?.x || 0, state.wind?.z || 0));
-        if (water) {
-          const axis = state.wind || { x: 0, z: 0 };
-          const intensity = Math.min(
-            0.17,
-            0.025 + Math.hypot(axis.x, axis.z) * 0.009,
-          );
-          water.material.uniforms.clock.value = t;
-          water.material.uniforms.wind.value.set(axis.x, axis.z);
-          water.material.uniforms.amplitude.value = intensity;
-        }
-        if (state.director) {
-          const daylight = Math.max(
-            0.1,
-            Math.sin(((state.director.hour - 6) * Math.PI) / 12),
-          );
-          sun.intensity = daylight * 2;
-          ambient.intensity = 0.83 + daylight;
-        }
+        climate.update(renderer, cam, t, flag, state, scale);
       },
     },
   };

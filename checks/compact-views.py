@@ -17,17 +17,20 @@ with sync_playwright() as pw:
         ],
     )
     page = browser.new_page()
-    page.on("pageerror", lambda e: print(e, flush=True))
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
     page.on(
         "console",
-        lambda m: (
-            print("ERROR", m.text[:500], file=sys.stderr) if m.type == "error" else None
-        ),
+        lambda m: (errors.append(m.text[:2000]) if m.type == "error" else None),
     )
     page.goto("http://localhost:5184/checks/compact.html")
     page.wait_for_function("!!window.capture")
     for i, m in enumerate(catalog):
         result = page.evaluate("i=>window.capture(i)", i)
+        if errors or result["geometries"] or result["textures"] > 1:
+            raise RuntimeError(
+                (m["name"], errors, result["geometries"], result["textures"])
+            )
         for j, img in enumerate(result.pop("views")):
             (out / f"{i+1:02}-{j}.jpg").write_bytes(base64.b64decode(img.split(",")[1]))
         print(i + 1, json.dumps(result), flush=True)

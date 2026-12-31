@@ -3,10 +3,10 @@ import { parks } from "./catalog.js";
 
 // One pool of point sprites centred on a ground cell. Reconstruct motion
 // from time, phase and wind, keeping the pool independent of map area.
-export function airDetails(scene, id, ground, shared) {
+export function airDetails(scene, id, ground, shared, park=parks[id]) {
   const waveSample={};
   const geometry = new T.BufferGeometry();
-  let state = parks[id].seed;
+  let state = park.seed;
   const seed = new Float32Array(480 * 3);
   for (let i = 0; i < seed.length; i++) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -76,7 +76,7 @@ export function airDetails(scene, id, ground, shared) {
   pool.visible = false;
   scene.add(pool);
   const cascades = [];
-  for (const p of parks[id].districts.filter((s) => s.style === "falls")) {
+  for (const p of park.districts.filter((s) => s.style === "falls")) {
     const mist = new T.Mesh(
       new T.PlaneGeometry(23, 68, 56, 35),
       new T.ShaderMaterial({
@@ -171,7 +171,7 @@ export function airDetails(scene, id, ground, shared) {
             Math.abs(x - m.position.x) < 12 &&
             Math.abs(z - m.position.z - 6) < 5,
         ));
-    const snow = id === 0 && base > 310 && s.director?.rain > 0.04;
+    const snow = id === 0 && (base > 310 || park.n===19) && s.director?.rain > 0.04;
     if (!splash && !snow && (h > 11 || base < 0)) return;
     u.baseY.value = level;
     u.kind.value = splash ? 2 : snow ? 3 : id === 1 ? 1 : 0;
@@ -192,14 +192,14 @@ export function airDetails(scene, id, ground, shared) {
 
 // Detail meshes are streamed in a bounded window. No colliders depend on
 // these disposable props. Never change the density of the obstacle forest.
-export function groundDetails(scene, id, ground) {
+export function groundDetails(scene, id, ground, park=parks[id]) {
   const root = new T.Group();
   root.name = "Understory";
   scene.add(root);
   const group = new T.IcosahedronGeometry(1, 0);
   const material = new T.MeshStandardMaterial({
     roughness: 0.87,
-    flatShading: true,
+    flatShading: false,
   });
   const records = new Map(),
     free = [];
@@ -214,7 +214,7 @@ export function groundDetails(scene, id, ground) {
       );
       b.setColorAt(b.count++, color.setHex(c));
     };
-    let seed = Math.imul(x, 84821) ^ Math.imul(z, 8971) ^ parks[id].seed;
+    let seed = Math.imul(x, 84821) ^ Math.imul(z, 8971) ^ park.seed;
     const rand = () =>
       ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     b.count = 0;

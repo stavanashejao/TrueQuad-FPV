@@ -1,3 +1,4 @@
+import {boulder} from "./parks/organic.js";
 import { waterVisibility } from "./water-visibility.js";
 import { groundDetails, airDetails } from "./parks/atmosphere.js";
 import {
@@ -78,7 +79,7 @@ function outcrops(scene, stones, shared) {
   const bounds=new T.Sphere(),frustum=new T.Frustum(),vp=new T.Matrix4();
   const prevQ=new T.Quaternion();
   const rocks = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 0),
+    boulder(1,1,3),
     material,
     stones.length,
   );

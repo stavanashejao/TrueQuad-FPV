@@ -37,6 +37,11 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         ],
     )
     page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on(
+        "console", lambda m: errors.append(m.text[:1500]) if m.type == "error" else None
+    )
     page.goto(
         "http://127.0.0.1:" + str(server.server_port) + "/checks/compact-flight.html"
     )
@@ -55,3 +60,4 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
             bad.append(r["park"])
     browser.close()
     assert not bad, bad
+    assert not errors, errors[:3]

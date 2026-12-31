@@ -1,3 +1,4 @@
+import {bevel,stitch} from "./parks/organic.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { rng } from "./world.js";
@@ -33,7 +34,7 @@ export function landmarks(scene, id, ground, course) {
     boxes.push([x, y, z, w / 2, h / 2, d / 2]);
   }
   function box(x, y, z, w, h, d, c, hit = true) {
-    add(new T.BoxGeometry(w, h, d), x, y, z, c);
+    add(Math.min(w,h,d)>.4 ? bevel(.022).scale(w,h,d):new T.BoxGeometry(w, h, d), x, y, z, c);
     if (hit) solid(x, y, z, w, h, d);
   }
   function cyl(x, y, z, r1, r2, h, col, n = 16, hit = false) {
@@ -179,7 +180,7 @@ export function landmarks(scene, id, ground, course) {
         p.getY(i) > 0 ? h : 0,
         p.getZ(i) * r * 0.47,
       );
-    geo.computeVertexNormals();
+    stitch(geo,S,steps+1);
     stone(geo, x, base, z);
     solid(x, base + h / 2, z, r * 1.4, h, r * 1.4);
   }
@@ -215,7 +216,7 @@ export function landmarks(scene, id, ground, course) {
     let g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(points, 3));
     g.setIndex(index);
-    g.computeVertexNormals();
+    stitch(g,R,columns+1);
     stone(g, 0, 0, 0);
   }
   const tau = Math.PI * 2;

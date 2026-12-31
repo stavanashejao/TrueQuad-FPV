@@ -137,7 +137,7 @@ export async function enterGame({
     land = training?.land || await loadPark(id),
     path = training?.path || course(id, land.ground);
   const compact=venue ? undefined : models.get(id);
-  const local=compact?scenery(scene,compact,light,{...parkOptions,quality:o.quality,speed:missionIndex<0&&mode===0?parkOptions.speed:1,traffic:missionIndex>=0||parkOptions.traffic!==false}):null;
+  const local=compact?scenery(scene,compact,light,{...parkOptions,quality:o.quality,tier:graphics(o),speed:missionIndex<0&&mode===0?parkOptions.speed:1,traffic:missionIndex>=0||parkOptions.traffic!==false}):null;
   let race=!venue&&mode===1?custom||parks[id].races[compact?Math.max(0,raceIndex):raceIndex]:null;
   if(race)path.markers=race.gates||raceLine(race);
   if(race&&testLine&&practiceGate>0&&!custom){
@@ -186,7 +186,7 @@ export async function enterGame({
   const screen = $("viewport"),
     fpsLabel = $("frameRate");
   fpsLabel.hidden = !o.meter;
-  let filter = training ? grade(o.color) : "";
+  let filter = training || compact ? grade(o.color) : "";
   let oldBlur = -1,
     oldCamera = -1,
     oldAnalog = false;
@@ -1891,7 +1891,7 @@ export async function enterGame({
       if (o.meter) fpsLabel.textContent = "Measuring FPS";
       $("sticks").hidden = !!o.hideSticks;
       if (!o.radioHud) radioRoot.hidden = true;
-      filter = training ? grade(o.color) : "";
+      filter = training || compact ? grade(o.color) : "";
       oldCamera = -1;
       world.display?.(o.quality, o.color,tier);
       uiTime = 0;

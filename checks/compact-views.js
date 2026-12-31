@@ -80,3 +80,67 @@ window.capture = async (i) => {
     textures: renderer.info.memory.textures,
   };
 };
+
+// Render the same stretch of shoreline with individual effects isolated.
+// Avoid tests that only exercise a dry launch view while looking inland.
+window.coastalStudy = async () => {
+  const m = catalog[20];
+  const model = compile(
+    m,
+    await (await fetch("/map-packs/" + m.id + ".json")).json(),
+  );
+  const { spec: s } = model;
+  const scene = new T.Scene(),
+    cam = new T.PerspectiveCamera(74, 16 / 9, 0.04, 4500);
+  const { world, life } = scenery(scene, model, 2, { quality: 3 });
+  await world.ready;
+  cam.position.set(0, 4, s.half * 0.86);
+  cam.lookAt(0, 2, s.half * 0.62);
+  const state = {
+    p: cam.position,
+    v: new T.Vector3(),
+    wind: new T.Vector3(-3, 0, 1),
+    motor: 0.5,
+    arm: 0.16,
+    director: { hour: 12, sun: 1, rain: 0, mist: 0, windX: 12 },
+  };
+  const sea = scene.getObjectByName("Wind sea");
+  const views = {};
+  function frame(name, t = 3, scale = 1) {
+    life.draw(t);
+    world.reflect(renderer, cam, t, true, state, scale);
+    renderer.render(scene, cam);
+    views[name] = renderer.domElement.toDataURL("image/png");
+    return sea.material.uniforms.strength.value;
+  }
+  if (frame("day") !== 1) throw Error("missing mirror");
+  world.display(3, 0, {
+    quality: 3,
+    vegetation: 2,
+    effects: true,
+    water: 0,
+    shadow: 2,
+  });
+  if (frame("sky") !== 0) throw Error("mirror still enabled");
+  world.display(3, 0);
+  state.wind.set(11, 0, 3);
+  frame("waves", 4);
+  state.director.rain = 0.8;
+  state.director.mist = 0.5;
+  frame("storm", 5);
+  Object.assign(state.director, { hour: 18, sun: 0.05, rain: 0, mist: 0 });
+  frame("dusk", 6);
+  Object.assign(state.director, { hour: 23, sun: -0.8 });
+  frame("night", 7);
+  world.display(1, 0);
+  frame("medium", 8);
+  if (frame("adaptive", 9, 0.6) !== 0) throw Error("adaptive mirror");
+  if (frame("recovered", 10) !== 1) throw Error("reflection recovery");
+  world.dispose();
+  scene.traverse((o) => {
+    o.geometry?.dispose();
+    o.material?.dispose();
+    if (o.isInstancedMesh) o.dispose();
+  });
+  return { views, resources: { ...renderer.info.memory } };
+};

@@ -96,7 +96,17 @@ export function streets(model, box, random) {
   }
   function plant(x, y, z, L, pine = false) {
     if (!clear(x, y + L * 0.5, z, 0.45, L, 0.45)) return;
-    box(x, y + 0.39 * L, z, 0.038 * L, L * 0.78, 0.038 * L, 0x675039);
+    box(
+      x,
+      y + 0.39 * L,
+      z,
+      0.038 * L,
+      L * 0.78,
+      0.038 * L,
+      0x675039,
+      true,
+      "trunk",
+    );
     const palm = [3, 4, 5, 12, 21, 29].includes(n);
     for (let j = 0; j < (palm ? 6 : 3); j++) {
       const u = j * 2.4 + L,
@@ -417,7 +427,17 @@ export function streets(model, box, random) {
               const px = x + X * unit,
                 pz = z + t * unit;
               if (clearRace(px, y + L / 2, pz, 0.4, L, 0.4)) {
-                box(px, y + L * 0.35, pz, 0.4, L * 0.7, 0.4, 0x624531);
+                box(
+                  px,
+                  y + L * 0.35,
+                  pz,
+                  0.4,
+                  L * 0.7,
+                  0.4,
+                  0x624531,
+                  true,
+                  "trunk",
+                );
                 for (let k = 0; k < 3; k++)
                   box(
                     px + Math.sin(j + k),

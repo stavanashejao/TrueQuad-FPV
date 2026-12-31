@@ -1,3 +1,5 @@
+import {bevel} from "./organic.js";
+import {mergeVertices} from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { parks, slug } from "./catalog.js";
@@ -53,7 +55,9 @@ export function districts(scene, id, boxes, path) {
     m = new T.Matrix4(),
     color = new T.Color(),
     cube = new T.BoxGeometry();
-  const rockCube = new RoundedBoxGeometry(1, 1, 1, 2, 0.145);
+  const rawRock=new RoundedBoxGeometry(1,1,1,2,.145)
+  rawRock.deleteAttribute("uv");rawRock.deleteAttribute("normal")
+  const rockCube=mergeVertices(rawRock),weathered=bevel(.13);
   const verts = rockCube.attributes.position;
   for (let i = 0; i < verts.count; i++) {
     const x = verts.getX(i),
@@ -474,7 +478,7 @@ export function districts(scene, id, boxes, path) {
       const d = (camera.x - b.x) ** 2 + (camera.z - b.z) ** 2;
       if (b.natural)
         b.main.geometry =
-          d < [110, 220, 350, 500][quality] ** 2 ? rockCube : cube;
+          d < [110, 220, 350, 500][quality] ** 2 ? rockCube : weathered;
       b.main.visible = d < [750, 1300, 2200, 2800][quality] ** 2;
       if(b.depth){
         // Pre-fill depth for overlapping cliff shelves, including the
@@ -593,7 +597,7 @@ export function districts(scene, id, boxes, path) {
     rockDepth?.dispose();
     rockMaterial?.dispose();
     lamp.dispose();
-    rockCube.dispose();
+    rockCube.dispose();weathered.dispose();
   };
   return update;
 }

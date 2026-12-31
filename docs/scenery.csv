@@ -1,0 +1,37 @@
+Park,ID,Water,High main pass max calls,High main pass max triangles,Low main pass max calls,Low main pass max triangles,Low hits,Low climb (m),High geometry after cleanup,High textures after cleanup
+Neon Nights,tq.neon-nights,False,35,115452,26,41148,0,2.955,0,1
+Concrete Jungle,tq.concrete-jungle,False,34,107820,25,30666,0,2.956,0,1
+Skyline Rush,tq.skyline-rush,True,46,164362,35,100128,0,2.957,0,1
+Mumbai Madness,tq.mumbai-madness,True,51,123634,41,88470,0,2.955,0,1
+Hillside Streets,tq.hillside-streets,True,50,103674,48,97082,0,2.957,0,1
+The Bando,tq.the-bando,False,48,81038,29,17998,0,2.956,0,1
+Forgotten Mansion,tq.forgotten-mansion,False,70,377456,37,58292,0,2.956,0,1
+Dead Industry,tq.dead-industry,False,30,92720,24,27044,0,2.956,0,1
+Ghost Town,tq.ghost-town,False,61,80478,33,27286,0,2.956,0,1
+Unfinished Heights,tq.unfinished-heights,False,38,114862,23,18650,0,2.956,0,1
+The Scrapyard,tq.the-scrapyard,False,26,89520,19,15570,0,2.956,0,1
+Lost Paradise,tq.lost-paradise,True,90,349594,55,173596,0,2.956,0,1
+Drift Paradise,tq.drift-paradise,False,21,110172,25,67572,0,2.956,0,1
+Desert Rally,tq.desert-rally,False,99,108012,53,84448,0,2.957,0,1
+Motocross Madness,tq.motocross-madness,False,67,131840,42,88704,0,2.956,0,1
+Grand Prix,tq.grand-prix,True,49,174756,37,89876,0,2.956,0,1
+Mountain Touge,tq.mountain-touge,True,53,134940,57,134108,0,2.957,0,1
+Highway Pursuit,tq.highway-pursuit,False,32,81350,24,23662,0,2.956,0,1
+The Alpine Valley — Glacier Cirque,tq.glacier-cirque,True,61,114232,69,154968,0,2.973,0,1
+Himalayan Odyssey,tq.himalayan-odyssey,True,60,108484,73,143458,0,2.973,0,1
+Tropical Escape,tq.tropical-escape,True,84,166622,55,148714,0,2.957,0,1
+Emerald Rainforest,tq.emerald-rainforest,True,82,183894,58,155758,0,2.956,0,1
+Canyon Dive,tq.canyon-dive,True,45,81548,47,124878,0,2.957,0,1
+Land of Fire & Ice,tq.land-of-fire-ice,True,27,65768,47,137940,0,2.957,0,1
+The Central Garden,tq.the-central-garden,True,77,333652,56,150162,0,2.956,0,1
+Suburban Playground,tq.suburban-playground,False,55,82266,36,24796,0,2.956,0,1
+University Campus,tq.university-campus,False,77,67082,42,24152,0,2.956,0,1
+Skatepark Sessions,tq.skatepark-sessions,False,51,137040,34,66606,0,2.956,0,1
+The Countryside,tq.the-countryside,True,88,158512,58,103188,0,2.957,0,1
+Container Chaos,tq.container-chaos,True,38,121054,33,85382,0,2.956,0,1
+The Mega Dam,tq.the-mega-dam,True,56,86592,38,82796,0,2.957,0,1
+Railway Kingdom,tq.railway-kingdom,False,25,46682,22,17402,0,2.956,0,1
+Home Alone,tq.home-alone,False,8,23118,8,8560,0,2.608,0,1
+After Hours,tq.after-hours,False,9,21716,10,8846,0,2.608,0,1
+Corporate Chaos,tq.corporate-chaos,False,8,34790,8,11784,0,2.608,0,1
+TrueQuad Academy,tq.truequad-academy,False,19,124728,15,28706,0,2.956,0,1
