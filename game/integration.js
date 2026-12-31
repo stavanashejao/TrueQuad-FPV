@@ -760,8 +760,8 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     openPause() {
       paused = true;
     },
-    finish() {
-      done = true;
+    finish(reason) {
+      done = reason;
     },
     rendererForTest: spy,
   });
@@ -779,6 +779,9 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     assert(!g.info().gpsReady);
     const sim = g.info().sim;
     sim.o.navigation={basic:{min:6,require:true}};
+    document.getElementById("motorSwitch").click();
+    advance(2);
+    assert(!g.info().armed);
     window.dispatchEvent(new window.KeyboardEvent("keydown",{code:"KeyE"}));
     advance(12);
     window.dispatchEvent(new window.KeyboardEvent("keyup",{code:"KeyE"}));
@@ -809,6 +812,23 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     sim.hw=original;
     advance(12);
   }
+  const arm = document.getElementById("motorSwitch");
+  assert(!g.info().armed && !g.info().sim.powered);
+  window.dispatchEvent(new window.KeyboardEvent("keydown", {code:"KeyE"}));
+  advance(2);
+  assert.equal(g.info().time,0);
+  window.dispatchEvent(new window.KeyboardEvent("keyup", {code:"KeyE"}));
+  window.dispatchEvent(new window.KeyboardEvent("keydown", {code:"KeyH"}));
+  advance(2);
+  arm.click();
+  advance(2);
+  assert(g.info().armed && arm.textContent === "Disarm", "Arm run "+run);
+  arm.click();
+  advance(2);
+  assert(!g.info().armed && !g.info().sim.powered && arm.textContent === "Arm");
+  window.dispatchEvent(new window.KeyboardEvent("keydown", {code:"KeyB"}));
+  advance(2);
+  assert(g.info().armed && g.info().time===0);
   const stick = document.getElementById("throttle");
   stick.setPointerCapture = () => {};
   stick.getBoundingClientRect = () => ({
@@ -1009,6 +1029,52 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
       "FPV thermal interference, cooling and live Alpine Valley branch contact passed",
     );
   }
+  if (run === 0) {
+    const s = g.info().sim;
+    const toast = document.getElementById("toast");
+    const { parks } = await import("./parks/catalog.js");
+    const half = parks[0].half;
+    // Stay above the ridge. Move just across the east edge and back.
+    s.heightLimit = null;
+    s.p.set(half + 3, 1200, 0);
+    s.v.set(0, 0, 0);
+    advance(10);
+    assert(!done && !toast.hidden);
+    assert.match(toast.textContent, /Return to map · 20 s · Turn west/);
+    const clock = s.t;
+    g.pause();
+    now += 25000;
+    g.resume();
+    advance(3);
+    assert(!done && s.t < clock + 0.1);
+    s.p.x = half - 20;
+    advance(10);
+    assert(!done && !toast.textContent.includes("Return to map"));
+    s.p.x = half + 5;
+    advance(10);
+    assert.match(toast.textContent, /20 s/);
+    s.t += 19;
+    advance(10);
+    assert(!done && toast.textContent.includes("1 s"));
+    s.t += 1;
+    advance(1);
+    assert.equal(done, "Map return timed out");
+  }
+  if (run === 1) {
+    const s = g.info().sim;
+    const pad = {index: 1, id: "Motor switch", axes: [0,0,0,0],
+      buttons: Array(16).fill(0), connected: true, mapping: "standard"};
+    globalThis.apexControllers = { 1: pad };
+    advance(2);
+    pad.buttons[4] = 1;
+    advance(3);
+    assert(!s.armed && !s.powered && s.outputs.every(x => x === 0));
+    assert(arm.disabled);
+    const vy = s.v.y;
+    advance(7);
+    assert(s.v.y < vy && !s.powered, "Disarm keeps gravity and cuts thrust");
+    globalThis.apexControllers = {};
+  }
   if (venue === 1) {
     assert(!g.info().gpsReady && document.getElementById("returnHome").disabled);
     const pulses = [];
@@ -1097,7 +1163,7 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     assert.equal(stops, beforeCrash); // The results screen lets the crash finish.
     g.dispose();
     assert.equal(stops, beforeCrash + 1);
-    for (const id of ["cam","pause","videoWarning","restart","snap","scope"])
+    for (const id of ["cam","pause","motorSwitch","videoWarning","restart","snap","scope"])
       assert.equal(document.getElementById(id).onclick, null, id+" released");
     globalThis.apexControllers = {};
     console.log("Haptic flight sequence passed");
@@ -1118,6 +1184,8 @@ for (const meta of catalog) {
    mode:Math.max(0,mode),light:meta.light,venue:0,missionIndex:mode===-1?0:mode===-2?model.tasks.length:-1,
    rendererForTest:spy,log(){},save(){},openPause(){},finish(reason){ended=reason}})
   const advance=n=>{while(n--&&callback){now+=1000/60;callback(now)}}
+  advance(2)
+  document.getElementById("motorSwitch").click()
   advance(2)
   window.dispatchEvent(new window.KeyboardEvent("keydown",{code:"KeyE"}))
   advance(7)

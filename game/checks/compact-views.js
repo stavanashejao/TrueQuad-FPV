@@ -3,11 +3,12 @@ import { compile, catalog } from "../expansion/plan.js";
 import { scenery } from "../expansion/scene.js";
 import { Flight, factory } from "../physics.js";
 import { collisionGrid } from "../landmarks.js";
+const covers = new URLSearchParams(location.search).has("covers");
 const renderer = new T.WebGLRenderer({
-  antialias: false,
+  antialias: covers,
   preserveDrawingBuffer: true,
 });
-renderer.setSize(512, 288);
+renderer.setSize(covers ? 1920 : 512, covers ? 1080 : 288);
 document.body.append(renderer.domElement);
 window.capture = async (i) => {
   const m = catalog[i],
@@ -27,7 +28,7 @@ window.capture = async (i) => {
     );
   const views = [],
     metrics = [];
-  for (let j = 0; j < 3; j++) {
+  for (let j = 0; j < (covers ? 1 : 3); j++) {
     const p =
       j === 0 ? l.aim : j === 1 ? path.destinations[1].p : path.secrets[0].p;
     if (!j)
@@ -47,7 +48,7 @@ window.capture = async (i) => {
     events.forEach((e) => e.draw(3 + j));
     world.reflect(renderer, cam, 3 + j, true, sim);
     renderer.render(scene, cam);
-    views.push(renderer.domElement.toDataURL("image/jpeg", 0.86));
+    views.push(covers ? renderer.domElement.toDataURL("image/jpeg", 0.93) : renderer.domElement.toDataURL("image/jpeg", 0.86));
     metrics.push({ ...renderer.info.render });
   }
   const from = sim.p.clone();

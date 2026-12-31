@@ -39,7 +39,7 @@ export function rotorPose(drone, s) {
       blade.scale.set(Math.sqrt(remain), 1, Math.sqrt(remain));
       blade.material.opacity = 0.88 - 0.57 * Math.min(1, s.rps[i] / 60);
       blade.material.color.setHex(
-        remain < 1 ? 0xb2682f : drone.userData.accent,
+        remain < 0.94 ? 0xb2682f : drone.userData.accent,
       );
     }
   });

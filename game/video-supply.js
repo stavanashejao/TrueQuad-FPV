@@ -25,6 +25,10 @@ export function outputMW(parts, tx) {
   for (const value of steps) if (value <= requested) choice = value;
   return choice;
 }
+export function packPoweredVideo(cfg, cells) {
+  const choice = cfg?.videoRail ?? 0;
+  return choice === 1 || (choice === 0 && cells === 1);
+}
 export function videoSupply(s, d, h) {
   const limits = supplyLimits[s.hw?.p?.vtx?.id];
   if (!limits) {
@@ -32,7 +36,7 @@ export function videoSupply(s, d, h) {
     return;
   }
   const choice = s.hw.build?.cfg?.videoRail ?? 0;
-  d.directVideo = choice === 1 || (choice === 0 && s.f.cells === 1);
+  d.directVideo = packPoweredVideo(s.hw.build?.cfg, s.f?.cells);
   // Ideal step-down rail. The selected rail cannot exceed the loaded pack.
   const rail = d.directVideo
     ? s.volts

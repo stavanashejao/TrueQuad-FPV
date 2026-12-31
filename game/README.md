@@ -4,7 +4,7 @@
 
 ## Build it. Tune it. Fly it.
 
-**[Download Android 1.16](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.16/TrueQuad-FPV-1.16.apk)** · [Altitude, wind and water](WATER.md) · [Video and radio](RF-MODEL.md) · [Explore the parks and performance tests](PARKS-DEVELOPMENT.md) · [1.12 missions and race circuits](FLIGHT-PARKS-1.12.md)
+**[Download Android 1.17](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.17/TrueQuad-FPV-1.17.apk)** · [Altitude, wind and water](WATER.md) · [Video and radio](RF-MODEL.md) · [Explore the parks and performance tests](PARKS-DEVELOPMENT.md) · [1.12 missions and race circuits](FLIGHT-PARKS-1.12.md)
 
 Skim the surf in a 3″ toothpick. Fly the same stretch in a 10″ cruiser. Watch the shoreline change in the lens, feel the crosswind on the climb and check the battery after the turn.
 
@@ -16,9 +16,9 @@ Here, you can afford to find out.
 
 **TrueQuad FPV** is a free, open-source first-person view drone simulator for Android and the web. You choose the parts, tune the flight controller, and fly the quad you just built. When something feels wrong, you can pause, read the flight data, and find out why.
 
-[![Android 1.16 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.16/TrueQuad-FPV-1.16.apk?label=Android%201.16%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.16/TrueQuad-FPV-1.16.apk)
+[![Android 1.17 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.17/TrueQuad-FPV-1.17.apk?label=Android%201.17%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.17/TrueQuad-FPV-1.17.apk)
 
-**[Download Android 1.16](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.16/TrueQuad-FPV-1.16.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
+**[Download Android 1.17](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.17/TrueQuad-FPV-1.17.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
 
 ## Chase the train. Dive the falls. Land on a moving ferry.
 
@@ -48,7 +48,7 @@ Choose **Activity → Signature flights** and open a briefing. Try the practice 
 | Red Canyon · Time Trial | Pacific Coast · Water Rush |
 | --- | --- |
 | [![Red Canyon menu at sunset with Time Trial selected](docs/views/red-canyon.jpg)](docs/views/red-canyon.jpg) | [![Pacific Coast menu at midday with Water Rush selected](docs/views/pacific-coast.jpg)](docs/views/pacific-coast.jpg) |
-| Fly through ten gates in order. The timer starts on your first stick input. | Skim 350 m over the water below 5 m while keeping your speed above 18 km/h. |
+| Fly through ten gates in order. Arm and raise throttle to start the timer. | Skim 350 m over the water below 5 m while keeping your speed above 18 km/h. |
 
 All six classic modes remain in each park alongside the new flights and circuits. Watch for small flocks crossing the sky. Your device’s reduced motion setting stills the preview and menu animations.
 
@@ -91,37 +91,42 @@ TrueQuad uses educational controller models. It cannot flash or control an aircr
 
 Choose an M8 or M10 under **Shop → Control → GPS**. The quad starts on a circular mat with your pilot standing behind it. Watch satellites appear. **Tune → GPS** can require a fix before launch. The default allows immediate flight. Open sky helps, buildings and trees can cost you reception. A compass-equipped module unlocks the compass tape in **Tune → OSD**. Drag it into place, apply and save.
 
+Tap **Arm**, press **B** on the keyboard or use **LB** on a standard gamepad. Raise throttle to take off. **Disarm** cuts motor power, including in the air. A disarmed airborne quad falls and finishes on contact with the ground. With the button hidden in Tune → OSD → Flight HUD, open Pause to find the same control.
+
 Tap **RTH**, press **G** or **D-pad up**, or select **Return to Home** in Pause. With a good fix, the quad climbs, returns and descends toward launch height. Watch for trees and structures. Move a stick or tap **Cancel** to take over. Loss of fix interrupts the assist.
 
 Under **Tune → GPS**, the three virtual controller profiles have different [return settings](FLIGHT-STUDY.md#return-settings-and-upstream-references). A map scan checks the route and can raise the return altitude or reject a blocked climb. Keep watching for obstacles and drift. It uses virtual coordinates only. Indoor practice and builds without a GPS have no return assist.
 
 ## Android download
 
-**[Download TrueQuad-FPV-1.16.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.16/TrueQuad-FPV-1.16.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.16) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.16/TrueQuad-FPV-1.16-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.16/TrueQuad-FPV-1.16-source.zip)
+**[Download TrueQuad-FPV-1.17.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.17/TrueQuad-FPV-1.17.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.17) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.17/TrueQuad-FPV-1.17-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.17/TrueQuad-FPV-1.17-source.zip)
 
-**New in 1.16** · Swipe the Flight parks row or use its arrows to browse all 39 parks. Tap a card to select it, then press Start Flight. The Android app includes all 39 layouts. On the web, selecting a new park saves its free layout for offline use. Open **All 39** for search, favourites, local import and pack management.
+**New in 1.17** · Try the [revised flight and damage models](FLIGHT-LOADING.md) and the new Arm control.
+
+Swipe the Flight parks row or use its arrows to browse all 39 parks. Tap a card to select it, then press Start Flight. The Android app includes all 39 layouts. On the web, selecting a new park saves its free layout for offline use. Open **All 39** for search, favourites, local import and pack management.
 
 ![The in-flight pause menu](docs/views/flight-pause.jpg)
 
-**Already playing on Android 1.5–1.15?** Get the 1.16 game content directly. Open **Game updates → Check for updates → Install changes → Restart game**. On some older builds, Game updates is under Settings. A newer menu may show a glowing download icon instead. Tap it and keep the game open.
+**Already playing on Android 1.5–1.16?** Get the 1.17 game content directly. Open **Game updates → Check for updates → Install changes → Restart game**. On some older builds, Game updates is under Settings. A newer menu may show a glowing download icon instead. Tap it and keep the game open.
 
 | Your installed app | [Signed game update](ota/README.md) |
 | --- | --- |
-| 1.5 | Pack 8 |
-| 1.6 | Pack 7 |
-| 1.7 | Pack 10 |
-| 1.8 | Pack 7 |
-| 1.9 | Pack 6 |
-| 1.10 | Pack 5 |
-| 1.11 | Pack 4 |
-| 1.12 | Pack 4 |
-| 1.13 | Pack 4 |
-| 1.13.1 | Pack 3 |
-| 1.14 | Pack 2 |
-| 1.15 | Pack 1 |
-| 1.16 | Bundled |
+| 1.5 | Pack 9 |
+| 1.6 | Pack 8 |
+| 1.7 | Pack 11 |
+| 1.8 | Pack 8 |
+| 1.9 | Pack 7 |
+| 1.10 | Pack 6 |
+| 1.11 | Pack 5 |
+| 1.12 | Pack 5 |
+| 1.13 | Pack 5 |
+| 1.13.1 | Pack 4 |
+| 1.14 | Pack 3 |
+| 1.15 | Pack 2 |
+| 1.16 | Pack 1 |
+| 1.17 | Bundled |
 
-You can skip earlier packs. An OTA changes the game content and keeps your installed app version. A phone showing 1.7 with Pack 10 has the 1.16 game content. If an update takes a few minutes to appear, reopen the game and check again.
+You can skip earlier packs. An OTA changes the game content and keeps your installed app version. A phone showing 1.7 with Pack 11 has the 1.17 game content. If an update takes a few minutes to appear, reopen the game and check again.
 
 **When to install the APK** · Use the APK on 1.4 or earlier. On versions before 1.12, install it for improved Android display mode selection. Versions before 1.9 also need it for background downloads while the app is open. Android frame rates, sound and controller feedback still need physical device testing.
 
@@ -131,7 +136,7 @@ Use Android 8.0 or newer, OpenGL ES 3.0 and a recent Android System WebView with
 
 1. **Install or update.** Open the APK in Downloads. Choose **Install** or **Update**. If Android asks, allow this installer to open the APK and disable that permission afterward. Keep your existing installation to retain local progress. Version 1.4 and earlier need this APK once to get the updater.
 2. **Build your first quad.** The workshop opens on a fresh install. Choose **Halo 3.5″ → Fill & review → Buy & equip**. Select **Betaflight → Flash virtually**, choose **Level** and tap **Equip & finish**. Returning pilots can open **Shop**.
-3. **Fly.** Pick **Alpine Valley → Free Flight → Start Flight**. Lift off from the mat with the left stick. For a simpler practice area try **Hangar → Open field**.
+3. **Fly.** Pick **Alpine Valley → Free Flight → Start Flight**. Tap **Arm** and raise the left stick to lift off from the mat. For a simpler practice area try **Hangar → Open field**.
 
 Play offline after installation. The [update check](ota/README.md) contacts GitHub automatically on launch. In 1.9 and later, installing a prepared update requires a tap. Microphone access is optional for voice commands. If an update fails before the menu loads, close the app fully and reopen it. You can also choose **Restore bundled version** in **Game updates**.
 
@@ -195,7 +200,7 @@ Install [Node.js 24](https://nodejs.org/) with npm and Git. Use a browser with W
 
 ```sh
 git clone https://github.com/stavanashejao/TrueQuad-FPV.git
-cd TrueQuad-FPV
+cd TrueQuad-FPV/game
 npm ci
 npm run dev
 ```
@@ -209,6 +214,16 @@ Equip your build in **Shop** or pick a free practice quad in **Hangar**, then re
 The four props use the selected blade count and spin in opposing pairs at a deliberately slow display speed. The preview uses the same base geometry as the chase camera. The shop fits the quad to the available area. Switch to Scale to compare actual relative sizes. The menu is framed for detail. Flight uses the simulated shaft speeds. The menu stops rendering the quad during flight and while a dialog is open.
 
 [See the Halo 3.5″ menu](docs/views/alpine-valley.jpg)
+
+## What changed in Android 1.17
+
+**Arm on the mat. Brush a branch. Feel the difference between a toothpick and a ten-inch build.**
+
+- Arm and disarm in flight view. Check the arm status before raising throttle.
+- Yaw control is steadier. Light builds have revised acceleration and descent drag. Analog and digital video hold up better near launch.
+- Light impacts cause less damage. Guards protect props, and impact direction and part material affect wear. Fault reports explain likely causes and what to check next.
+- Cross a park boundary and you have 20 seconds to return. A crash that leaves the quad unable to fly ends the session.
+- All 36 expansion parks now have full HD menu backgrounds.
 
 ## What changed in Android 1.16
 
@@ -367,6 +382,7 @@ Pair in Android Bluetooth settings first. The Android source has a shortcut to t
 | Left stick | Throttle and yaw |
 | Right stick | Roll and pitch |
 | Right stick click (R3) | Center held axes in Acro |
+| Left bumper (LB) | Arm or disarm |
 | Right trigger | Start flight from the main menu |
 | Menu | Pause or resume |
 | Y | Change camera |
@@ -376,7 +392,7 @@ Pair in Android Bluetooth settings first. The Android source has a shortcut to t
 | A | Take a picture in Free Flight or Photo Run |
 | View | Open the restart prompt |
 
-If the selected controller disconnects during flight, the game pauses. A reconnected pad must return to neutral. Touch and keyboard still work. Keyboard controls are W/S pitch, A/D roll, E/Q throttle, Z/X yaw, C camera, P pause, R restart and F shutter. Touch may still be needed in settings and menus.
+If the selected controller disconnects during flight, the game pauses. A reconnected pad must return to neutral. Touch and keyboard still work. Keyboard controls are B to arm or disarm, W/S pitch, A/D roll, E/Q throttle, Z/X yaw, C camera, P pause, R restart and F shutter. Touch may still be needed in settings and menus.
 
 ### Flight vibration
 

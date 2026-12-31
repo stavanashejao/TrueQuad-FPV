@@ -106,14 +106,16 @@ test("Terrain lift, canopy disturbance and foliage severity depend on local cond
   assert.ok(get() < 0);
   s.weather.az = 0;
   s.terrainHeight = () => 0;
-  const wear = (density) => {
-    const f = craft();
+  const wear = (density, guardOn) => {
+    const f = craft({guardOn});
     f.v.set(5, 0, 0);
     f.rps.fill(200);
     brushTree(f, { foliage: [-1, 0, 0, 8], density }, dt);
-    return Math.max(...f.propWear);
+    if (guardOn) assert(!f.propWear.some(Boolean));
+    return Math.max(...(guardOn ? f.guardDamage : f.propWear));
   };
-  assert.ok(wear(0.9) > wear(0.15));
+  for (const guards of [true, false])
+    assert.ok(wear(0.9, guards) > wear(0.15, guards));
   const still = get();
   s.v.set(5, 0, 0);
   brushTree(s, { foliage: [-1, 0, 0, 8], density: 0.9 }, dt);

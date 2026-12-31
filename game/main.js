@@ -1,3 +1,4 @@
+import { faultCard } from "./garage/fault-card.js";
 import {packetProfile} from "./rf.js";
 import {library,mount,unload,installed,openPark,parkList,rememberPark} from "./expansion/library.js";
 import { parkStrip } from "./expansion/strip.js";
@@ -427,7 +428,7 @@ function briefing(i){
  panel(a.name,
    '<section class="fieldBrief"><small>'+(a.pair?"Acro":a.id)+' · '+a.group+'</small><h2>'+a.area+'</h2><p>'+a.brief+'</p></section>'+
    '<h4>Flight plan · '+a.limit+' seconds</h4>'+
-   '<p>Move a stick to start. Follow the orange cue or view the route on Pause → Map. Manual return only. Landing ends the run.</p>'+
+   '<p>Tap Arm, then raise throttle. Follow the orange cue or view the route on Pause → Map. Manual return only. Landing ends the run.</p>'+
    (a.group==="Cinematography"||a.id==="A07"||a.id==="P10"?"<p>Use FPV. Centre the subject with a clear sight line. Keep 4–65 m away. A low camera tilt helps.</p>":"")+
    (record?.wins?"<p>Best "+record.best.toFixed(1)+" s · "+record.rating+" points · "+record.wins+" finishes</p>":"")+
    btn("Fly challenge","mission:"+i,"primary")+
@@ -457,7 +458,7 @@ function trip() {
     );
   panel(
     current().name,
-    (id>=3?'<p>'+parks[id].region+' · '+parks[id].side+' × '+parks[id].side+' m · '+parks[id].challenge+'</p><div class="choices">'+btn('Start flight','startCompact','primary')+btn('Activities','challenges')+btn('All parks','library')+btn('Free flight traffic · '+(parkOptions.speed||1)+'×','compactSpeed')+(parks[id].room?btn('Use Midge 1.6″ loaner','indoorLoaner'):'')+'</div><img style="width:100%;max-height:145px;object-fit:cover" src="/art/compact/'+(id-2)+'.jpg" alt="">':
+    (id>=3?'<p>'+parks[id].region+' · '+parks[id].side+' × '+parks[id].side+' m · '+parks[id].challenge+'</p><div class="choices">'+btn('Start flight','startCompact','primary')+btn('Activities','challenges')+btn('All parks','library')+btn('Free flight traffic · '+(parkOptions.speed||1)+'×','compactSpeed')+(parks[id].room?btn('Use Midge 1.6″ loaner','indoorLoaner'):'')+'</div><img style="width:100%;max-height:145px;object-fit:cover" src="/art/covers/'+(id-2)+'.jpg" alt="">':
     '<div class="tripPhoto" style="background-image:url(/art/worlds.png);background-size:100% 300%;background-position:50% ' +
       (id<3?id:parks[id].biome) * 50 + '%"><span>Flight park</span></div>') +
       weatherButton(0) +
@@ -641,7 +642,12 @@ function render() {
   $("cover").style.filter = grade(o.color);
   $("cover").className = ["alpine", "canyon", "coast"][parks[id].biome??id];
   $("cover").style.backgroundSize=id>=3?"cover":"";
-  $("cover").style.backgroundImage=id>=3?"linear-gradient(90deg,#08112091,transparent),url(/art/compact/"+(id-2)+".jpg)":"";
+  // Only the selected park loads its full-resolution scene. The small
+  // thumbnail stays underneath during decode and if the cover is missing.
+  $("cover").style.backgroundPosition = id >= 3 ? "center" : "";
+  $("cover").style.backgroundImage = id >= 3
+    ? `linear-gradient(90deg,#08112091,transparent),url(/art/covers/${id-2}.jpg),url(/art/compact/${id-2}.jpg)`
+    : "";
   strip.select(id);
   const front = conditions.mode !== "off" ? new Director(conditions, parks[id].biome??id) : null;
   $("place").innerHTML =
@@ -1092,7 +1098,7 @@ function controlPanel() {
       ][flightMode(o)] +
       "</p>" +
       responseChoices() +
-      '<p class="modeHint">Soft and Balanced ease small pitch, roll and yaw inputs. Direct uses your original rates.</p>' +
+      '<p class="modeHint">Soft and Balanced ease small inputs and slow fast yaw turns in Level and Horizon. Direct uses your original rates.</p>' +
       choices("Touch sticks", "hideSticks", [["Show"], ["Hide"]]) +
       choices("Gamepad gimbals", "radioHud", [["Hidden"], ["Show in flight"]]) +
       btn(icon(Radio, 18) + " Advanced input", "flightPad") +
@@ -1247,7 +1253,7 @@ function selectMode(challenges = false) {
       "<p>Teal follows your best run up to five minutes. Gold follows a guide line. Neither can collide with you.</p>"+
       "<h4>Park races · 10 gates</h4>" + parks[id].races.map((r,i)=>
         btn(icon(Timer)+"<span>"+r.name+"<small>"+r.place.name+" · Ø "+r.radius*2+" m"+(stats.races?.[r.id]?" · Best "+stats.races[r.id].toFixed(1)+" s":"")+"</small></span>"+icon(ChevronRight),"race:"+i,"rowbtn")).join("")+
-      "<p>Clear the ten gates in order. Start Flight begins at the course pad. Your first stick input starts the timer.</p>",
+      "<p>Clear the ten gates in order. Start Flight begins at the course pad. Arm and raise throttle to start the timer.</p>",
   );
 }
 function gamepadSettings(back = settings) {
@@ -1576,7 +1582,7 @@ function controls(back) {
       (o.assist ? "Level" : layouts[stickLayout(o)][0]) +
       "</h4><p>" +
       layoutDescription(stickLayout(o), o.assist, o.throttleCenter) +
-      "</p><h4>Keyboard or gamepad</h4><p>1/2/3 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up buttons under Gamepad. Hold directions to steer. Flip upright works when inverted and nearly stationary on the ground. Reset immediately restarts the flight.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, move a stick, then tap RTH or D-pad up to start a simulated return. Configure altitude, speed and landing in Tune → GPS. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Flight parks are fictional. In Settings → Vibration, adjust flight vibration separately from impacts. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Alpine Valley is 4 km wide, Red Canyon 5 km and Pacific Coast 6 km. Wind, aircraft and video reception are simulated.</p>" +
+      "</p><h4>Keyboard or gamepad</h4><p>B or LB to arm or disarm · 1/2/3 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up buttons under Gamepad. Hold directions to steer. Flip upright works when inverted and nearly stationary on the ground. Reset immediately restarts the flight.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, arm and lift off, then tap RTH or D-pad up to start a simulated return. Configure altitude, speed and landing in Tune → GPS. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Flight parks are fictional. In Settings → Vibration, adjust flight vibration separately from impacts. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Alpine Valley is 4 km wide, Red Canyon 5 km and Pacific Coast 6 km. Wind, aircraft and video reception are simulated.</p>" +
       btn("Got it", "close", "primary"),
     back,
   );
@@ -1856,6 +1862,9 @@ function openPause(s, retry = false, disconnected = false) {
       ) +
       '<div class="flightFoot">' +
       (venue ? "" : btn(icon(MapIcon, 18) + "Map", "atlas", "flightLink")) +
+      (s.sim.o.osd?.hud?.motorSwitch === false && (s.armed || !s.time)
+        ? btn(s.armed ? "Disarm" : "Arm", "motorSwitch", "flightLink")
+        : "") +
       (s.gpsReady
         ? btn(
             icon(House, 18) + (s.returning ? "Cancel RTH" : "RTH"),
@@ -1979,32 +1988,30 @@ function flightData(s) {
   );
 }
 function finish(message, won, s) {
+  const sim = s.sim;
+  const practice = s.testLine || s.mission?.practice;
+  const worn = o.parts ? quote(user, user.parts).damage.length : 0;
+  const fault = faultCard(sim, message, practice);
+  const review = summary(s) + practiceNotes(s.practice) + overview(sim) +
+    instrumentsPanel(s, btn) +
+    (s.splits?.length ? "<details><summary>Gate times</summary><p>" +
+      s.splits.map((t,i)=>"G"+(i+1)+" · "+t.toFixed(2)+" s").join("<br>") +
+      "</p></details>" : "");
+  const damage = sim.incidents.length || sim.damage.some(Boolean) || fault
+    ? "<details><summary>Damage & telemetry</summary>" + healthReport(sim) + "</details>"
+    : "";
+  const repairs = o.parts && worn ? btn("Repairs · " + worn, "shop:1", fault ? "primary" : "btn") : "";
+  const shopAction = fault && o.parts ? btn("Shop", "shop", worn ? "btn" : "primary") : "";
+  const actions = '<div class="resultActions">' + repairs + shopAction +
+    btn("Fly again", "retry", fault && o.parts ? "btn" : "primary") +
+    btn("Menu", "leave") + "</div>";
   panel(
     message,
-    (s.sim.faultEvent?.smoke ? '<div class="magicSmoke" aria-hidden="true"><i></i><i></i><i></i></div>' : '') +
-      summary(s) + practiceNotes(s.practice) +
-      overview(s.sim) +
-      instrumentsPanel(s, btn) +
-      (s.sim.incidents.length || s.sim.damage.some(Boolean)
-        ? "<details open><summary>Damage report</summary>" +
-          healthReport(s.sim) +
-          "</details>"
-        : "") +
-      "<p>" +
-      (s.testLine||s.mission?.practice?"Practice finished. No XP or wear saved.":won ? "Activity completed. Your progress is saved." : objective()) +
-      "</p>" +
-      (o.parts
-        ? btn(
-            "Parts & repairs · " +
-              quote(user, user.parts).damage.length +
-              " worn sets",
-            "shop:1",
-          )
-        : "") +
-      (s.splits?.length?"<details><summary>Gate times</summary><p>"+s.splits.map((t,i)=>"G"+(i+1)+" · "+t.toFixed(2)+" s").join("<br>")+"</p></details>":"")+
-      (s.take?'<button id="movie" class="btn">Watch flight film</button>':"")+
-      btn("Fly again", "retry", "primary") +
-      btn("Back to menu", "leave") +
+    fault +
+      (practice ? "<small>Practice · No XP or wear saved</small>" : "") +
+      (fault ? actions + damage + "<details><summary>Flight summary</summary>" + review + "</details>"
+        : review + actions + damage) +
+      (s.take ? '<button id="movie" class="btn">Watch flight film</button>' : "") +
       gallery(),
     () => {
       game?.dispose();
@@ -2015,6 +2022,7 @@ function finish(message, won, s) {
       render();
     },
   );
+  dialog.classList.add("flightResult");
   if(s.take)$("movie").onclick=()=>watch(panel,dialog,game,()=>finish(message,won,s));
 }
 async function launch() {
@@ -2356,6 +2364,10 @@ document.addEventListener("click", async (e) => {
       done.innerHTML = icon(Check, 22);
       done.setAttribute("aria-label", "Done");
       refreshFeedback = bindFeedback(dialog);
+      break;
+    case "motorSwitch":
+      game.requestMotorSwitch();
+      close();
       break;
     case "goHome":
       game.toggleHome();

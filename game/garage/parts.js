@@ -1,3 +1,4 @@
+import { materials } from "../impact-materials.js";
 import {videoInput} from "../video-supply.js";
 import { factory } from "./finishes.js";
 import { frames } from "../airframe.js";
@@ -408,6 +409,7 @@ export function hardware(raw, setup = raw?.construction) {
     p,
     build,
     base,
+    materials: materials(base,p.frame.design,build.cfg),
     referenceMass: Object.values(reference).reduce((sum, x) => sum + x.g, 0),
     mass,
     watts:
@@ -417,6 +419,7 @@ export function hardware(raw, setup = raw?.construction) {
       p.buzzer.watts,
     frame: {
       name: p.frame.name,
+      duct: frames[base].duct || (base === 4 && !!build.cfg.rings),
       span: p.frame.span,
       diam: p.prop.diam,
       drag: frames[base].drag * (p.frame.span / frames[base].span) ** 1.55 * build.drag,

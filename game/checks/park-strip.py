@@ -30,6 +30,15 @@ def card(i):
 def selected(i):
     page.wait_for_selector(card(i) + ".chosen")
     assert page.locator("#cards .chosen").count() == 1
+    if i >= 3:
+        cover = f"/art/covers/{i-2}.jpg"
+        assert cover in page.locator("#cover").evaluate("el=>el.style.backgroundImage")
+        assert page.evaluate("""async src => {
+            const im = new Image();
+            im.src = src;
+            await im.decode();
+            return im.naturalWidth === 1920 && im.naturalHeight === 1080;
+        }""", cover)
     assert page.locator("#fly").is_enabled()
     assert not page.locator("#popup").is_visible()
     assert page.evaluate("JSON.parse(localStorage['apex.world'])") == (
@@ -58,7 +67,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Local) as server, sync_playwright() a
         has_touch=True,
         is_mobile=True,
         reduced_motion="reduce",
-        service_workers="block",
+        service_workers="allow",
     )
     page = ctx.new_page()
     page.set_default_timeout(15000)
@@ -167,6 +176,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Local) as server, sync_playwright() a
         return c.offsetLeft+c.offsetWidth <= r.scrollLeft+r.clientWidth+1;
     }""")
     snap("last")
+    # Verify full-size covers with the production offline cache active.
+    page.wait_for_function("!!navigator.serviceWorker.controller", timeout=90000)
     ctx.set_offline(True)
     for i in reversed(range(39)):
         page.locator(card(i)).evaluate("e=>e.click()")

@@ -10,6 +10,7 @@ const groups = {
     link: "VTX signal",
     bat: "Battery",
     pause: "Pause",
+    motorSwitch: "Arm / disarm",
     cam: "Switch camera",
     restart: "Restart",
     snap: "Shutter",

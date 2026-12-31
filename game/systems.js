@@ -169,7 +169,7 @@ export class Power {
     // Loaners have generic video. A fixed wattage replaces the old fixed
     // 1.3 A load which charged six-cell quads over 30 W for electronics.
     const rated = parts ? parts.power.mw * 0.001 : 0.1;
-    const tx = s.tick ? s.ext?.radio : s.ext?.standby;
+    const tx = (s.armed ?? s.tick) ? s.ext?.radio : s.ext?.standby;
     const recovering = this.videoHold > 0;
     const rf = recovering ? 0 : outputMW(parts, tx) * 0.001;
     const video =

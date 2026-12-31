@@ -129,12 +129,12 @@ test("Front selection drives actual density, gust direction, immersion, thermal 
   assert.notEqual(calm.rho, advance(create({ windOn: false }, null), 25).rho);
 });
 test("Impact maps contact direction into body axes, including tied edges and rotated quads", () => {
-  const a = strike(create(), 1, 0, 1, 9);
+  const a = strike(create({ guardOn: false }), 1, 0, 1, 9);
   assert.deepEqual(a.damage.map(Boolean), [true, false, false, false]);
   assert(a.motorDamage[0] > 0 && a.frameDamage > 0);
-  const b = strike(create(), -1, 0, 0, 9);
+  const b = strike(create({ guardOn: false }), -1, 0, 0, 9);
   assert.deepEqual(b.damage.map(Boolean), [false, true, true, false]);
-  const c = create();
+  const c = create({ guardOn: false });
   c.q.setFromAxisAngle(new V(0, 1, 0), Math.PI);
   strike(c, 1, 0, 1, 9);
   assert.deepEqual(c.damage.map(Boolean), [false, false, true, false]);
@@ -149,6 +149,7 @@ test("Guarded rotors absorb repeated strikes and initial faults survive repairs"
   const exposed = strike(create({ guardOn: false }), 1, 0, 1, 10);
   assert(g.damage[0] < exposed.damage[0] && g.guardDamage[0] > 0);
   const p = g.damage[0];
+  assert.equal(p, 0);
   strike(g, 1, 0, 1, 10);
   assert(g.damage[0] > p);
   g.retune({ fault: 12 });

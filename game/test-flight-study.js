@@ -32,7 +32,7 @@ test("Sweep all frame and prop sets, including a 10-inch frame with 3-inch props
   const blocked = rows.filter(r => r.at(-1));
   assert(blocked.every(r => r[3] === 0));
   assert.equal(blocked.length, 594);
-  assert.equal(rows.filter(r => !r.at(-1) && r[5] < 1).length, 365);
+  assert.equal(rows.filter(r => !r.at(-1) && r[5] < 1).length, 378);
   const parts = { frame: "frame-6", prop: "prop-4-0" };
   const r = staticBench(hardware(parts));
   assert(r.thrust > 1 && r.ratio < .11 && r.weight > 17);

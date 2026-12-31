@@ -109,7 +109,7 @@ export function plan({ target, base, build, feed, output, key }) {
 
 function extract(version, root, tools) {
   const ref = "refs/remotes/origin/android-" + version;
-  const names = git("ls-tree", "--name-only", ref).split("\n");
+  const names = git("ls-tree", "--full-tree", "--name-only", ref).split("\n");
   const namesAPK = names.filter((x) => /^[\w.-]+\.apk$/.test(x));
   check(namesAPK.length === 1, "Expected one published APK for " + version);
   const apk = namesAPK[0];
@@ -213,7 +213,7 @@ function runAll() {
       output = path.join(tmp, "output");
     fs.mkdirSync(old);
     fs.mkdirSync(output);
-    for (const file of git("ls-tree", "--name-only", tip)
+    for (const file of git("ls-tree", "--full-tree", "--name-only", tip)
       .split("\n")
       .filter((n) => n.endsWith(".idx"))) {
       check(
@@ -237,7 +237,9 @@ function runAll() {
       if (result.prior) {
         // The previous pack needs the original object store for its first install.
         if (!fs.existsSync(path.join(old, "objects"))) {
+          // The OTA branch keeps its object store at repository root.
           const tar = run("git", ["archive", tip, "objects"], {
+            cwd: git("rev-parse", "--show-toplevel"),
             encoding: null,
           });
           run("tar", ["-xf", "-", "-C", old], { input: tar });

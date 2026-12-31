@@ -133,6 +133,8 @@ with sync_playwright() as pw:
     if page.locator("#errorText").count():
         raise Exception(page.locator("#errorText").text_content())
     snap("ready")
+    page.locator("#motorSwitch").click()
+    page.wait_for_function('document.querySelector("#motorSwitch").textContent === "Disarm"')
     page.keyboard.down("e")
     page.wait_for_timeout(1500)
     page.keyboard.up("e")

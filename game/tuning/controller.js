@@ -495,6 +495,10 @@ export class Tune {
               clamp(1 - activity / (!legacy && s.o.assist && !isYaw ? 8 : 40));
       }
     }
+    // The assisted mixer reports which yaw direction ran out of room.
+    // Freeze growth there but always allow the integral to unwind.
+    if (isYaw && s.o.assist && s.o.antiWindup && s.yawLimited * iErr > 0 &&
+        s.I[i] * iErr >= 0) iErr = 0;
     const active = c.pid_at_min_throttle === "ON" || p > 0.001;
     const anti = isYaw ? 0 : this.anti;
     const ki = 0.244381 * c["i_" + axis] * (isYaw ? 2.5 : 1);

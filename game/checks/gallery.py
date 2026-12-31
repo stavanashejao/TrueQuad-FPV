@@ -78,13 +78,16 @@ def capture(browser, dest):
         page.locator('#play').wait_for()
         page.locator('#popup').wait_for(state='hidden')
         if not i: shot('launch.png','#play')
+        page.locator("#motorSwitch").click()
+        page.wait_for_function('document.querySelector("#motorSwitch").textContent === "Disarm"')
         page.keyboard.down('e')
         page.wait_for_function("parseFloat(document.querySelector('#stats strong')?.textContent)>=4")
         page.keyboard.down('w')
         page.wait_for_function("parseFloat(document.querySelector('#stats div:nth-child(2) strong')?.textContent)>=3")
         page.keyboard.up('w')
-        page.keyboard.up('e')
+        # Keep climbing during capture so slower renderers cannot drop back to the mat.
         shot(name,'#play')
+        page.keyboard.up('e')
         if not i:
             click('#pause')
             shot('flight-pause.jpg','.pauseHub')

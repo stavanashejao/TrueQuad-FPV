@@ -40,7 +40,7 @@ export function contact(s, normal, penetration, material="solid") {
     s.o.damageOn &&
     (normalSpeed > 2.5 || s.w.length() * s.arm * 2 > 2.5 - normalSpeed)
   )
-    impactDamage(s, nb, s.v.clone().applyQuaternion(inv), s.w, rebound*s.o.bounce*.01);
+    impactDamage(s, nb, s.v.clone().applyQuaternion(inv), s.w, rebound*s.o.bounce*.01,material);
   const released=!detachedBefore && s.detached;
   const initialJ=released ? kinetic(s) : 0;
   const normalImpulse = impulse(nb, normalSpeed > 0.6 ? rebound*s.o.bounce / 100 : 0);

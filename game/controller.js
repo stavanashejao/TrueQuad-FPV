@@ -10,6 +10,7 @@ import {
 const signals = ["yaw", "lift", "roll", "pitch"];
 const actions = {
   center: "Center held axes",
+  motorSwitch: "Arm / disarm",
   pause: "Pause / resume",
   camera: "FPV / chase",
   photo: "Take photo",
@@ -63,6 +64,7 @@ const profileKey = (p) => "apex.pad.v1." + identity(p);
 export function defaults(p) {
   const map = {
     center: 11,
+    motorSwitch: 4,
     pause: 9,
     camera: 3,
     photo: 0,
@@ -287,6 +289,9 @@ export class Controller {
         ).includes(13)
           ? -1
           : fallback.buttons.flightMode;
+      if (this.profile.buttons.motorSwitch === undefined)
+        this.profile.buttons.motorSwitch = Object.values(this.profile.buttons).includes(4)
+          ? -1 : fallback.buttons.motorSwitch;
       for (const key in actions) this.profile.buttons[key] ??= -1;
       this.buttonsReady = false;
       this.previous = down;

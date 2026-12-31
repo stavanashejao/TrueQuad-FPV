@@ -54,7 +54,38 @@ export function mixFirmware(s, cmd, direction, deflection) {
     }
   }
   if (ap) allowed = Math.max(allowed, alt.c.MOT_YAW_HEADROOM * 0.001);
-  const yaw = ap ? clamp(cmd[1], -allowed, allowed) : cmd[1];
+  // Assisted thrust is a force request. Adding ±yaw in motor-speed
+  // space increases mean squared speed by yaw², even before clipping.
+  // Preserve that thrust budget and leave room for bank/pitch corrections.
+  // Copter already mixes in thrust units and has its own yaw headroom.
+  s.yawLimited = 0;
+  if (!ap && s.o.assist && cmd[1]) {
+    const factor = alt ? 1 : span;
+    const drive = idle + span * throttle;
+    let floor = idle,
+      ceiling = 1;
+    for (let i = 0; i < 4; i++) {
+      if (spin[i] * direction * cmd[1] < 0)
+        floor = Math.max(floor, idle - mix[i] * factor);
+      else ceiling = Math.min(ceiling, 1 - mix[i] * factor);
+    }
+    // Solve sqrt(drive² - y²) - y >= floor. Use a conservative
+    // upper bound for the faster pair near full drive.
+    const room = Math.max(
+      0,
+      Math.min(
+        ceiling - drive,
+        (Math.sqrt(Math.max(0, 2 * drive * drive - floor * floor)) - floor) / 2,
+      ),
+    );
+    allowed = room / factor;
+    const y = Math.min(room, Math.abs(cmd[1]) * factor);
+    throttle = clamp(
+      (Math.sqrt(Math.max(0, drive * drive - y * y)) - idle) / span,
+    );
+    if (Math.abs(cmd[1]) > allowed) s.yawLimited = Math.sign(cmd[1]);
+  }
+  const yaw = ap || s.yawLimited ? clamp(cmd[1], -allowed, allowed) : cmd[1];
   let low = Infinity,
     high = -Infinity;
   for (let i = 0; i < 4; i++) {

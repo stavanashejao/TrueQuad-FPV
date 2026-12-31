@@ -1,8 +1,9 @@
-import {videoInput} from "../video-supply.js";
+import {videoInput, packPoweredVideo} from "../video-supply.js";
 // Synthetic construction choices. Kept separately from inventory IDs so a
 // saved receipt or repair always points to the actual parts in use.
 export const construction = {
   layup: ["Frame", "Stock", "Light layup", "Reinforced", "Polymer"],
+  rings: ["Toothpick guards", "Open", "PA12 ducts", "Carbon rings"],
   blade: ["Prop material", "Polycarbonate", "Glass nylon", "Flexible nylon"],
   battery: ["Pack position", "Centred", "Forward", "Rearward"],
   lead: ["Power harness", "Stock", "Light", "Heavy", "Worn"],
@@ -20,6 +21,7 @@ const hub = d => d <= 2 ? 0 : d <= 4 ? 1 : d <= 8 ? 2 : 3;
 export function buildSpec(p, raw) {
   const cfg = cleanBuild(raw);
   const {layup, blade, lead, cover, routing, antenna} = cfg;
+  const rings = p.frame.base === 4 ? cfg.rings : 0;
   const size = Math.min(1, p.frame.span / 222);
   const mount = [30,20,30,25.5,20,30,30][p.frame.base];
   const adapter = +(p.fc.mount !== mount) + +(p.esc.mount !== mount);
@@ -32,18 +34,19 @@ export function buildSpec(p, raw) {
   const supplies = [p.fc,p.esc];
   const over = supplies.find(x=>p.pack.cells > x.maxCells);
   const under = supplies.find(x=>p.pack.cells < x.minCells);
-  const regulator = videoInput(p,p.power.mw*.001) + p.led.watts +
+  const accessories = p.led.watts +
     p.gps.watts + p.buzzer.watts + .12*p.camera.g + .08*p.rx.g;
+  const regulator = accessories + (packPoweredVideo(cfg, p.pack.cells) ? 0 : videoInput(p,p.power.mw*.001));
   const rail = 4.3 + .68*p.fc.g;
-  const extra = p.frame.g * [0,-.16,.21,.08][layup] + p.prop.g*(bladeMass-1) +
+  const extra = [0, 8, 6][rings] * (p.frame.diam / 3) ** 2 + p.frame.g * [0,-.16,.21,.08][layup] + p.prop.g*(bladeMass-1) +
     size * ([0,-1.5,4,0][lead]+[0,2,11][cover]+1.2*adapter+
       (mismatch && !cfg.mount ? 2 : 0));
   return {
     cfg, extra, bladeMass, mismatch, adapter, over: over?.k, under: under?.k,
-    unseated: !!(mismatch && cfg.mount), shared, regulator, rail,
+    unseated: !!(mismatch && cfg.mount), shared, accessories, regulator, rail,
     gpsOff: routing === 2 || shared, videoOK, controlOK: p.rx.link === p.radio.link && !shared,
     signal: videoOK ? [1,.68,.34][antenna] : 0,
-    stiffness: [1,.84,1.18,.69][layup], drag: [1,.985,1.028,1.045][layup],
+    stiffness: [1,.84,1.18,.69][layup], drag: [1,.985,1.028,1.045][layup] * [1,1.32,1.16][rings],
     impact: [1,1.24,.8,1.1][layup], wear:[1,.88,.76][blade],
     flex:[1,.75,1.32][blade], efficiency:[1,.995,.986][blade],
     shift: [0,32,-32][cfg.battery]*size,

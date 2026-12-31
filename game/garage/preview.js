@@ -278,7 +278,7 @@ export function turntable() {
         const next = inspect
           ? inspect.k === "stack"
             ? stackModel(inspect.index, inspect.base, wear)
-            : partModel(inspect, wear)
+            : partModel(inspect, wear, hw.build.cfg)
           : assembly(hw, installed, wear);
         object = new T.Group();
         object.add(next);

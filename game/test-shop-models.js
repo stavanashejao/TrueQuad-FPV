@@ -122,6 +122,7 @@ test("Flight HUD edits round-trip individually, can hide everything and restore 
     for (const id of [
       ".bar",
       "#flightModes",
+      "#motorSwitch",
       "#acroButton",
       "#returnHome",
       "#homeAction",
@@ -461,4 +462,19 @@ test("Battery contacts stay local on a rotated, scaled turntable", () => {
   quad.position.set(1.4, 0.5, -1.3);
   assert.ok(home.distanceTo(sparkAt()) < 1e-7);
   release(quad);
+});
+
+test("A scuffed PA12 duct stays closed until structural damage opens the rim", () => {
+  const frame = hardware({frame:"frame-4"}).p.frame;
+  function mesh(wear) {
+    const obj = partModel(frame,{guards:[wear,0,0,0]}, {rings:1});
+    const hash = createHash("sha256");
+    obj.traverse(n => {
+      if (n.isMesh) hash.update(n.geometry.attributes.position.array);
+    });
+    release(obj);
+    return hash.digest("hex");
+  }
+  assert.equal(mesh(0),mesh(0.01));
+  assert.notEqual(mesh(0.01),mesh(0.6));
 });

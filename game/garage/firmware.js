@@ -671,6 +671,8 @@ export class RateLoop {
       !c.mc_iterm_relax || (yaw && c.mc_iterm_relax === 1)
         ? 1
         : clamp(1 - Math.abs(b.target - b.relax(b.target)) / (40 * rad), 0, 1);
+    const blocked = yaw && s.o.assist && s.o.antiWindup &&
+      s.yawLimited * error > 0 && s.I[i] * error >= 0;
     const room = s.o.antiWindup
       ? clamp((1 - (s.mixRange || 0)) / (1 - c.iterm_windup * 0.01), 0, 1)
       : 1;
@@ -679,7 +681,7 @@ export class RateLoop {
       s.I[i] +
       this.h *
         room *
-        (b.i * error * relax * (s.ext?.ag ?? 1) + kt * (output - sum));
+        (b.i * (blocked ? 0 : error) * relax * (s.ext?.ag ?? 1) + kt * (output - sum));
     const cap = b.ilim ? b.ilim * limit : Infinity;
     s.I[i] = clamp(next, -cap, cap);
     return output / 1000;

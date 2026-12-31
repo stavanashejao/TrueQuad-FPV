@@ -17,7 +17,7 @@ export function strikeArm(s, i, x, z, n, closing, share, shield, restitution) {
   const grams = s.hw?.p.frame.g ?? s.f.mass * 0.22;
   const lever = Math.hypot(x, z) / Math.max(1e-6, Math.SQRT2 * s.arm);
   const capacity =
-    (0.53 * grams * Math.sqrt(s.o.stiffness * 0.01)) /
+    (0.53 * (s.materials?.frameCapacity ?? 1) * grams * Math.sqrt(s.o.stiffness * 0.01)) /
     (s.hw?.build.impact ?? 1);
   // Resolve the incident energy into axial and transverse shares.
   // The effective contact mass already includes rotational compliance.
@@ -28,7 +28,7 @@ export function strikeArm(s, i, x, z, n, closing, share, shield, restitution) {
     ((i === 0 || i === 3 ? -ax : ax) * n.x + (i < 2 ? -az : az) * n.z) /
     Math.max(1e-6, Math.hypot(ax, az));
   const axial = Math.min(1, along * along);
-  const layup = s.hw?.build.cfg.layup ?? 0;
+  const layup = s.materials?.armModel ?? 0;
   const material = materials[layup];
   const d = s.sectionsWear;
   const index = i * 3;

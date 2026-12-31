@@ -22,8 +22,7 @@ export const unlimited = true;
 const clip = (x) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
 // Impact sensitivity is a gameplay assumption. Single-part losses use four
 // identical entries so replacement quotes share the rotor-set accounting.
-const shock = { pack: 0.68, esc: 0.5, fc: 0.36, camera: 0.82, vtx: 0.6 };
-const electronics = [...Object.keys(shock), "gps", "buzzer", "rx", "led"];
+const electronics = ["pack", "esc", "fc", "camera", "vtx", "gps", "buzzer", "rx", "led"];
 const losses = () => [0, 0, 0, 0];
 const sectionArray = a => Array.from({length:12},(_,i)=>clip(a?.[i]));
 const safeArray = (a) => losses().map((_, i) => clip(a?.[i]));
@@ -278,12 +277,6 @@ export function setWear(s) {
 // instant practice repairs. Terminal electrical losses use the same ledger.
 export function logImpact(s, k, i, loss) {
   if (!s.ledger) return;
-  if (k === "frame" && loss > 0.45) {
-    for (const part of Object.keys(shock)) {
-      const a = s.ledger[part];
-      a.fill(1 - (1 - a[0]) * (1 - clip((loss - 0.45) * shock[part])));
-    }
-  }
   const w = s.ledger[k];
   if (electronics.includes(k)) w.fill(1 - (1 - w[0]) * (1 - clip(loss)));
   else w[i] = 1 - (1 - w[i]) * (1 - clip(loss));

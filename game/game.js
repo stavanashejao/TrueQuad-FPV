@@ -1,3 +1,4 @@
+import { BoundaryReturn, impactFailure } from "./flight-outcome.js";
 import {models} from "./expansion/plan.js";
 import {scenery} from "./expansion/scene.js";
 import { selectLens, mountOffset, setParkLimit } from "./envelope.js";
@@ -301,7 +302,7 @@ export async function enterGame({
       nextSample=clock+.05;
       rfPath=trace(pilot,sim.p);
     }
-    const tx=active?sim.ext?.radio:sim.ext?.standby;
+    const tx=sim.armed?sim.ext?.radio:sim.ext?.standby;
     const {video,rc,recovery,telemetry,rate,antenna,backoff}=evaluate(rfPath,sim,tx);
     sim.returnQuality=telemetry;sim.rcHz=rate;sim.rxAntenna=antenna;sim.rcBackoff=backoff;
     blocked=rfPath.ridge>0;
@@ -314,6 +315,7 @@ export async function enterGame({
     sim.rxQuality=rc;
     if(sim.ext)link(sim.ext,rc,.05);
   }
+  sim.armed = sim.powered = false;
   sim.rps.fill(0);
   sim.outputs.fill(0);
   sim.powertrain.speeds.fill(0);
@@ -345,6 +347,29 @@ export async function enterGame({
   const practiceCoach = new PracticeCoach();
   let coach = new FlightCoach();
   const returnButton = $("returnHome");
+  const motorSwitch = $("motorSwitch");
+  let requestSwitch = false;
+  function toggleMotors(input) {
+    if (sim.armed) {
+      home.stop();
+      clear();
+      sim.armed = sim.powered = false;
+      sim.outputs.fill(0);
+      sim.throttle = 0;
+      credit(0, "Disarmed");
+    } else {
+      if (active || sim.faultEvent || sim.crashStopped) return;
+      if (home.blocked) return credit(0, "Waiting for GPS", "warning");
+      if (!canStart(sim)) return credit(0, "Tilt exceeds small_angle", "warning");
+      if (input.lift > 0.025) return credit(0, "Lower throttle to arm", "warning");
+      sim.armed = sim.powered = true;
+      credit(0, "Armed · Raise throttle");
+      effect("start");
+    }
+    nextSample = -1;
+    uiTime = 0;
+    hud();
+  }
   function toggleHome() {
     if (closing) return;
     if (sim.rxQuality===0) return credit(0,"RC link lost","warning");
@@ -354,8 +379,8 @@ export async function enterGame({
       credit(0, "Pilot control");
     } else if (!home.installed || !home.fix) {
       credit(0, home.label(), "warning");
-    } else if (!active) {
-      credit(0, "Move a stick to start flight first");
+    } else if (!active || !sim.armed) {
+      credit(0, "Arm and lift off first");
     } else if (home.start()) {
       clear();
       credit(0, "Returning to launch · Move a stick to cancel");
@@ -414,6 +439,7 @@ export async function enterGame({
     then = 0,
     acc = 0,
     camMode = o.view;
+  const edgeReturn = new BoundaryReturn();
   let travel = 0,
     score = 0,
     step = 0,
@@ -531,7 +557,8 @@ export async function enterGame({
     passes: compact?gaps.filter(g=>achieved.has(g.name)).map(g=>g.id):[...achieved],
     returning: home.phase,
     gpsStatus: home.label(),
-    gpsReady: active && home.ready,
+    armed: sim.armed,
+    gpsReady: active && sim.armed && home.ready,
     atlas: {
       home: home.fix ? sim.origin : null,
       land,
@@ -610,6 +637,7 @@ export async function enterGame({
     motionFeedback.reset();
     if (!closing) controller.stopFeedback();
     running = false;
+    requestSwitch = false;
     cancelAnimationFrame(frame);
     audioScene("pause", compact?.spec.biome??id, mode, venue);
     clear();
@@ -626,7 +654,7 @@ export async function enterGame({
     if (sim.faultEvent?.smoke) flightCueSound("fuse");
     else if (won) effect("win");
     else if (message === "Water contact") flightCueSound("splash");
-    else if (message === "Soft landing") flightCueSound("land");
+    else if (message === "Soft landing" || message === "Pilot disarm") flightCueSound("land");
     else if (message !== "Severe impact") effect("warning");
     if (won&&!testLine) score += attempt ? (rehearsal ? 0 : 150 + attempt.result(sim,travel).rating) : 150;
     commit(won);
@@ -666,6 +694,7 @@ export async function enterGame({
     pause();
     if (closing) controller.stopFeedback();
     audioScene("menu", compact?.spec.biome??id, mode);
+    motorSwitch.onclick = null;
     modes.onclick = null;
     returnButton.onclick = null;
     scope.onclick = null;
@@ -737,7 +766,7 @@ export async function enterGame({
         o.ledMode,
         sim.t + skyTime,
         sim.ext?.c,
-        active,
+        sim.armed,
         sim.meter.alert || sim.recoveryBeep,
       );
       if (drone.userData.glow && (sim.detached || sim.ledger?.led?.[0]>=1))
@@ -853,7 +882,7 @@ export async function enterGame({
     );
   }
   function shoot() {
-    if (!running || venue || (mode !== 0 && mode !== 3)) return;
+    if (!running || venue || edgeReturn.deadline !== null || (mode !== 0 && mode !== 3)) return;
     if (mode === 0) {
       if(attempt&&(!active||home.phase||!attempt.shutter(sim,detectMap))){
         credit(0,attempt.current?.photo?"Hold the subject in frame":"Follow the activity cue");return;
@@ -904,6 +933,7 @@ export async function enterGame({
         return;
       }
       if (/^Digit[123]$/.test(e.code)) changeMode(+e.code.slice(-1) - 1);
+      if (e.code === "KeyB") requestSwitch = true;
       if (e.code === "KeyC") toggleView();
       if (e.code === "KeyG") toggleHome();
       if (e.code === "KeyH") sticks.center();
@@ -934,6 +964,7 @@ export async function enterGame({
       onReset();
       return;
     }
+    if (actions.includes("motorSwitch")) requestSwitch = true;
     if (actions.includes("turtle")) {
       const message = flipUpright(sim, detect(sim.p, radius).floor);
       if (message) credit(0, message, "warning");
@@ -1076,7 +1107,10 @@ export async function enterGame({
       }
       if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
         credit(0, "Impact · " + impact.toFixed(1) + " m/s");
-      if (impact > 16) return end("Severe impact");
+      if (event?.kind === "impact") sim.crashReason = impactFailure(sim);
+      if (impact > 16 || sim.crashReason) return end("Severe impact");
+      if (!sim.armed && (!pointInfo.hit || pointInfo.normal.y > 0.7))
+        return end("Pilot disarm");
       if(lifted&&speed<=2.5&&!home.phase&&!pointInfo.hit&&!pointInfo.actor&&attempt?.land(sim)){
         if(attempt.won)return end(task.name+" complete",true);
         lifted=false;contactTime=0;credit(0,attempt.label,"gate");
@@ -1120,16 +1154,25 @@ export async function enterGame({
         controller.vibrate(flightCue(0, incident));
       credit(
         0,
-        incident.what +
-          (incident.kind === "impact"
-            ? " · " + (100 * Math.max(...sim.damage)).toFixed(1) + "% prop wear"
-            : ""),
+        incident.detail ? incident.what.slice(0, -incident.detail.length - 3) : incident.what,
         "warning",
       );
     }
-    if (venue ? max(abs(p.x),abs(p.z))>1100 || p.y>980 : !inside(id,p.x,p.z,p.y))
-      return end("Map boundary reached");
+    const inBounds = venue ? max(abs(p.x),abs(p.z)) <= 1100 && p.y <= 980
+      : inside(id,p.x,p.z,p.y);
+    const returning = edgeReturn.deadline !== null;
+    if (edgeReturn.update(inBounds, sim.t)) return end("Map return timed out");
+    if (!inBounds && !returning) flightCueSound("warning");
+    if (inBounds && returning) credit(0, "Back in bounds");
     if (sim.energy <= 0) return end("Pack depleted");
+    if (!inBounds) {
+      // No points or gate crossings outside the park.
+      lastPosition.copy(p);
+      passStates.fill(0);
+      if (mode === 1)
+        previous = dir.copy(p).sub(markers[step]).dot(rings[step].direction);
+      return;
+    }
     travel += p.distanceTo(lastPosition);
     if (home.phase) {
       attempt?.interrupt();
@@ -1269,14 +1312,18 @@ export async function enterGame({
     const sight = target();
     sampleLinks(true);
     const video = sim.hw?.p;
-    const tx = active ? sim.ext?.radio : sim.ext?.standby;
+    const tx = sim.armed ? sim.ext?.radio : sim.ext?.standby;
+    const action = sim.armed ? "Disarm" : active ? "Off" : "Arm";
+    if (motorSwitch.textContent !== action) motorSwitch.textContent = action;
+    motorSwitch.disabled = !sim.armed && active;
+    motorSwitch.dataset.armed = String(sim.armed);
     const linkType = video?.vtx.type ?? "Analog";
     sim.homeFix = home.fix;
     sim.groundHeight = sim.p.y - alt;
     sim.pin = waypoint || (pin >= 0 ? sights[pin]?.p : null);
 
     returnButton.hidden = !home.installed;
-    returnButton.disabled = !active || !home.ready || !visible(o,"returnHome");
+    returnButton.disabled = !sim.armed || !active || !home.ready || !visible(o,"returnHome");
     const gps = $("homeStatus");
     const status = home.label();
     if (gps.textContent !== status) gps.textContent = status;
@@ -1384,7 +1431,7 @@ export async function enterGame({
     const flightStatus = [
       visible(o,"mode") && (home.phase ? "RTH" : o.assist ? "LEVEL" :
         (o.aid === 1 ? "HORIZON " : o.aid === 2 && o.bf ? "TRAINER " : "ACRO ") +
-        Math.round(100 * (active ? sim.throttle : sticks.idleThrottle)) + "%"),
+        Math.round(100 * (sim.armed && active ? sim.throttle : 0)) + "%"),
       visible(o,"wind") && sim.wind.length().toFixed(1)+" m/s WIND",
     ].filter(Boolean).join(" · ");
     const lines=[
@@ -1421,7 +1468,7 @@ export async function enterGame({
     $("sticks").hidden = !!o.hideSticks;
     $("hint").hidden = active || !!o.hideSticks || home.blocked;
     if (!active)
-      $("hint").textContent = matchMedia("(pointer:coarse)").matches
+      $("hint").textContent = !sim.armed ? (visible(o,"motorSwitch") ? "Tap Arm to fly" : "Pause → Arm") : matchMedia("(pointer:coarse)").matches
         ? o.assist
           ? "Raise throttle to lift off"
           : o.throttleCenter === 1
@@ -1436,7 +1483,12 @@ export async function enterGame({
     const limit=venue?1100:parks[id].half;
     const high=sim.heightLimit==null?p.y>910:
       sim.heightLimit-p.y<Math.min(30,.1*sim.climbLimit)||(sim.braking && sim.v.y>2);
-    if(!active&&highRoute&&!home.blocked){
+    if (edgeReturn.deadline !== null) {
+      const warning = $("toast");
+      const hint = edgeReturn.hint(p, limit, boundary, t);
+      if (warning.textContent !== hint) warning.textContent = hint;
+      warning.hidden = false;
+    } else if(!active&&highRoute&&!home.blocked){
       $("toast").textContent="Route above "+Math.floor(sim.climbLimit)+" m limit · Try a larger quad";
       $("toast").hidden=false;
     } else if (max(abs(p.x), abs(p.z)) > limit-(compact?min(limit*.22,max(3,sim.v.length()*2)):max(100,sim.v.length()*4)) || high) {
@@ -1532,6 +1584,7 @@ export async function enterGame({
     filmCursor=null;
     if(!running)audioScene(on?"film":"pause",compact?.spec.biome??id,mode,venue);
   }
+  const motorsOff = { throttle: 0, lift: -1, pitch: 0, roll: 0, yaw: 0 };
   let idleSeconds = 0;
   function loop(now) {
     if (!running) return;
@@ -1540,24 +1593,15 @@ export async function enterGame({
     if (o.meter) inputSampleAt = performance.now();
     let input = read(elapsed);
     if (!running || !input) return;
-    if (
-      !active &&
-      !home.blocked &&
-      (abs((input.throttle ?? sticks.idleThrottle) - sticks.idleThrottle) >
-        0.002 ||
-        [input.pitch, input.roll, input.yaw, input.lift].some(
-          (x) => abs(x) > 0.025,
-        ))
-    ) {
-      if (!canStart(sim)) {
-        $("hint").textContent = "Tilt exceeds small_angle";
-        frame = requestAnimationFrame(loop);
-        return;
-      }
+    if (requestSwitch) {
+      requestSwitch = false;
+      toggleMotors(input);
+    }
+    // Wait for deliberate lift even on a self-centering hover throttle.
+    if (!active && sim.armed && input.lift > 0.025 && !home.blocked && canStart(sim)) {
       nextSample=-1;
       active = true;
       projection();
-      effect("start");
       previous = -1;
       uiTime = 0;
     }
@@ -1572,7 +1616,7 @@ export async function enterGame({
         if (sim.ext?.f === "ap") gpsPacket(sim.ext, sim);
         home.sample();
         sim.meter.update(sim, 0.05);
-        firmwareLog.push(sim, false);
+        firmwareLog.push(sim, sim.armed);
         idleSeconds -= 0.05;
         if (sim.energy <= 0) return end("Pack depleted");
       }
@@ -1586,11 +1630,15 @@ export async function enterGame({
           const lastPhase = home.phase;
           sim.trafficClock=skyTime;
           sampleLinks();
-          home.step(receiver.read(input,sim.t,sim.rxQuality,sim.rcHz), info);
+          home.step(sim.armed ? receiver.read(input,sim.t,sim.rxQuality,sim.rcHz) : motorsOff, info);
           if(sim.faultEvent) {
             recorder.push(sim);
             controller.vibrate(flightCue(0,sim.faultEvent));
             return end(sim.faultEvent.what);
+          }
+          if (sim.crashStopped) {
+            recorder.push(sim);
+            return end("Crash disarm");
           }
           if (lastPhase && !home.phase)
             credit(0, "RTH interrupted · Pilot control", "warning");
@@ -1615,7 +1663,7 @@ export async function enterGame({
         practiceCoach.observe(sim, lifted && !home.phase && !info.hit);
         if (sim.ext && !closing) {
           collect(sim);
-          firmwareLog.push(sim, true);
+          firmwareLog.push(sim, sim.armed);
         }
         history.push(sim);
       }
@@ -1722,6 +1770,7 @@ export async function enterGame({
   window.addEventListener("blur", pauseOpen);
   document.addEventListener("visibilitychange", hidden);
   $("pause").onclick = pauseOpen;
+  motorSwitch.onclick = () => { if (running && !closing) requestSwitch = true; };
   returnButton.onclick = toggleHome;
   $("cam").onclick = $("videoWarning").onclick = toggleView;
   $("snap").hidden = !!venue || (mode !== 3 && mode !== 0);
@@ -1742,6 +1791,7 @@ export async function enterGame({
     dispose,
     info,
     toggleHome,
+    requestMotorSwitch() { if (!closing) requestSwitch = true; },
     exportFrames(){
       return timings.exportSample({
         park:parks[id].id, revision:parks[id].revision,launchIndex,

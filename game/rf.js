@@ -187,13 +187,24 @@ export function terrainLoss(path, ghz) {
   return diffraction(path.edge*k);
 }
 
-function margin(path, range, ghz, noise, rain, tilt) {
+function margin(path, range, ghz, noise, rain, tilt, video = false) {
   const { distance, foliage, walls, solid } = path;
   const penetration = Math.pow(ghz / 5.8, 0.52);
   const terrain = terrainLoss(path,ghz);
-  const shadow =
-    (foliage * (1.45 + rain * 0.85) + walls * 15 + solid * 0.95) *
-    penetration + terrain;
+  // Visual tuning only. Collision envelopes include air around branches
+  // and corners. Thin cover should cost less than a full building crossing.
+  // Multiple trim panels, poles or rails can occupy less material
+  // than one wall. Avoid charging 11 dB for every small sliver. Keep
+  // full attenuation on deep paths and leave RC propagation unchanged.
+  const depth = solid / Math.max(1, walls);
+  const wallCost = video && walls > 1
+    ? 11 - 7 * unit(1 - depth / 3) / (1 + (distance / 55) ** 2)
+    : 11;
+  const shadow = video
+    ? (foliage * (1.22 + rain * 0.75) + walls * wallCost + solid * 0.86) *
+        penetration + terrain * 0.92
+    : (foliage * (1.45 + rain * 0.85) + walls * 15 + solid * 0.95) *
+        penetration + terrain;
   const ripple =
     unit(distance / 60) *
     (0.5 + 0.5 * Math.sin(distance * ghz * 0.7)) *
@@ -260,6 +271,7 @@ export function evaluate(path, s, tx) {
     noise + polarization,
     rain,
     tilt * 7 + nullDb,
+    true,
   );
   const radioMargin = margin(
     path,
@@ -272,10 +284,22 @@ export function evaluate(path, s, tx) {
       (diversity ? 3 : nullDb) +
       packet.loss,
   );
+  // A modest receiver margin for normal video power, never for pit mode.
+  // Keep both ends of the fade curve fixed. Analog benefits more because
+  // the snow layer progressively obscures even a partially usable picture.
+  const analog = !parts || parts.vtx.type === "Analog";
+  // Antenna tilt and partial shadow can coincide during a close orbit.
+  // Compress their combined penalty near launch, tapering smoothly to
+  // the regular link budget. Keep deep terrain and wall losses intact.
+  const near = 1 / (1 + (path.distance / 55) ** 2);
+  const local = Math.min(12, (tilt * 7 + nullDb) * 0.6 +
+    Math.min(5, path.foliage * 0.42 + path.walls * 2));
+  const reserve = mw > 1 ? (analog ? 2.35 : 1.7) + near * (2.9 + local) : 0;
+  const q = unit((videoMargin + reserve) / model[3]);
   const video =
     build?.videoOK === false || !reach || s.powertrain.videoHold>0
       ? 0
-      : unit(videoMargin / model[3]) *
+      : (q + (analog ? 0.55 : 0.3) * q * (1 - q)) *
         s.powertrain.videoScale *
         (1 - (s.ledger?.camera[0] ?? 0)) *
         antenna ** 0.35;

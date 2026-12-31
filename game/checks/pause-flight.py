@@ -48,6 +48,8 @@ def check(browser, fw, key, value):
     for index in (0, 2, 1):
         page.locator(f'[data-fly-mode="{index}"]').tap()
         assert page.locator('[data-fly-mode][aria-pressed=true]').get_attribute("data-fly-mode") == str(index)
+    page.locator("#motorSwitch").click()
+    page.wait_for_function('document.querySelector("#motorSwitch").textContent === "Disarm"')
     page.keyboard.down("e")
     page.wait_for_function("!/0\\.0 s$/.test(document.querySelector('#objective').textContent)")
     page.keyboard.up("e")

@@ -423,3 +423,22 @@
   display: block;
   visibility: visible;
 }
+
+#play .bar #motorSwitch {
+  flex: 0 0 64px;
+  font: 800 12px/1 system-ui, sans-serif;
+  text-transform: uppercase;
+  background: #70efbb;
+  color: #06251f;
+}
+#play .bar #motorSwitch[data-armed="true"] {
+  background: #a72d22;
+  border-color: #ff9072;
+  color: white;
+}
+#play .bar #motorSwitch:disabled { background: #304354; color: #dae7f0; }
+#play .bar .target { min-width: 0; }
+@media (max-width: 410px) {
+  #play .bar #motorSwitch { flex-basis: 54px; font-size: 11px; }
+  #play .bar .readings { max-width: 18vw; }
+}

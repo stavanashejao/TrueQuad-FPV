@@ -50,7 +50,10 @@ export class AttitudeAid {
             (1 - Math.exp((-1000 * dt) / c.horizon_delay_ms)),
       );
     }
+    // In YXZ order, world up in the body frame is Rz(-bank) Rx(-pitch) Y.
+    // Use the actual attitude during a turn, including stick release.
     const yaw = target[1],
+      cosPitch = Math.cos(e.x),
       ref = c.angle_earth_ref / 100,
       limit = c.angle_limit * rad;
     for (const i of [0, 2]) {
@@ -61,7 +64,7 @@ export class AttitudeAid {
         ((goal - (this.last[i] ?? goal)) / dt - this.slope[i]);
       this.last[i] = goal;
       const angle = i === 0 ? e.x : e.z;
-      const cross = i === 0 ? -Math.sin(e.z) : Math.sin(e.x);
+      const cross = i === 0 ? cosPitch * Math.sin(e.z) : -Math.sin(e.x);
       const correction =
         (this.slope[i] * c.angle_feedforward) / 100 + yaw * cross * ref;
       const rate =
@@ -75,7 +78,7 @@ export class AttitudeAid {
       1 -
       (level ? 1 : this.blend) *
         ref *
-        (1 - Math.cos(Math.max(Math.abs(pitch), Math.abs(roll)) * limit));
+        (1 - cosPitch * Math.cos(e.z));
   }
 }
 export function landing(c, throttle, sticks, speed) {

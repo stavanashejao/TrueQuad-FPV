@@ -137,7 +137,7 @@ export class FlightLog {
     if (!s.ext || this.finished) return;
     this.finished = true;
     // A collision can end the run before the usual tick recorder executes.
-    if (this.last !== s.t + s.powertrain.idleTime) this.push(s, true);
+    if (this.last !== s.t + s.powertrain.idleTime) this.push(s, s.armed ?? true);
     const seconds = s.ext.f === "inav" ? s.ext.c.blackbox_arm_control : 0;
     s.ext.recording = false;
     if (!(seconds > 0)) return;
@@ -150,6 +150,7 @@ export class FlightLog {
     const idle = {
       ...s,
       tick: 0,
+      armed: false,
       throttle: 0,
       powertrain,
       meter: copy(s.meter),

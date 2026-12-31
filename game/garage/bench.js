@@ -32,7 +32,7 @@ export function findings(hw, result=staticBench(hw)){
   if(!b.videoOK) issues.push("No FPV image · Check camera, VTX and power");
   if(b.gpsOff && p.gps.g) issues.push("No GPS data");
   if(p.pack.cells>p.motor.cells) issues.push("Motor voltage exceeds its virtual class");
-  if(b.regulator>b.rail) issues.push("Accessory rail overloaded");
+  if(b.regulator>b.rail) issues.push("Accessory rail overloaded · Reduce accessories or change FC");
   if(result.amps>b.leadLimit) issues.push("Connector overload at full command");
   if(result.amps>b.packLimit) issues.push("Pack overload at full command");
   if(!result.blocked && result.ratio<1) issues.push("Insufficient static lift");
@@ -47,6 +47,12 @@ export function report(hw){
     '<div>'+r.volts.toFixed(1)+' V loaded · '+r.amps.toFixed(1)+' A · '+(r.weight/r.area).toFixed(0)+' N/m² disc load</div>'+
     '<div>Auto FPV '+preset.fov+'° · Game climb limit '+preset.climb+' m</div>'+
     '<div>Wind drag at 12 m/s · '+Math.round(100*.5*1.225*r.drag*144/r.weight)+'% of weight</div>'+
+    '<div>FC accessories · '+hw.build.regulator.toFixed(2)+' W / '+hw.build.rail.toFixed(2)+' W</div>'+
+    '<details><summary>Materials</summary><div>Frame · '+hw.materials.frame+
+    (hw.materials.guard?'<br>Guards · '+hw.materials.guard.name:'')+
+    '<br>Props · '+hw.materials.prop+'<br>Motors · '+hw.materials.motor+
+    '<br>Camera · '+hw.materials.camera+'<br>Boards · '+hw.materials.board+
+    '<br>Battery · '+hw.p.pack.chemistry+'</div></details>'+
     (list.length?'<ul>'+list.map(t=>'<li>'+t+'</li>').join("")+'</ul>':'')+
     '<small>Fresh pack · still air · full command before faults. This test cannot establish real flight safety.</small></section>';
 }

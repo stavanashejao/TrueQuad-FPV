@@ -229,6 +229,7 @@ export class HomeFlight {
         info.wall,
         info.wx,
         info.wz,
+        !!this.phase,
       );
     } finally {
       sim.o.assist = manual;

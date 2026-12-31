@@ -1,0 +1,40 @@
+frame,material,guards,mass_g,bench_rpm,bench_TW,rise_half_throttle_2s_m,sink_cut_3s_m_s,sink_level_2s_m_s,horizontal_level_3s_m_s
+Vortex 5″,Carbon laminate,Open,521.5,27887.464,9.886,25.07,13.34,6.932,19.738
+Halo 3.5″,Carbon laminate,PA12 nylon,301.9,37774.771,5.336,5.627,10.486,3.149,14.178
+Kestrel 7″,Carbon laminate,Open,806.5,21081.878,6.719,13.016,12.963,6.497,19.481
+Midge 1.6″,Polypropylene,Polypropylene,55.47,66353.734,3.914,-0.14,9.969,2.647,13.402
+Quill 3″,Carbon laminate,Open,126.32,37526.744,6.564,8.096,10.935,3.41,15.426
+Quill 3″,Carbon laminate,PA12 nylon,134.32,37526.744,6.389,7.573,10.787,3.248,13.909
+Quill 3″,Carbon laminate,Carbon ring,132.32,37526.744,6.486,7.86,11.184,3.564,14.314
+TrueQuad 5″,Carbon laminate,Open,421.5,29508.509,13.695,34.519,12.958,6.716,19.328
+Atlas 10″,Carbon laminate,Open,1817.1,13581.119,5.155,11.449,14.083,6.975,21.209
+Reed 3″,Carbon laminate,Open,123.32,37526.744,6.724,8.37,10.636,3.192,15.011
+Reed 3″,Carbon laminate,PA12 nylon,131.32,37526.744,6.535,7.817,10.463,3.025,13.531
+Reed 3″,Carbon laminate,Carbon ring,129.32,37526.744,6.636,8.114,10.857,3.319,13.936
+Swift 3″,Carbon laminate,Open,129.32,37526.744,6.412,7.715,10.709,3.217,15.125
+Swift 3″,Carbon laminate,PA12 nylon,137.32,37526.744,6.25,7.212,10.488,3.021,13.612
+Swift 3″,Carbon laminate,Carbon ring,135.32,37526.744,6.342,7.494,10.894,3.318,14.033
+Orbit 3.5″,Carbon laminate,Carbon ring,293.9,37774.771,5.482,6.029,10.52,3.18,14.191
+Nimbus 3.5″,Carbon laminate,Foam over PA12,313.9,37774.771,5.132,5.036,10.394,3.076,14.108
+Talon 5″,Carbon laminate,Open,539.5,27887.464,9.556,24.359,13.359,6.928,19.761
+Meridian 7″,Carbon laminate,Open,821.5,21081.878,6.596,12.639,12.887,6.423,19.342
+Alpine 7″,Carbon laminate,Open,792.5,21081.878,6.838,13.351,12.96,6.495,19.492
+Summit 10″,Carbon laminate,Open,1852.1,13581.119,5.057,11.05,13.919,6.958,20.92
+Orion 10″,Carbon laminate,Open,1787.1,13581.119,5.241,11.726,13.862,6.95,20.873
+Pico 1.6″,Polypropylene,Polypropylene,42.47,63633.307,4.701,3.012,9.178,2.639,12.218
+Sprig 1.2″,Polypropylene,Polypropylene,34.81,81381.099,2.968,-4.039,9.783,2.632,13.282
+Wisp 2″,Polypropylene,Polypropylene,72.49,56941.551,5.384,5.082,9.363,2.65,12.53
+Flick 2.5″,Carbon laminate,Open,106.52,42282.301,4.766,3.34,11.56,3.419,16.33
+Flick 2.5″,Carbon laminate,PA12 nylon,112.076,42282.301,4.688,3.063,11.267,3.182,14.657
+Flick 2.5″,Carbon laminate,Carbon ring,110.687,42282.301,4.747,3.265,11.71,3.499,15.121
+Sparrow 4″,Carbon laminate,Open,181.04,25577.322,6.725,8.496,10.181,3.558,14.318
+Sparrow 4″,Carbon laminate,PA12 nylon,195.262,25577.322,6.453,7.817,10.18,3.487,12.993
+Sparrow 4″,Carbon laminate,Carbon ring,191.707,25577.322,6.573,8.136,10.528,3.769,13.334
+Slate 4.5″,Carbon laminate,Open,401.1,32405.01,11.387,28,12.69,5.949,18.838
+Flux 5.5″,Carbon laminate,Open,610.72,25225.596,10.113,26.19,13.079,6.722,19.371
+Drift 6″,Carbon laminate,Open,687.1,26171.577,6.561,11.556,13.524,6.953,20.256
+Nimbus XL 8″,Carbon laminate,Open,1061.72,19151.867,7.186,14.048,13.14,6.671,19.747
+Range 9″,Carbon laminate,Open,1483.1,16761.23,6.311,11.611,13.738,6.945,20.61
+Mesa 12″,Carbon laminate,Open,2348.34,11930.557,6.382,12.441,13.38,6.863,20.085
+Pulse 5.25″,Carbon laminate,Open,463.1,25666.938,11.463,29.365,12.563,6.241,18.658
+Cirrus 11″,Carbon laminate,Open,2219.3,13912.286,6.484,12.338,13.854,6.94,20.751

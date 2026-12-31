@@ -1,5 +1,11 @@
 # Verification and validation status
 
+## TrueQuad FPV 1.17
+
+- 470 automated tests passed with no skips. Production checks included flight, thermal interference, branch contact, haptics, input, pause and disposal. See the [flight model study](FLIGHT-LOADING.md) for calibration limits.
+- Android build 19 passed signature and alignment checks. All 520 game assets matched production. The updater reconstructed the game from 13 published APK baselines and 61 earlier pack states.
+- Android hardware installation, sustained frame rates and real-world flight equivalence remain unverified.
+
 ## TrueQuad FPV 1.16
 
 - 449 automated tests passed with no skips. Production integration checks covered menu selection, controls, flight, pause and disposal. The [park row check](checks/park-strip.py) tested 39 selections online and offline, touch scrolling, keyboard, wheel, retries, delayed downloads, rotation and reload in Chromium. The [offline check](checks/compact-install.py) tested the installed web app and flight after an offline reload. With the Android asset origin emulated, all 36 bundled expansion layouts opened without network requests for map packs.

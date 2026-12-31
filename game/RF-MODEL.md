@@ -6,7 +6,7 @@ The [development experiments](RESEARCH.md) cover changes to terrain diffraction 
 
 ## What the numbers mean
 
-The game uses the following unobstructed reference distances before fading, orientation and interference penalties. They are endpoints at zero remaining margin. They are neither typical usable ranges nor safety limits. The maps are smaller than some reference distances.
+The game uses the following unobstructed reference distances before fading, orientation and interference penalties. These are zero-margin inputs to the link model. Do not use them as real flight ranges or safety limits. The maps are smaller than some reference distances.
 
 | Virtual equipment | Reference distance | Basis |
 |---|---:|---|
@@ -26,6 +26,8 @@ References include [DJI O4 specifications](https://www.dji.com/o4-air-unit/specs
 The path starts 1.6 m above the launch origin. A 48 m spatial grid indexes static collision boxes, tree crown and trunk boxes and rocks. Terrain sampling steps are about 3 m, capped at 1024 samples. The shared path updates about 20 times per simulation second. Very narrow ridges, moving objects, decorative geometry and gaps in tree canopies can be missed. All solid boxes use the same material assumption.
 
 Each link uses 20 log10(reference distance / distance) in dB. Reference distance scales with square root of video power and inverse frequency. Attenuation for obstacle depth, rain, tilt, antenna placement, polarization mismatch, ripple and interference uses synthetic coefficients. The two links can share interference when their bands overlap. Only video suffers camera and VTX damage or VTX heat. Percentages represent simulated quality. Firmware RSSI displays remain scaled proxies.
+
+Above 1 mW the game adds 2.35 dB of video receiver margin for analog and 1.7 dB for digital. A further close-range allowance for tilt, antenna alignment and partial cover falls to half at 55 m. Multiple thin obstacles receive a smaller penalty near launch. See the [20 m checks around all 39 parks](FLIGHT-LOADING.md#video-checks-around-launch). A curved fade keeps more detail in marginal reception. The video model discounts partial foliage and wall intersections because the collision geometry includes empty space. Deep cover can still lose the entire picture. RC retains its own attenuation and receives no extra margin.
 
 Analog develops snow. DJI and Walksnail reduce image detail, repeat blocks and hold frames at different rates. HDZero adds localized errors over moving video. The decoder runs on the FPV picture only. It does not emulate proprietary codecs, error correction or specific goggle firmware. RC input under degradation uses repeatable packet drops, a 250 ms hold and then a low command (descent in assisted Level). An already active home routine continues. This is a game policy, not firmware-specific failsafe logic.
 

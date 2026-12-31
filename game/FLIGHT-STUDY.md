@@ -34,9 +34,9 @@ The following experiments use the configurations in [checks/flight-study.js](che
 | --- | --- | --- |
 | Selection | 51,774 disjoint item or stack pairs | Explicit choices survived the fit function. This checks inventory selection only. |
 | Mass distribution | 12,528 evaluations across all frame and motor sets, with three prop and three battery choices per pair | Inertias, mass, motor speed limit and lag stayed finite and positive. This is a numerical check. Some choices repeat and many assemblies cannot fly. |
-| [Bench and short throttle tests](docs/study-fit.csv) | 29 frames × 52 prop sets. Each swap keeps the rest of the suggested kit. Start from rest at 30 m, command 60% for up to 0.35 s. | 594 obstructed, 365 clear with static thrust below weight, 549 clear with at least unit thrust-to-weight. The test also checks finite state, normalized attitude and bounded commands. |
-| [Weather](docs/study-weather.csv) | 29 frames × 11 conditions. Two seconds of neutral Level input from 30 m with seed 411. | In the 22 m/s case, Sprig drifted 19.07 m, Halo 18.06 m and Atlas 11.99 m. This compares short-term drift without position hold. |
-| [Controlled changes](docs/study-controls.csv) | 42 trials in 12 groups. Numeric variants follow the zero-based choices in [Construction](garage/construction.js). | One wrong hand reached 178.48° of tilt. An upside-down blade reached 1.90° and reduced climb. Compare 0.03° in the matched trial. |
+| [Bench and short throttle tests](docs/study-fit.csv) | 29 frames × 52 prop sets. Each swap keeps the rest of the suggested kit. Start from rest at 30 m, command 60% for up to 0.35 s. | 594 obstructed, 378 clear with static thrust below weight, 536 clear with at least unit thrust-to-weight. The test also checks finite state, normalized attitude and bounded commands. |
+| [Weather](docs/study-weather.csv) | 29 frames × 11 conditions. Two seconds of neutral Level input from 30 m with seed 411. | In the 22 m/s case, Sprig drifted 23.46 m, Halo 22.27 m and Atlas 15.64 m. This compares short-term drift without position hold. |
+| [Controlled changes](docs/study-controls.csv) | 42 trials in 12 groups. Numeric variants follow the zero-based choices in [Construction](garage/construction.js). | One wrong hand reached 178.52° of tilt. An upside-down blade reached 1.82° and reduced climb. Compare 0.03° in the matched trial. |
 | Exposure | Fixed squall at idle, then separate 130-second dry video heating trials | The open model reached a wet board stop at 29.5 s. The coated and enclosed models completed 45 s. In the heating trials the enclosed transmitter reached 82.09 °C versus 80.38 °C open. These times and temperatures are synthetic. |
 
 Airborne trials cap initial rotor speeds at what the loaded motors can deliver. A build that cannot hover begins to descend. Ground launches start from rest.
@@ -91,3 +91,5 @@ These references support the mechanisms and the choice of variables. They do not
 - [ExpressLRS — Protocol and compatibility FAQ](https://expresslrs.org/faq?h=tsnr)
 - [ArduPilot — Measuring vibration](https://ardupilot.org/copter/docs/common-measuring-vibration.html)
 - [ArduPilot — Magnetic interference](https://ardupilot.org/copter/docs/common-magnetic-interference.html)
+
+See the [flight loading and impact study](FLIGHT-LOADING.md) for propulsion sources, material assumptions and repeatable impact tests.

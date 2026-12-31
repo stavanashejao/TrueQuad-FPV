@@ -18,6 +18,14 @@ See [controller](tuning/controller.js), [alternative controllers](garage/firmwar
 
 The virtual implementation reduces the filter bank, receiver timing, dynamic noise tracking, I-term protection, saturation logic, attitude and altitude assistance. The 240 Hz physics Nyquist limit falls further with PID decimation. Do not use this model to predict high-frequency stability, actual electrical loading or the behavior of any specific real build. It does not run a firmware binary.
 
+## Assisted turns
+
+In Level and Horizon, Soft and Balanced ease fast yaw requests toward 150°/s and 220°/s respectively. The lower half of each range stays linear after the stick curve. Direct and Acro keep the full requested yaw rate. The virtual Betaflight angle assist projects heading changes onto the body axes using the current bank and pitch.
+
+In Level, the Betaflight and INAV mixers reserve room for pitch and roll and compensate for the additional mean squared drive from opposing motor changes. This approximates steady thrust. Propeller inertia, battery sag and unequal loading can still change altitude. When enabled, anti-windup prevents the controller from accumulating more yaw error in the limited direction.
+
+Run `node --test test-yaw.js` for attitude, mixer and flight checks. In the Balanced Level turn test the simulated Halo 3.5″ reached 34° peak tilt in either direction, down from 114° with the previous controls. This comparison uses a full yaw command for two seconds, starting half a second into a forward pitch input. These are game assists and simulator measurements.
+
 ## Repeatable step study
 
 Run `node response-study.js > response.csv` after installing the project dependencies. [Recorded CSV](docs/response-study.csv) includes 252 simulations of 2.5 s each across seven fresh starter kits, four controller configurations, three axes and 15%, 48% and 75% stick. The command runs from 0.2 to 0.8 s. Stick percentage is held equal across profiles. Each rate curve can produce a different target.

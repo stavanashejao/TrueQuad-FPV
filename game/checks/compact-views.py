@@ -3,6 +3,7 @@ from pathlib import Path
 import json, base64, sys
 from PIL import Image, ImageDraw
 
+covers = "--covers" in sys.argv
 out = Path(sys.argv[1])
 out.mkdir(exist_ok=True, parents=True)
 catalog = json.load(open("expansion/catalog.json"))
@@ -23,7 +24,8 @@ with sync_playwright() as pw:
         "console",
         lambda m: (errors.append(m.text[:2000]) if m.type == "error" else None),
     )
-    page.goto("http://localhost:5184/checks/compact.html")
+    url = sys.argv[3] if covers and len(sys.argv) > 3 else "http://localhost:5184"
+    page.goto(url + "/checks/compact.html" + ("?covers" if covers else ""))
     page.wait_for_function("!!window.capture")
     for i, m in enumerate(catalog):
         result = page.evaluate("i=>window.capture(i)", i)
@@ -32,9 +34,15 @@ with sync_playwright() as pw:
                 (m["name"], errors, result["geometries"], result["textures"])
             )
         for j, img in enumerate(result.pop("views")):
-            (out / f"{i+1:02}-{j}.jpg").write_bytes(base64.b64decode(img.split(",")[1]))
+            file = out / (f"{i+1}.jpg" if covers else f"{i+1:02}-{j}.jpg")
+            file.write_bytes(base64.b64decode(img.split(",")[1]))
+            if covers:
+                with Image.open(file) as cover:
+                    assert cover.size == (1920, 1080) and cover.format == "JPEG"
         print(i + 1, json.dumps(result), flush=True)
     browser.close()
+if covers:
+    sys.exit()
 sheet = Image.new("RGB", (1840, 12 * 145), "#0a1825")
 d = ImageDraw.Draw(sheet)
 for i, m in enumerate(catalog):

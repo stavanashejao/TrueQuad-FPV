@@ -1,3 +1,4 @@
+import { descentDrag } from "./flight-loading.js";
 import { packetProfile } from "./rf.js";
 import {
   extensions,
@@ -197,10 +198,16 @@ export class Flight {
     const referenceSpin = Math.sqrt(
       (referenceMass * 0.001 * g) / 4 / thrust(1.225, 1, referenceDiameter, this.curve.ct[0]),
     );
-    this.rotorDrag =
+    // Lighter disc loading gives more in-plane drag per unit mass.
+    // Scale the existing linear term by reference induced speed so adding
+    // payload never adds extra rotor area. 6.5 m/s is the 5" reference.
+    const hoverFlow = Math.sqrt(referenceMass * 0.001 * g /
+      (2 * 1.225 * Math.PI * referenceDiameter ** 2));
+    this.rotorDrag = clamp(6.5 / hoverFlow, 0.8, 1.4) *
       (referenceMass * 0.001 * 0.25 * (f.duct && opt.guardOn ? 0.275 : 0.21)) /
       referenceSpin * (this.d / referenceDiameter) ** 3 * (opt.blades / 3);
     this.mix = new Float64Array(4);
+    this.yawLimited = 0;
     this.trim = this.hoverSpin / this.maxSpin;
     this.rotorPhase = new Float64Array(4);
     this.thrust = new Float64Array(4);
@@ -337,6 +344,7 @@ export class Flight {
       this.heldCommand.fill(0);
       for (const slot of this.cmdDelay) slot.fill(0);
       this.mixRange = 0;
+      this.yawLimited = 0;
       this.clipped = false;
       this.alt = next.alt;
       if (this.ext && next.ext && this.ext.f === next.ext.f) {
@@ -383,7 +391,7 @@ export class Flight {
       "d",
       "ct",
       "cp",
-      "dragArea",
+      "dragArea", "levelSpeeds", "diskDragArea", "materials",
       "kv",
       "maxSpin",
       "bend",
@@ -425,6 +433,7 @@ export class Flight {
     wall = Infinity,
     wallX = 0,
     wallZ = 0,
+    returning = false,
   ) {
     if (this.faultEvent) return;
     const { p, v, w, q, o, f, J, t } = this;
@@ -521,8 +530,10 @@ export class Flight {
         tune || this.alt ? target[1] : -yaw * 2.7,
         clamp((-b - e.z) * (this.alt?.axes[2].level ?? strength), -5, 5),
       ];
+      // Return profiles already specify their own vertical speed in m/s.
+      const speed = returning ? 7 : lift < 0 ? this.levelSpeeds.down : this.levelSpeeds.up;
       collective =
-        (this.mass * clamp(g + 3.6 * (lift * 7 - v.y), 0, 4 * g)) /
+        (this.mass * clamp(g + 3.6 * (lift * speed - v.y), 0, 4 * g)) /
         (this.alt?.ap && !this.alt.c.ATC_ANGLE_BOOST
           ? 1
           : Math.max(0.45, up.y));
@@ -568,6 +579,15 @@ export class Flight {
         const correction = clamp(-angle * (this.alt?.axes[i].level ?? 6), -5, 5);
         target[i] += (correction - target[i]) * mix;
       }
+    }
+    // Game assist, after the selected rate curve and before the attitude
+    // transform. Keep fine turns linear and ease into a finite turn rate.
+    if ((o.assist || o.aid === 1) && o.response !== 2) {
+      const cap = (o.response === 0 ? 150 : 220) * rad;
+      const speed = Math.abs(target[1]);
+      if (speed > cap / 2)
+        target[1] = Math.sign(target[1]) * cap * .5 *
+          (1 + Math.tanh(2 * speed / cap - 1));
     }
     if (ex) ex.shape(this, target, e, pitch, roll);
     if (this.alt) this.alt.shape(this, target, pitch, roll, e);
@@ -651,6 +671,7 @@ export class Flight {
       power = 0,
       rotorL = 0,
       sideForce = 0,
+      diskResistance = 0,
       forwardForce = 0;
     this.clipped = false;
     const inverse = 1 / thrust(rho, 1, this.d, this.ct);
@@ -833,6 +854,10 @@ export class Flight {
       // The UIUC curves cover axial inflow. A bounded proxy accounts for
       // the remaining transverse induced-flow relief and frame shadow.
       const localCross = Math.hypot(hubX, hubZ);
+      // Use undisturbed airflow here. Wake effects already modify thrust.
+      if (o.rotorOn && this.powered && rotation > 0 && this.armDamage[i] < 1)
+        diskResistance += descentDrag(this.diskDragArea * intact, rho, -flow.y,
+          localCross, induced);
       const ratio = this.inflowRatio[i] = o.translationOn
         ? dynamicInflow(this.inflowRatio[i], localCross, induced, this.d, dt)
         : 1;
@@ -916,7 +941,7 @@ export class Flight {
     this.dragVelocity.y *= 1.65;
     // Resolve forces in the same orientation used to compute local airflow.
     this.force
-      .set(sideForce, sum, forwardForce)
+      .set(sideForce, sum + diskResistance, forwardForce)
       .addScaledVector(this.dragVelocity, -drag);
     // The calibrated pass is a prescribed downward world acceleration
     // applied at the CG. Transform before sampling the virtual IMU.

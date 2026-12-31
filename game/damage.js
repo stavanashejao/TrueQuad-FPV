@@ -1,3 +1,4 @@
+import { equipmentShock, strikeProfile } from "./impact-materials.js";
 import {strikeArm} from "./fracture.js";
 import {releaseBlade,breakup} from "./fragments.js";
 import { predict } from "./intelligence/models.js";
@@ -20,6 +21,7 @@ export function initDamage(s) {
   s.guardDamage = [0, 0, 0, 0];
   s.frameDamage = 0;
   s.incidents = [];
+  s.bumpUntil = [0, 0, 0, 0];
   s.pending = null;
   s.practice={shaft:new Float64Array(4), debris:new Float64Array(4),loose:0,overload:0,drift:0};
 }
@@ -117,18 +119,25 @@ export function brushTree(s, info, dt) {
     .set(tree[0] - s.p.x, 0, tree[2] - s.p.z)
     .applyQuaternion(s.q.clone().conjugate());
   const i = toward.z < 0 ? (toward.x < 0 ? 0 : 1) : toward.x < 0 ? 3 : 2;
-  const guard = s.f.duct && s.o.guardOn ? 1 - 0.8 * (1 - s.guardDamage[i]) : 1;
+  const protectedBlade = s.f.duct && s.o.guardOn && s.guardDamage[i] < 1;
   const loss =
     s.o.damageOn && s.rps[i] > 1
       ? Math.min(
-          0.04,
-          (0.004 + 0.002 * speed) *
+          0.018,
+          (0.001 + 0.0009 * speed) *
             (0.5 + info.density) *
             (0.65 + 0.7 * clip(s.rps[i] / s.maxSpin)),
-        ) * guard
+        )
       : 0;
   if (loss) {
-    if(info.density>.8&&speed>5)s.practice.debris[i]=Math.max(s.practice.debris[i],.12*guard);
+    if (protectedBlade) {
+      const scuff = 0.25 * loss;
+      s.onLoss?.("guards", i, scuff);
+      s.guardDamage[i] = add(s.guardDamage[i], scuff);
+      log(s, short[i] + " · duct brush", {kind:"impact", speed, loss:scuff});
+      return speed;
+    }
+    if(info.density>.8&&speed>5)s.practice.debris[i]=Math.max(s.practice.debris[i],.12);
     s.onLoss?.("prop", i, loss);
     s.propWear[i] = add(s.propWear[i], loss);
     refreshProps(s);
@@ -139,7 +148,7 @@ export function brushTree(s, info, dt) {
 // The contact plane is known, not the exact struck blade. Project the
 // hub locations onto its body-space normal, allowing tied leading edges.
 // Closing speed at each hub includes the pre-impact body rotation.
-export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01) {
+export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01, surface="solid") {
   if (!s.o.damageOn) return;
   const guarded = s.f.duct && s.o.guardOn;
   const side = Math.hypot(n.x, n.z);
@@ -159,6 +168,7 @@ export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01) {
   let loss = 0,
     failedArms = 0,
     maxSpeed = 0,
+    peak = null,
     hit = [];
   for (let i = 0; i < 4; i++) {
     const proximity = contactWeight(i);
@@ -172,7 +182,15 @@ export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01) {
       w.y * x * n.z
     );
     if (approach <= 2.5) continue;
+    // Soft contacts flex first. Count a cluster of small bounces at the
+    // same corner once, but always resolve the physical contact impulse.
+    if (approach < 6 && s.t < s.bumpUntil[i]) continue;
+    s.bumpUntil[i] = s.t + 0.14;
+    const u = clip((approach - 4) / 5);
+    const damageShare = 0.055 + 0.945 * u * u * (3 - 2 * u);
     maxSpeed = Math.max(maxSpeed, approach);
+    const profile = strikeProfile(s, n, surface, approach, s.guardDamage[i]);
+    if (!peak || profile.meanG > peak.meanG) peak = profile;
     // Squared closing speed is a proxy for specific impact energy.
     const severity = predict("impact", [
       Math.min(1, approach / 16),
@@ -181,18 +199,23 @@ export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01) {
       s.o.stiffness / 200,
     ]);
     const load =
-      ((proximity * (approach ** 2 - 2.5 ** 2)) / 172) * (1 + 0.25 * severity);
-    const protection = guarded ? 0.79 * (1 - s.guardDamage[i]) * side : 0;
+      ((damageShare * proximity * (approach ** 2 - 2.5 ** 2)) / 172) * (1 + 0.25 * severity);
+    const protection = profile.shielding;
     const previous = s.armDamage[i];
-    strikeArm(s,i,x,z,n,approach,proximity/total,protection,restitution);
+    strikeArm(s,i,x,z,n,approach,damageShare*profile.hard*proximity/total,protection,restitution);
     if (previous < 1 && s.armDamage[i] >= 1) failedArms |= 1 << i;
-    if (guarded) s.onLoss?.("guards", i, load * side * 0.7);
-    if (guarded) s.guardDamage[i] = add(s.guardDamage[i], load * side * 0.7);
+    if (guarded) {
+      const crush = profile.guardLoss * proximity * damageShare;
+      s.onLoss?.("guards", i, crush);
+      s.guardDamage[i] = add(s.guardDamage[i], crush);
+      loss = Math.max(loss, crush);
+    }
     const spin = clip(s.rps[i] / s.maxSpin);
     const blade =
-      (s.hw?.build.wear ?? 1) * load * (0.08 + 0.92 * exposure) * (0.55 + spin) * (1 - protection);
+      (s.hw?.build.wear ?? 1) * load * profile.hard * (0.08 + 0.92 * exposure) *
+      (0.55 + spin) * profile.penetration * (1 - 0.45 * protection);
     const bearing =
-      Math.max(0, load - 0.15) *
+      Math.max(0, load * profile.hard - 0.15) *
       (0.13 + 0.34 * exposure) *
       (1 - 0.5 * protection);
     if(blade>=1 && s.propWear[i]<1)releaseBlade(s,i,x,z);
@@ -208,12 +231,18 @@ export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01) {
     hit.push(short[i]);
   }
   if (!hit.length) return;
-  s.onLoss?.("frame", 0, (s.hw?.build.impact ?? 1) * Math.max(0, maxSpeed ** 2 - 25) / 450);
-  s.frameDamage = add(s.frameDamage, (s.hw?.build.impact ?? 1) * Math.max(0, maxSpeed ** 2 - 25) / 450);
+  const frameLoss = (s.hw?.build.impact ?? 1) * Math.max(0, maxSpeed ** 2 - 36) *
+    peak.hard * (1 - peak.shielding) / (450 * s.materials.frameCapacity);
+  s.onLoss?.("frame", 0, frameLoss);
+  s.frameDamage = add(s.frameDamage, frameLoss);
+  equipmentShock(s, n, peak.meanG, maxSpeed);
   const normalSpeed = Math.max(0, -v.dot(n));
   if (failedArms || normalSpeed > 16) breakup(s, normalSpeed, n, failedArms);
   refreshProps(s);
-  log(s, hit.join(" / ") + " · impact " + maxSpeed.toFixed(1) + " m/s", {
+  const detail = peak.first + " · " + peak.material + " · " + surface +
+    " · ~" + Math.round(peak.meanG) + " g avg";
+  log(s, hit.join(" / ") + " · impact " + maxSpeed.toFixed(1) + " m/s · " + detail, {
+    detail, meanG: peak.meanG, first: peak.first, material: peak.material, surface,
     kind: "impact",
     speed: maxSpeed,
     loss,

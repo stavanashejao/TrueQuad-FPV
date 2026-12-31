@@ -135,7 +135,7 @@ function readings(s) {
       ? round(((a * 1000) / (speed * 3.6)) * (mph ? 1.60934 : 1)) +
         (mph ? "mAh/mi" : "mAh/km")
       : "—";
-  const tx = (s.tick ? radio : s.ext.standby) ?? {
+  const tx = ((s.armed ?? s.tick) ? radio : s.ext.standby) ?? {
     mhz: s.o.band * 1000,
     mw: s.hw?.p.power.mw || 100,
   };
@@ -150,6 +150,8 @@ function readings(s) {
           ? "LOW BAT"
           : s.crashStopped
             ? "STOPPED"
+            : s.armed === false ? "DISARMED"
+            : s.armed && !s.tick ? "ARMED"
             : s.ext.launch
               ? "LAUNCH"
               : s.tick
@@ -749,6 +751,8 @@ function extraReading(key, s) {
     case "ready":
       return s.crashStopped
         ? "STOPPED"
+        : s.armed === false ? "DISARMED"
+        : s.armed && !s.tick ? "ARMED"
         : !s.powered
           ? "OFF"
           : s.tick

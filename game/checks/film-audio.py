@@ -29,6 +29,8 @@ with sync_playwright() as pw:
     p.locator("#fly").tap()
     p.locator("#play").wait_for()
     p.locator("#popup").wait_for(state="hidden")
+    p.locator("#motorSwitch").click()
+    p.wait_for_function('document.querySelector("#motorSwitch").textContent === "Disarm"')
     p.keyboard.down("e")
     p.wait_for_function("parseFloat(document.querySelector('#stats div:nth-child(2) strong')?.textContent)>4")
     p.keyboard.up("e")

@@ -63,6 +63,8 @@ with sync_playwright() as pw:
         page.locator("#popup").wait_for(state="hidden")
         cold=perf_counter()-before
         shot(label+"-ready")
+        page.locator("#motorSwitch").click()
+        page.wait_for_function('document.querySelector("#motorSwitch").textContent === "Disarm"')
         page.keyboard.down("e")
         page.wait_for_function("parseFloat(document.querySelector('#stats div:nth-child(2) strong')?.textContent)>=4")
         page.keyboard.up("e")

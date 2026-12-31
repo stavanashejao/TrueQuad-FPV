@@ -1,3 +1,5 @@
+import { materials } from "./impact-materials.js";
+import { loadedFraction, rotorArea, levelSpeeds } from "./flight-loading.js";
 import { sensitivity } from "./altitude.js";
 import { bladeTable } from "./blade-sections.js";
 import { principalInertia } from "./dynamics.js";
@@ -124,8 +126,10 @@ export const frames = [
 export function airframe(opt, hw) {
   const model = {};
   model.f = hw ? { ...frames[opt.frame], ...hw.frame } : frames[opt.frame];
+  model.materials = hw?.materials ?? materials(opt.frame);
+  const loaded = hw ? loadedFraction(hw.p.motor) : 0.76;
   if (hw) {
-    model.f.rpm = hw.p.motor.kv * 4.2 * model.f.cells * 0.76;
+    model.f.rpm = hw.p.motor.kv * 4.2 * model.f.cells * loaded;
   }
   const f = model.f;
   model.mass = (f.mass * opt.weight) / 1e5;
@@ -196,14 +200,16 @@ export function airframe(opt, hw) {
   // the exposed battery as one fifth of the baseline CdA (synthetic).
   const packArea = hw ? (hw.p.pack.g / hw.p.frame.packMass) ** (2 / 3) : 1;
   model.dragArea = ((f.drag * opt.area) / 100) * (0.8 + 0.2 * packArea);
-  model.kv = ((f.rpm / (4.2 * f.cells * 0.76)) * opt.kv) / 100;
+  model.diskDragArea = rotorArea(model.d, opt.blades, f.duct && opt.guardOn);
+  model.levelSpeeds = levelSpeeds(model.mass, model.dragArea, 4 * model.diskDragArea, model.d);
+  model.kv = ((f.rpm / (4.2 * f.cells * loaded)) * opt.kv) / 100;
   model.maxSpin =
-    ((model.kv * f.cells * 4.2 * 0.76) / 60) * (1 - 0.002 * (opt.pitch - 100));
+    ((model.kv * f.cells * 4.2 * loaded) / 60) * (1 - 0.002 * (opt.pitch - 100));
   if (hw) {
     // Mismatched rotors can draw more shaft power than the winding supports.
     // Class proxy scaled by mass and nominal voltage. This is not a motor rating.
     const motor = hw.p.motor;
-    model.nominalRps = motor.kv * motor.cells * 4.2 * .76 / 60;
+    model.nominalRps = motor.kv * motor.cells * 4.2 * loaded / 60;
     model.shaftBudget = 1.225 * model.nominalRps ** 3 *
       (motor.diam*.0254) ** 5 * curves[motor.diam<=4?1:motor.diam<6?0:2].cp[0];
     const demand = 1.225 * model.cp * model.maxSpin ** 3 * model.d ** 5;

@@ -224,44 +224,12 @@ export function weatherEditor({
   preview();
 }
 export function healthReport(s) {
-  const warnings = [];
   const d = s.powertrain;
-  if (d.ice > .01) warnings.push("Ice adds torque demand and uneven lift. Repeat in dry cold air.");
-  if (d.wet > .1) warnings.push("Moisture has reached the board. Compare a coated build in the same weather.");
-  if (s.faultEvent) {
-    const cause = s.faultEvent.reason;
-    warnings.push(/overvoltage|starting voltage/.test(cause)
-      ? "Compare the fitted pack and board cell ranges. An adapter changes mounting only."
-      : /connector|overload|burnout/.test(cause)
-        ? "Compare the load traces in Physics Lab. Try a different combination before replacing the same part."
-        : /prop|duct|Hub/.test(cause)
-          ? "Check the rotor clearance and hub choice in Shop."
-          : s.faultEvent.loss ? "Open Repairs to replace failed parts." : "Check the fitted equipment in Shop.");
-  }
-  if (Math.max(...s.damage) > 0)
-    warnings.push(
-      "Blade loss reduces lift and torque on the affected side. Compare individual thrust with RPM.",
-    );
-  if (Math.max(...s.motorDamage) > 0)
-    warnings.push(
-      "Damaged motors respond more slowly and may reach a lower peak speed.",
-    );
-  if (s.frameDamage)
-    warnings.push("Frame wear shifts the vibration resonance.");
-  if (s.ledger)
-    for (const [id, description] of Object.entries({
-      pack: "Battery wear increases voltage sag",
-      esc: "ESC wear limits shaft power",
-      fc: "Controller wear adds gyro noise",
-      camera: "A loose camera amplifies vibration",
-      vtx: "Transmitter wear degrades video",
-    })) {
-      const wear = s.ledger[id][0];
-      if (wear)
-        warnings.push(
-          description + " (" + pct(wear) + " wear). Replace in Shop.",
-        );
-    }
+  const wear = Object.entries({
+    fc: "FC", esc: "ESC", pack: "Battery", camera: "Camera", vtx: "VTX",
+    rx: "RX", gps: "GPS", buzzer: "Buzzer", led: "LED",
+  }).filter(([key]) => s.ledger?.[key]?.[0] > 0)
+    .map(([key, name]) => name + " " + pct(s.ledger[key][0]));
   const guarded = s.f.duct && s.o.guardOn;
   return `<div class="healthReport">
  <div class="wxNose">${icon(ArrowUp, 14)} Nose</div>
@@ -274,14 +242,14 @@ export function healthReport(s) {
  <span>${s.tick ? Math.round(s.rps[i] * 60) + " RPM · " + s.thrust[i].toFixed(2) + " N" : "Ready"}</span>
  <span>Prop loss ${pct(p)}</span><span>Motor wear ${pct(m)}</span>
  <meter aria-label="${corners[i]} propeller loss" min="0" max="1" value="${p}"></meter>
+ ${s.armDamage[i] ? `<span>Arm wear ${pct(s.armDamage[i])}</span>` : ""}
  ${guarded ? `<span>Guard wear ${pct(s.guardDamage[i])}</span>` : ""}</div>`;
    })
    .join("")}</div>
- <small>RPM and thrust show the last simulated step. Changes take effect on resume.</small>
  <small>ESC protection ${d.derated?"active":"normal"} · Motor overload ${pct(Math.max(...d.saturation))} · Loose fragments ${s.fragments?.length??0}</small>
  <small>Frame wear ${pct(s.frameDamage)} · ${s.o.damageOn ? "Damage on" : "New damage off"}</small>
+ ${wear.length ? "<small>Wear · " + wear.join(" · ") + "</small>" : ""}
  <small>Wetness ${pct(d.wet)} · Ice ${pct(d.ice)} · ESC ${Math.round(d.esc)} °C · VTX ${Math.round(d.vtx)} °C</small>
- ${warnings.length ? "<p>" + warnings.join(" ") + "</p>" : ""}
  ${s.o.fault ? "<small>Includes the configured front-left fault of " + s.o.fault + "%.</small>" : ""}
  ${timeline(s.incidents)}
  </div>`;
@@ -316,7 +284,7 @@ export function damageEditor({
  <button class="btn" id="injectFault">Apply practice fault</button>`
  }
  ${wear || pending ? `<button class="btn" id="repairFault">${icon(Wrench, 18)} Clear drills and repair flight wear</button>` : ""}
- <p>Drills can cause loss of control. Repairs preserve your flight state and the configured starting fault. ${s.hw ? "Shop parts keep collision wear after the flight. Buy replacements in Repairs for a lasting fix." : "Restart clears in-flight damage."}</p>`
+ <small>Drills can cause loss of control. ${s.hw ? "Use Repairs for saved wear." : "Restart clears flight damage."}</small>`
      : "<p>Use Free Flight to schedule faults or repair components.</p>"
  }
  <button class="primary" data-act="close">Back to pause</button></section>`,

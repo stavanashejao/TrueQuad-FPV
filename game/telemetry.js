@@ -244,7 +244,7 @@ export function sample(s, axis = 2, data = emptySample()) {
   const build=s.hw?.build;
   data.packLoad=build ? 100*s.amps/(build.packLimit*s.o.capacity*.01) : 0;
   data.leadLoad=build ? 100*s.amps/build.leadLimit : 0;
-  data.railLoad=build ? 100*build.regulator/build.rail : 0;
+  data.railLoad=build ? 100*(b.railWatts ?? build.regulator)/build.rail : 0;
   data.stopped=Number(!!s.faultEvent);
   data.stopReason=s.faultEvent?.reason ?? "";
   data.windX = s.wind.x;

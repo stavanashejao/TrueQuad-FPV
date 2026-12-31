@@ -268,9 +268,12 @@ test("Branch drag and wear occur on a pass, not on every physics tick or overlap
   assert.deepEqual(model(equip(factory(), worn)).propWear, s.propWear);
   const fixed = checkout(worn, worn.parts, [worn.parts.prop]);
   assert.equal(Math.max(...model(equip(factory(), fixed)).propWear), 0);
-  close(Math.max(...fly(true).propWear), wear * 0.2);
+  const protectedQuad = fly(true);
+  close(Math.max(...protectedQuad.propWear), 0);
+  assert(Math.max(...protectedQuad.guardDamage) > 0);
+  assert.deepEqual(protectedQuad.ledger.guards, protectedQuad.guardDamage);
   close(Math.max(...fly(false, false).propWear), 0);
-  close(Math.max(...fly(false, true, 40).propWear), 0.04);
+  close(Math.max(...fly(false, true, 40).propWear), 0.018);
   const outside = detect(new Vector3(4, 4, 0), 0.1);
   assert.equal(outside.foliage, undefined);
   s.t += 0.15;

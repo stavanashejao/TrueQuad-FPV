@@ -141,7 +141,7 @@ function chassis(hw, wear, paint = null, swatch = null) {
     small = tiny || light,
     large = base === 6,
     long = large || base === 2,
-    duct = model.duct;
+    duct = frame.duct ?? model.duct;
   const trim = swatch ?? factory(p.frame),
     livery = paint ?? trim;
   const width = [42, 36, 47, 24, 27, 35, 56][base];
@@ -403,7 +403,7 @@ function chassis(hw, wear, paint = null, swatch = null) {
           cyl(x, -thick * 1.3, z, pad * 0.73, thick * 1.29, dark, 8);
       }
       const corner = wear.arms?.some(Boolean) ? wear.arms[i] : i===0 ? cut : 0;
-      if (corner) {
+      if (corner > 0.04) {
         const cut = corner;
         for (const [n, f] of [0.47, 0.52, 0.552].entries())
           strut(
@@ -434,10 +434,13 @@ function chassis(hw, wear, paint = null, swatch = null) {
         }
       if (duct) {
         const radius = (p.frame.diam??model.diam) * 12.7 + (tiny ? 2 : 3.7),
-          h = tiny ? 9 : v === 2 ? 20 : 16;
+          h = tiny ? 9 : light ? 11 : v === 2 ? 20 : 16;
         const guard = wear.guards?.[i] || 0;
-        const arc = guard ? tau - 0.22 - guard * 2.31 : tau;
-        if (v !== 1) {
+        // A scuffed duct still encloses the prop. Open the mesh only
+        // once enough material has been lost to leave a visible gap.
+        const gap = Math.max(0, guard - 0.12) / 0.88;
+        const arc = tau - 2.53 * gap;
+        if (light ? hw.build.cfg.rings === 1 : v !== 1) {
           put(
             new T.CylinderGeometry(
               radius,
@@ -446,7 +449,7 @@ function chassis(hw, wear, paint = null, swatch = null) {
               56,
               1,
               true,
-              guard ? Math.PI * 0.5 - arc : 0,
+              gap ? Math.PI * 0.5 - arc : 0,
               arc,
             ),
             tiny ? trim : v === 2 ? trim : dark,
@@ -454,7 +457,7 @@ function chassis(hw, wear, paint = null, swatch = null) {
             h * 0.41,
             z,
           );
-          if (v === 2) ring(x, h * 0.55, z, radius, 5.1, dark, arc);
+          if (!light && v === 2) ring(x, h * 0.55, z, radius, 5.1, dark, arc);
         }
         for (const y of [0, h * 0.9])
           ring(
@@ -466,7 +469,7 @@ function chassis(hw, wear, paint = null, swatch = null) {
             y ? (v === 2 ? dark : trim) : livery,
             arc,
           );
-        if (guard) {
+        if (gap) {
           for (const t of [0, arc]) {
             const rx = x + Math.cos(t) * radius,
               rz = z + Math.sin(t) * radius;
@@ -1347,7 +1350,7 @@ function prop(p, accent, loss = 0, corner = 0) {
     r = (p.diam??frames[p.base].diam) * 12.7,
     v = index(p);
   const c = factory(p);
-  const tip = loss ? edge : (accent ?? [black, chrome, carbon, gold][v]);
+  const tip = loss > 0.025 ? edge : (accent ?? [black, chrome, carbon, gold][v]);
   const sweep =
     [0.13, 0.092, 0.068, 0.16, 0.112, 0.215, 0.035][p.base] *
     [1, 0.49, 1.38, 0.65][v];
@@ -2010,12 +2013,12 @@ function accessory(p) {
   return finish(p.k);
 }
 // Inspection uses the worst affected corner of a motor or prop set.
-export function partModel(p, wear = {}) {
+export function partModel(p, wear = {}, cfg) {
   const losses = wear[p.k] || [0],
     amount = Math.max(0, ...losses),
     i = losses.indexOf(amount);
-  if (p.k === "frame" && (amount || wear.guards?.some(Boolean) || wear.arms?.some(Boolean)))
-    return chassis(hardware({ frame: p.id }), wear).mesh;
+  if (p.k === "frame" && (cfg || amount || wear.guards?.some(Boolean) || wear.arms?.some(Boolean)))
+    return chassis(hardware({ frame: p.id }, cfg), wear).mesh;
   if (p.k === "prop") return prop(p, null, amount, i);
   return weather(cleanPart(p), p, amount, i);
 }

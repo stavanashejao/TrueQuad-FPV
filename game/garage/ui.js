@@ -276,7 +276,7 @@ export function garage({
             )
             .join("") || "<p>All fitted parts are healthy.</p>";
       } else if (category === "build") {
-        cards = '<div class="buildOptions">'+Object.entries(construction).map(([k,[label,...values]]) =>
+        cards = '<div class="buildOptions">'+Object.entries(construction).filter(([k])=>k!=="rings"||hw.base===4).map(([k,[label,...values]]) =>
           '<label>'+label+'<select data-build="'+k+'">'+values.map((name,i)=>
             '<option value="'+i+'" '+(build[k]===i?'selected':'')+'>'+name+'</option>').join("")+
           '</select></label>').join("")+'</div>';

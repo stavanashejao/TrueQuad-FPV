@@ -23,7 +23,7 @@ Run `node checks/preset-study.mjs` and `node checks/class-study.mjs` with Node 2
 | Copter | 5.27% → 1.80% | 22.14% → 0.87% |
 | TrueQuad | 19.45% → 13.65% | 19.15% → 10.35% |
 
-In the [class trials](docs/class-study.csv) the Betaflight 3-inch toothpick and 10-inch cruiser drifted about 0.91 m and 0.72 m respectively in the first second of a 6 m/s crosswind. Coasting from 12 m/s, they retained 7.59 and 8.71 m/s. Different geometry, inertia, lag and area-to-mass ratios produce the difference. The values describe synthetic builds. Averages can conceal individual regressions, saturation and slow settling. Never transfer these gains to an aircraft.
+In the [class trials](docs/class-study.csv) the Betaflight 3-inch toothpick and 10-inch cruiser drifted about 1.62 m and 1.16 m respectively in the first second of a 6 m/s crosswind. Coasting from 12 m/s, they retained 7.24 and 8.58 m/s. Different geometry, inertia, lag and area-to-mass ratios produce the difference. The values describe synthetic builds. Averages can conceal individual regressions, saturation and slow settling. Never transfer these gains to an aircraft.
 
 ## Sky, fix and home
 

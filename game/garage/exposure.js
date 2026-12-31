@@ -1,4 +1,4 @@
-import {videoInput} from "../video-supply.js";
+import { diagnoseFault } from "./diagnostics.js";
 // Deliberately accelerated game stress laws. No physical protection limits.
 // Advance once per committed electrical step, never inside solver iterations.
 const unit = x=>Math.max(0,Math.min(1,x));
@@ -10,6 +10,8 @@ export function stop(s, part, reason, corner=0, smoke=true, damage=true) {
   if(s.faultEvent) return;
   const event={part, corner, reason, smoke, kind:"fault", t:s.t,
     loss: damage ? 1 : 0, what:(smoke?"Magic smoke · ":"")+reason};
+  // Snapshot the trip readings before damage and thermal updates change them.
+  event.diagnosis = diagnoseFault(s, event);
   s.incidents.unshift(event);
   s.incidents.length=Math.min(s.incidents.length,12);
   s.faultEvent=event;
@@ -40,14 +42,14 @@ export function exposure(s, d, h, idle) {
   d.moisture=Math.max(0,d.moisture+h*(d.wet>.68 ? 1 : -.35));
   if(!b) return;
   const p=s.hw.p;
+  d.railWatts=b.accessories+(d.directVideo?0:d.videoWatts*d.videoScale);
   for(const key of ["fc","esc","pack","vtx","rx"]) if(s.ledger[key]?.[0]>=1)
     return stop(s,key,"Repair "+key.toUpperCase()+" before flight",0,false,false);
   if(b.over) return stop(s,b.over,b.over.toUpperCase()+" overvoltage");
   if(b.under) return stop(s,b.under,b.under.toUpperCase()+" below starting voltage",0,false,false);
   if(d.moisture>3) return stop(s,"fc","Wet flight controller");
   // Only regulated video draws from the virtual FC accessory budget.
-  const baseLoad = b.regulator - videoInput(p,p.power.mw*.001);
-  d.auxDose=dose(d.auxDose,(baseLoad+(d.directVideo?0:d.videoWatts*d.videoScale))/b.rail,h);
+  d.auxDose=dose(d.auxDose,d.railWatts/b.rail,h);
   if(d.auxDose>.08) return stop(s,"fc","Regulator overload");
   if(s.o.heatOn && d.vtx>110) return stop(s,"vtx","Video transmitter overheated");
   if(!idle && !b.controlOK)

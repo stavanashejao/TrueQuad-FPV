@@ -138,3 +138,73 @@ test("DJI and Avatar hold degraded frames at different cadences, HDZero preserve
     assert(out.hidden);
   }
 });
+
+test("Range and partial cover retain a usable picture while hard obstructions still cause loss", () => {
+  const analog = model("vtx-0");
+  const open = evaluate(path(250), analog);
+  assert(open.video > 0.35 && open.video < 0.5);
+  const tree = pathSampler(flat, [], [[60, 0, 0, 20]])(point(0), point(100));
+  const wall = pathSampler(
+    flat,
+    [[60, 5, 0, 2, 6, 6]],
+    [],
+  )(point(0), point(100));
+  const clear = evaluate(path(100), analog);
+  const leaves = evaluate(tree, analog);
+  const thin = evaluate(wall, analog);
+  assert(clear.video > leaves.video && leaves.video > 0.25);
+  assert(thin.video > 0 && thin.video < leaves.video);
+  const hd = model("vtx-6");
+  assert(evaluate(path(500), hd).video > 0.5);
+  assert(evaluate(wall, hd).video > 0.45);
+  const thick = pathSampler(
+    flat,
+    [[60, 5, 0, 16, 6, 6]],
+    [],
+  )(point(0), point(100));
+  assert.equal(evaluate(thick, hd).video, 0);
+  assert.equal(evaluate(thick, hd).rc, evaluate(thick, analog).rc);
+  assert.equal(evaluate(path(900), analog).video, 0);
+  assert.equal(evaluate(path(200), analog, { mw: 1 }).video, 0);
+});
+
+test("20 m from the pilot stays readable during tilts on every normal video system", () => {
+  const tree = pathSampler(flat, [], [[10, 0, 0, 16]])(point(0), point(20));
+  const concrete = pathSampler(
+    flat,
+    [[10, 5, 0, 2, 6, 6]],
+    [],
+  )(point(0), point(20));
+  for (const id of Object.keys(videoModels)) {
+    const s = model(id);
+    const tx = { mw: 25 };
+    s.t = 1;
+    assert(evaluate(path(20), s, tx).video > 0.98, id);
+    s.up = { x: 1, y: 0, z: 0 };
+    const q = evaluate(path(20), s, tx);
+    assert(q.video > 0.8, id + " " + q.video);
+    assert(evaluate(tree, s, tx).video > 0.65, id);
+    assert(evaluate(concrete, s, tx).video > 0.42, id);
+    assert.equal(q.rc, evaluate(path(20), s, { mw: 0 }).rc);
+    assert.equal(evaluate(path(20), s, { mw: 0 }).video, 0);
+    s.powertrain.videoHold = 0.2;
+    assert.equal(evaluate(path(20), s, tx).video, 0);
+  }
+});
+
+test("Thin rails near launch are not charged as three thick buildings", () => {
+  const at = (half) =>
+    pathSampler(
+      flat,
+      [4, 10, 16].map((x) => [x, 5, 0, half, 3, 3]),
+      [],
+    )(point(0), point(20));
+  const rails = at(0.12),
+    walls = at(2);
+  for (const id of ["vtx-1", "vtx-6"]) {
+    const s = model(id);
+    assert.equal(rails.walls, 3);
+    assert(evaluate(rails, s, { mw: 25 }).video > 0.75);
+    assert(evaluate(walls, s, { mw: 25 }).video < 0.3);
+  }
+});
