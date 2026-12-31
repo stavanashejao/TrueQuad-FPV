@@ -1,24 +1,25 @@
 # Signed game updates
 
-## Current game content · TrueQuad FPV 1.16
+## Current game content · TrueQuad FPV 1.17
 
-You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 10** and **1.8 Pack 7** contain identical game files. The installed Android version stays the same.
+You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 11** and **1.8 Pack 8** contain identical game files. The installed Android version stays the same.
 
 | Installed APK | Build | Current game content | Bytes from a fresh installation |
 | --- | --- | --- | ---: |
-| 1.5 | 6 | [Pack 8](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 19,241,052 |
-| 1.6 | 7 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 19,192,812 |
-| 1.7 | 8 | [Pack 10](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 18,906,260 |
-| 1.8 | 9 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 18,906,259 |
-| 1.9 | 10 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 18,911,940 |
-| 1.10 | 11 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/11.idx) | 18,906,260 |
-| 1.11 | 12 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/12.idx) | 7,805,145 |
-| 1.12 | 13 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/13.idx) | 7,300,308 |
-| 1.13 | 14 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/14.idx) | 4,122,451 |
-| 1.13.1 | 15 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/15.idx) | 4,122,451 |
-| 1.14 | 16 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/16.idx) | 4,122,451 |
-| 1.15 | 17 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/17.idx) | 3,945,863 |
-| 1.16 | 18 | Bundled | 0 |
+| 1.5 | 6 | [Pack 9](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 33,841,138 |
+| 1.6 | 7 | [Pack 8](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 33,792,898 |
+| 1.7 | 8 | [Pack 11](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 33,506,346 |
+| 1.8 | 9 | [Pack 8](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 33,506,345 |
+| 1.9 | 10 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 33,512,026 |
+| 1.10 | 11 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/11.idx) | 33,506,346 |
+| 1.11 | 12 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/12.idx) | 22,405,231 |
+| 1.12 | 13 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/13.idx) | 21,900,394 |
+| 1.13 | 14 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/14.idx) | 18,722,537 |
+| 1.13.1 | 15 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/15.idx) | 18,722,537 |
+| 1.14 | 16 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/16.idx) | 18,722,537 |
+| 1.15 | 17 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/17.idx) | 18,668,353 |
+| 1.16 | 18 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/18.idx) | 15,388,083 |
+| 1.17 | 19 | Bundled | 0 |
 
 Transfer sizes include compressed blocks and the signed index, before HTTPS overhead. Previous packs can reduce the download. The in-game size on older versions is measured before compression. Index links are for inspection only.
 
