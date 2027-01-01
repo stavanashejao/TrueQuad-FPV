@@ -627,7 +627,7 @@ export function filters(c) {
       c,
       "pid_process_denom gyro_offset_yaw yaw_spin_recovery yaw_spin_threshold",
     ) +
-    '<div class="bfNote">480 Hz virtual sensor rate. Divide by pid_process_denom for the PID rate. Notches above half the PID rate are bypassed. Dynamic and RPM filters follow modeled tones.</div><div class="bfColumns"><div>' +
+    '<div class="bfNote">pid_process_denom divides an 8 kHz gyro clock. The simulator runs up to 1.9 kHz and repeats the fastest settings. Notches above half the PID rate are bypassed. Dynamic and RPM filters follow the modeled motors.</div><div class="bfColumns"><div>' +
     box(
       "NonProfileFilterSettings",
       lpf("gyro", 1) +

@@ -18,6 +18,8 @@ import { factory, Flight, dt } from "./physics.js";
 import { Pacer } from "./pacing.js";
 import { current, profile } from "./tuning/profile.js";
 import { landing } from "./tuning/level.js";
+import { restoreTune } from "./tuning/presets.js";
+import { loopCount } from "./tuning/controller.js";
 import { impactDamage, requestFault } from "./damage.js";
 import { Recorder } from "./telemetry.js";
 const model = (opt) =>
@@ -109,6 +111,10 @@ test("All base kits hover, including the 3.5 inch cinewhoop, under all three con
           ...opt,
           bf: f === "bf" ? profile({ v: current }) : null,
           altTune: starter(f),
+          // Stock INAV and Copter gains oscillate on a 10:1 race quad, as in
+          // life. The game installs the fitted preset, checked below.
+          ...(frame.startsWith("frame-5") || frame.startsWith("frame-3")
+            ? f !== "bf" && restoreTune(opt, f) : {}),
         }),
         {},
         300,
@@ -296,17 +302,20 @@ test("PID sample-and-hold, motor direction, yaw recovery, sensor bias and mixer 
       flex: 0,
       wind: 0,
     });
-  const reduced = create({ pid_process_denom: 4 });
-  reduced.step({});
-  reduced.step({ roll: 0.3 });
-  assert.equal(reduced.setpoint[2], 0);
+  // An 8 kHz gyro clock divided by pid_process_denom, bounded for phones.
+  assert.deepEqual([1, 2, 4, 8, 16].map(loopCount), [4, 4, 4, 2, 1]);
+  const reduced = create({ pid_process_denom: 16 });
+  assert.equal(reduced.tune.period, 1 / 480);
+  assert.equal(create({}).tune.period, 1 / 1920);
   run(reduced, { roll: 0.3 }, 3);
   assert(reduced.setpoint[2] < 0);
   const forward = create({}),
     reversed = create({ yaw_motors_reversed: "ON" });
   forward.step({});
   reversed.step({});
-  assert.equal(reversed.rotorPhase[0], -forward.rotorPhase[0]);
+  // The switch informs the mixer only. Motors turn as they are wired.
+  assert.equal(
+    Math.sign(reversed.rotorPhase[0]), Math.sign(forward.rotorPhase[0]));
   const spin = create({ yaw_spin_recovery: "ON", yaw_spin_threshold: 500 });
   spin.sensor[1] = 12;
   spin.step({ yaw: 0.5 });

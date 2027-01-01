@@ -136,7 +136,8 @@ test("No negative dissipation from body drag, hover holds per axis and finite ba
         assert(
           Number.isFinite(s.p.length() + s.w.length() + s.power) && s.volts > 0,
         );
-        assert(s.rps.every((x) => x >= 0) && s.thrust.every((x) => x >= 0));
+        // A prop overtaken by the air brakes, but never by more than its drag.
+        assert(s.rps.every((x) => x >= 0) && s.thrust.every((x) => x > -s.mass * 9.81));
       }
     }
 });

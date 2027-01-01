@@ -86,7 +86,8 @@ export class VirtualSystems {
     this.h = h;
     const c = this.c,
       has = (re) => Object.keys(raw).some((k) => re.test(k));
-    this.filters = filters(f, c, h);
+    // Gyro filters run at the fast sample rate, slower shaping once per tick.
+    this.filters = filters(f, c, h, f === "bf" ? h : h / 4);
     this.noise = randomSource((o.seed ?? 6215) ^ 989);
     this.navNoise = randomSource((o.seed ?? 6215) ^ 1789);
     this.nav = { nextBaro: 0, next: 0, history: [], gps: [], alt: 0, sats: 0 };

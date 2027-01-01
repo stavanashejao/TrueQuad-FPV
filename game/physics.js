@@ -35,7 +35,7 @@ import {
   integrateAttitude,
   frameResponse,
 } from "./dynamics.js";
-const damping = [1.45, 1.15, 1.45];
+import { rotationDamping, bodyMoment } from "./body-air.js";
 import { Vector3 as V, Quaternion as Q, Euler } from "three";
 import { activeRotors, rotorLayout } from "./garage/rotors.js";
 import { interference,hubClearance } from "./garage/construction.js";
@@ -47,6 +47,8 @@ export const g = 9.80665,
   rad = Math.PI / 180,
   clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const sq = (x) => x * x;
+// How strongly frame vibration reaches the pitch, yaw and roll gyro axes.
+const shakeAxis = [1, 0.3, -0.8];
 export const factory = () => ({
   ...initial,
   frame: 0,
@@ -114,7 +116,7 @@ export class Flight {
       ? packetProfile(opt.parts?.rx, opt.packetMode).rate
       : 120;
     this.tune = opt.bf
-      ? new Tune(opt.bf, dt * opt.bf.pid_process_denom, undefined, receiverHz)
+      ? new Tune(opt.bf, dt, undefined, receiverHz)
       : null;
     opt.altTune = opt.bf
       ? null
@@ -137,6 +139,10 @@ export class Flight {
     this.acceleration = new V();
     this.dragForce = new V();
     this.angularDrag=new Float64Array(3);
+    this.bodyTorque=new V();
+    this.bodyForce=new V();
+    this.windRun=0;
+    this.gustSeed=(opt.seed ?? 6215) >>> 0;
     this.bladeShift=new Float64Array(4);
     this.inflowRatio = new Float64Array(4).fill(1);
     this.flapX=new Float64Array(4);
@@ -215,7 +221,10 @@ export class Flight {
     this.sensor = [0, 0, 0];
     this.der = [0, 0, 0];
     this.acc = [0, 0, 0];
-    this.sensorFraction = ((opt.latency * 0.001) / dt) % 1;
+    this.sensorDelay = (opt.latency * 0.001) / dt;
+    this.sensorFraction = this.sensorDelay % 1;
+    // Mean square of the controller output above the physics rate, per axis.
+    this.commandNoise = 0;
     this.commandFraction = ((opt.processing * 0.001) / dt) % 1;
     this.gyroDelay = Array.from(
       { length: 2 + Math.floor((opt.latency * 0.001) / dt) },
@@ -242,14 +251,15 @@ export class Flight {
     this.powertrain = new Power(this, this.airState.T - 273.15);
     this.powertrain.rotorPower.fill(this.power / (4 * opt.efficiency * 0.01));
     this.powertrain.update(this, 0);
-    // Mid-air labs request a hover initial condition. Limit it to the
+    // Mid-air labs request a hover initial condition at the real electrical
+    // load. Limit it to the
     // loaded drive's attainable steady speed. Keep the theoretical hover
     // target separate so a weak build still asks for full collective.
     let specificY = g;
-    if (this.hw) {
+    {
       const drive = this.powertrain;
       const perVolt = this.maxSpin / (4.2 * f.cells);
-      const cannotStart = this.hw.build.under || this.hw.build.over;
+      const cannotStart = this.hw?.build.under || this.hw?.build.over;
       drive.solve(this, dt, cannotStart ? 0 : perVolt, "hover");
       this.rps.set(drive.nextSpeed);
       drive.speeds.set(this.rps);
@@ -336,7 +346,7 @@ export class Flight {
       o.assist !== previous.assist
     ) {
       this.tune = o.bf
-        ? new Tune(o.bf, dt * o.bf.pid_process_denom, this.sensor, next.tune.receiverHz)
+        ? new Tune(o.bf, dt, this.sensor, next.tune.receiverHz)
         : null;
       this.heldCommand.fill(0);
       for (const slot of this.cmdDelay) slot.fill(0);
@@ -388,16 +398,16 @@ export class Flight {
       "d",
       "ct",
       "cp",
-      "dragArea", "levelSpeeds", "diskDragArea", "materials",
+      "dragArea", "dragLever", "levelSpeeds", "diskDragArea", "materials",
       "kv",
-      "maxSpin",
+      "maxSpin", "advanceScale", "loss", "packOhms",
       "bend",
       "propInertia",
       "tau",
       "hoverSpin",
       "trim",
       "rotorDrag",
-      "sensorFraction",
+      "sensorFraction", "sensorDelay",
       "commandFraction",
       "airState",
       "rho",
@@ -422,6 +432,36 @@ export class Flight {
   rand() {
     this.seed = (1664525 * this.seed + 1013904223) >>> 0;
     return this.seed / 2147483648 - 1;
+  }
+  // Firmware samples the gyro several times per physics tick. Each sample is
+  // taken at its own moment of the sensor delay and carries the motor and
+  // frame vibration of that moment. The motors receive the average command.
+  // What remains is ripple the prop cannot follow, which only heats the motor.
+  controlLoops(firmware, out) {
+    const { gyroDelay: buffer, gyroNoise: shake, o } = this,
+      n = buffer.length,
+      loops = firmware.loops;
+    let ripple = 0;
+    for (let a = 0; a < 3; a++) {
+      let sum = 0, square = 0, last = 0;
+      for (let j = 0; j < loops; j++) {
+        const back = Math.max(0, this.sensorDelay - j / loops),
+          k = back | 0;
+        const newer = buffer[(this.tick + n - k) % n][a],
+          older = buffer[(this.tick + n - k - 1) % n][a];
+        const buzz = o.vibrationOn && shake
+          ? shake[((j * shake.length) / loops) | 0] * shakeAxis[a] : 0;
+        const x = firmware.axis(
+          this, a, newer + (back - k) * (older - newer) + buzz, j === loops - 1,
+        );
+        sum += last = x;
+        square += x * x;
+      }
+      // Copter updates its outputs once, on the last sample of the tick.
+      out[a] = this.heldCommand[a] = firmware.ap ? last : sum / loops;
+      if (!firmware.ap) ripple += Math.max(0, square / loops - (sum / loops) ** 2);
+    }
+    this.commandNoise += 0.04 * (ripple - this.commandNoise);
   }
   step(
     input = {},
@@ -448,6 +488,7 @@ export class Flight {
     if (this.water) floor = this.water.prepare(this, floor);
     this.clearance=p.y-(floor===-100?0:floor);
     windField(this, floor, wall, wallX, wallZ);
+    this.windRun += this.meanWind * dt;
     const received = this.receiver.read(this.hw?.build.controlOK === false ? {throttle:0} : input, t, o),
       rc = ex ? ex.receive(this, received) : received;
     this.sticks = rc;
@@ -595,9 +636,10 @@ export class Flight {
     if (bf) this.aid.shape(this, target, pitch, roll, e, dt);
     // A delayed command consumes the previous update. Physics keeps its fixed clock.
     const late=this.practice.overload && ((this.tick*17)%43)<9;
-    const updatePID = !late && (!tune || this.tick % bf.pid_process_denom === 0);
+    const updatePID = !late;
     if (tune && updatePID) tune.prepare(this, target, mean, [pitch, yaw, roll]);
     if (updatePID) this.setpoint = target;
+    const firmware = tune ?? this.alt;
     const omega = [w.x, w.y, w.z],
       buffer = this.gyroDelay,
       commands = this.cmdDelay;
@@ -608,7 +650,7 @@ export class Flight {
       measurement[a] =
         omega[a] + this.powertrain.gyroBias*(a===0?1:a===1?-.5:.25) +
         (a === 1 && bf ? (bf.gyro_offset_yaw * rad) / 1640 : 0) +
-        sampledFrame * [1, 0.3, -0.8][a] +
+        (firmware ? 0 : sampledFrame * shakeAxis[a]) +
         this.rand() *
           (o.noise * 0.0005 +
             (this.ledger?.fc[0] ?? 0) * 0.075 +
@@ -620,17 +662,10 @@ export class Flight {
     // Interpolate adjacent samples for delays shorter than a tick.
     const sensed = buffer[(this.tick + 2) % buffer.length],
       older = buffer[(this.tick + 1) % buffer.length];
+    if (firmware && updatePID) this.controlLoops(firmware, future);
     for (let a = 0; a < 3; a++) {
-      if (!updatePID) {
+      if (!updatePID || firmware) {
         future[a] = this.heldCommand[a];
-        continue;
-      }
-      if (tune || this.alt) {
-        future[a] = this.heldCommand[a] = (tune ?? this.alt).axis(
-          this,
-          a,
-          sensed[a] + this.sensorFraction * (older[a] - sensed[a]),
-        );
         continue;
       }
       let old = this.sensor[a];
@@ -770,7 +805,7 @@ export class Flight {
     for (let i = 0; i < 4; i++) {
       const x = xdir[i],
         z = zdir[i],
-        s = spin[i] * direction * this.rotors.spin[i] * (ex?.sign ?? 1);
+        s = spin[i] * this.rotors.spin[i] * (ex?.sign ?? 1);
       const previous = this.rps[i],
         rotation = (this.rps[i] = drive.nextSpeed[i]);
       this.rotorPhase[i] =
@@ -784,7 +819,7 @@ export class Flight {
       const hubX = flow.x + w.y * rz,
         hubZ = flow.z - w.y * rx;
       const axial = drive.axial[i];
-      const advance = axial / (Math.max(rotation, 1) * this.d);
+      const advance = axial / (Math.max(rotation, 1) * this.d) * this.advanceScale;
       const ct =
         (this.ct * evaluate(this.curve.ct, advance)) / this.curve.ct[0];
       const intact = 1 - this.damage[i],
@@ -940,6 +975,13 @@ export class Flight {
     this.dragVelocity.x*=aspect;
     this.dragVelocity.z/=aspect;
     this.dragVelocity.y *= verticalAreaRatio;
+    if (o.bodyOn) {
+      this.bodyForce.copy(this.dragVelocity).multiplyScalar(-drag);
+      bodyMoment(this.bodyTorque, this, this.air, this.bodyForce, airSpeed);
+      mx += this.bodyTorque.x;
+      my += this.bodyTorque.y;
+      mz += this.bodyTorque.z;
+    }
     // Resolve forces in the same orientation used to compute local airflow.
     this.force
       .set(sideForce, sum + diskResistance, forwardForce)
@@ -983,12 +1025,7 @@ export class Flight {
     }
     this.force.applyQuaternion(q);
     this.angularAcceleration.copy(w).negate();
-    if(o.dampOn){
-      const scale=rho/1.225;
-      this.angularDrag[0]=damping[0]*scale*(1+.012*Math.abs(w.x));
-      this.angularDrag[1]=damping[1]*scale*(1+.012*Math.abs(w.y));
-      this.angularDrag[2]=damping[2]*scale*(1+.012*Math.abs(w.z));
-    }
+    if (o.dampOn) rotationDamping(this.angularDrag, this, airSpeed);
     integrateAttitude(
       w,
       q,

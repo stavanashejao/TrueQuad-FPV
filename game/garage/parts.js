@@ -1,4 +1,7 @@
 import { materials } from "../impact-materials.js";
+import { packOhms } from "../motor-losses.js";
+const cell = (reference, capacity, size) =>
+  Math.round(packOhms(reference, capacity, size) * 10) / 10;
 import {videoInput} from "../video-supply.js";
 import { factory } from "./finishes.js";
 import { frames } from "../airframe.js";
@@ -132,7 +135,7 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
       60 + 24 * j,
       Math.round(b * [1, 0.82, 1.28][j]),
       ["LiPo · endurance", "LiPo · light", "LiPo · extended"][j],
-      { base, cells: c, chemistry: "LiPo", capacity, resistance: [6, 8, 5][j] },
+      { base, cells: c, chemistry: "LiPo", capacity, resistance: cell(6, capacity) },
     );
   }
   // Synthetic energy-oriented pack, rated for less burst current than LiPo.
@@ -144,7 +147,7 @@ fleet.forEach(([weight, d, p, b, mah, c, m, kv, size, amps], base) => {
     125,
     Math.round(b * 1.17),
     "Li-ion · long range",
-    { base, cells: c, chemistry: "Li-ion", capacity, resistance: 14 },
+    { base, cells: c, chemistry: "Li-ion", capacity, resistance: cell(14, capacity, 1885) },
   );
   for (let j = 0; j < 4; j++) {
     const blades = [3, 2, 3, 4][j],
@@ -214,7 +217,8 @@ for (const [i, capacity] of [380, 300, 550, 650].entries()) {
     32 + i * 8,
     [10, 8, 14, 17][i],
     chemistry + " · micro",
-    { base: 3, cells: 1, capacity, chemistry, resistance: [9, 12, 7, 16][i] },
+    { base: 3, cells: 1, capacity, chemistry,
+      resistance: i === 3 ? cell(14, capacity, 1885) : cell(6, capacity) },
   );
 }
 for (const [i, name] of ["True X", "Stretch X", "Wide X", "Deadcat"].entries())

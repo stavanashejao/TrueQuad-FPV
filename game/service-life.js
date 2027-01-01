@@ -52,10 +52,31 @@ export class Pack {
         : 0;
   }
 }
+// A motor turning too slowly gives the ESC no clear timing signal. Air blowing
+// back through the prop, or a sudden throttle jump, can then drop it out.
+// Starts below 4.5% of full speed: about 1,500 RPM on a 5-inch quad.
+function stalls(s, d, h) {
+  if (!s.powered) return;
+  const edge = 0.045 * s.maxSpin;
+  for (let i = 0; i < 4; i++) {
+    const slow = 1 - s.rps[i] / edge;
+    if (slow <= 0 || d.desync[i] > 0) continue;
+    const back = unit(-d.axial[i] / 9),
+      kick = unit((s.outputs[s.rotors?.channel[i] ?? i] - 0.3) / 0.3);
+    const risk = h * (0.3 + 1.7 * slow) * (1.2 * back + 14 * kick);
+    if (risk <= 0) continue;
+    d.stallSeed = (Math.imul(1664525, d.stallSeed ?? 7919) + 1013904223) >>> 0;
+    if (d.stallSeed / 4294967296 < risk) {
+      d.desync[i] = 0.16;
+      d.dropouts++;
+    }
+  }
+}
 export function fatigue(s, d, h) {
   if (!h) return;
   for (let i = 0; i < 4; i++)
     if (d.desync[i] > 0) d.desync[i] = Math.max(0, d.desync[i] - h);
+  stalls(s, d, h);
   if (!s.ledger || !s.o.damageOn || !s.powered) return;
   for (let i = 0; i < 4; i++) {
     const speed = unit(s.rps[i] / s.maxSpin);

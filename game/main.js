@@ -51,6 +51,7 @@ import "./flight-hud.css";
 import { garage, tuneAlternate } from "./garage/ui.js";
 import { alternate, firmware } from "./garage/firmware.js";
 import { hardware } from "./garage/parts.js";
+import { migrateSpin } from "./garage/rotors.js";
 import {
   account,
   snapshot,
@@ -195,6 +196,19 @@ function editDamage() {
       editDamage();
     },
   });
+}
+// Saves from before 1.19 kept motor direction only in the firmware switch.
+if (!read("apex.spinSaved", false)) {
+  for (const k of ["apex.build", "apex.parked", ...frames.map((_, i) => "apex.loaner." + i)]) {
+    const old = read(k, null), next = migrateSpin(old);
+    if (next !== old) put(k, next);
+  }
+  const garage = read("apex.garage", null);
+  if (garage?.tunes) {
+    for (const k of Object.keys(garage.tunes)) garage.tunes[k] = migrateSpin(garage.tunes[k]);
+    put("apex.garage", garage);
+  }
+  put("apex.spinSaved", true);
 }
 let mix = mixSettings(read("apex.mix", {}));
 const restoredWorld=read("apex.world",0);

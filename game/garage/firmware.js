@@ -403,16 +403,26 @@ export function copterShape(prev, goal, accel, dt, tc) {
 }
 
 export class RateLoop {
-  constructor({ family, values: c }, dt) {
-    this.h = dt;
+  // INAV runs its PID loop at 2 kHz. Copter filters the gyro that fast but
+  // updates the rate controller once per 480 Hz tick, close to its 400 Hz.
+  constructor({ family, values: c }, step, loops = 4) {
+    this.h = step;
+    this.loops = loops;
     this.c = c;
     const ap = family === "ap",
+      fast = step / loops,
+      dt = ap ? step : fast;
+    this.period = dt;
+    const
       alpha = (hz) => (hz ? dt / (dt + 1 / (2 * Math.PI * hz)) : 1);
-    this.gyro = alpha(ap ? c.INS_GYRO_FILTER : c.gyro_main_lpf_hz);
+    this.gyro = c.INS_GYRO_FILTER
+      ? fast / (fast + 1 / (2 * Math.PI * c.INS_GYRO_FILTER)) : 1;
+    this.held = [0, 0, 0];
+
     this.ap = ap;
     if (!ap) {
       this.filters = new InavFilters(c, dt);
-      this.throttleFilter = stickDynamics(c, dt);
+      this.throttleFilter = stickDynamics(c, step);
       this.idle = c.throttle_idle / 100;
       this.curve = inavTable(c);
     } else this.throttleFilter = low(dt, c.PILOT_THR_FILT);
@@ -446,8 +456,8 @@ export class RateLoop {
         target: 0,
         shaped: 0,
         angle: 0,
-        stick: ap ? null : stickDynamics(c, dt),
-        angleFilter: ap ? null : low(dt, c.mc_i_level),
+        stick: ap ? null : stickDynamics(c, step),
+        angleFilter: ap ? null : low(step, c.mc_i_level),
         maxAccel: ap ? c["ATC_ACCEL_" + code[0] + "_MAX"] * 0.01 * rad : 0,
         maxRate: ap ? c["ATC_RATE_" + code[0] + "_MAX"] * rad : 0,
         err: 0,
@@ -589,16 +599,18 @@ export class RateLoop {
       target[i] = b.shaped;
     }
   }
-  axis(s, i, reading) {
+  // Called once per gyro sample. final marks the last sample of the tick.
+  axis(s, i, reading, final = true) {
     const b = this.axes[i],
       last = s.sensor[i],
       before = b.target,
-      h = this.h;
+      h = this.period;
     const filters = s.ext?.filters[i];
     if (filters) reading = filters.gyro(s, reading, i);
     s.sensor[i] = this.ap
       ? last + this.gyro * (reading - last)
       : this.filters.apply(s, i, reading);
+    if (this.ap && !final) return this.held[i];
     if (!this.ap && b.accel > 50) {
       const bound = b.accel * h * rad;
       s.setpoint[i] = clamp(s.setpoint[i], before - bound, before + bound);
@@ -610,9 +622,9 @@ export class RateLoop {
     s.der[i] = b.df((this.ap ? error - b.err : last - s.sensor[i]) / h);
     s.ffSpeed[i] = b.cf((b.target - before) / h);
     b.err = error;
-    return this.ap
+    return (this.held[i] = this.ap
       ? this.copter(s, i, b)
-      : this.inav(s, i, b, (last - s.sensor[i]) / h, (b.target - before) / h);
+      : this.inav(s, i, b, (last - s.sensor[i]) / h, (b.target - before) / h));
   }
   copter(s, i, b) {
     const [P, I, D, F] = s.terms;
@@ -680,7 +692,7 @@ export class RateLoop {
     const kt = s.o.antiWindup && kp > 0 && b.i ? 2 / (kp / b.i + kd / kp) : 0;
     const next =
       s.I[i] +
-      this.h *
+      this.period *
         room *
         (b.i * (blocked ? 0 : error) * relax * (s.ext?.ag ?? 1) + kt * (output - sum));
     const cap = b.ilim ? b.ilim * limit : Infinity;

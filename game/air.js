@@ -13,6 +13,8 @@ export function atmosphere(h, offset = 0, humidity = 0, pressure = 0) {
   return { T, p, dew, rho: (p - vapor) / (287.05 * T) + vapor / (461.5 * T) };
 }
 import {meanAt} from "./altitude.js";
+import {turbulence} from "./turbulence.js";
+const eddies={u:0,v:0,w:0,fu:0,fv:0,fw:0}, still={...eddies};
 import {localFlow} from "./local-flow.js";
 export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
   const { t, o, weather, director: sky } = s;
@@ -52,10 +54,10 @@ export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
     cs = Math.cos(angle),
     sn = Math.sin(angle);
   const pulse = o.squall * Math.exp(-(((t - 1.1) / 0.115) ** 2));
+  // The gust field drifts with the mean wind. Flying through it meets the
+  // same eddies faster. Distance is integrated, so a wind change never jumps.
   const time = sky?.gustTime ?? t;
-  const u = time + 0.011 * p.x,
-    z = time + 0.018 * p.z,
-    gust = custom ? c.SIM_WIND_TURB : (speed * o.gust * (sky?.gust ?? 1)) / 100;
+  const gust = custom ? c.SIM_WIND_TURB : (speed * o.gust * (sky?.gust ?? 1)) / 100;
   const thermal =
     o.thermal *
     Math.exp(-((p.x - s.origin.x) ** 2 + (p.z - s.origin.z) ** 2) / 800);
@@ -101,22 +103,23 @@ export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
   const flow = speed * (1+(local?(s.localGust??0)+squeeze:0))* (1 - 0.7 * lee) * (1 - 0.3 * canopy);
   const separation=local?Math.max(0,-grade)*Math.exp(-height/16):0;
   const rough = Math.min(.22,separation*.23)*speed + tail + ed + 0.15 * speed * lee + 0.17 * speed * canopy;
+  const air = gust || rough || (local && lee)
+    ? turbulence(eddies, s.gustSeed ?? 6215, (s.windRun ?? 0) + 1.5 * time,
+        p.x * cs + p.z * sn, p.z * cs - p.x * sn, height)
+    : still;
   out.set(
     flow * (cs+(grid?.x??0)) +
       pulse +
-      gust * (Math.sin(1.72 * u) + 0.38 * Math.sin(7 * z)) +
-      rough * Math.cos(11 * z + u),
+      gust * .62 * (air.u * cs - .8 * air.w * sn) + rough * .8 * air.fu,
     updraft + flow * (grid?.y??0) +
       o.draft +
-      ridge + (local?.17*speed*lee*Math.sin(2.7*u-z):0) +
+      ridge + (local?.12*speed*lee*air.fv:0) +
       (sky?.draft ?? 0) +
       lift +
       thermal +
-      gust * 0.32 * Math.cos(2.3 * u + z) +
-      rough * Math.sin(16 * u - z),
+      gust * .34 * air.v + rough * .8 * air.fv,
     flow * (sn+(grid?.z??0)) - (local?(s.seaBreeze??0)*Math.min(speed,3)*.4:0) +
-      gust * (Math.cos(1.25 * z) + 0.19 * Math.cos(14 * u)) +
-      rough * Math.sin(10 * z + u),
+      gust * .62 * (air.u * sn + .8 * air.w * cs) + rough * .8 * air.fw,
   );
   return s.water?.active ? s.water.couple(s.p,p,out) : out;
 }

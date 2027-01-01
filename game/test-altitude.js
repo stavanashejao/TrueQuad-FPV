@@ -148,6 +148,11 @@ test("Every frame size gets an ordered lens and climb limit independent of fitte
 });
 test("Limits stay tied to launch, clip at map margins and preserve downward and lateral motion", () => {
   const s = rig({ frame: "frame-4" });
+  // No invisible ceiling unless the pilot asks for the beginner limit.
+  setParkLimit(s, 1100);
+  assert.equal(s.heightLimit, null);
+  assert.equal(limitClimb(s, s.mass * 40, 1), s.mass * 40);
+  s.o.climbLimit = 1;
   setParkLimit(s, 1100);
   near(s.heightLimit, s.origin.y + 150);
   s.p.y = s.heightLimit - 0.1;
@@ -171,7 +176,7 @@ test("Full command eases near the ceiling then yields to descent across all mixe
   for (const mode of ["level", "bf", "inav", "ap"]) {
     const s = rig(
       { frame: "frame-4" },
-      { assist: mode === "level", windOn: false, noise: 0 },
+      { assist: mode === "level", windOn: false, noise: 0, climbLimit: 1 },
       mode === "level" ? "bf" : mode,
     );
     setParkLimit(s, 1100);

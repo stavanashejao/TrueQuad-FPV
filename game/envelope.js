@@ -49,9 +49,13 @@ export function mountOffset(out, q, span) {
 }
 
 export function setParkLimit(s, boundary) {
+  // A real quad has no fixed ceiling. The class limit is a beginner option.
+  // Without it only the edge of the park remains, with its return countdown.
   const { climb } = envelope(s.f, s.hw);
-  s.climbLimit = Math.max(0, Math.min(climb, boundary - s.origin.y - 2));
-  s.heightLimit = s.origin.y + s.climbLimit;
+  const limited = s.o.climbLimit === 1;
+  s.climbLimit = limited
+    ? Math.max(0, Math.min(climb, boundary - s.origin.y - 2)) : null;
+  s.heightLimit = limited ? s.origin.y + s.climbLimit : null;
   s.braking = false;
 }
 

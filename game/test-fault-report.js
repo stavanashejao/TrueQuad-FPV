@@ -83,14 +83,14 @@ test("Temperature, channel current, overdrive, moisture and power trips have sep
       },
       /85% wet/,
     ],
-    ["pack", (s, d) => (d.pack = 86), /86.0 °C/],
+    ["pack", (s, d) => (d.pack = 131), /131.0 °C/],
     [
       "pack",
       (s, d) => {
-        s.amps = 85;
-        d.packDose = 0.7;
+        d.pack = 96;
+        d.packDose = 6.1;
       },
-      /battery rating/,
+      /96.0 °C/,
     ],
     [
       "pack",

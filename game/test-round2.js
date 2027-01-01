@@ -137,7 +137,12 @@ test("Long vertical drop approaches terminal force balance on all frame classes"
     );
     s.powered = false;
     s.rps.fill(0);
-    for (let i = 0; i < 480 * 11; i++) s.step({ throttle: 0 });
+    for (let i = 0; i < 480 * 11; i++) {
+      s.step({ throttle: 0 });
+      // Hold it flat. Free bodies rock and tumble, see test-realism.js.
+      s.q.identity();
+      s.w.set(0, 0, 0);
+    }
     const terminal = Math.sqrt((2 * s.mass * g) / (s.rho * 1.65 * s.dragArea));
     assert(
       Math.abs(s.v.y + terminal) < terminal * 0.025,

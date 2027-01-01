@@ -108,7 +108,7 @@ export class InavFilters {
           (1 + ((1 - p) * c.gyro_dyn_lpf_curve_expo) / 10);
     if (c.gyro_filter_mode) y = b.main(y, this.cutoff);
     if (c.gyro_filter_mode === 3) {
-      b.samples[s.tick % 64] = (y - b.hp(y)) / rad;
+      b.samples[(b.cursor = ((b.cursor ?? 0) + 1) % 64)] = (y - b.hp(y)) / rad;
       if (i === 2 && (this.clock += h) >= 0.01) {
         this.clock -= 0.01;
         if (p > 0.2) this.adjust(s);

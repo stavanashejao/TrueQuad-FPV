@@ -61,7 +61,8 @@ test("Twelve paired investigations exercise construction, propulsion, control, v
   assert.equal(fault("power", "stock"), "");
   assert.match(fault("power", "microPack"), /starting voltage/);
   assert.match(fault("power", "microMotor"), /motor burnout/);
-  assert.equal(fault("power", "liIon"), "Battery overload");
+  // A long-range pack sags hard at full throttle and keeps flying.
+  assert.equal(fault("power", "liIon"), "");
   assert.equal(fault("stack", "microESC"), "ESC overvoltage");
   assert.equal(fault("stack", "microFC"), "FC overvoltage");
   assert.equal(fault("stack", "miniHV"), "");

@@ -65,7 +65,7 @@ export function diagnoseFault(s, { part, reason, corner: i }) {
     const drive = s.outputs[s.rotors?.channel[i] ?? i] * s.volts,
       nominal = 4.2 * motor.cells;
     const load = (Math.abs(d.torque[i]) * motor.kv * Math.PI) / 30,
-      max = Math.max(2.5, motor.g * 0.28) * 2.8;
+      max = s.loss.amps;
     const side = positions[i] + " motor";
     if (d.temp[i] > 142)
       return result(
@@ -128,14 +128,8 @@ export function diagnoseFault(s, { part, reason, corner: i }) {
     case "Pack overheated":
       return result(
         "Battery temperature exceeded its limit.",
-        limit(d.pack, 85, "°C"),
+        limit(d.pack, 88, "°C"),
         "Use a higher-current pack and shorter throttle bursts.",
-      );
-    case "Battery overload":
-      return result(
-        "Current demand exceeded the battery rating.",
-        limit(s.amps, (b.packLimit * s.o.capacity) / 100, "A"),
-        "Choose a higher-current pack or reduce prop load.",
       );
     case "ESC overload":
       return d.esc > 128

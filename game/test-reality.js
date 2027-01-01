@@ -130,7 +130,9 @@ test("Advance transitions continuous, bounded even at near-zero RPM", () => {
   for (const curve of curves)
     for (const fit of [curve.ct, curve.cp]) {
       assert(Math.abs(prop(fit, 0.45) - prop(fit, 0.45000001)) < 1e-7);
-      assert(prop(fit, 100) > 0 && prop(fit, 100) <= prop(fit, 0.45));
+      // Far past zero thrust the prop is a brake, bounded by its disc drag.
+      const brake = prop(curve.ct, 3);
+      assert(brake < 0 && brake >= -(Math.PI / 8) * 0.45 * 9 - 1e-9);
     }
 });
 import { Pacer } from "./pacing.js";

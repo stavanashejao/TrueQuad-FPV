@@ -60,7 +60,9 @@ test("Both directions of a full Level yaw while pitching forward keep all seven 
         assert(Math.abs(s.p.y - 120) < 1, s.f.name);
         if (j === 1199) assert(-sign * s.w.y > 150 * rad, s.f.name);
       }
-      assert(Math.abs(s.w.y) < 5 * rad && s.up.y > 0.99, s.f.name);
+      // Large props hold their spin longer now that air, not a fixed
+      // constant, slows the yaw. The 10 inch still settles within a second.
+      assert(Math.abs(s.w.y) < 8 * rad && s.up.y > 0.99, s.f.name);
     }
 });
 

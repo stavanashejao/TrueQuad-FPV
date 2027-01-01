@@ -1,3 +1,4 @@
+import { packOhms } from "../motor-losses.js";
 // Fictional workshop examples. Geometry in mm, prop dimensions in inches,
 // weights in g. Motors and prop weights are for a set of four.
 // base, diameter, span, frame, stator, KV, motors, mAh, pack, pitch, name,
@@ -58,7 +59,7 @@ export function expand(db, add, frames) {
       const chemistry=j?"Li-ion":"LiPo";
       add("pack",key,cells+"S · "+cap+" mAh",45+Math.round(cap/20),
         j?Math.round(packMass*1.17):packMass,chemistry+" · "+name,
-        {...ref,capacity:cap,chemistry,resistance:(j?14:6)*Math.min(2,Math.sqrt(1300/capacity))});
+        {...ref,capacity:cap,chemistry,resistance:Math.round(packOhms(j?14:6,cap,j?1885:1300)*10)/10});
     }
   });
 }

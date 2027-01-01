@@ -92,7 +92,13 @@ function tracking(h, q, start) {
 export function autoCutoff(receiverHz, factor) {
   return Math.max(15, 1.5 * receiverHz / (1 + factor / 10));
 }
-function axisFilters(c, h, i, seed, receiverHz) {
+// PID updates per 480 Hz physics tick. pid_process_denom divides the 8 kHz
+// gyro clock. Above about 2 kHz the extra delay saved is under 0.3 ms, so the
+// virtual loop stops at four updates (1.92 kHz).
+export const loopCount = (denom) =>
+  clamp(Math.round(8000 / Math.max(1, denom) / 480), 1, 4);
+// h is the PID period and step is the physics tick used for stick handling.
+function axisFilters(c, h, i, seed, receiverHz, step) {
   const smooth = c.rc_smoothing === "ON";
   const rcHz = autoCutoff(receiverHz, c.rc_smoothing_auto_factor);
   const rc = smooth ? c.rc_smoothing_setpoint_cutoff || rcHz : 0;
@@ -100,7 +106,7 @@ function axisFilters(c, h, i, seed, receiverHz) {
   const alpha =
     c.iterm_limit != null
       ? 1 - smoothFactor
-      : h / (h + (0.004 * smoothFactor) / Math.max(0.001, 1 - smoothFactor));
+      : step / (step + (0.004 * smoothFactor) / Math.max(0.001, 1 - smoothFactor));
   return {
     gyro: chain(c, "gyro", h, seed),
     d: chain(c, "dterm", h, seed),
@@ -113,9 +119,9 @@ function axisFilters(c, h, i, seed, receiverHz) {
       () => tracking(h, c.rpm_filter_q, seed),
     ),
     yaw: low(h, i === 1 ? c.yaw_lowpass_hz : 0),
-    rc: low(h, rc, "PT3"),
+    rc: low(step, rc, "PT3"),
     ff: low(
-      h,
+      step,
       smooth && c.rc_smoothing_feedforward_cutoff != null
         ? c.rc_smoothing_feedforward_cutoff || rcHz
         : rc,
@@ -135,8 +141,10 @@ function axisFilters(c, h, i, seed, receiverHz) {
   };
 }
 export class Tune {
-  constructor(c, h, sensor = [0, 0, 0], receiverHz = 120) {
+  constructor(c, step, sensor = [0, 0, 0], receiverHz = 120) {
     this.receiverHz = receiverHz;
+    this.loops = loopCount(c.pid_process_denom);
+    const h = step;
     this.c = c;
     this.throttleTable = throttleTable(c);
     const maxYaw = rate(c, "yaw", 1);
@@ -151,7 +159,9 @@ export class Tune {
     this.leveling = false;
     this.until = 0;
     this.h = h;
-    this.filters = names.map((_, i) => axisFilters(c, h, i, sensor[i], receiverHz));
+    this.period = h / this.loops;
+    this.filters = names.map((_, i) =>
+      axisFilters(c, this.period, i, sensor[i], receiverHz, h));
     this.idleI = 0;
     this.rpmMean = low(h, 6);
     this.offset = low(h, 2);
@@ -180,9 +190,9 @@ export class Tune {
   }
   prime(p) {
     const { h, c } = this;
-    this.throttleRC = low(h / c.pid_process_denom, this.rcHz, "PT3", p);
+    this.throttleRC = low(h, this.rcHz, "PT3", p);
     this.boost = low(
-      h / c.pid_process_denom,
+      h,
       c.throttle_boost_cutoff,
       "PT1",
       p,
@@ -223,38 +233,36 @@ export class Tune {
   limitRPM(s, throttle, raw) {
     const { c, h } = this;
     if (!this.telemetry || c.rpm_limit !== "ON") return throttle;
-    if (s.tick % c.pid_process_denom === 0) {
-      const u = s.meter.display * c.motor_kv;
-      const estimate = clamp(
-        c.rpm_limit_value / Math.max(1, u * (0.944 - 5.44e-6 * u)),
-      );
-      if (this.initialScale === undefined)
-        this.initialScale = this.learned = estimate;
-      const rpm = this.rpmMean(
-        s.rps.reduce((sum, x) => sum + x, 0) * 15 * this.poleScale,
-      );
-      const error = rpm - c.rpm_limit_value;
-      this.limitI = Math.max(
-        0,
-        this.limitI + error * c.rpm_limit_i * 0.001 * h,
-      );
-      const correction =
-        this.limitI +
-        error * c.rpm_limit_p * 15e-6 +
-        ((error - this.prevError) * c.rpm_limit_d * 3e-7) / h;
-      const us = 1000 + 1000 * raw;
-      if (error > 0 && us < c.max_check) this.learned *= 1 - 4.8 * h;
-      else if (correction < -400 * h && us >= c.max_check - 5 && !s.clipped)
-        this.learned *= 1 + 3.2 * h;
-      this.learned = clamp(this.learned, 0.01, 1);
-      this.limited = clamp(
-        throttle *
-          clamp(this.learned + this.offset(estimate - this.initialScale)) -
-          Math.max(0, correction),
-      );
-      this.prevError = error;
-    }
-    return this.limited ?? throttle;
+    const u = s.meter.display * c.motor_kv;
+    const estimate = clamp(
+      c.rpm_limit_value / Math.max(1, u * (0.944 - 5.44e-6 * u)),
+    );
+    if (this.initialScale === undefined)
+      this.initialScale = this.learned = estimate;
+    const rpm = this.rpmMean(
+      s.rps.reduce((sum, x) => sum + x, 0) * 15 * this.poleScale,
+    );
+    const error = rpm - c.rpm_limit_value;
+    this.limitI = Math.max(
+      0,
+      this.limitI + error * c.rpm_limit_i * 0.001 * h,
+    );
+    const correction =
+      this.limitI +
+      error * c.rpm_limit_p * 15e-6 +
+      ((error - this.prevError) * c.rpm_limit_d * 3e-7) / h;
+    const us = 1000 + 1000 * raw;
+    if (error > 0 && us < c.max_check) this.learned *= 1 - 4.8 * h;
+    else if (correction < -400 * h && us >= c.max_check - 5 && !s.clipped)
+      this.learned *= 1 + 3.2 * h;
+    this.learned = clamp(this.learned, 0.01, 1);
+    this.limited = clamp(
+      throttle *
+        clamp(this.learned + this.offset(estimate - this.initialScale)) -
+        Math.max(0, correction),
+    );
+    this.prevError = error;
+    return this.limited;
   }
   motor(x) {
     const e = this.c.thrust_linear / 100;
@@ -445,7 +453,7 @@ export class Tune {
     return f.ff(f.history.reduce((a, b) => a + b, 0) / f.history.length);
   }
   axis(s, i, sample) {
-    const { c, h, tpa } = this,
+    const { c, period: h, tpa } = this,
       filter = this.filters[i],
       axis = names[i],
       isYaw = i === 1;

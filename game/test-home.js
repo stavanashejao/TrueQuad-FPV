@@ -117,7 +117,8 @@ for (const f of ["bf", "ap", "inav"])
         assert(!s.faultEvent);
       }
       assert.deepEqual([...phases], ["Climb", "Return", "Descend", "Home"]);
-      assert(s.p.distanceTo(s.origin) < 1.6);
+      // Random gusts push the quad around the pad like a real GPS hold.
+      assert(s.p.distanceTo(s.origin) < 2.4);
       assert(s.energy < energy && !s.o.assist);
       h.stop();
       assert(!h.phase && !s.receiver.samples.length);

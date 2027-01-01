@@ -2,7 +2,8 @@ import {outputMW,videoSupply,videoInput} from "./video-supply.js";
 import { Pack, fatigue, ionVoltage, ionResistanceFactor } from "./service-life.js";
 import { exposure } from "./garage/exposure.js";
 import { lagFactor } from "./intelligence/lag.js";
-import { evaluate } from "./propellers.js";
+import { evaluateTorque, slowBlade } from "./propellers.js";
+import { emptyFactor, lipoVoltage, motorWatts } from "./motor-losses.js";
 // Lumped electrical equivalent with polarization and first-order heat exchange.
 // All R, heat capacities and losses here are synthetic comparison parameters.
 const clip = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -46,6 +47,8 @@ export class Power {
     this.surface=ambient;
     this.film=this.ice=this.wet=this.moisture=0;
     this.auxDose=this.leadDose=this.packDose=0;
+    // Discharge beyond the pack rating, smoothed over the polarization time.
+    this.strain=0;
     this.motorDose=new Float64Array(4);
     this.bridgeDose=new Float64Array(4);
     this.temp = new Float64Array(4).fill(ambient);
@@ -124,11 +127,29 @@ export class Power {
       (1 + wear * 0.65) *
       (1 - 0.5 * s.damage[i]);
     if (this.steady) return s.powered ? command : 0;
-    const next =
+    let next =
       s.rps[i] +
       (Math.min(request, limit) - s.rps[i]) * (1 - Math.exp(-h / tau));
+    // Spin-up torque is limited by the current the winding and ESC can pass
+    // for a moment. Only the largest throttle jumps reach it.
+    const surge = Math.min(2.2 * s.loss.amps, s.hw ? 1.6 * s.hw.p.esc.current : Infinity);
+    const torque = (surge * 30) / (Math.PI * (s.hw?.p.motor.kv ?? s.kv));
+    const spare = Math.max(0.15 * torque, torque - this.aeroTorque[i]);
+    next = Math.min(next, s.rps[i] +
+      (spare * h) / (s.propInertia * (1 - 0.78 * s.damage[i]) * 2 * Math.PI));
     this.friction[i] = bearing * 0.06;
-    return s.powered ? next : 0;
+    return s.powered ? next : this.coast(s, i, h);
+  }
+  // Power off. The prop slows from its own drag and bearing friction, so a
+  // disarm hands its spin to the air instead of jerking the frame.
+  coast(s, i, h) {
+    const n = s.rps[i];
+    if (!(n > 0)) return 0;
+    const moment = s.propInertia * (1 - 0.78 * s.damage[i]) * 2 * Math.PI;
+    const air = (1 - s.damage[i]) * s.cp * s.rho * s.d ** 5 / (2 * Math.PI * moment);
+    const rub = (s.loss.idle * 0.5 * (1 + 4 * this.friction[i])) /
+      (2 * Math.PI * 12 * moment);
+    return Math.max(0, n / (1 + air * n * h) - rub * h);
   }
   load(s, i, torque, rotation, previous, h, moment = s.propInertia) {
     const w = rotation * Math.PI * 2,
@@ -142,12 +163,21 @@ export class Power {
     // Reduced efficiency knee above the synthetic motor load rating.
     // Reuse the overload model's current proxy and split the additional
     // heat from input power. No extra battery drain outside the solve.
-    const motor=s.hw?.p.motor;
-    const load=motor ? Math.abs(this.torque[i])*motor.kv*(Math.PI/30)/Math.max(2.5,motor.g*.28):0;
-    const knee=this.saturation[i]=clip((load-1)/1.8,0,1);
-    const eta=s.o.efficiency*.01*(1-.12*knee*knee);
-    this.rotorPower[i] = (useful + friction) / eta;
-    this.losses[i] = this.rotorPower[i] - useful;
+    const kv=s.hw?.p.motor.kv ?? s.kv;
+    const load=Math.abs(this.torque[i])*kv*(Math.PI/30)/s.loss.amps;
+    const knee=this.saturation[i]=clip((load-1)/.8,0,1);
+    // 80% in Drive efficiency is the published motor. Scale its losses only.
+    const scale=Math.max(.05,(100/s.o.efficiency-1)*4);
+    const lost=motorWatts(s.loss,kv,this.torque[i],Math.max(rotation,previous),
+      s.o.heatOn?this.temp[i]:25)*scale*(1+.6*knee*knee);
+    // Controller ripple drives extra current through the winding. Inductance
+    // (about 0.2 ms) softens it at high speed. It turns into heat, not thrust.
+    const wave = s.commandNoise
+      ? Math.min(0.12, s.commandNoise) * s.volts ** 2 /
+        ((s.loss.ohms + 0.015) * (1 + (rotation * 1.26e-3) ** 2)) : 0;
+    // A coasting motor draws nothing from the pack.
+    this.rotorPower[i] = s.powered ? useful + friction + lost + wave : 0;
+    this.losses[i] = s.powered ? friction + lost + wave : 0;
   }
   idle(s, h, airspeed = 0) {
     // Powered electronics, rotors stationary. Never step the rigid body
@@ -162,8 +192,12 @@ export class Power {
     const parts = s.hw?.p;
     const cold = o.heatOn ? 1+.031*Math.max(0,10-this.pack) : 1;
     const ageFactor = this.battery.ion ? ionResistanceFactor(this.battery.cycles + this.battery.throughput) : 1 + .6 * this.battery.age;
+    // Above the discharge rating diffusion cannot keep up and sag deepens.
+    const ion = this.battery.ion;
     const resistance = o.sagOn
-      ? (o.resistance * 0.001 * f.cells * cold * ageFactor * (1 + (s.ledger?.pack[0] ?? 0)) + (s.hw?.build?.seriesR ?? 0))
+      ? (o.resistance * s.packOhms * 0.001 * f.cells * cold * ageFactor *
+          (1 + (s.ledger?.pack[0] ?? 0)) * (1 + (ion ? .45 : .2) * this.strain) *
+          emptyFactor(s.energy) + (s.hw?.build?.seriesR ?? 0))
       : 0;
     // Heat and RF share the video supply. Other accessories are counted once.
     // Loaners have generic video. A fixed wattage replaces the old fixed
@@ -191,7 +225,7 @@ export class Power {
     // applied separately by the shared load solver.
     const cell = parts?.pack.chemistry === "Li-ion"
       ? ionVoltage(s.energy)
-      : 3.45 + 0.75 * s.energy;
+      : lipoVoltage(s.energy);
     if (!o.sagOn) this.polar = 0;
     this.open = Math.max(0.1, (s.ext?.c.SIM_BATT_VOLTAGE
       ? s.ext.c.SIM_BATT_VOLTAGE * (cell / 4.2)
@@ -213,8 +247,9 @@ export class Power {
         h,
         volts,
       ));
-      const j = this.axial[i] / (Math.max(rotation, 1) * s.d);
-      const cp = (s.cp * evaluate(s.curve.cp, j)) / s.curve.cp[0];
+      const j = (this.axial[i] / (Math.max(rotation, 1) * s.d)) * s.advanceScale;
+      const cp = (s.cp * evaluateTorque(s.curve.cp, j) *
+        slowBlade(rotation, s.maxSpin)) / s.curve.cp[0];
       const moment = s.propInertia * (1 - 0.78 * s.damage[i]);
       const torque = (this.aeroTorque[i] =
         ((1 - s.damage[i]) * (1 + .075*this.film + .31*this.ice) * cp * s.rho * rotation ** 2 * s.d ** 5) /
@@ -274,6 +309,8 @@ export class Power {
     this.polarHeat = polarizationWatts(this.polar, s.amps, rp, h, alpha);
     this.polar += alpha * (rp * s.amps - this.polar);
     const nominal=s.ext?.c.SIM_BATT_CAP_AH*1000 || f.capacity*o.capacity*.01;
+    const rate=s.amps/(nominal*.001*(this.battery.ion ? 12 : 55));
+    this.strain += alpha*(clip(rate-1,0,2)-this.strain);
     videoSupply(s,this,h);
     this.battery.observe(s,this,h,nominal);
     s.energy = Math.max(
@@ -343,7 +380,8 @@ export class Power {
       ambient,
       s.amps ** 2 * resistance + this.polarHeat,
       0.22 + 0.105 * flow,
-      f.capacity * 0.12,
+      // About 1 J per gram and kelvin for a pouch or cylindrical pack.
+      (parts ? parts.pack.g : f.mass * 0.34) * 0.98,
       h,
     );
     this.esc = temperature(

@@ -124,7 +124,7 @@ export function explain(k) {
     ],
     [
       /^yaw_motors_reversed/,
-      "Reverse all four virtual rotor directions and the yaw allocation together. The yaw command retains its sign.",
+      "Tells the mixer that the motors turn props out. It cannot turn a motor around. If Motor layout does not match, yaw feeds on itself and the quad spins out at takeoff.",
     ],
     [
       /^yaw_spin/,

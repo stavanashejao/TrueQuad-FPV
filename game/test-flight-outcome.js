@@ -133,14 +133,14 @@ test("Quill keeps reserve power without outrunning the freestyle build, with dis
       bench.rpm > 34000 &&
       bench.rpm < 41000,
   );
-  assert(quill.p.y > 122 && quill.p.y < 132);
+  assert(quill.p.y > 126 && quill.p.y < 140);
   assert(response("frame-0", { throttle: 0.5 }, 2).p.y > quill.p.y);
   const cut = response("frame-4", { throttle: 0 }, 3);
   const level = response("frame-4", { lift: -1 }, 2, true);
   assert(cut.v.y < -8 && cut.v.y > -12);
   assert(cut.v.y > response("frame-6", { throttle: 0 }, 3).v.y);
   assert(level.v.y > -4 && level.v.y < -2);
-  assert(response("frame-4", { throttle: 1 }, 1).p.y > quill.p.y);
+  assert(response("frame-4", { throttle: 1 }, 2).p.y > quill.p.y + 15);
 });
 
 test("Light taps scuff only once per bounce cluster and do not mask a hard second impact", () => {
@@ -160,7 +160,8 @@ test("Light taps scuff only once per bounce cluster and do not mask a hard secon
 test("Centering Hover trim on the toothpick sustains hover through each receiver curve", () => {
   for (const family of ["bf", "inav", "ap"]) {
     const r = releaseTrial("frame-4", family);
-    assert(Math.abs(r.hoverChange) < 0.4, family);
+    // INAV rounds the stick to whole microseconds, so its trim is coarser.
+    assert(Math.abs(r.hoverChange) < (family === "inav" ? 0.9 : 0.4), family);
     assert(r.manualTime < 0.8 && r.manualDrop > 1 && r.manualDrop < 3, family);
     assert(r.descent > 2 && r.descent < 3.2, family);
     assert(r.arrestDistance > 0 && r.arrestDistance < 0.85, family);

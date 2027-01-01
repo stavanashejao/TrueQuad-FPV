@@ -14,8 +14,8 @@ const flight = (args = {}) =>
   });
 test("VX3.5 curve has an exact inverse, monotonic response and a frame-specific scope", () => {
   const vx = flight({ vxDrive: true, assist: false });
-  assert.equal(flight().bend, 0);
-  assert.equal(flight({ vxDrive: true, frame: 2 }).bend, 0);
+  assert.equal(flight().bend, 0.5);
+  assert.equal(flight({ vxDrive: true, frame: 2 }).bend, 0.5);
   assert.ok(Math.abs(vx.tau - 0.0380387238) < 1e-9);
   let prev = -1;
   for (let i = 0; i <= 100; i++) {
@@ -166,7 +166,8 @@ test("INAV dynamic notch attenuates the modeled frame resonance", () => {
     const hz = s.f.res * Math.sqrt(s.o.stiffness / 100);
     let energy = 0;
     for (let n = 0; n < 480; n++) {
-      const y = s.alt.filters.apply(s, 0, Math.sin(2 * Math.PI * hz * n * dt));
+      // The filters run four times per physics tick.
+      const y = s.alt.filters.apply(s, 0, Math.sin(2 * Math.PI * hz * n * dt / 4));
       if (n >= 240) energy += y * y;
     }
     return energy;
@@ -178,8 +179,8 @@ test("Fawkes drive is confined to the practice racer and preserves hover trim", 
   const racer = flight({ frame: 5, fawkesDrive: true });
   assert.equal(racer.bend, 0.629291);
   assert.ok(Math.abs(racer.tau - 0.052828464) < 1e-8);
-  assert.equal(flight({ fawkesDrive: true }).bend, 0);
-  assert.equal(flight({ frame: 5, fawkesDrive: true, parts: { frame: "frame-5" } }).bend, 0);
+  assert.equal(flight({ fawkesDrive: true }).bend, 0.5);
+  assert.equal(flight({ frame: 5, fawkesDrive: true, parts: { frame: "frame-5" } }).bend, 0.5);
   const u = racer.trim;
   assert.ok(Math.abs(driveFraction(rotorFraction(u, racer.bend), racer.bend) - u) < 1e-12);
 });

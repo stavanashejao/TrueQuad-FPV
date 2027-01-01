@@ -59,21 +59,30 @@ export function exposure(s, d, h, idle) {
   if(!s.o.heatOn) return;
   d.leadDose=dose(d.leadDose,s.amps/b.leadLimit,h);
   if(d.leadDose>.12) return stop(s,"pack","Power connector failure");
-  if(d.pack>85) return stop(s,"pack","Pack overheated");
-  d.packDose=dose(d.packDose, s.amps / (b.packLimit*(s.o.capacity/100)),h);
+  // A hard pull sags the pack and heats it. Heat and repeated overload wear
+  // the cells, raising resistance for good. Fire needs long abuse while hot.
+  const overload=s.amps/(b.packLimit*(s.o.capacity/100));
+  const cook=Math.max(0,d.pack-60)/25;
+  const strain=Math.max(0,overload-1);
+  if(s.o.damageOn && s.ledger && (cook||strain))
+    s.onLoss?.("pack",0,h*(.0016*cook*cook+.0008*Math.min(4,strain*strain)));
+  d.packDose=d.pack>88 ? d.packDose+h*((d.pack-88)/20)**2 : Math.max(0,d.packDose-h*.02);
+  if(d.pack>130 || d.packDose>6) return stop(s,"pack","Pack overheated");
   if(!idle){
     for(let i=0;i<4;i++){
       const motor=p.motor, nominal=4.2*motor.cells;
       const load=Math.abs(d.torque[i])*motor.kv*(Math.PI/30);
       // Ideal torque constant in SI is 60/(2*pi*KV). Include acceleration.
       const overdrive=s.outputs[s.rotors?.channel[i] ?? i]*s.volts/nominal;
-      const currentScale=Math.max(2.5, motor.g*.28);
-      d.motorDose[i]=dose(d.motorDose[i],Math.max(overdrive,load/(currentScale*2.8)),h);
+      // Motors tolerate their one-minute current. Above it the winding cooks
+      // in proportion to the extra I². Overvoltage is far less forgiving.
+      const excess=(load/s.loss.amps)**2-1;
+      d.motorDose[i]=overdrive>1.02 ? dose(d.motorDose[i],overdrive,h) :
+        Math.max(0,d.motorDose[i]+h*(excess>0 ? .03*Math.min(excess,6) : -.05));
       if(d.temp[i]>142 || d.motorDose[i]>.55)
         return stop(s,"motor",["FL","FR","RR","RL"][i]+" motor burnout",i);
       d.bridgeDose[i]=dose(d.bridgeDose[i],d.rotorPower[i]/(s.volts*p.esc.current),h);
       if(d.esc>128 || d.bridgeDose[i]>.3) return stop(s,"esc","ESC overload",i);
     }
   }
-  if(d.packDose>.65) return stop(s,"pack","Battery overload");
 }

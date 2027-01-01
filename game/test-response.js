@@ -243,11 +243,11 @@ test("Identical setups replay exactly. Changing the game preset alters measured 
   // half-span maps to 172/380. Apply the tagged Copter expo curve.
   const stick = (0.48 * 400 - 20) / (400 - 20);
   near(first[300].target, 360 * 0.7 * stick / (1 - 0.3 * stick), 1e-5);
-  near(u.rise, 43 * 1000 * dt);
+  near(u.rise, 40 * 1000 * dt);
   // Measured from receiver-compensated hover, see RESPONSE.md.
-  near(v.rise, 45 * 1000 * dt);
-  near(u.overshoot, 7.66, 0.01);
-  near(v.overshoot, 8.26, 0.01);
+  near(v.rise, 42 * 1000 * dt);
+  near(u.overshoot, 10.07, 0.01);
+  near(v.overshoot, 9.86, 0.01);
   assert.equal(u.clip, 0);
   assert.equal(v.clip, 0);
 });

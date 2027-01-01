@@ -110,15 +110,15 @@ function harmonics(c, h, id) {
     return x;
   };
 }
-export function filters(f, c, h) {
+export function filters(f, c, step, h = step) {
   return ["PIT", "YAW", "RLL"].map((axis) => {
     if (f === "ap") {
       const banks = ["INS_HNTCH_", "INS_HNTC2_"]
         .map((id) => harmonics(c, h, id))
         .filter(Boolean);
       return {
-        target: slot(c, h, c["ATC_RAT_" + axis + "_NTF"]),
-        error: slot(c, h, c["ATC_RAT_" + axis + "_NEF"]),
+        target: slot(c, step, c["ATC_RAT_" + axis + "_NTF"]),
+        error: slot(c, step, c["ATC_RAT_" + axis + "_NEF"]),
         gyro(s, x) {
           for (const b of banks) x = b(s, x);
           return x;
@@ -136,7 +136,7 @@ export function filters(f, c, h) {
       const hz = c.acc_notch_hz,
         cut = c.acc_notch_cutoff;
       const acc =
-        hz > cut ? section(h, hz, (hz * cut) / (hz * hz - cut * cut)) : null;
+        hz > cut ? section(step, hz, (hz * cut) / (hz * hz - cut * cut)) : null;
       const peak = c.dynamic_gyro_notch_mode
         ? section(h, 0, c.dynamic_gyro_notch_3d_q / 100)
         : null;

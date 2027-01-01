@@ -84,6 +84,21 @@ export function frameResponse(s, h, mean) {
       faults[count++]=speed*sub*2*Math.PI*(i%2?1:-1);
     }
   }
+  // Every motor also shakes the gyro directly at its own speed. About 6 deg/s
+  // at full power on a clean build, after the sensor's 258 Hz analogue filter.
+  const tones = s.motorTones ??= new Float64Array(12);
+  const spinning = s.powered && mean > 1;
+  const scale = (s.hw?.build.flex ?? 1) * (1 + 0.04 * s.o.imbalance + 0.02 * s.o.bearing);
+  for (let i = 0; i < 4 && spinning; i++) {
+    const hz = s.rps[i], wear = s.damage[i] * 6 + s.motorDamage[i] * 5;
+    tones[3 * i] = 0.1 * scale * (1 + wear) * Math.pow(Math.max(0, hz / s.maxSpin), 1.5) /
+      Math.sqrt(1 + (hz / 258) ** 2);
+    tones[3 * i + 1] = s.rotorPhase[i] * (i % 2 ? 1 : -1) + i * 1.9;
+    tones[3 * i + 2] = hz * sub * 2 * Math.PI;
+  }
+  const bins = s.gyroNoise ??= new Float64Array(4);
+  const width = substeps / bins.length, mount = s.o.mount * 0.01;
+  bins.fill(0);
   let sum = 0;
   const attenuation=1-Math.exp(-2*Math.PI*155*sub);
   for (let j = 0; j < substeps; j++) {
@@ -96,12 +111,18 @@ export function frameResponse(s, h, mean) {
     s.vib += sub * midRate;
     s.flexRate = 2 * midRate - s.flexRate;
     s.analog += attenuation * (s.vib - s.analog);
+    let tone = 0;
+    if (spinning) for (let i = 0; i < 12; i += 3) {
+      const a = tones[i + 1] + (j + 0.5) * tones[i + 2];
+      tone += tones[i] * (Math.sin(a) + 0.35 * Math.sin(2 * a));
+    }
+    // Healthy motor tones are for the gyro. Pilots feel and see the frame mode.
     sum += s.analog;
+    bins[(j / width) | 0] += s.analog + tone;
   }
   s.phase = (s.phase + dr * substeps) % (2 * Math.PI);
-  return (
-    (sum / substeps + (s.o.loose+80*(s.practice?.loose??0)) * 0.0006 * Math.sin(s.t * 2 * Math.PI * 18)) *
-    s.o.mount *
-    0.01
-  );
+  const loose = (s.o.loose+80*(s.practice?.loose??0)) * 0.0006 *
+    Math.sin(s.t * 2 * Math.PI * 18);
+  for (let i = 0; i < bins.length; i++) bins[i] = (bins[i] / width + loose) * mount;
+  return (sum / substeps + loose) * mount;
 }

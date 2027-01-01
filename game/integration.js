@@ -232,7 +232,7 @@ const channel=document.querySelector('.motorEditor select');
 channel.selectedIndex=1;
 channel.dispatchEvent(new window.Event("change",{bubbles:true}));
 assert.equal(document.querySelector('.motorEditor select[data-i="1"]').value,"4");
-click(".motorEditor button");
+click(".motorEditor footer button");
 assert.equal(document.querySelectorAll("#restoreTune").length,1);
 assert(!document.querySelector("#gpsSetup,#editOSD"));
 click('[data-page="gps"]');
@@ -1003,7 +1003,8 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
   const lens=envelope(pausedState.sim.f,pausedState.sim.hw);
   g.setCamera({view:0,autoFov:true});
   assert.equal(spy.camera.fov,lens.fov);
-  if(!venue)assert(pausedState.sim.climbLimit>0&&pausedState.sim.climbLimit<=lens.climb);
+  // No class ceiling unless the pilot switches it on.
+  if(!venue)assert.equal(pausedState.sim.climbLimit,null);
   g.setCamera({ view: 0, fov: 35, tilt: 25, video: 3 });
   assert.equal(g.info().sim.o.autoFov,false);
   assert.equal(spy.camera.fov, 35);
