@@ -1,0 +1,313 @@
+run,map_id,park,preset,frames_ms,best_ms,draws,triangles,textures,js_heap_bytes
+before,0,Alpine Valley,Low,86.3 81.1 89,81.1,20,104558,16,83149466
+before,1,Red Canyon,Low,62.4 51.3 52.5,51.3,24,131226,17,145932387
+before,2,Pacific Coast,Low,122.1 96.1 76.6,76.6,19,102810,17,148579422
+before,3,Neon Nights,Low,25.1 20.1 20.2,20.1,23,37244,4,12918033
+before,4,Concrete Jungle,Low,48.5 31.3 18.9,18.9,25,30808,4,13115492
+before,5,Skyline Rush,Low,34.8 30.7 30.8,30.7,38,130958,5,22382249
+before,6,Mumbai Madness,Low,41.8 29.1 32.3,29.1,38,85450,5,20240354
+before,7,Hillside Streets,Low,75.3 37.6 28.4,28.4,29,62850,6,17691599
+before,8,The Bando,Low,35.2 32.2 21.8,21.8,29,17550,4,12372706
+before,9,Forgotten Mansion,Low,45.4 40.7 28,28,37,59380,5,15244625
+before,10,Dead Industry,Low,27.8 20.9 19.3,19.3,20,22948,4,12243965
+before,11,Ghost Town,Low,24.5 33.5 36.4,24.5,33,28674,5,15016189
+before,12,Unfinished Heights,Low,29.3 24.8 18.3,18.3,23,18614,4,10240581
+before,13,The Scrapyard,Low,34.1 32.7 32.2,32.2,19,15712,4,12114295
+before,14,Lost Paradise,Low,62.8 59.4 55.2,55.2,65,160478,6,22495284
+before,15,Drift Paradise,Low,28.1 33 24,24,17,44820,4,19973163
+before,16,Desert Rally,Low,39.8 41.1 53.1,39.8,55,123452,4,21267684
+before,17,Motocross Madness,Low,47.5 29.3 33,29.3,38,80192,4,23919401
+before,18,Grand Prix,Low,67.7 36.8 27.5,27.5,36,86796,5,24127424
+before,19,Mountain Touge,Low,39.2 34.3 33.8,33.8,26,71264,6,18986322
+before,20,Highway Pursuit,Low,20.3 20.9 20.2,20.2,23,22838,4,12315807
+before,21,The Alpine Valley — Glacier Cirque,Low,41.2 41.6 30.2,30.2,28,62864,5,21824388
+before,22,Himalayan Odyssey,Low,52.5 28.6 28.4,28.4,26,65762,5,22307277
+before,23,Tropical Escape,Low,51.9 43.7 43.6,43.6,69,162650,6,20724343
+before,24,Emerald Rainforest,Low,40.1 48.6 40.8,40.1,59,157246,6,26336210
+before,25,Canyon Dive,Low,49 43.6 43.1,43.1,21,51866,5,19736536
+before,26,Land of Fire & Ice,Low,28.3 26.9 27.1,26.9,20,56260,4,18230078
+before,27,The Central Garden,Low,48.2 37.2 36.9,36.9,56,151648,6,23356388
+before,28,Suburban Playground,Low,50.7 42 36.2,36.2,35,26042,5,13847181
+before,29,University Campus,Low,26 22.1 24.4,22.1,42,24294,5,10848344
+before,30,Skatepark Sessions,Low,41.6 40.2 46.6,40.2,34,66748,4,16903846
+before,31,The Countryside,Low,34.2 34.6 33.5,33.5,65,97540,6,18996266
+before,32,Container Chaos,Low,23.9 42.7 25.8,23.9,31,75914,5,16656403
+before,33,The Mega Dam,Low,44.2 26.2 25.4,25.4,29,60692,5,19678819
+before,34,Railway Kingdom,Low,21.4 20.9 37.5,20.9,19,13498,4,9971814
+before,35,Home Alone,Low,15 11.2 11,11,8,8702,4,8758471
+before,36,After Hours,Low,18.3 16.7 13.5,13.5,10,8988,4,11128028
+before,37,Corporate Chaos,Low,15.4 14.2 13.7,13.7,8,11926,4,9132661
+before,38,TrueQuad Academy,Low,16.1 15.7 15.6,15.6,14,29708,4,12398551
+before,0,Alpine Valley,Medium,163.7 157.3 164.9,157.3,24,173576,18,95209438
+before,1,Red Canyon,Medium,116.4 102.8 104.3,102.8,28,158370,20,125065310
+before,2,Pacific Coast,Medium,157.7 156.7 157.5,156.7,23,113500,19,156833085
+before,3,Neon Nights,Medium,41.7 35.8 36.4,35.8,23,55252,11,13964826
+before,4,Concrete Jungle,Medium,38.9 32.4 32.1,32.1,25,52464,11,13888632
+before,5,Skyline Rush,Medium,55.5 48.7 49.3,48.7,40,165830,13,19664969
+before,6,Mumbai Madness,Medium,56.8 48.6 51.6,48.6,40,103586,13,18830218
+before,7,Hillside Streets,Medium,55.4 47.3 47.8,47.3,34,99860,15,23354137
+before,8,The Bando,Medium,36.6 32.1 37,32.1,30,35454,10,10837105
+before,9,Forgotten Mansion,Medium,89.1 80.8 84.3,80.8,41,198527,15,17566330
+before,10,Dead Industry,Medium,43.6 42.3 41.2,41.2,21,43164,10,10925444
+before,11,Ghost Town,Medium,41.4 35.7 37.8,35.7,48,72481,15,18154928
+before,12,Unfinished Heights,Medium,37.1 31.6 39.4,31.6,24,38258,10,10963284
+before,13,The Scrapyard,Medium,31 28.4 28.2,28.2,21,50028,14,12361574
+before,14,Lost Paradise,Medium,76.5 65.6 64.9,64.9,82,209417,16,22067699
+before,15,Drift Paradise,Medium,37.4 46.9 32.9,32.9,17,73356,9,18998706
+before,16,Desert Rally,Medium,57.5 62.8 51.9,51.9,93,142308,11,27497873
+before,17,Motocross Madness,Medium,54.9 37.7 34.2,34.2,52,104000,11,24888242
+before,18,Grand Prix,Medium,120.8 62.8 40.1,40.1,36,102948,12,19259080
+before,19,Mountain Touge,Medium,77.5 72.9 74.8,72.9,37,112955,17,29948697
+before,20,Highway Pursuit,Medium,37.1 36.7 26.1,26.1,23,46190,11,13803391
+before,21,The Alpine Valley — Glacier Cirque,Medium,57 51.2 53.1,51.2,42,94724,12,26152915
+before,22,Himalayan Odyssey,Medium,48.7 46 55.3,46,32,86442,13,22356546
+before,23,Tropical Escape,Medium,61.6 59.9 60.5,59.9,101,181622,15,22316116
+before,24,Emerald Rainforest,Medium,68.3 62.8 67,62.8,82,187682,15,29243050
+before,25,Canyon Dive,Medium,74.6 82.7 69.7,69.7,29,74454,13,25645075
+before,26,Land of Fire & Ice,Medium,98.3 68.9 59.9,59.9,23,74616,10,20377320
+before,27,The Central Garden,Medium,86.4 66 63,63,60,243887,16,29727236
+before,28,Suburban Playground,Medium,41 38.3 38.2,38.2,39,68473,15,18686429
+before,29,University Campus,Medium,63.5 36.2 35.5,35.5,56,49356,17,15792332
+before,30,Skatepark Sessions,Medium,63.8 64.7 51,51,35,97944,12,18898549
+before,31,The Countryside,Medium,75.8 64.3 64.1,64.1,82,141387,14,21773439
+before,32,Container Chaos,Medium,41.3 33.9 31.8,31.8,31,85122,12,20014426
+before,33,The Mega Dam,Medium,113.5 77.7 64.9,64.9,37,81504,9,22068487
+before,34,Railway Kingdom,Medium,55.5 37.1 39.5,37.1,21,30802,12,11069006
+before,35,Home Alone,Medium,23.9 21.1 20.9,20.9,8,23390,5,9107459
+before,36,After Hours,Medium,22.3 15.5 16.2,15.5,10,22076,9,12565705
+before,37,Corporate Chaos,Medium,31.5 27.1 25.3,25.3,8,35062,7,10739737
+before,38,TrueQuad Academy,Medium,25.1 23.4 23.3,23.3,14,61912,9,13539193
+before,0,Alpine Valley,High,255.9 264.7 252.4,252.4,37,271708,23,95575496
+before,1,Red Canyon,High,206.3 187.3 189.2,187.3,39,242488,24,125475431
+before,2,Pacific Coast,High,328.4 256.8 248.4,248.4,30,129990,23,165364328
+before,3,Neon Nights,High,73.1 60.3 60.7,60.3,25,63544,15,15154955
+before,4,Concrete Jungle,High,67.8 51.8 50.6,50.6,27,52468,15,11571625
+before,5,Skyline Rush,High,77.2 71.1 71.7,71.1,42,166394,17,21984725
+before,6,Mumbai Madness,High,76.9 71.6 70.8,70.8,42,104150,17,19212582
+before,7,Hillside Streets,High,86.1 80.6 75,75,36,118220,19,28690821
+before,8,The Bando,High,69.2 48.5 48.8,48.5,32,46226,14,13689614
+before,9,Forgotten Mansion,High,96.8 91.3 93.5,91.3,43,280587,19,15169927
+before,10,Dead Industry,High,60.6 55.6 53.8,53.8,23,48624,14,13642965
+before,11,Ghost Town,High,71.3 72.6 89.5,71.3,51,92337,19,18353161
+before,12,Unfinished Heights,High,85.6 66.8 58.2,58.2,26,61638,14,11281341
+before,13,The Scrapyard,High,57.8 49.2 47.7,47.7,23,50592,18,12611627
+before,14,Lost Paradise,High,138.6 101.9 120.6,101.9,84,235825,20,21698607
+before,15,Drift Paradise,High,58.3 54.4 54,54,19,73360,13,19403775
+before,16,Desert Rally,High,78.5 76.5 80.3,76.5,95,146456,15,24149934
+before,17,Motocross Madness,High,84.3 113.4 100.2,84.3,54,109984,15,20985263
+before,18,Grand Prix,High,66.4 62.4 63.7,62.4,38,119688,16,18575208
+before,19,Mountain Touge,High,84.3 83 82.1,82.1,40,133251,21,20515896
+before,20,Highway Pursuit,High,46.3 64.9 51.6,46.3,25,46194,15,13205832
+before,21,The Alpine Valley — Glacier Cirque,High,83.1 78.1 93.5,78.1,44,97400,16,22526187
+before,22,Himalayan Odyssey,High,72.9 70.1 70.7,70.1,34,87006,17,26168466
+before,23,Tropical Escape,High,91.4 97 92.1,91.4,104,187694,19,22714912
+before,24,Emerald Rainforest,High,104.4 94 95.6,94,84,193986,19,24596078
+before,25,Canyon Dive,High,143.2 106.9 107.5,106.9,31,74898,17,23853751
+before,26,Land of Fire & Ice,High,91.4 89.4 87.8,87.8,25,74920,14,20317128
+before,27,The Central Garden,High,100.5 98.4 95.9,95.9,62,283993,20,22739432
+before,28,Suburban Playground,High,99.7 94 77.4,77.4,41,91945,19,17768726
+before,29,University Campus,High,65.8 59.2 58.7,58.7,59,67908,21,16177441
+before,30,Skatepark Sessions,High,72.6 74.9 70.5,70.5,37,98508,16,21526730
+before,31,The Countryside,High,86 85.8 79.8,79.8,85,164203,18,26372883
+before,32,Container Chaos,High,54.8 52 51.5,51.5,33,93638,16,20700142
+before,33,The Mega Dam,High,94.7 82.4 76.1,76.1,39,82068,13,21070687
+before,34,Railway Kingdom,High,68.4 55 54.6,54.6,23,31366,16,13469503
+before,35,Home Alone,High,63.3 35.4 34.2,34.2,10,23394,8,9118664
+before,36,After Hours,High,36.3 31.2 31.7,31.2,12,22080,12,10834718
+before,37,Corporate Chaos,High,112.4 74.1 44.8,44.8,10,35066,10,11399174
+before,38,TrueQuad Academy,High,58 52.5 60.7,52.5,16,81756,13,15647194
+before,0,Alpine Valley,Ultra,285.2 305.2 280.8,280.8,41,295628,23,125988508
+before,1,Red Canyon,Ultra,332.4 239.9 230.8,230.8,44,269368,24,130239487
+before,2,Pacific Coast,Ultra,275.8 274.6 289,274.6,34,130554,23,165302884
+before,3,Neon Nights,Ultra,51.8 43.2 43,43,25,71096,15,15138591
+before,4,Concrete Jungle,Ultra,64.7 50.3 49.5,49.5,27,69204,15,11934873
+before,5,Skyline Rush,Ultra,73.6 67.4 72.8,67.4,42,189722,17,22177193
+before,6,Mumbai Madness,Ultra,71.4 67.8 67.8,67.8,42,104150,17,21611534
+before,7,Hillside Streets,Ultra,66.1 55.2 55.7,55.2,36,118220,19,26569593
+before,8,The Bando,Ultra,53.2 49.6 49.4,49.4,32,47306,14,10770178
+before,9,Forgotten Mansion,Ultra,104.1 84.6 95.3,84.6,43,302967,19,17055235
+before,10,Dead Industry,Ultra,64.9 52.7 56.6,52.7,23,56368,14,13650709
+before,11,Ghost Town,Ultra,58.1 55.5 56.7,55.5,51,102929,19,17516561
+before,12,Unfinished Heights,Ultra,42 40 41.1,40,26,61638,14,11295733
+before,13,The Scrapyard,Ultra,48 45.2 44.4,44.4,23,50592,18,12550195
+before,14,Lost Paradise,Ultra,152.6 137.4 120.4,120.4,84,244901,20,26498451
+before,15,Drift Paradise,Ultra,68.3 51.6 50.9,50.9,19,73360,13,24518355
+before,16,Desert Rally,Ultra,85.9 55.1 55.5,55.1,95,146456,15,23586854
+before,17,Motocross Madness,Ultra,68.2 70.5 82.5,68.2,54,119252,15,27689339
+before,18,Grand Prix,Ultra,99.5 58.4 63.2,58.4,38,131848,16,22125244
+before,19,Mountain Touge,Ultra,100.2 74.6 74.5,74.5,40,134511,21,25739096
+before,20,Highway Pursuit,Ultra,49.8 47.8 46.9,46.9,25,46194,15,11465152
+before,21,The Alpine Valley — Glacier Cirque,Ultra,78.8 74.2 74.6,74.2,44,98520,16,24843283
+before,22,Himalayan Odyssey,Ultra,66.5 65.9 64,64,34,87206,17,28193246
+before,23,Tropical Escape,Ultra,82.1 103.3 106.2,82.1,104,187694,19,23336332
+before,24,Emerald Rainforest,Ultra,85.2 81.1 86.3,81.1,84,193986,19,27905922
+before,25,Canyon Dive,Ultra,104.9 100.6 100.8,100.6,31,75098,17,25317355
+before,26,Land of Fire & Ice,Ultra,88.4 112 80.4,80.4,25,74920,14,19627088
+before,27,The Central Garden,Ultra,95.2 93.6 92.4,92.4,62,284729,20,20139896
+before,28,Suburban Playground,Ultra,61.3 60.9 59.7,59.7,41,94025,19,16652254
+before,29,University Campus,Ultra,56.3 60.3 54.4,54.4,59,73460,21,17123413
+before,30,Skatepark Sessions,Ultra,66.5 63 66.7,63,37,99436,16,21079254
+before,31,The Countryside,Ultra,65 61.6 59.1,59.1,85,169611,18,21413951
+before,32,Container Chaos,Ultra,63.7 39.8 39.3,39.3,33,99942,16,19171470
+before,33,The Mega Dam,Ultra,84.8 84.6 68,68,39,82468,13,22812375
+before,34,Railway Kingdom,Ultra,77.6 55 56.5,55,23,31366,16,11802047
+before,35,Home Alone,Ultra,35.9 33.4 35.8,33.4,10,23394,8,9164176
+before,36,After Hours,Ultra,32.9 27.9 30.4,27.9,12,22080,12,11105798
+before,37,Corporate Chaos,Ultra,56.2 58.4 36.8,36.8,10,35066,10,9999418
+before,38,TrueQuad Academy,Ultra,47.3 46.1 46.6,46.1,16,81756,13,16988682
+after,0,Alpine Valley,Low,72.2 70.7 66.9,66.9,20,104558,16,97735055
+after,1,Red Canyon,Low,74.2 54.7 52.9,52.9,24,131226,17,141871968
+after,2,Pacific Coast,Low,86.2 80.9 77.3,77.3,19,102810,17,146525083
+after,3,Neon Nights,Low,31.1 25.7 25.9,25.7,23,37244,5,12861384
+after,4,Concrete Jungle,Low,52 31.4 24.3,24.3,25,30808,5,13873763
+after,5,Skyline Rush,Low,38.6 35.2 36.1,35.2,38,130958,6,21518712
+after,6,Mumbai Madness,Low,46.5 34.9 36.9,34.9,38,86638,6,23391769
+after,7,Hillside Streets,Low,52.2 38.5 42.5,38.5,29,63874,7,22965670
+after,8,The Bando,Low,28.1 24.7 23.7,23.7,29,17550,4,10760853
+after,9,Forgotten Mansion,Low,33.1 27.1 26.2,26.2,37,60404,6,13558736
+after,10,Dead Industry,Low,29.7 23.4 24,23.4,20,22948,4,10471828
+after,11,Ghost Town,Low,41.7 30.6 34.8,30.6,33,29698,6,14736396
+after,12,Unfinished Heights,Low,24.5 29.2 26.3,24.5,23,18614,4,10394172
+after,13,The Scrapyard,Low,23.2 21.4 21.6,21.4,19,15712,5,13935958
+after,14,Lost Paradise,Low,82.5 42.3 39.5,39.5,65,160478,7,24523903
+after,15,Drift Paradise,Low,34 32.3 29.1,29.1,17,45844,5,23348116
+after,16,Desert Rally,Low,40.9 42.6 35.6,35.6,55,124476,5,18691633
+after,17,Motocross Madness,Low,53.9 36.3 35.6,35.6,38,81216,6,21271314
+after,18,Grand Prix,Low,35.5 32.9 32.7,32.7,36,86796,6,19070667
+after,19,Mountain Touge,Low,38.6 52.2 39.1,38.6,26,72288,7,25251407
+after,20,Highway Pursuit,Low,34.9 26.1 23.6,23.6,23,22838,5,12714546
+after,21,The Alpine Valley — Glacier Cirque,Low,43.8 36.2 35.7,35.7,28,63888,6,22637669
+after,22,Himalayan Odyssey,Low,40 46.2 56.1,40,26,72386,6,22137986
+after,23,Tropical Escape,Low,48.1 46.7 44.6,44.6,69,162650,7,26297800
+after,24,Emerald Rainforest,Low,46.3 45.8 45,45,59,158270,7,23744839
+after,25,Canyon Dive,Low,52.4 61 50.1,50.1,21,52890,6,21981445
+after,26,Land of Fire & Ice,Low,46 43.4 48.6,43.4,20,57284,5,18126087
+after,27,The Central Garden,Low,48.1 41.4 42.7,41.4,56,152672,7,25776765
+after,28,Suburban Playground,Low,24.4 25.9 22,22,35,27066,6,15263220
+after,29,University Campus,Low,31.2 28.2 29.4,28.2,42,24294,6,16014703
+after,30,Skatepark Sessions,Low,36.1 35.5 35.5,35.5,34,66748,4,23914673
+after,31,The Countryside,Low,44.4 39.2 37.6,37.6,65,98564,7,21593897
+after,32,Container Chaos,Low,27.7 27.6 25.3,25.3,35,75914,6,19310982
+after,33,The Mega Dam,Low,35.1 32.1 32.4,32.1,29,61716,5,18144768
+after,34,Railway Kingdom,Low,27.3 25.2 26.7,25.2,23,13498,5,15489237
+after,35,Home Alone,Low,17.7 21.6 15.9,15.9,8,8702,4,10065624
+after,36,After Hours,Low,22.5 13 14,13,10,8988,5,13272479
+after,37,Corporate Chaos,Low,18 17.3 16.8,16.8,8,11926,5,10741858
+after,38,TrueQuad Academy,Low,28.2 26.7 26.6,26.6,14,30732,5,14186944
+after,0,Alpine Valley,Medium,163.8 158.6 157.6,157.6,24,173576,18,92776267
+after,1,Red Canyon,Medium,116.8 103.5 103.5,103.5,28,158370,20,121793055
+after,2,Pacific Coast,Medium,161.9 151.5 156.9,151.5,23,113500,19,137095494
+after,3,Neon Nights,Medium,66.9 66.9 71.6,66.9,23,55252,11,14248121
+after,4,Concrete Jungle,Medium,77.3 49.9 48.6,48.6,25,52464,11,14432055
+after,5,Skyline Rush,Medium,58.5 56.2 55.4,55.4,40,165830,13,21585968
+after,6,Mumbai Madness,Medium,77.1 61.8 63.9,61.8,40,106694,13,20034373
+after,7,Hillside Streets,Medium,86.4 71.7 66.1,66.1,34,97540,15,20475204
+after,8,The Bando,Medium,46.2 41.3 40.2,40.2,30,37834,10,10828212
+after,9,Forgotten Mansion,Medium,70 53.5 49.9,49.9,41,193407,15,14894497
+after,10,Dead Industry,Medium,83.5 41.5 44.2,41.5,21,43164,10,13445179
+after,11,Ghost Town,Medium,58 55.9 54.7,54.7,48,67361,15,17124827
+after,12,Unfinished Heights,Medium,46.8 45.2 45.3,45.2,24,38258,10,13513415
+after,13,The Scrapyard,Medium,49.6 50.2 47,47,21,50028,14,14572097
+after,14,Lost Paradise,Medium,88 72.2 72.2,72.2,82,215017,16,20728594
+after,15,Drift Paradise,Medium,55.7 39.7 55.8,39.7,17,68236,9,20128503
+after,16,Desert Rally,Medium,65.9 82.8 66.9,65.9,93,138308,10,21557934
+after,17,Motocross Madness,Medium,63.5 54.3 54.7,54.3,52,101400,11,21471199
+after,18,Grand Prix,Medium,46.8 46.1 46.5,46.1,36,102948,12,25278043
+after,19,Mountain Touge,Medium,74.1 65.2 66.9,65.2,37,107835,17,26710490
+after,20,Highway Pursuit,Medium,42.5 42.4 42.1,42.1,23,46190,11,13409234
+after,21,The Alpine Valley — Glacier Cirque,Medium,68.3 61.6 58.8,58.8,42,95064,12,27708886
+after,22,Himalayan Odyssey,Medium,59.5 58.2 57.4,57.4,32,91962,13,24640633
+after,23,Tropical Escape,Medium,68.6 64 67.1,64,101,185822,15,18660831
+after,24,Emerald Rainforest,Medium,79.1 75 74.1,74.1,82,186762,15,23679117
+after,25,Canyon Dive,Medium,127.4 108.2 82.3,82.3,29,75774,12,23019070
+after,26,Land of Fire & Ice,Medium,75.8 70.4 80.1,70.4,23,76916,10,20809165
+after,27,The Central Garden,Medium,75.3 71.4 69.3,69.3,60,247167,16,24524365
+after,28,Suburban Playground,Medium,55.3 44.6 44.1,44.1,39,63353,15,17235564
+after,29,University Campus,Medium,47.7 108.5 91.3,47.7,56,49356,17,17413483
+after,30,Skatepark Sessions,Medium,65.1 67 69.3,65.1,35,97944,12,22081284
+after,31,The Countryside,Medium,72.6 56.8 57.3,56.8,82,139067,14,22118982
+after,32,Container Chaos,Medium,49.2 45.4 44.4,44.4,35,85122,12,17802653
+after,33,The Mega Dam,Medium,69.3 69 70,69,37,77644,9,24347740
+after,34,Railway Kingdom,Medium,39 38.7 37.4,37.4,25,30802,14,15074957
+after,35,Home Alone,Medium,23.3 20.7 20.9,20.7,8,23390,5,10523320
+after,36,After Hours,Medium,22.3 16.5 16.7,16.5,10,22076,9,12660464
+after,37,Corporate Chaos,Medium,22.8 23.3 22.1,22.1,8,35062,7,11022010
+after,38,TrueQuad Academy,Medium,36.3 35.2 34.6,34.6,14,56792,9,14770846
+after,0,Alpine Valley,High,217.1 201.5 240.7,201.5,38,271710,24,100572955
+after,1,Red Canyon,High,219.9 204.8 204.6,204.6,40,242490,25,146190382
+after,2,Pacific Coast,High,258.8 263.1 263.5,258.8,31,129992,24,157197987
+after,3,Neon Nights,High,90.4 79 83.5,79,26,63546,16,15491626
+after,4,Concrete Jungle,High,78.8 72.3 93,72.3,28,52470,16,15296660
+after,5,Skyline Rush,High,85.7 80.4 80.4,80.4,43,166396,18,24578808
+after,6,Mumbai Madness,High,91.1 83.1 80,80,43,107260,18,24657501
+after,7,Hillside Streets,High,99.1 91.2 91.8,91.2,37,149502,20,29203444
+after,8,The Bando,High,72.7 67.9 67.5,67.5,33,55408,15,14153697
+after,9,Forgotten Mansion,High,102.4 103.4 113.7,102.4,44,301069,20,20563318
+after,10,Dead Industry,High,81.6 74.4 66.7,66.7,24,48626,15,14886812
+after,11,Ghost Town,High,83.8 76.9 77.5,76.9,52,112819,20,20086648
+after,12,Unfinished Heights,High,72.3 76.7 72.6,72.3,27,61640,15,11886988
+after,13,The Scrapyard,High,46.7 44.9 45.3,44.9,24,50594,19,16131466
+after,14,Lost Paradise,High,126.1 111.3 123.9,111.3,85,257427,21,22230694
+after,15,Drift Paradise,High,87.8 69.4 62.8,62.8,20,93842,14,26375856
+after,16,Desert Rally,High,94.4 88.6 97.3,88.6,96,171258,15,24099667
+after,17,Motocross Madness,High,87 82.9 83.6,82.9,55,140186,16,27581968
+after,18,Grand Prix,High,73.9 68.8 68.8,68.8,39,119690,17,24463371
+after,19,Mountain Touge,High,102.6 101.4 102.5,101.4,41,153733,22,25082761
+after,20,Highway Pursuit,High,94.1 81.1 64.2,64.2,26,46196,16,14949491
+after,21,The Alpine Valley — Glacier Cirque,High,114 98.1 100.9,98.1,45,138942,17,25570482
+after,22,Himalayan Odyssey,High,107.9 94.8 77.8,77.8,35,132528,18,21931589
+after,23,Tropical Escape,High,82.8 112.4 97.8,82.8,105,203896,20,26972347
+after,24,Emerald Rainforest,High,119.8 126 141,119.8,85,230668,20,27940945
+after,25,Canyon Dive,High,140.4 133.3 135.8,133.3,32,120220,17,25161006
+after,26,Land of Fire & Ice,High,147.8 129.8 123.3,123.3,26,124022,15,28906089
+after,27,The Central Garden,High,118.8 114.9 117.6,114.9,63,336875,21,23188093
+after,28,Suburban Playground,High,87.2 94 94.9,87.2,42,112427,20,17284393
+after,29,University Campus,High,74 74.2 68.8,68.8,60,67910,22,17771464
+after,30,Skatepark Sessions,High,93.1 92.9 92.2,92.2,38,98510,17,21509321
+after,31,The Countryside,High,116.5 109.2 100.3,100.3,86,195485,19,24635850
+after,32,Container Chaos,High,73.7 56.2 53,53,38,93640,17,18621393
+after,33,The Mega Dam,High,97.1 98.5 99.3,97.1,40,107410,14,23920912
+after,34,Railway Kingdom,High,66.8 65.4 69.3,65.4,28,31368,19,15444966
+after,35,Home Alone,High,43 38.8 38.9,38.8,11,23396,9,9971665
+after,36,After Hours,High,41.5 32.6 32.9,32.6,13,22082,13,12061701
+after,37,Corporate Chaos,High,41.6 41 40.9,40.9,11,35068,11,12221611
+after,38,TrueQuad Academy,High,70.6 67.4 67.8,67.4,17,102238,14,17388403
+after,0,Alpine Valley,Ultra,295.7 295.9 286.1,286.1,42,295630,24,96380983
+after,1,Red Canyon,Ultra,261.3 241.8 240.7,240.7,45,269370,25,128772210
+after,2,Pacific Coast,Ultra,290.8 287.1 304.3,287.1,35,130556,24,163539951
+after,3,Neon Nights,Ultra,96.2 82.1 80.7,80.7,27,71100,17,15526572
+after,4,Concrete Jungle,Ultra,68.9 61.9 62.1,61.9,28,69206,16,14981212
+after,5,Skyline Rush,Ultra,82.9 77.6 79.1,77.6,43,189724,18,24248708
+after,6,Mumbai Madness,Ultra,78.4 71.9 92.7,71.9,44,107262,19,18912831
+after,7,Hillside Streets,Ultra,104 96.7 96,96,37,198696,20,26538032
+after,8,The Bando,Ultra,74.2 72.5 69.6,69.6,34,59730,16,14281307
+after,9,Forgotten Mansion,Ultra,148.7 113.3 119.5,113.3,45,372591,21,18672780
+after,10,Dead Industry,Ultra,93.3 85.9 109.9,85.9,25,56372,16,14379710
+after,11,Ghost Town,Ultra,107.1 89.1 104.8,89.1,53,172553,21,19744946
+after,12,Unfinished Heights,Ultra,104.9 94.1 76.8,76.8,28,61642,16,11978802
+after,13,The Scrapyard,Ultra,61.9 64.7 63.5,61.9,24,50594,19,16165230
+after,14,Lost Paradise,Ultra,152.6 120.4 119.4,119.4,86,315645,22,28856176
+after,15,Drift Paradise,Ultra,65.1 62.2 68.4,62.2,20,93842,14,22987372
+after,16,Desert Rally,Ultra,94.6 88 98.5,88,96,173818,15,21610783
+after,17,Motocross Madness,Ultra,106.1 85.3 88.8,85.3,56,156476,17,28657158
+after,18,Grand Prix,Ultra,55.9 54.2 52.6,52.6,39,131850,17,21903875
+after,19,Mountain Touge,Ultra,126.9 109.2 118.7,109.2,42,204189,23,30522867
+after,20,Highway Pursuit,Ultra,66 63.3 63.2,63.2,27,46198,17,13814833
+after,21,The Alpine Valley — Glacier Cirque,Ultra,118.4 95.2 100.9,95.2,45,142222,17,26501574
+after,22,Himalayan Odyssey,Ultra,105.4 132.8 91.4,91.4,35,133808,18,21994185
+after,23,Tropical Escape,Ultra,94 75.4 73,73,105,203896,20,28228891
+after,24,Emerald Rainforest,Ultra,167.9 161.4 148.8,148.8,86,230670,21,26432719
+after,25,Canyon Dive,Ultra,149.8 124.6 122.6,122.6,32,121500,17,25335474
+after,26,Land of Fire & Ice,Ultra,126.1 110.4 157.4,110.4,27,124024,16,24402127
+after,27,The Central Garden,Ultra,113.3 102.4 96.4,96.4,64,371984,22,27156463
+after,28,Suburban Playground,Ultra,88.6 87.8 83.6,83.6,42,163647,20,19712857
+after,29,University Campus,Ultra,92.2 78.1 76.3,76.3,60,122683,22,17806648
+after,30,Skatepark Sessions,Ultra,95.5 91 93.6,91,39,99440,18,18021355
+after,31,The Countryside,Ultra,100.1 98.2 99.5,98.2,86,250033,19,27598062
+after,32,Container Chaos,Ultra,73.3 71.8 73,71.8,39,98794,18,18820191
+after,33,The Mega Dam,Ultra,103.6 98.1 80.3,80.3,41,109972,15,28094794
+after,34,Railway Kingdom,Ultra,67.9 65.3 65,65,29,31370,20,14280324
+after,35,Home Alone,Ultra,43 40.3 40.3,40.3,12,23398,10,11598603
+after,36,After Hours,Ultra,49.6 28.6 34.4,28.6,14,22084,14,12433615
+after,37,Corporate Chaos,Ultra,39.8 37.8 37.1,37.1,11,35068,11,11743487
+after,38,TrueQuad Academy,Ultra,68.7 66.4 66.8,66.4,18,102240,15,17532365
