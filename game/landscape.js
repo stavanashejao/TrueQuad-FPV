@@ -153,6 +153,7 @@ export async function landscape(
     radiance,
     pavement,
     aggregate,
+    cragMap,
   ] = await Promise.all(
     [
       worlds[light === 3 ? 2 : light].sky,
@@ -170,6 +171,7 @@ export async function landscape(
       "@radiance",
       id===1 && quality>0 ? "asphalt_02" : null,
       id===1 && quality>0 ? "asphalt_02-n" : null,
+      id === 1 ? "marble_cliff_03_crag" : "marble_cliff_01_crag",
     ].map(async (file) => {
       if (!file) return null;
       if (file === "@radiance") return loadRadiance(worlds[light === 3 ? 2 : light].sky, quality);
@@ -180,7 +182,7 @@ export async function landscape(
         console.warn("Fallback surface", file, err.message);
         tex = new T.DataTexture(
           new Uint8Array(
-            file.endsWith("_surface")
+            /_surface$|_crag$/.test(file)
               ? [128, 128, 191, 255]
               : [118, 124, 123, 255],
           ),
@@ -210,6 +212,7 @@ export async function landscape(
     useRadiance: { value: 0 },
     skyLight: { value: new T.Color() },
     rockSurface: { value: rockSurface },
+    cragMap: { value: cragMap },
     soilSurface: { value: soilSurface },
     pavement: {value:pavement},
     aggregate: {value:aggregate},

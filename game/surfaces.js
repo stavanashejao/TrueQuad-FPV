@@ -1,4 +1,5 @@
 import { patchGLSL, radianceGLSL } from "./parks/materials.js";
+import { cragGLSL } from "./parks/crag.js";
 import {washGLSL} from "./parks/interaction.js";
 import learnedDetail from "./intelligence/detail.json" with { type: "json" };
 // Texture colors here are display-referred, including the aerial mosaics.
@@ -155,11 +156,14 @@ void main(){
 export const groundFS =
   lightingGLSL +
   `
+#define CRAG_NEAR (biome==1?23.:17.)
+#define CRAG_WIDE (biome==1?71.:53.)
 varying vec3 pos,n;
 varying float shade;
 uniform sampler2D gravel,rock,sand,aerial,horizon,leafFloor;
 uniform sampler2D rockSurface,soilSurface,ambientMap;
  ${patchGLSL}
+ ${cragGLSL}
 uniform float extent,diameter;
 uniform vec3 skyLight;
 uniform int biome;
@@ -198,6 +202,10 @@ void main(){
  vec3 distant=vec3(0.);
  if(extent==0.&&coarseBlend>0.){
     vec3 stoneFar=textureLod(rock,vec2(pos.x+.36*pos.z,pos.y+.38*pos.z)*.008,3.).rgb;
+    cragSlope=vec3(0.);
+    float cliffFar=cragRelief(pos,w,biome==1?173.:139.);
+    vec3 cliffFarSlope=cragSlope;
+    stoneFar*=.42+1.2*cliffFar;
     float noise=patchiness*.19;
     vec3 grassFar=textureLod(gravel,uv/38.,4.).rgb;
     if(biome==1){grassFar*=vec3(1.42,1.42,1.37);stoneFar*=vec3(1.06,.87,.78);}
@@ -209,7 +217,7 @@ void main(){
     if(biome==0)colour=mix(colour,vec3(.84,.867,.92),smoothstep(294.,412.,pos.y+patchiness*166.+(N.y-.55)*212.));
     #endif
     vec2 slopes=textureLod(rockSurface,uv/18.,5.).rg-.5;
-    vec3 farNormal=normalize(N+.25*vec3(slopes.x,0.,slopes.y));
+    vec3 farNormal=normalize(N+.25*vec3(slopes.x,0.,slopes.y)+1.3*(cliffFarSlope-N*dot(cliffFarSlope,N))*(1.-smoothstep(.7,.95,N.y)));
     float light=visibilityAt(pos+1.15*farNormal,true)*max(0.,dot(farNormal,sun));
     if(dynamicSky>.5)light*=1.-.24*cloudLayer(pos.xz+sun.xz*(540.-pos.y)/max(.09,sun.y));
     colour*=skyLight*.16+ambientC*(.94+.26*max(N.y,0.))+directC*(light+.07);
@@ -261,9 +269,18 @@ void main(){
  // continuously to avoid hard transitions or a checkerboard of repeats.
  float relief=(macro.r-.43)*1.14;
  stratum.y+=relief*1.65;
- vec3 largeRock=crag(stratum*vec3(.008,.011,.008),w);
- vec3 stone=crag(stratum*vec3(.037,.053,.037),w)*.43+fine*.26+largeRock*.31;
- stone*=.68+.59*largeRock.g;
+ // Real cracks, blocks and ledges at two sizes instead of a stretched photo.
+ cragSlope=vec3(0.);
+ vec3 cragAt=pos+vec3(0.,bend*.5,0.)+2.2*(macro-.5);
+ float blocks=cragRelief(cragAt,w,CRAG_NEAR),ledges;
+ vec3 blockSlope=cragSlope;
+ cragSlope=vec3(0.);
+ ledges=cragRelief(cragAt.zyx*vec3(1.,1.,-1.)+17.,w.zyx,CRAG_WIDE);
+ blockSlope=blockSlope*.9+cragSlope.zyx*vec3(-1.,1.,1.)*.8;
+ float cracks=smoothstep(.06,.42,blocks)*smoothstep(.04,.4,ledges);
+ vec3 largeRock=vec3(ledges*.8);
+ vec3 stone=macro*.5+fine*.5;
+ stone*=(.3+1.4*blocks)*(.45+1.1*ledges);
  stone*=clamp(1.+relief*.76,.61,1.34);
  #ifdef STONE_ONLY
  float nearDetail=0.,meadow=0.,shore=0.;
@@ -324,6 +341,9 @@ void main(){
  float nearMap=1.-smoothstep(18.,155.,d);
  vec3 gradient=mix(slope,vec3(soil.x-.5,0.,soil.y-.5),meadow);
  N=normalize(N+(gradient-N*dot(gradient,N))*mix(.38,1.18,nearMap));
+ // Cliff relief holds to the far material zone, where its mips fade it out.
+ float bare=1.-max(meadow,shore);
+ N=normalize(N+(blockSlope-N*dot(blockSlope,N))*1.25*bare);
  N=bumped(N,pos,detail*.086);
  float rough=clamp(mix(dot(rr,w),soil.b,meadow),.22,.94);
  // Small material cavities keep relief in indirect light.
@@ -342,14 +362,14 @@ void main(){
  rough=mix(rough,.15,moisture);
  float moss=(1.-meadow)*smoothstep(.22,.72,N.y)*smoothstep(.42,.66,field.g+patchiness+.09*rain);
  if(biome!=1 && pos.y<310.)albedo=mix(albedo,vec3(.19,.32,.135),moss*.74);
- float ao=1.-pore*.31;
+ float ao=(1.-pore*.31)*mix(1.,.5+.5*cracks,bare);
  #if !defined(STONE_ONLY)
  ao-=.34*texture2D(ambientMap,uv/diameter+.5).r;
  #endif
  float lit=min(mix(shade,1.,dynamicSky),mix(1.,sunlight(pos+N*1.15),.68));
  float cliff=1.-smoothstep(.09,.47,N.y);
  if(dynamicSky>.5)lit*=1.-.24*cloudLayer(pos.xz+sun.xz*(540.-pos.y)/max(.09,sun.y));
- float direct=mix(max(dot(N,sun),0.),.27+.38*largeRock.r,.51*cliff)*lit;
+ float direct=mix(max(dot(N,sun),0.),.27+.38*largeRock.r,.26*cliff)*lit;
  vec3 light=skyLight*.16+ambientC*(.94+.26*max(N.y,0.))+directC*(direct+.07);
  // Warm slopes, cool skylight and a rain-dependent specular lobe.
  light*=mix(vec3(1.),mix(vec3(.86,.99,1.10),vec3(1.095,1.024,.925),direct),vibrance);
