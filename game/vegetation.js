@@ -95,6 +95,40 @@ export function vegetation(
     trunks.set(a * 1024 + b, [x, z]);
     return true;
   }
+  // Broken rock collects where a cliff meets gentler ground. These stones are
+  // ordinary stones, so the quad collides with them like all the others. Their
+  // own random stream leaves every existing tree and stone in place.
+  function talus() {
+    const roll = rng(9127 + id);
+    const reach = [5, 11],
+      around = Array.from({ length: 8 }, (_, i) => [Math.cos(i * 0.785), Math.sin(i * 0.785)]);
+    const keep = [...clear, ...course.launches, ...course.gaps, ...(course.markers ?? []).map((p) => ({ p }))];
+    for (let i = 0, added = 0; i < 26000 && added < 1900; i++) {
+      const x = (roll() - 0.5) * 2200,
+        z = (roll() - 0.5) * 2200,
+        y = ground(x, z),
+        size = roll(),
+        chance = roll();
+      if (y < 0.5 || y > 620) continue;
+      if (Math.hypot(ground(x + 2, z) - y, ground(x, z + 2) - y) / 2 > 0.85) continue;
+      let wall = 0;
+      for (const [a, b] of around)
+        for (const r of reach) wall = Math.max(wall, (ground(x + a * r, z + b * r) - y) / r);
+      if (wall < 1.15 || chance > (wall - 0.9) * 1.4) continue;
+      if (keep.some((s) => Math.abs(s.p.x - x) < 16 && Math.abs(s.p.z - z) < 16)) continue;
+      // Many small pieces, few large blocks.
+      const r = 0.22 + 1.9 * size ** 4;
+      stones.push([x, y, z, r]);
+      added++;
+      for (let k = 0; k < 3; k++) {
+        const a = roll() * 6.283,
+          d = r * (1.1 + roll() * 2.4),
+          sx = x + d * Math.cos(a),
+          sz = z + d * Math.sin(a);
+        stones.push([sx, ground(sx, sz), sz, r * (0.16 + 0.3 * roll())]);
+      }
+    }
+  }
   const clear = [
     ...course.sites,
     ...course.launches.slice(0, 4),
@@ -152,6 +186,7 @@ export function vegetation(
       if (clearTrunk(x, z)) items.push([x, y - 0.43, z, h]);
     }
   }
+  talus();
   if (!land.real) {
     const edge = rng(573 + id);
     // Frame the outer landmarks without filling the flight line or pads.

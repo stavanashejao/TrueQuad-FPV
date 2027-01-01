@@ -1,6 +1,6 @@
 import { materialLoader, loadRadiance } from "./parks/materials.js";
 import { liftFraction, rotorEffect } from "./parks/interaction.js";
-import {boulder} from "./parks/organic.js";
+import {crag} from "./parks/organic.js";
 import { waterVisibility } from "./water-visibility.js";
 import { groundDetails, airDetails } from "./parks/atmosphere.js";
 import {
@@ -41,7 +41,7 @@ function noiseTexture() {
   t.needsUpdate = true;
   return t;
 }
-function outcrops(scene, stones, shared) {
+function outcrops(scene, stones, shared, detail, sandstone) {
   const m = new T.Object3D(),
     rand = rng(742);
   const material = new T.ShaderMaterial({
@@ -81,7 +81,7 @@ function outcrops(scene, stones, shared) {
   const bounds=new T.Sphere(),frustum=new T.Frustum(),vp=new T.Matrix4();
   const prevQ=new T.Quaternion();
   const rocks = new T.InstancedMesh(
-    boulder(1,1,3),
+    crag(1,[1,2,3,4][detail],3,sandstone),
     material,
     stones.length,
   );
@@ -414,7 +414,7 @@ export async function landscape(
     tier.vegetation,
     shared,
   );
-  const rockBatches = outcrops(scene, forest.stones, shared);
+  const rockBatches = outcrops(scene, forest.stones, shared, quality, id === 1);
   const details = groundDetails(scene, id, ground),
     particles = airDetails(scene, id, ground, shared);
   const depthOnly = new T.MeshDepthMaterial();

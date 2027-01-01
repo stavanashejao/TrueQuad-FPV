@@ -312,7 +312,7 @@ function loaner(frame) {
     "response",
     "stickMode",
     "throttleCenter",
-    "steady", "lens", "picture", "climbLimit",
+    "steady", "lens", "picture", "video", "climbLimit",
   ])
     next[key] = o[key];
   return syncTune(validated({ ...next, frame }, frames.length));
@@ -1254,6 +1254,7 @@ const optionPanes = {
     const perf = flying && game.info().performance;
     return (
       qualityChoices() +
+      choices("Video look", "video", [["Real FPV video", "Analog grain and haze"], ["Clean HD", "Sharp and clear"]]) +
       choices("Frame rate · display dependent", "refresh", [
         ["Auto", "Up to 120"],
         ["60 Hz", "Battery saver"],
@@ -2758,6 +2759,7 @@ document.addEventListener("click", async (e) => {
       break;
     case "lens":
     case "picture":
+    case "video":
     case "steady":
     case "resolution":
     case "shadows":

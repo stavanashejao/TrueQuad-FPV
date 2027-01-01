@@ -207,7 +207,7 @@ export async function enterGame({
   let filter = training || compact ? grade(o.color) : "";
   let oldCamera = -1, oldAnalog = false;
   function color() {
-    const analog = !camMode && (sim.hw?.p.vtx.type ?? "Analog") === "Analog";
+    const analog = !camMode && !o.video && (sim.hw?.p.vtx.type ?? "Analog") === "Analog";
     if (oldCamera === camMode && oldAnalog === analog) return;
     oldAnalog = analog;
     oldCamera = camMode;
@@ -1468,11 +1468,13 @@ export async function enterGame({
     const lost = !camMode && (mismatch || !signalPct);
     const snow = !digital && !mismatch && tx?.mw!==0 && !camMode;
     interference.classList.toggle("videoLost", lost && !snow);
+    // Clean HD hides the normal analog grain. A failing link still shows.
+    const shown=o.video?Math.min(1,videoQuality*2.5):videoQuality;
     if(snow){
-      const fade=Math.max(0,1-videoQuality*1.4);
+      const fade=Math.max(0,1-shown*1.4);
       screen.style.setProperty("--fade",fade.toFixed(2));
     }else screen.style.removeProperty("--fade");
-    interference.style.opacity = lost ? 1 : snow ? Math.min(.98,.09+(1-videoQuality)**1.6*.89+heatLoss*.32) : 0;
+    interference.style.opacity = lost ? 1 : snow ? Math.min(.98,(o.video?0:.09)+(1-shown)**1.6*.89+heatLoss*.32) : 0;
     const warning = $("videoWarning");
     warning.hidden = !lost;
     warning.classList.toggle("hudOff", !mismatch && !visible(o,"videoWarning"));
@@ -1642,7 +1644,7 @@ export async function enterGame({
         target(),
       );
     lensWeather(sim,now,camMode||!signalPct||!tier.effects,light===3,sim.covered);
-    decode(mapDraw?backup:screen,camMode?"Analog":sim.hw?.p.vtx.type??"Analog",signalPct,now);
+    decode(mapDraw?backup:screen,camMode?"Analog":sim.hw?.p.vtx.type??"Analog",o.video?min(100,signalPct*2.5):signalPct,now);
   }
   let shakeLevel = 0;
   function renderWorld(now, film=null, shot=null) {
@@ -2028,7 +2030,7 @@ export async function enterGame({
         "meter",
         "radioHud",
         "hideSticks",
-        "steady", "lens", "picture",
+        "steady", "lens", "picture", "video",
       ]) {
         const value = changes[key];
         if (
@@ -2037,7 +2039,7 @@ export async function enterGame({
           value <=
             (["quality","refresh","shadows","foliage","reflections"].includes(key)?3:key === "hideSticks" ||
             key === "meter" ||
-            key === "radioHud" || key === "steady" || key === "lens" ||
+            key === "radioHud" || key === "steady" || key === "lens" || key === "video" ||
             key === "bloom" || key === "contact" || key === "effects"
               ? 1
               : 2)

@@ -652,6 +652,7 @@ export function validated(o, n) {
   result.steady = result.steady === 1 ? 1 : 0;
   result.lens = result.lens === 1 ? 1 : 0;
   if (![0, 1, 2].includes(result.picture)) result.picture = 0;
+  result.video = result.video === 1 ? 1 : 0;
   if (![0, 1, 2, 3].includes(result.hold)) result.hold = 0;
   result.contact = result.contact === 0 ? 0 : 1;
   if (![0, 1, 2, 3].includes(result.ledMode)) result.ledMode = 0;

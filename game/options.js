@@ -25,6 +25,7 @@ export const optionIndex = [
   ["Field of view", "camera", "fov", "fov zoom wide lens"],
   ["Camera tilt", "camera", "tilt", "angle uptilt"],
   ["Lens", "camera", "lens", "fisheye curved edges flat distortion"],
+  ["Video look", "graphics", "video", "clean hd sharp grain analog blur clear picture"],
   ["Picture shape", "camera", "picture", "4:3 16:9 aspect ratio full screen"],
   ["View in Level modes", "camera", "steady", "horizon fixed camera stabilized"],
   ["Climb limit", "quad", "climbLimit", "altitude ceiling height maximum"],

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { patchGLSL } from "../parks/materials.js";
 import { stitch } from "../parks/organic.js";
+import { cragGLSL } from "../parks/crag.js";
 
 const fract = (x) => x - Math.floor(x);
 const key = (x, y, z) => fract(Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453);
@@ -43,7 +44,7 @@ export function ridged(x, y, z) {
 export function mountains(scene, H, n, kind, quality, photo, apron) {
   const low = quality === 0;
   const N = [256, 320, 512, 512][quality],
-    K = [16, 24, 40, 40][quality];
+    K = [16, 28, 56, 72][quality];
   const v = [],
     idx = [];
   const high = H * (kind === "snow" ? 1.12 : kind === "dunes" ? 0.42 : 0.62);
@@ -55,11 +56,15 @@ export function mountains(scene, H, n, kind, quality, photo, apron) {
       const x = Math.sin(a),
         z = Math.cos(a),
         depth = 1.42 + u * 1.5;
-      const body = ridged(
-        x * around * depth + n * 3.7,
-        n * 1.31,
-        z * around * depth - n,
-      );
+      const px = x * around * depth + n * 3.7,
+        pz = z * around * depth - n;
+      // Bent sample lines turn straight creases into branching spurs.
+      const bx = 0.34 * (noise(px * 1.3 + 9, n, pz * 1.3) - 0.5),
+        bz = 0.34 * (noise(px * 1.3, n, pz * 1.3 + 17) - 0.5);
+      const body =
+        ridged(px + bx, n * 1.31, pz + bz) +
+        // Gullies cut the flanks. Crests and valley floors keep their shape.
+        (kind === "dunes" ? 0 : 0.1) * u * (ridged(px * 4.3 + bz, n, pz * 4.3 + bx) - 0.55);
       // Foothills first, then the main range. A cliff never starts at the edge.
       const rise = T.MathUtils.smoothstep(u, -0.12, 0.86);
       const y = high * rise * (0.12 + 0.95 * body) - (1 - u) ** 3 * H * 0.14;
@@ -80,6 +85,14 @@ export function mountains(scene, H, n, kind, quality, photo, apron) {
       : ["vec3(.46,.29,.15)", "vec3(.56,.38,.2)", 0],
     hills: ["vec3(.17,.155,.125)", "vec3(.05,.085,.03)", 0],
   }[kind];
+  const crags = { cragMap: { value: null }, cragReady: { value: 0 } };
+  const rocky = kind !== "dunes" || warm;
+  if (rocky)
+    photo(warm ? "marble_cliff_03_crag" : "marble_cliff_01_crag", (t) => {
+      t.colorSpace = T.NoColorSpace;
+      crags.cragMap.value = t;
+      crags.cragReady.value = 1;
+    });
   photo(warm || kind === "dunes" ? "rock_face_03" : "cliff_side", (tex) => {
     mat.map = tex;
     mat.needsUpdate = true;
@@ -91,15 +104,23 @@ export function mountains(scene, H, n, kind, quality, photo, apron) {
   );
   mat.customProgramCacheKey = () => ["range", kind, warm, low].join();
   mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, crags);
     sh.vertexShader =
       "varying vec3 crest,slopeN;\n" +
       sh.vertexShader.replace(
         "#include <begin_vertex>",
         "#include <begin_vertex>\ncrest=position;slopeN=normal;",
+      )
+      // Peaks stand above the thick valley air, so they fade less than the
+      // ground does and keep their shape against the sky.
+      .replace(
+        "#include <fog_vertex>",
+        "#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth*=.4;\n#endif",
       );
     sh.fragmentShader =
-      "varying vec3 crest,slopeN;\n" +
+      "varying vec3 crest,slopeN;uniform float cragReady;\n" +
       patchGLSL +
+      cragGLSL +
       sh.fragmentShader.replace(
         "#include <map_fragment>",
         `
@@ -112,19 +133,35 @@ export function mountains(scene, H, n, kind, quality, photo, apron) {
  vec3 wide=texture2D(map,crest.zy*size*.23).rgb*w.x+texture2D(map,crest.xz*size*.23).rgb*w.y+texture2D(map,crest.xy*size*.23).rgb*w.z;
  grain=clamp(near.r*3.1,.25,1.7);broad=clamp(wide.r*2.9,.3,1.6);
  #endif
+ cragSlope=vec3(0.);
+ float cracks=.5,gully=.5;
+ ${
+   rocky
+     ? `if(cragReady>.5){
+  vec3 cw=up*up;cw/=dot(cw,vec3(1.));
+  cracks=cragRelief(crest,cw,${(H * 0.17).toFixed(1)});
+  ${low ? "" : `gully=cragRelief(crest.zyx+${(H * 0.1).toFixed(1)},cw.zyx,${(H * 0.61).toFixed(1)});cragSlope.xz=cragSlope.zx*.5;`}
+ }`
+     : ""
+ }
  float patchy=groundPatch(crest.xz*${(24 / H).toFixed(5)}+crest.y*${(9 / H).toFixed(5)});
- vec3 stone=${layers[0]}*grain*broad*1.25;
- ${kind === "dunes" ? `stone*=.82+.3*smoothstep(-.3,.6,sin(crest.y*${(95 / H).toFixed(4)}+patchy*2.4+broad));` : ""}
+ vec3 stone=${layers[0]}*mix(1.,grain*broad,.55)*1.35*(.3+1.4*cracks)*(.35+1.3*gully);
+ ${kind === "dunes" ? `stone*=.82+.3*groundPatch(vec2(crest.y*${(30 / H).toFixed(4)}+patchy*.8+broad*.4,2.));` : ""}
  vec3 soft=${layers[1]}*(.55+.55*broad)*(.75+.5*patchy);
- float gentle=smoothstep(${kind === "hills" ? ".46,.74" : ".62,.86"},up.y+.16*(patchy-.5)+.12*(broad-.8));
+ float gentle=smoothstep(${kind === "hills" ? ".46,.74" : ".62,.86"},up.y+.16*(patchy-.5)+.12*(broad-.8)+.5*(cracks-.5)+.35*(gully-.5));
  diffuseColor.rgb=mix(stone,soft,gentle);
  ${
    layers[2]
      ? `float line=crest.y/${high.toFixed(1)}+.13*(patchy-.5)+.1*(broad-.8);
- float cover=smoothstep(.1,.34,line)*smoothstep(.62,.84,up.y+.26*(broad-.8)+.2*line+.1*(patchy-.5));
+ float cover=smoothstep(.1,.34,line)*smoothstep(.62,.84,up.y+.26*(broad-.8)+.2*line+.1*(patchy-.5)+.55*(cracks-.5)+.4*(gully-.5));
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.85,.92)*(.9+.1*grain),cover);`
      : ""
- }`,
+ }
+ cragSlope*=1.-.75*gentle;`,
+      ).replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+ {vec3 face=normalize(slopeN);normal=normalize(normal+mat3(viewMatrix)*(cragSlope-face*dot(cragSlope,face))*1.7);}`,
       );
   };
   const range = new T.Mesh(geo, mat);

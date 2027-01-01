@@ -8,21 +8,23 @@ export function grass(group, id, ground, quality, uniforms, plantCover) {
   const r = rng(3890);
   const pos = [],
     index = [];
-  for (let j = 0; j < 8; j++) {
+  // Sixteen thin blades from a wider foot read as turf, not as single spikes.
+  for (let j = 0; j < 16; j++) {
     const a = j * 2.4,
       h = 0.57 + r() * 0.6,
-      w = 0.035 + 0.042 * r(),
+      w = 0.017 + 0.02 * r(),
+      foot = 0.12 + 1.15 * Math.sqrt(r()),
       s = Math.sin(a),
       c = Math.cos(a),
-      bend = 0.19 + r() * 0.91;
+      bend = 0.12 + r() * 0.62;
     const k = pos.length / 3;
     for (let t of [0, 0.55]) {
-      const x = (0.16 + t * t * bend) * c,
-        z = (0.16 + t * t * bend) * s;
+      const x = (foot + t * t * bend) * c,
+        z = (foot + t * t * bend) * s;
       for (let side of [-1, 1])
         pos.push(x - side * s * w, t * h, z + side * c * w);
     }
-    pos.push((bend + 0.16) * c, h, (bend + 0.16) * s);
+    pos.push((bend + foot) * c, h, (bend + foot) * s);
     index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4);
   }
   const g = new T.BufferGeometry();
@@ -36,6 +38,7 @@ export function grass(group, id, ground, quality, uniforms, plantCover) {
  uniform float clock,range;
  uniform vec2 breeze;
 uniform vec4 rotorFlow;
+ uniform sampler2D gravel,aerial;uniform float extent;uniform int biome;
  varying vec3 world,albedo;
  void main(){
   vec3 root=instanceMatrix[3].xyz;
@@ -50,7 +53,13 @@ uniform vec4 rotorFlow;
  float spread=.35+.3*max(0.,-offset.y);
  float blast=rotorFlow.w*(1.-smoothstep(0.,3.,-offset.y))*step(offset.y,0.)*(1.-smoothstep(.1,spread,length(offset.xz)));
  world.xz+=offset.xz*inversesqrt(.01+dot(offset.xz,offset.xz))*blast*t*t*.19;
-  albedo=instanceColor*(.47+.66*t);
+  // Blades take the colour of the ground they grow from, so the meadow has no
+  // visible edge where the clumps stop. Tips are lighter and a little drier.
+  vec3 soil=textureLod(gravel,root.xz/18.,3.).rgb*(biome==1?vec3(1.42,1.42,1.37):vec3(.65,.87,.85));
+  if(extent>0.)soil=mix(soil,pow(textureLod(aerial,vec2(root.x/extent+.5,.5-root.z/extent),1.).rgb,vec3(.84)),.42);
+  float light=dot(instanceColor,vec3(.3,.59,.11));
+  vec3 own=instanceColor/max(.02,light)*dot(soil,vec3(.3,.59,.11));
+  albedo=mix(soil,own,.42)*(.55+1.05*t)*(.62+1.05*light);
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
  }`,
     fragmentShader:
@@ -63,8 +72,9 @@ uniform vec4 rotorFlow;
   // Persistent slots for an odd square of world tiles. Steady movement
   // only samples the entering strip, never the entire disc. Tile collisions
   // are impossible inside a window whose diameter equals the modulo.
-  const step = 0.79,
-    side = 8,
+  // High and Ultra plant closer together. The tile keeps its size in metres.
+  const side = [8, 11, 14][quality],
+    step = 6.32 / side,
     span = step * side,
     radius = Math.ceil(range / span),
     width = 2 * radius + 1,
@@ -196,7 +206,7 @@ uniform vec4 rotorFlow;
       const n = counts[slot];
       if (!n) continue;
       const start=slot*size;
-      // The shader shrinks a blade to zero at drawRadius. Skip its 24
+      // The shader shrinks a blade to zero at drawRadius. Skip its 48
       // triangles in that case and outside the swept eye frustum, preserving
       // the one metre and 5.2 degree reuse margins between buffer updates.
       rootBound.radius=2.6+.092*(drawRadius+1);

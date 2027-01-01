@@ -6,7 +6,7 @@ import {
   radianceGLSL,
 } from "../parks/materials.js";
 import { canvasFabric, shelter, frond } from "./forms.js";
-import { boulder, crag, bevel, horizonApron } from "../parks/organic.js";
+import { boulder, crag, pillar, bevel, horizonApron } from "../parks/organic.js";
 import { skyMirror } from "../parks/sky-mirror.js";
 import { masonry } from "./masonry.js";
 import { mountains } from "./mountains.js";
@@ -181,6 +181,9 @@ export function finish(
   const stone = low
     ? boulder(0.57, 2, n)
     : crag(0.57, options.quality >= 2 ? 5 : 3, n, [14, 15, 23].includes(n));
+  // Tall rocks stand as pillars. Squat ones stay boulders.
+  const bedded = [14, 15, 23].includes(n),
+    standing = pillar(low ? 3 : options.quality >= 2 ? 11 : 6, n, bedded);
   const rough = new T.MeshStandardMaterial({ roughness: 0.78 });
   const steel = new T.MeshStandardMaterial({ roughness: 0.5 });
   const foliage = new T.MeshLambertMaterial();
@@ -291,6 +294,7 @@ export function finish(
       leaf: crown(false, true),
       fir: crown(true, true),
       stone: boulder(0.57, 1, n),
+      pillar: pillar(3, n, bedded),
     },
     lod = [],
     // Round thatch for the mountain huts, hipped roofs everywhere else.
@@ -449,6 +453,7 @@ export function finish(
     "canopy",
     "box",
     "stone",
+    "pillar",
     "facade",
     "cargo",
     "roof",
@@ -465,7 +470,14 @@ export function finish(
   // Partition dense natural features more tightly than architecture so that
   // an entire valley never switches to close detail with one nearby tree.
   for (const item of draw) {
-    const [x, y, z, a, b, c, , kind] = item;
+    const [x, y, z, a, b, c, , form] = item;
+    const kind =
+      form === "stone" &&
+      b > 1.35 * Math.max(a, c) &&
+      Math.min(a, c) > 1 &&
+      y - b * 0.5 < ground(x, z)
+        ? "pillar"
+        : form;
     if (
       solids.has(kind) &&
       b > 0.6 &&
@@ -488,8 +500,8 @@ export function finish(
   }
   const matrix = new T.Matrix4(),
     rotation = new T.Matrix4();
-  for (const items of batches.values()) {
-    const k = items[0][7],
+  for (const [key, items] of batches) {
+    const k = key.split(":")[0],
       green = k === "leaf" || k === "fir";
     const geo =
       {
@@ -499,6 +511,7 @@ export function finish(
         fir: spire,
         roof,
         stone,
+        pillar: standing,
         tank,
         trunk,
         gem: leaf,
@@ -509,7 +522,7 @@ export function finish(
         ? fabric
         : k === "palm"
           ? palmSkin
-          : k === "stone"
+          : k === "stone" || k === "pillar"
             ? mineral
             : k === "trunk"
               ? bark
@@ -529,7 +542,7 @@ export function finish(
     items.forEach(([x, y, z, a, b, c, color, , yaw], i) => {
       matrix.makeScale(a, b, c);
       if (k === "palm") matrix.premultiply(rotation.makeRotationY(yaw));
-      if (green || k === "stone")
+      if (green || k === "stone" || k === "pillar")
         matrix.premultiply(rotation.makeRotationY(x * 2.4 + z));
       batch.setMatrixAt(i, matrix.setPosition(x, y, z));
       batch.setColorAt(i, new T.Color(color));
@@ -631,6 +644,7 @@ export function finish(
       Object.values(distant).forEach((g) => g.dispose());
       leaf.dispose();
       stone.dispose();
+      standing.dispose();
       tank.dispose();
       roof.dispose();
       textures.forEach((t) => t.dispose());

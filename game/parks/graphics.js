@@ -26,6 +26,7 @@ export function graphics(o) {
     effects: o.effects !== 0,
     bloom: q >= 2 && o.effects !== 0 && o.bloom !== 0,
     post: q >= 2 && o.effects !== 0,
+    samples: [0, 0, 2, 4][q],
     // Contact shading reads the lens depth. Wet-ground mirrors also follow
     // the reflection setting, so Sky or Low switches them off on their own.
     contact: q >= 2 && o.effects !== 0 && o.contact !== 0 ? (q === 3 ? 9 : 6) : 0,
@@ -177,6 +178,7 @@ export function finishPass(renderer, profile = null, mood = null) {
       target &&
       (!!hdr !== (target.texture.type === T.HalfFloatType) ||
         !!glow !== emit ||
+        target.samples !== (tier?.samples ?? 0) ||
         (contact?.material.defines.TAPS ?? 0) !== taps)
     )
       dispose();
@@ -184,6 +186,7 @@ export function finishPass(renderer, profile = null, mood = null) {
       target = new T.WebGLRenderTarget(x, y, {
         type: hdr ? T.HalfFloatType : T.UnsignedByteType,
         depthTexture: new T.DepthTexture(x, y),
+        samples: tier?.samples ?? 0,
       });
       target.texture.colorSpace = hdr
         ? T.LinearSRGBColorSpace

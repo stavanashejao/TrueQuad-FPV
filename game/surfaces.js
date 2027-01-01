@@ -157,6 +157,7 @@ export const groundFS =
   lightingGLSL +
   `
 #define CRAG_NEAR (biome==1?23.:17.)
+#define CRAG_CLOSE (biome==1?4.9:3.7)
 #define CRAG_WIDE (biome==1?71.:53.)
 varying vec3 pos,n;
 varying float shade;
@@ -277,6 +278,17 @@ void main(){
  cragSlope=vec3(0.);
  ledges=cragRelief(cragAt.zyx*vec3(1.,1.,-1.)+17.,w.zyx,CRAG_WIDE);
  blockSlope=blockSlope*.9+cragSlope.zyx*vec3(-1.,1.,1.)*.8;
+ // Large cracks are soft at arm's length. There a finer scan takes over, and
+ // gentle ground keeps only a trace of the cliff joints.
+ float closeRock=1.-smoothstep(9.,46.,d);
+ float joints=(1.-.62*closeRock)*mix(1.,.34,smoothstep(.55,.86,N.y));
+ blocks=mix(.5,blocks,joints);ledges=mix(.5,ledges,joints);blockSlope*=joints;
+ if(closeRock>0.){
+  cragSlope=vec3(0.);
+  float chips=cragRelief(cragAt.zyx+7.,w.zyx,CRAG_CLOSE);
+  blocks*=mix(1.,.42+1.16*chips,closeRock);
+  blockSlope+=cragSlope.zyx*closeRock*.8;
+ }
  float cracks=smoothstep(.06,.42,blocks)*smoothstep(.04,.4,ledges);
  vec3 largeRock=vec3(ledges*.8);
  vec3 stone=macro*.5+fine*.5;
@@ -300,6 +312,15 @@ void main(){
  float meadow=smoothstep(.64,.92,steepness);
  float shore=1.-smoothstep(.1,biome==2?6.:2.1,pos.y+patchiness*2.);
  #endif
+ if(biome!=1){
+  // Bare soil shows through in worn patches, drier grass on the open crowns.
+  // The masks are not periodic, so the photograph never reads as tiles.
+  float worn=.55*groundPatch(uv*.13+3.)+.3*groundPatch(uv*.57)+.15*groundPatch(uv*2.3);
+  float dry=.6*groundPatch(uv*.021+11.)+.4*groundPatch(uv*.083);
+  float grainy=dot(field,vec3(.3,.59,.11));
+  field=mix(field,field*vec3(1.42,1.14,.86),smoothstep(.42,.78,dry)*.75);
+  field=mix(field,vec3(.47,.39,.3)*(.35+1.5*grainy),smoothstep(.57,.72,worn+.5*(grainy-.3))*(1.-smoothstep(220.,420.,d))*.8);
+ }
  float stripe=sin(stratum.y*.72)+.44*sin(stratum.y*3.1);
  if(biome==1){
   stone*=vec3(1.06,.87,.78)*(.99+.075*stripe);
@@ -344,7 +365,8 @@ void main(){
  // Cliff relief holds to the far material zone, where its mips fade it out.
  float bare=1.-max(meadow,shore);
  N=normalize(N+(blockSlope-N*dot(blockSlope,N))*1.25*bare);
- N=bumped(N,pos,detail*.086);
+ // Derivatives are shared by 2x2 pixels, so a strong bump shows as speckle.
+ N=bumped(N,pos,detail*.024);
  float rough=clamp(mix(dot(rr,w),soil.b,meadow),.22,.94);
  // Small material cavities keep relief in indirect light.
  float pore=nearMap*clamp(.34-dot(albedo,vec3(.21,.72,.07)),0.,.34);
@@ -360,7 +382,7 @@ void main(){
  float pooling=smoothstep(.22,.8,.5+patchiness*2.8+soil.r-.5+grit)*smoothstep(.25,.99,N.y);
  float moisture=rain*(.34+.66*pooling);
  rough=mix(rough,.15,moisture);
- float moss=(1.-meadow)*smoothstep(.22,.72,N.y)*smoothstep(.42,.66,field.g+patchiness+.09*rain);
+ float moss=(1.-meadow)*smoothstep(.22,.72,N.y)*smoothstep(mix(.42,.3,closeRock),mix(.66,.84,closeRock),field.g+patchiness+.09*rain);
  if(biome!=1 && pos.y<310.)albedo=mix(albedo,vec3(.19,.32,.135),moss*.74);
  float ao=(1.-pore*.31)*mix(1.,.5+.5*cracks,bare);
  #if !defined(STONE_ONLY)

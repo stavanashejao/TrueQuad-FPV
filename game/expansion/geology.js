@@ -1,4 +1,5 @@
 import { patchGLSL } from "../parks/materials.js";
+import { cragGLSL } from "../parks/crag.js";
 import { puddleGLSL } from "../parks/occlusion.js";
 import * as T from "three";
 
@@ -24,6 +25,8 @@ export function geology(photo, s, profile, low, weather, file) {
     micro: { value: null },
     cliff: { value: null },
     relief: { value: null },
+    cragMap: { value: null },
+    cragReady: { value: 0 },
   };
   const rockFile = desert ? "rock_face_03" : "cliff_side";
   if (hasFloorNormals)
@@ -37,6 +40,12 @@ export function geology(photo, s, profile, low, weather, file) {
     photo(rockFile + "_surface", (t) => {
       t.colorSpace = T.NoColorSpace;
       maps.relief.value = t;
+    });
+  if (!low)
+    photo(desert ? "marble_cliff_03_crag" : "marble_cliff_01_crag", (t) => {
+      t.colorSpace = T.NoColorSpace;
+      maps.cragMap.value = t;
+      maps.cragReady.value = 1;
     });
   for (const mat of [floor, mineral]) {
     const solid = mat === mineral;
@@ -53,7 +62,8 @@ export function geology(photo, s, profile, low, weather, file) {
       sh.fragmentShader =
         patchGLSL +
         puddleGLSL +
-        `uniform float mapped,mirrorDay;varying vec3 site,upward;uniform sampler2D cliff,relief,micro;uniform float rainfall;
+        cragGLSL +
+        `uniform float cragReady,mapped,mirrorDay;varying vec3 site,upward;uniform sampler2D cliff,relief,micro;uniform float rainfall;
  vec3 strata(sampler2D tex,vec3 pos,vec3 w){
  return texture2D(tex,pos.zy).rgb*w.x+texture2D(tex,pos.xz).rgb*w.y+texture2D(tex,pos.xy).rgb*w.z;
  }
@@ -92,9 +102,21 @@ export function geology(photo, s, profile, low, weather, file) {
  float stains=groundPatch(vec2(dot(site.xz,vec2(.91,.57))*.8,site.y*.13)+site.xz*.02);
  wall*=1.-.34*smoothstep(.5,.85,stains)*(1.-smoothstep(.2,.7,N.y));
  wall=mix(wall,wall*1.18+.015,smoothstep(.45,.95,N.y));`}
- ${desert ? "wall*=(.84+.16*sin(site.y*2.1+fleck*5.+stainsBed))*(.93+.07*sin(site.y*7.3+fleck*9.));" : ""}
+ ${desert ? `// Beds of uneven thickness. A sine wave here looked like corduroy.
+ float level=site.y+1.1*fleck+.5*stainsBed;
+ wall*=(.72+.46*groundPatch(vec2(level*.31,7.)))*(.86+.26*groundPatch(vec2(level*1.3,3.)));` : ""}
  ${profile.floor === "grass" ? "wall=mix(wall,vec3(.072,.136,.024),smoothstep(.18,.39,fleck)*smoothstep(.1,.7,N.y));" : ""}
- ${low ? "" : "detail=strata(relief,P,axis);"}`
+ ${low ? "" : `detail=strata(relief,P,axis);
+ cragSlope=vec3(0.);
+ if(cragReady>.5){
+  // Small joints near the lens, whole blocks across the valley.
+  float away=smoothstep(28.,110.,length(site-cameraPosition)),blocks=0.;
+  vec3 rockAt=site+2.*(fleck-.18);
+  if(away<1.)blocks=cragRelief(rockAt,axis,${solid ? "5.3" : "9.1"})*(1.-away);
+  cragSlope*=1.-away;
+  if(away>0.){vec3 nearSlope=cragSlope;cragSlope=vec3(0.);blocks+=cragRelief(rockAt.zyx+5.,axis.zyx,${solid ? "19." : "43."})*away;cragSlope=nearSlope+cragSlope.zyx*away;}
+  wall*=.34+1.32*blocks;
+ }`}`
      : ""
  }
  #ifdef USE_MAP
@@ -182,7 +204,7 @@ export function geology(photo, s, profile, low, weather, file) {
           .replace(
             "#include <normal_fragment_maps>",
             `#include <normal_fragment_maps>
- vec3 delta=vec3(detail.x-.5,detail.y-.5,detail.x-.5);
+ vec3 delta=vec3(detail.x-.5,detail.y-.5,detail.x-.5);${!low && (solid || natural) ? "delta+=cragSlope*1.1;" : ""}
  delta=mix(gritNormal,delta,stoneWeight);
  delta*=(1.-.95*pool)*(1.-.72*snowfall);
  ${drift ? "delta+=vec3(.05,0.,.11)*cos(dot(site.xz,vec2(2.3,5.1))+pack*9.)*snowfall*detailRange;" : ""}
