@@ -474,7 +474,7 @@ for (const [name, tab, target, , where] of optionIndex) {
 assert(!document.querySelector('[data-act="tab:quick"]'));
 click('[data-act="tab:quad"]');
 click('[data-act="linkPanel"]');
-for(const key of ["signalFree","videoNoise","radioNoise","polarization","djiRegion","rcPower","packetMode"]){
+for(const key of ["videoFree","radioFree","videoNoise","radioNoise","polarization","djiRegion","rcPower","packetMode"]){
   click('[data-act="'+key+':1"]');
   assert.equal(JSON.parse(localStorage.getItem("apex.build"))[key],1);
   click('[data-act="'+key+':0"]');

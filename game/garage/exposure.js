@@ -52,7 +52,7 @@ export function exposure(s, d, h, idle) {
   d.auxDose=dose(d.auxDose,d.railWatts/b.rail,h);
   if(d.auxDose>.08) return stop(s,"fc","Regulator overload");
   if(s.o.heatOn && d.vtx>110) return stop(s,"vtx","Video transmitter overheated");
-  if(!idle && !b.controlOK)
+  if(!idle && !b.controlOK && s.o.radioFree!==1)
     return stop(s,"fc",b.shared?"GPS and receiver share a port":"Receiver and radio mismatch",0,false,false);
   if(!idle && s.obstruction && s.outputs.some(v=>v>.01))
     return stop(s,"prop",s.obstruction,0,false);

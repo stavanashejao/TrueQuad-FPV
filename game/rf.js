@@ -233,21 +233,25 @@ export function packetProfile(id,mode=0){
   return {rate,sensitivity:null,loss:mode?5*Math.log10(rate/150):0};
 }
 
+// Each limit can be switched off. Range, obstacles, interference and the radio
+// or VTX setup then stop mattering. Parts broken in a crash still cut the link.
 export function evaluate(path, s, tx) {
+  const result = budget(path, s, tx),
+    { videoFree, radioFree } = s.o;
+  if (videoFree === 1) {
+    result.video = Math.max(s.ledger?.camera?.[0] ?? 0, s.ledger?.vtx?.[0] ?? 0) >= 1 ? 0 : 1;
+    result.recovery = 0;
+  }
+  if (radioFree === 1) {
+    result.rc = result.telemetry = s.ledger?.rx?.[0] >= 1 ? 0 : 1;
+    result.backoff = 0;
+  }
+  return result;
+}
+function budget(path, s, tx) {
   const parts = s.hw?.p,
     o = s.o,
     build = s.hw?.build;
-  // Signal limits off: range, obstacles, interference and radio or VTX setup
-  // no longer matter. Only parts broken in a crash can still cut the link.
-  if (o.signalFree === 1) {
-    const rate = packetProfile(parts?.rx.id, o.packetMode);
-    const rc = s.ledger?.rx?.[0] >= 1 ? 0 : 1;
-    return {
-      video: Math.max(s.ledger?.camera?.[0] ?? 0, s.ledger?.vtx?.[0] ?? 0) >= 1 ? 0 : 1,
-      rc, telemetry: rc, recovery: 0, rate: rate.rate,
-      sensitivity: rate.sensitivity, antenna: 1, backoff: 0,
-    };
-  }
   const model = videoModels[parts?.vtx.id] ?? videoModels["vtx-0"];
   const mw = s.powertrain.videoHold > 0 ? 0 : outputMW(parts,tx);
   const ghz = tx?.mhz ? tx.mhz / 1000 : o.band === 2.4 ? 2.4 : 5.8;

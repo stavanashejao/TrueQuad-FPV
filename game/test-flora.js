@@ -43,6 +43,6 @@ test("Plants choose a shape by distance, leave the view and all reach the sun pa
   forest.dispose();
 });
 test("The picture choice and the video delay are separate settings", () => {
-  const o = validated({ footage: 1, video: 24, signalFree: 7 }, 6);
-  assert.deepEqual([o.footage, o.video, o.signalFree], [1, 24, 0]);
+  const o = validated({ footage: 1, video: 24, videoFree: 7, radioFree: 1 }, 6);
+  assert.deepEqual([o.footage, o.video, o.videoFree, o.radioFree], [1, 24, 0, 1]);
 });

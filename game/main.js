@@ -312,7 +312,7 @@ function loaner(frame) {
     "response",
     "stickMode",
     "throttleCenter",
-    "steady", "lens", "picture", "footage", "climbLimit", "signalFree",
+    "steady", "lens", "picture", "footage", "climbLimit", "videoFree", "radioFree",
   ])
     next[key] = o[key];
   return syncTune(validated({ ...next, frame }, frames.length));
@@ -348,7 +348,7 @@ function parkedBuild() {
     response,
     stickMode,
     throttleCenter,
-    steady, lens, picture, climbLimit, footage, signalFree,
+    steady, lens, picture, climbLimit, footage, videoFree, radioFree,
   } = o;
   return syncTune(validated(
     {
@@ -383,7 +383,7 @@ function parkedBuild() {
       response,
       stickMode,
       throttleCenter,
-      steady, lens, picture, climbLimit, footage, signalFree,
+      steady, lens, picture, climbLimit, footage, videoFree, radioFree,
       banks: snapshot(parked).banks,
       presetMode: parked.presetMode,
       autoVideo: parked.autoVideo, autoFov:parked.autoFov,
@@ -1341,10 +1341,7 @@ const optionPanes = {
           ? shortcut(Drone, "Quad & physics", "quadTune")
           : shortcut(Drone, "Hangar", "nav:1", "Loaners & practice"),
       ) +
-      choices("Signal limits", "signalFree", [
-        ["Realistic", "Range, obstacles, radio and VTX setup"],
-        ["Off", "Always full signal"],
-      ]) +
+      signalChoices() +
       choices("Climb limit", "climbLimit", [
         ["Off", "Real"],
         ["On", envelope(fittedFrame(), custom).climb + " m for this quad"],
@@ -1834,6 +1831,18 @@ if (native && window.ApexUpdates) {
   };
   syncMenuUpdates();
 }
+function signalChoices() {
+  return (
+    choices("Video signal limits", "videoFree", [
+      ["Realistic", "Range, obstacles and VTX setup"],
+      ["Off", "Always a full picture"],
+    ]) +
+    choices("Radio signal limits", "radioFree", [
+      ["Realistic", "Range, obstacles and receiver"],
+      ["Off", "Never loses control link"],
+    ])
+  );
+}
 function linkPanel(){
   const noise=[["Quiet"],["Busy"],["Severe"]];
   const packetRates=[0,1,2,3].map(i=>{
@@ -1842,7 +1851,7 @@ function linkPanel(){
     return [i?label:"Auto · "+label,p.sensitivity==null?"":p.sensitivity+" dBm"];
   });
   panel("Video & radio",
-    choices("Signal limits","signalFree",[["Realistic","Range, obstacles, radio and VTX setup"],["Off","Always full signal"]])+
+    signalChoices()+
     choices("Video interference","videoNoise",noise)+
     choices("RC interference","radioNoise",noise)+
     choices("Virtual RC packet rate","packetMode",packetRates)+
@@ -2726,9 +2735,10 @@ document.addEventListener("click", async (e) => {
         .querySelectorAll("button")
         .forEach((b) => b.classList.toggle("live", b === e.target));
       break;
-    case "signalFree":
-      o.signalFree = n;
-      game?.setSignalFree?.(n);
+    case "videoFree":
+    case "radioFree":
+      o[action] = n;
+      game?.setSignalLimit?.(action, n);
       put("apex.build", o);
       if ($("optPane")) paintOptions();
       else linkPanel();

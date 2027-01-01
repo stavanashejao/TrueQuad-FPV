@@ -649,7 +649,8 @@ export function validated(o, n) {
   }
   result.bloom = result.bloom === 0 ? 0 : 1;
   result.climbLimit = result.climbLimit === 1 ? 1 : 0;
-  result.signalFree = result.signalFree === 1 ? 1 : 0;
+  result.videoFree = result.videoFree === 1 ? 1 : 0;
+  result.radioFree = result.radioFree === 1 ? 1 : 0;
   result.steady = result.steady === 1 ? 1 : 0;
   result.lens = result.lens === 1 ? 1 : 0;
   if (![0, 1, 2].includes(result.picture)) result.picture = 0;

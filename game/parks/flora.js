@@ -99,8 +99,8 @@ export function plantGeometry(name, level) {
     }
   } else if (s.conifer) {
     tube(new T.Vector3(0, -0.02, 0), new T.Vector3(0.006, 0.97, 0), s.trunk, 0.002, [7, 4, 3][level], true);
-    const whorls = [s.whorls, Math.ceil(s.whorls * 0.66), 8][level],
-      around = [6, 5, 4][level];
+    const whorls = [s.whorls, Math.ceil(s.whorls * 0.55), 7][level],
+      around = [6, 4, 4][level];
     for (let j = 0; j < whorls; j++) {
       const f = j / (whorls - 1),
         y = s.base + (0.955 - s.base) * f ** 0.9;
@@ -115,7 +115,7 @@ export function plantGeometry(name, level) {
           side = new T.Vector3(-out.z, 0, out.x);
         const tip = out.clone().multiplyScalar(q);
         tip.y = -q * (s.droop * (1 - 0.75 * f) + (r() - 0.5) * 0.24);
-        const wide = q * [0.62, 0.85, 1.25][level] + 0.012,
+        const wide = q * [0.62, 1.05, 1.3][level] + 0.012,
           y0 = y + (r() - 0.5) * 0.02;
         // Two boughs folded like a roof, visible from above and from the side.
         for (const sign of level === 2 ? [0] : [-1, 1]) {
@@ -163,8 +163,8 @@ export function plantGeometry(name, level) {
           tube(from, lobes[(j * 2 + 1) % lobes.length], s.trunk * 0.42, s.trunk * 0.08, level ? 3 : 5);
         }
     }
-    const each = [15, 6, 2][level],
-      grow = [0.78, 1.12, 1.6][level];
+    const each = [13, 4, 2][level],
+      grow = [0.82, 1.3, 1.6][level];
     lobes.forEach((lobe, j) => {
       if (level === 2 && j % 3 === 1 && lobes.length > 8) return;
       for (let i = 0; i < each; i++) {
@@ -227,7 +227,7 @@ vec3 tuftKind(vec3 root){float k=fract(sin(dot(root.xz,vec2(12.989,78.233)))*437
 vec2 tuftUV(vec2 p,float cell){return vec2(mod(cell,4.)+.01+.98*p.x,3.-floor(cell*.25)+.01+.98*p.y)*.25;}
 `;
 
-const spheres = { near: [26, 48, 78], middle: [90, 170, 300] };
+const spheres = { near: [14, 26, 56], middle: [55, 105, 230] };
 // Draws any number of plants with three shapes by distance. Entries hold
 // x, foot, z, height, width, turn, colour and species.
 export function stand(scene, plants, material, options = {}) {
@@ -278,7 +278,9 @@ export function stand(scene, plants, material, options = {}) {
       mesh.visible = false;
       mesh.frustumCulled = false;
       mesh.castShadow = !!options.shadow;
-      mesh.receiveShadow = !!options.shadow;
+      mesh.receiveShadow = !!options.receive;
+      // Smaller parks draw plants first, so the ground behind them is skipped.
+      if (options.shadow) mesh.renderOrder = -1;
       mesh.name = ["Near ", "Middle ", "Far "][level] + kind;
       group.add(mesh);
       return mesh;
@@ -314,8 +316,11 @@ export function stand(scene, plants, material, options = {}) {
       for (const s of sets) {
         for (const mesh of s.meshes) mesh.count = 0;
         const b = s.bounds;
+        // Nearest squares first. Hidden leaves then fail the depth test.
+        for (const bin of s.bins) bin.away = bin.sphere.center.distanceTo(p);
+        s.bins.sort((a, b) => a.away - b.away);
         for (const bin of s.bins) {
-         const away = bin.sphere.center.distanceTo(p);
+         const away = bin.away;
          if (away > cutoff + bin.radius) continue;
          bin.sphere.radius = bin.radius + 0.06 * away + (options.shadow && away < 60 + bin.radius ? 30 : 0);
          if (!clip.intersectsSphere(bin.sphere)) continue;
@@ -324,7 +329,7 @@ export function stand(scene, plants, material, options = {}) {
             d = Math.hypot(b[k] - p.x, b[k + 1] - p.y, b[k + 2] - p.z),
             r = b[k + 3];
           // Size on screen decides, so a small bush drops out before a tree.
-          if (d > cutoff || d > 190 * r) continue;
+          if (d > cutoff || d > (r < 2.2 ? 75 : 190) * r) continue;
           ball.center.set(b[k], b[k + 1], b[k + 2]);
           // Shadows need nearby plants behind the camera as well.
           ball.radius = r + 3 + 0.06 * d + (options.shadow && d < 60 ? 30 : 0);

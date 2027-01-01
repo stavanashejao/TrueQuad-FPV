@@ -58,7 +58,7 @@ uniform vec4 rotorFlow;
   // only samples the entering strip, never the entire disc. Tile collisions
   // are impossible inside a window whose diameter equals the modulo.
   // High and Ultra plant closer together. The tile keeps its size in metres.
-  const side = [9, 16, 18][quality],
+  const side = [9, 13, 18][quality],
     step = 6.32 / side,
     span = step * side,
     radius = Math.ceil(range / span),

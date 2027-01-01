@@ -167,7 +167,7 @@ export function meadow(scene, ground, seed, climate, launches = [], look = "mead
       r =
         [0, 14, 20][tier.vegetation] +
         (tier.quality === 3 && tier.vegetation === 2 ? 6 : 0),
-      each = Math.ceil((r > 20 ? 15 : r > 14 ? 13 : 8) * open);
+      each = Math.ceil((r > 20 ? 15 : r > 14 ? 9 : 7) * open);
     field.visible = r > 0 && p.y - ground(p.x, p.z) < r * 1.2;
     if (!field.visible) return;
     const x = Math.floor(p.x / 2),

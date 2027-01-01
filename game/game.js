@@ -1464,9 +1464,9 @@ export async function enterGame({
     if (play.dataset.videoView !== videoView)
       play.dataset.videoView = videoView;
     // Receiver breakup is a video effect only. Never skip physics or HUD updates.
-    const mismatch = sim.hw?.build.videoOK === false && !o.signalFree;
+    const mismatch = sim.hw?.build.videoOK === false && !o.videoFree;
     const lost = !camMode && (mismatch || !signalPct);
-    const snow = !digital && !mismatch && (tx?.mw!==0 || o.signalFree) && !camMode;
+    const snow = !digital && !mismatch && (tx?.mw!==0 || o.videoFree) && !camMode;
     interference.classList.toggle("videoLost", lost && !snow);
     // Clean HD hides the normal analog grain. A failing link still shows.
     const shown=o.footage?Math.min(1,videoQuality*2.5):videoQuality;
@@ -2076,8 +2076,9 @@ export async function enterGame({
       uiTime = 0;
       draw();
     },
-    setSignalFree(on) {
-      o.signalFree = sim.o.signalFree = on === 1 ? 1 : 0;
+    setSignalLimit(key, off) {
+      if (key !== "videoFree" && key !== "radioFree") return;
+      o[key] = sim.o[key] = off === 1 ? 1 : 0;
       uiTime = 0;
     },
     setClimbLimit(on) {

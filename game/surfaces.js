@@ -276,14 +276,16 @@ void main(){
  float blocks=cragRelief(cragAt,w,CRAG_NEAR),ledges;
  vec3 blockSlope=cragSlope;
  cragSlope=vec3(0.);
- ledges=cragRelief(cragAt.zyx*vec3(1.,1.,-1.)+17.,w.zyx,CRAG_WIDE);
+ // Low and Medium keep one joint size. High and Ultra add the large ledges.
+ ledges=.5+.5*(macro.g-.43);
+ if(detailLevel>1.5)ledges=cragRelief(cragAt.zyx*vec3(1.,1.,-1.)+17.,w.zyx,CRAG_WIDE);
  blockSlope=blockSlope*.9+cragSlope.zyx*vec3(-1.,1.,1.)*.8;
  // Large cracks are soft at arm's length. There a finer scan takes over, and
  // gentle ground keeps only a trace of the cliff joints.
  float closeRock=1.-smoothstep(9.,46.,d);
  float joints=(1.-.62*closeRock)*mix(1.,.34,smoothstep(.55,.86,N.y));
  blocks=mix(.5,blocks,joints);ledges=mix(.5,ledges,joints);blockSlope*=joints;
- if(closeRock>0.){
+ if(closeRock>0.&&detailLevel>.5){
   cragSlope=vec3(0.);
   float chips=cragRelief(cragAt.zyx+7.,w.zyx,CRAG_CLOSE);
   blocks*=mix(1.,.42+1.16*chips,closeRock);

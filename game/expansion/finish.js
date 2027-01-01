@@ -127,7 +127,7 @@ export function finish(
   const { plants, rest } = planting(draw, s, p, ground);
   draw = rest;
   const leafy = leafMaterial(wind, { 19: 0.85, 20: 0.4 }[n] ?? 0, options.quality >= 2);
-  const forest = plants.length ? stand(scene, plants, leafy, { shadow: true }) : null;
+  const forest = plants.length ? stand(scene, plants, leafy, { shadow: true, receive: options.quality >= 2 }) : null;
   const plantPhoto = (apply) => photo("plants", apply);
   plantPhoto((t) => {
     t.anisotropy = [1, 2, 4, 6][options.quality ?? 2];
