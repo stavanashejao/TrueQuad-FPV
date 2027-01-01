@@ -8,6 +8,8 @@ A free, open-source FPV drone simulator for Android and the web. Build your own 
 
 **[⬇ Download Android 1.18 APK](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18.apk)** · [Latest release](https://github.com/stavanashejao/TrueQuad-FPV/releases/latest) · [Run on the web](#run-the-web-version-from-source)
 
+> **1.19 is ready in the source and web version.** It brings crashes that follow energy, land and fly on, six flight modes and a curved FPV lens. [See what changed](game/REAL-FLIGHT.md). The signed Android 1.19 app and in-app update are still to come, so the Android download is 1.18.
+
 **39 flight parks · 480 Hz physics · 1,301 editable virtual controls**
 
 <p align="center"><img src="game/docs/views/tour.gif" alt="Actual in-game tour of flight, workshop, tuning, and repairs" width="680"></p>

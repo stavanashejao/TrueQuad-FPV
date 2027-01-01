@@ -101,6 +101,8 @@ Under **Tune → GPS**, the three virtual controller profiles have different [re
 
 **[Download TrueQuad-FPV-1.18.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.18) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18-source.zip)
 
+**New in the source** · [What changed in 1.19](#what-changed-in-119).
+
 **New in 1.18** · Try [lighter quad handling](FLIGHT-LOADING.md) and [new park lighting](FLIGHT-LIGHTING.md).
 
 Swipe the Flight parks row or use its arrows to browse all 39 parks. Tap a card to select it, then press Start Flight. The Android app includes all 39 layouts. On the web, selecting a new park saves its free layout for offline use. Open **All 39** for search, favourites, local import and pack management.
@@ -218,7 +220,9 @@ The four props use the selected blade count and spin in opposing pairs at a deli
 
 [See the Halo 3.5″ menu](docs/views/alpine-valley.jpg)
 
-## What changed in Android 1.19
+## What changed in 1.19
+
+*In the source and web version now. The signed Android app and in-app update follow. Android downloads on this page are 1.18.*
 
 **Land it, flip it over, fly on.**
 
