@@ -124,7 +124,11 @@ export function climateSystem(
     zenith.lerp(storm, cloud * daylight);
     scene.fog.color.copy(sky);
     scene.fog.density =
-      (0.67 * look.haze + cloud * 0.9 + 2.6 * (d?.mist || 0)) /
+      // Haze lies low. A climb of some fifty metres gets above half of it.
+      (0.67 * look.haze *
+        (1 - 0.5 * T.MathUtils.smoothstep(cam.position.y, 12, 70)) +
+        cloud * 0.9 +
+        2.6 * (d?.mist || 0)) /
       Math.max(110, s.half);
     dome.material.uniforms.cover.value = cloud;
     dome.material.uniforms.day.value = daylight;

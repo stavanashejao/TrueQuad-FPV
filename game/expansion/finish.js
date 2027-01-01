@@ -375,7 +375,7 @@ export function finish(
  diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.8);
  diffuseColor.rgb*=(.46+.72*gaps)*(.9+.14*rows)*mix(.5,1.16,smoothstep(-.5,.42,crownP.y));`
  }
- ${chill ? `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.85,.92),${chill.toFixed(1)}*smoothstep(.4,.68,${low ? ".5" : "rows*.2+clump*.75"}+.3*(crownN.y-.25)));` : ""}`,
+ ${chill ? `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.85,.92),${chill.toFixed(1)}*smoothstep(.4,.68,${low ? ".2+.3*step(.5,fract(crownP.y*5.+.13*sin(atan(crownP.z,crownP.x)*9.)))" : "rows*.2+clump*.75"}+.3*(crownN.y-.25)));` : ""}`,
       );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <map_fragment>",
@@ -438,7 +438,7 @@ export function finish(
         ...mirror,
         surfaceNormal,
         // Rooms use painted joinery. Outdoors the same colours are steel.
-        finish: { value: s.room ? 0.35 : 1 },
+        finish: { value: s.room ? 0 : 1 },
       },
     });
   }

@@ -129,11 +129,12 @@ test("HDR and byte fallbacks, bloom size, light projection, replay, memory relea
     vibration: 0,
     o: { blur: 80, cameraVib: 0 },
   };
-  function draw(quality, bloom = 1, focus = 0) {
+  function draw(quality, bloom = 1, focus = 0, contact = 1) {
     calls.length = 0;
-    lens.draw(world, eye, focus, flight, graphics({ quality, bloom }));
+    lens.draw(world, eye, focus, flight, graphics({ quality, bloom, contact }));
     assert.equal(current, original);
-    assert.equal(calls.length, bloom ? 3 : 2);
+    // Scene, optional bloom, optional contact shading, then the lens.
+    assert.equal(calls.length, 2 + bloom + contact);
     return calls.at(-1).shader.uniforms;
   }
   const u = draw(3);
@@ -161,6 +162,7 @@ test("HDR and byte fallbacks, bloom size, light projection, replay, memory relea
   floats = false;
   draw(3);
   assert.equal(calls[0].target.texture.type, T.UnsignedByteType);
+  draw(3, 1, 0, 0);
   const sharp = draw(3, 0);
   assert.equal(sharp.halation.value, null);
   assert.ok(sharp.motion.value.w > 0);

@@ -160,7 +160,7 @@ export function geology(photo, s, profile, low, weather, file) {
           .replace(
             "#include <color_fragment>",
             `#include <color_fragment>
- ${solid ? "" : `diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,${profile.floor === "grass" ? ".7)*.84" : ".88)"};`}
+ ${solid ? "" : `diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,${profile.floor === "grass" ? ".86)*.9" : ".88)"};`}
  ${
    drift
      ? `// Wind-packed snow in world metres, over whatever ground is below.

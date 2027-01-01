@@ -273,8 +273,13 @@ export function finishPass(renderer, profile = null, mood = null) {
               c.rgb*=mix(shade,1.,.3*smoothstep(.25,1.1,luma(c.rgb)));
             }
             if(wetGround>0.){
-              vec4 wet=textureLod(puddles,uv,0.);
-              c.rgb=mix(c.rgb,4.*wet.rgb*wet.rgb,wet.a);
+              // Wet tarmac smears a reflection slightly, mostly up and down.
+              vec4 wet=vec4(0.);
+              for(int i=0;i<4;i++){
+                vec4 s=textureLod(puddles,uv+(vec2(float(i&1),2.*float(i>>1))-vec2(.5,1.))*1.7*pixel,0.);
+                wet+=vec4(4.*s.rgb*s.rgb*s.a,s.a);
+              }
+              c.rgb=c.rgb*(1.-.25*wet.a)+.25*wet.rgb;
             }
             #endif
             if(motion.w>0. && dot(v-.5,v-.5)>.0256){

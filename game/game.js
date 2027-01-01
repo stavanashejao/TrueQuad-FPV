@@ -1879,7 +1879,7 @@ export async function enterGame({
       if (Number.isFinite(changes.blur))
         o.blur = Math.max(0, Math.min(100, changes.blur));
       for (const key of [
-        "quality", "effects","bloom","shadows","foliage",
+        "quality", "effects","bloom","contact","shadows","foliage",
         "resolution",
         "reflections",
         "refresh",
@@ -1897,7 +1897,7 @@ export async function enterGame({
             (["quality","refresh","shadows","foliage","reflections"].includes(key)?3:key === "hideSticks" ||
             key === "meter" ||
             key === "radioHud" ||
-            key === "bloom" || key === "effects"
+            key === "bloom" || key === "contact" || key === "effects"
               ? 1
               : 2)
         )

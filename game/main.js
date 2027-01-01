@@ -274,7 +274,7 @@ function loaner(frame) {
   }
   for (const key of [
     "quality",
-    "shadows","foliage","effects","bloom",
+    "shadows","foliage","effects","bloom","contact",
     "resolution",
     "reflections",
     "refresh",
@@ -339,7 +339,7 @@ function parkedBuild() {
       navigation:parked.navigation,
       ledMode: parked.ledMode,
       resolution: o.resolution,
-      shadows:o.shadows, foliage:o.foliage, effects:o.effects, bloom:o.bloom,
+      shadows:o.shadows, foliage:o.foliage, effects:o.effects, bloom:o.bloom, contact:o.contact,
       reflections: o.reflections,
       blur: o.blur,
       quality,
@@ -1247,6 +1247,7 @@ const optionPanes = {
           choices("Water reflections", "reflections", [["Sky"], ["Auto"], ["Low"], ["High"]]) +
           choices("Particles & camera effects", "effects", [["Off"], ["On"]]) +
           choices("Emissive bloom · High / Ultra", "bloom", [["Off"], ["On"]]) +
+          choices("Contact shading · High / Ultra", "contact", [["Off"], ["On"]]) +
           "<p>Auto detail follows the graphics preset. Low uses sky reflections.</p>",
       ) +
       (perf ? fold("Frame report", frameReport(perf)) : "")
@@ -2701,6 +2702,7 @@ document.addEventListener("click", async (e) => {
     case "foliage":
     case "effects":
     case "bloom":
+    case "contact":
     case "reflections":
     case "night":
     case "refresh":

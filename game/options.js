@@ -34,6 +34,7 @@ export const optionIndex = [
   ["Water reflections", "graphics", "reflections", "sea lake"],
   ["Particles & camera effects", "graphics", "effects", "rain dust"],
   ["Bloom", "graphics", "bloom", "glow"],
+  ["Contact shading", "graphics", "contact", "ambient occlusion corners depth shadow"],
   ["Motion blur", "graphics", "blur", "speed"],
   ["Night visibility", "graphics", "night", "dark bright moonlight"],
   ["Color grade", "graphics", "color", "colour vivid natural"],

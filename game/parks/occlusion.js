@@ -117,10 +117,12 @@ function reflection() {
   vec3 eye=normalize(P);
   float speck=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
   vec3 R=reflect(eye,normalize(upward+.012*(1.6-wet)*(vec3(speck,fract(speck*7.3),fract(speck*3.1))-.5)));
-  float stride=.12+.022*d,t=stride*speck,found=0.;
+  // Thin lamps and rails need short steps near the ground. A little jitter
+  // hides the step pattern without tearing the edge of a reflection.
+  float stride=.1+.016*d,t=stride*(.5+.3*speck),found=0.;
   vec2 hit=v;
-  for(int i=0;i<18;i++){
-   t+=stride;stride*=1.24;
+  for(int i=0;i<22;i++){
+   t+=stride;stride*=1.19;
    vec3 q=P+R*t;
    if(q.z>-.05)break;
    vec2 s=.5-.5*q.xy/(q.z*lens.xy);
@@ -128,7 +130,7 @@ function reflection() {
    float gap=-q.z-viewDepth(s);
    if(gap>.015&&gap<stride*1.5+.2){
     // Close in on the crossing. Coarse steps alone leave a ragged edge.
-    float a=t-stride/1.24,b=t;
+    float a=t-stride/1.19,b=t;
     for(int j=0;j<4;j++){
      float m=.5*(a+b);
      vec3 w=P+R*m;

@@ -21,7 +21,7 @@ export function masonry(material, { skin, kind, low, uniforms }) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader =
-      "varying vec3 localP,axis;varying vec4 face;varying float mark;\n" +
+      "varying vec3 localP,axis;varying vec4 face;flat varying float mark;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
@@ -40,7 +40,7 @@ export function masonry(material, { skin, kind, low, uniforms }) {
       );
     shader.fragmentShader =
       `uniform sampler2D surfaceNormal;uniform float rainfall,dusk,finish;
- varying vec3 localP,axis;varying vec4 face;varying float mark;
+ varying vec3 localP,axis;varying vec4 face;flat varying float mark;
  ${patchGLSL}${mirrorGLSL}${puddleGLSL}
 ` +
       shader.fragmentShader
@@ -78,18 +78,23 @@ export function masonry(material, { skin, kind, low, uniforms }) {
  // Brown boards and decks are earth colours, not enamel.
  float earth=step(raw.g,raw.r)*step(raw.b,raw.g)*smoothstep(.26,.34,raw.g/max(.01,raw.r))*(1.-smoothstep(.4,.55,raw.r));
  float paint=${kind === "cargo" ? "1." : wood || kind === "facade" ? "0." : "smoothstep(.52,.7,chroma)*(1.-earth)*finish"};
- float foot=face.y+.5*face.w;
+ // On a thin bevel the two face axes blend, so never let this go negative.
+ float foot=max(0.,face.y+.5*face.w);
  vec3 mineral=mix(vec3(dot(raw,vec3(.2126,.7152,.0722))),raw,${brick ? ".74" : ".86"});
  mineral*=mix(vec3(1.),clamp(tone/max(.05,luma),.4,1.9),${wood ? ".55" : ".4"})*mix(1.,clamp(luma,.25,1.9),${wood ? ".95" : ".8"});
- mineral*=.8+.36*macro;
- mineral*=1.-upright*(.26*smoothstep(.56,.86,run)+.3*exp(-foot*1.7));
+ // Indoors, pale and coloured boards are painted. Only brown timber is bare.
+ float painted=(1.-finish)*(1.-earth);
+ mineral=mix(mineral,raw*mix(1.,clamp(luma,.6,1.25),.3),painted);
+ mineral*=mix(.8+.36*macro,.95+.08*macro,painted);
+ mineral*=1.-upright*(1.-.8*painted)*(.26*smoothstep(.56,.86,run)+.3*exp(-foot*1.7));
  mineral*=1.+.12*(1.-planar);
  vec3 coat=raw*(.66+.2*macro)*mix(1.,clamp(luma,.5,1.4),.14);
  ${low ? "" : `float rust=smoothstep(.69,.93,.56*run+.34*macro+.26*exp(-foot*1.3)+.12*(1.-planar)+.1*(luma-1.));
  coat=mix(coat,vec3(.17,.068,.03)*(.6+.5*luma),rust*.82);`}
  diffuseColor.rgb=mix(mineral,coat,paint);
  coarse=mix(clamp(coarse+.06,.3,.97),${low ? ".5" : ".36+.16*macro+.4*rust"},paint);
- relief*=mix(1.,${kind === "cargo" ? ".05" : ".2"},paint);
+ relief*=mix(1.,${kind === "cargo" ? ".05" : ".2"},paint)*(1.-.6*painted);
+ coarse=mix(coarse,.55,.7*painted);
  ${
    kind === "cargo"
      ? `{
@@ -121,7 +126,7 @@ export function masonry(material, { skin, kind, low, uniforms }) {
  // Whole bays on every face, measured from the corner. Some blocks carry
  // ribbon glazing and some have punched openings.
  float ribbon=step(.66,mark);
- vec2 bays=max(vec2(1.),floor(face.zw/vec2(mix(2.5,3.1,mark),3.2)+.5));
+ vec2 bays=max(vec2(1.),floor(face.zw/vec2(mix(2.5,3.1,mark),3.2)+.5013));
  vec2 bay=face.zw/bays;
  vec2 cell=(face.xy/face.zw+.5)*bays,id=floor(cell);
  vec2 m=(fract(cell)-.5)*bay-vec2(0.,.05*bay.y);

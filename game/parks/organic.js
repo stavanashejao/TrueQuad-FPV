@@ -153,6 +153,7 @@ export function crag(radius, detail, seed = 0, layered = false) {
     p = g.attributes.position,
     v = new T.Vector3();
   const cuts = [];
+  let mean = 0;
   let state = Math.imul(seed + 7, 1664525) + 1013904223;
   const random = () =>
     ((state = Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -162,7 +163,7 @@ export function crag(radius, detail, seed = 0, layered = false) {
       q = Math.sqrt(1 - z * z);
     cuts.push([
       new T.Vector3(q * Math.cos(a), z * 0.8, q * Math.sin(a)).normalize(),
-      0.8 + random() * 0.17,
+      0.87 + random() * 0.12,
     ]);
   }
   for (let i = 0; i < p.count; i++) {
@@ -186,7 +187,17 @@ export function crag(radius, detail, seed = 0, layered = false) {
       1 +
       0.014 * Math.sin(17 * x + 9 * z + seed) * Math.sin(15 * y - 8 * z) +
       0.007 * Math.sin(37 * x - 21 * y) * Math.cos(33 * z + 11 * x);
-    p.setXYZ(i, x * r * radius, y * r * radius, z * r * radius);
+    p.setXYZ(i, x * r, y * r, z * r);
+    mean += r / p.count;
+  }
+  // Keep the average size and the limits of the plain boulder, because the
+  // collision shapes were fitted to that. Rocks look different, not smaller.
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const r = v.length(),
+      k = T.MathUtils.clamp((r * 0.985) / mean, 0.885, 1.085) / r;
+    v.multiplyScalar(k * radius);
+    p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
   return g;

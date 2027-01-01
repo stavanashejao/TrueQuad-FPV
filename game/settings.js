@@ -648,6 +648,7 @@ export function validated(o, n) {
     if (k in result && ![0, 1, 2].includes(result[k])) result[k] = def;
   }
   result.bloom = result.bloom === 0 ? 0 : 1;
+  result.contact = result.contact === 0 ? 0 : 1;
   if (![0, 1, 2, 3].includes(result.ledMode)) result.ledMode = 0;
   for(const [k,def] of Object.entries({quality:1,reflections:1,shadows:0,foliage:0}))
     if(![0,1,2,3].includes(result[k]))result[k]=def;
