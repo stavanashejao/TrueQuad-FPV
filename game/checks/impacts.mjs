@@ -19,7 +19,7 @@ for (const { id, base, name } of catalog.frame) {
           const s = rig({ frame: id }, { construction: { rings } });
           s.v.copy(normal).multiplyScalar(-speed);
           contact(s, normal, 0.01, surface);
-          const e = s.incidents[0];
+          const e = s.incidents.find((x) => x.kind === "impact");
           const wear = [
             s.propWear,
             s.guardDamage,
@@ -49,7 +49,7 @@ for (const { id, base, name } of catalog.frame) {
             e.first,
             Math.round(e.meanG),
             ...wear,
-            impactFailure(s) || (speed > 16 ? "Severe impact" : ""),
+            impactFailure(s) || "",
           ]);
         }
       }

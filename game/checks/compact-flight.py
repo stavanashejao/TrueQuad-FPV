@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
     server = ThreadingHTTPServer(("127.0.0.1", 0), Local)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     browser = pw.chromium.launch(
-        executable_path="/usr/bin/chromium",
+        executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"),
         args=[
             "--enable-unsafe-swiftshader",
             "--disable-dev-shm-usage",

@@ -3005,3 +3005,10 @@ dialog.rotorPanel { width:min(570px,96vw); }
   height: var(--picture-h);
 }
 #play.framed { background: #000; }
+/* Six flight modes take two rows on a phone. */
+@media (max-width: 720px) {
+  #optPane .choices:has([data-act="controlMode:5"]) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

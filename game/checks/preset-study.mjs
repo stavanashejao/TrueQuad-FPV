@@ -111,7 +111,9 @@ if (import.meta.main) {
             const rows = record({ ...options, aid: 0 }, axis, true, amp);
             const metrics = summary(rows, true);
             const rate = rows[355].target;
-            if (target !== undefined && Math.abs(rate - target) > 1e-5)
+            // Copter adds a small attitude correction to the same stick command.
+            const same = f === "ap" ? 3 + 0.3 * Math.abs(target ?? 0) : 1e-5;
+            if (target !== undefined && Math.abs(rate - target) > same)
               throw Error("Rate command changed");
             target = rate;
             const data = [

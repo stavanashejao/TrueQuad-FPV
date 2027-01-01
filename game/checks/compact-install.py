@@ -24,7 +24,7 @@ server = ThreadingHTTPServer(("127.0.0.1", 0), Local)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 with sync_playwright() as pw:
     browser = pw.chromium.launch(
-        executable_path="/usr/bin/chromium",
+        executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"),
         args=[
             "--enable-unsafe-swiftshader",
             "--use-gl=angle",

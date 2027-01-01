@@ -1,5 +1,6 @@
 """Run against the development server on port 5184."""
 
+import os
 import base64
 import io
 from pathlib import Path
@@ -11,7 +12,7 @@ out = Path(sys.argv[1])
 out.mkdir(exist_ok=True, parents=True)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(
-        executable_path="/usr/bin/chromium",
+        executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"),
         args=[
             "--enable-unsafe-swiftshader",
             "--disable-dev-shm-usage",

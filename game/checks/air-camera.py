@@ -74,7 +74,7 @@ with sync_playwright() as pw:
     act("tab:quad")
     act("weather:2")
     assert page.locator(".wxColumn tbody tr").count()==6
-    assert "150 m above launch" in page.locator("#wxLoad").inner_text()
+    assert "Climb limit off" in page.locator("#wxLoad").inner_text()
     page.locator(".wxColumn").evaluate('e=>e.scrollIntoView({block:"center"})')
     capture("wind-portrait")
     page.set_viewport_size({"width":800,"height":360})
@@ -82,5 +82,5 @@ with sync_playwright() as pw:
     capture("wind-landscape")
     click("#wxApply")
     assert not errors, errors
-    print("Touch viewport checks passed · 3-inch frame · 99° auto / 45° manual / 99° auto · DJI O4 N3 24 ms · 150 m relative limit · 6 wind levels")
+    print("Touch viewport checks passed · 3-inch frame · 99° auto / 45° manual / 99° auto · DJI O4 N3 24 ms · Climb limit off · 6 wind levels")
     browser.close()

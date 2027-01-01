@@ -271,7 +271,8 @@ test("Horizon requests recovery from bank on all four game profiles", () => {
       if (mode) assert(s.w.z < 0, family);
     }
     assert(
-      Math.abs(result[0]) < 1e-6 && result[1] < -0.05 && result[2] < -0.05,
+      // Copter also corrects the last small attitude error in Acro.
+      Math.abs(result[0]) < (family === "ap" ? 0.02 : 1e-6) && result[1] < -0.05 && result[2] < -0.05,
       family,
     );
   }

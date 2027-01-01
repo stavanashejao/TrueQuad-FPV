@@ -420,6 +420,7 @@ export class RateLoop {
     this.held = [0, 0, 0];
 
     this.ap = ap;
+    this.lag = [0, 0, 0];
     if (!ap) {
       this.filters = new InavFilters(c, dt);
       this.throttleFilter = stickDynamics(c, step);
@@ -438,6 +439,7 @@ export class RateLoop {
           ? c["ACRO_" + tag + "_EXPO"]
           : c[yaw ? "rc_yaw_expo" : "rc_expo"] / 100,
         level: yaw ? 0 : ap ? c["ATC_ANG_" + code + "_P"] : c.mc_p_level / 6.56,
+        hold: ap ? c["ATC_ANG_" + code + "_P"] ?? 4.5 : 0,
         max: yaw
           ? 0
           : (ap
@@ -579,6 +581,15 @@ export class RateLoop {
     }
     // Reduced outer attitude loop. The angular-velocity input shaper follows
     // input_shaping_ang_vel. The inner rate controller operates in radians.
+    const holding = !level && s.powered && !s.landed && !(s.ext?.c.ACRO_OPTIONS & 2);
+    if (holding) {
+      // Acro also holds the attitude the sticks asked for, so wind and drag
+      // cannot slowly roll the quad away. "Rate loop only" turns this off.
+      const e = this.lag, [x, y, z] = s.sensor, h = this.h;
+      const turn = [y * e[2] - z * e[1], z * e[0] - x * e[2], x * e[1] - y * e[0]];
+      for (let i = 0; i < 3; i++)
+        e[i] = clamp(e[i] + h * (this.axes[i].shaped - s.sensor[i] - turn[i]), -0.5, 0.5);
+    } else this.lag.fill(0);
     for (let i = 0; i < 3; i++) {
       const b = this.axes[i];
       const stabilizing = level && i !== 1;
@@ -589,14 +600,16 @@ export class RateLoop {
           : level
             ? c.PILOT_Y_RATE_TC
             : c.ACRO_Y_RATE_TC;
+      const hold = (i === 1 && s.ext?.c.ATC_ANG_YAW_P) || b.hold;
       let goal = target[i];
       if (level && b.maxRate) goal = clamp(goal, -b.maxRate, b.maxRate);
       if ((!level && s.ext?.c.ACRO_OPTIONS & 2) || !c.ATC_RATE_FF_ENAB) {
-        target[i] = goal;
+        b.shaped = goal;
+        target[i] = goal + hold * this.lag[i];
         continue;
       }
       b.shaped = copterShape(b.shaped, goal, b.maxAccel, this.h, tc);
-      target[i] = b.shaped;
+      target[i] = b.shaped + hold * this.lag[i];
     }
   }
   // Called once per gyro sample. final marks the last sample of the tick.

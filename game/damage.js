@@ -181,7 +181,10 @@ export function scrapeProps(s, touching, n, face) {
     const scar = (s.scrape ??= [0, 0, 0, 0]);
     scar[i] += chip;
     if (scar[i] > 0.06 || s.propWear[i] >= 0.9) {
-      log(s, short[i] + " · prop strike", { kind: "impact", speed: tip, loss: scar[i], scrape: true });
+      // A strike inside the same hit belongs to that entry.
+      const last = s.incidents[0];
+      if (last?.kind === "impact" && last.t === s.t) last.loss = Math.max(last.loss ?? 0, scar[i]);
+      else log(s, short[i] + " · prop strike", { kind: "impact", speed: tip, loss: scar[i], scrape: true });
       scar[i] = 0;
     }
   }

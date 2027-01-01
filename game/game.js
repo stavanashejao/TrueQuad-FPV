@@ -453,7 +453,7 @@ export async function enterGame({
   sea?.update(sim,true);
   if (sim.director) sim.refreshAir();
   let announced = sim.director?.history[0],
-    incident = null,
+    incident = null, hitShown = -Infinity,
     touching = false;
   const rain = precipitation(
     scene,
@@ -1244,11 +1244,14 @@ export async function enterGame({
       incident = sim.incidents[0];
       if (!touching && incident.kind === "fault")
         controller.vibrate(flightCue(0, incident));
-      credit(
-        0,
-        incident.detail ? incident.what.slice(0, -incident.detail.length - 3) : incident.what,
-        "warning",
-      );
+      // Blades scraping on after a hit must not hide how hard the hit was.
+      if (!incident.scrape || sim.t - hitShown > 1.5)
+        credit(
+          0,
+          incident.detail ? incident.what.slice(0, -incident.detail.length - 3) : incident.what,
+          "warning",
+        );
+      if (incident.kind === "impact" && !incident.scrape) hitShown = sim.t;
     }
     const inBounds = venue ? max(abs(p.x),abs(p.z)) <= 1100 && p.y <= 980
       : inside(id,p.x,p.z,p.y);

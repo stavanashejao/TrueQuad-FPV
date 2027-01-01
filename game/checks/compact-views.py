@@ -1,5 +1,6 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
+import os
 import json, base64, sys
 from PIL import Image, ImageDraw
 
@@ -9,7 +10,7 @@ out.mkdir(exist_ok=True, parents=True)
 catalog = json.load(open("expansion/catalog.json"))
 with sync_playwright() as pw:
     browser = pw.chromium.launch(
-        executable_path="/usr/bin/chromium",
+        executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"),
         args=[
             "--enable-unsafe-swiftshader",
             "--use-gl=angle",

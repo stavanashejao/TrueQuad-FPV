@@ -314,3 +314,31 @@ test("A badly broken prop shakes harder than a chipped one, a bare hub runs smoo
   };
   assert(shake(0.83) > shake(0.43) && shake(0.43) > shake(0.1) && shake(1) < shake(0.43));
 });
+
+test("A hard hit keeps its speed on top of the log when blades scrape too", () => {
+  const s = fly("frame-2"), n = new Vector3(1, 0, 1).normalize();
+  s.rps = s.rps.map(() => 250);
+  s.v.copy(n).multiplyScalar(-9);
+  contact(s, n, 0.01, "solid");
+  assert.match(s.incidents[0].what, /impact 9\.0 m\/s/);
+  assert(Number.isFinite(s.incidents[0].meanG));
+});
+
+test("ArduPilot Acro holds its attitude in a side slip, rate loop only lets it drift", () => {
+  const drift = (only) => {
+    const o = restoreTune({ ...factory(), frame: 1, windOn: false, assist: false }, "ap");
+    if (only) o.extensions = { ap: { ACRO_OPTIONS: 2 } };
+    const s = new Flight({ ...o, aid: 0, assist: false }, new Vector3(0, 200, 0), { alt: 0, az: 0, speed: 0 });
+    assert.equal(s.ext?.c.ACRO_OPTIONS ?? 0, only ? 2 : 0);
+    let worst = 0;
+    for (let i = 0; i < 480 * 2.5; i++) {
+      const t = i * dt;
+      s.step({ roll: t >= 0.2 && t < 0.8 ? 0.48 : 0, pitch: 0, yaw: 0, throttle: s.trim });
+      if (t > 1.6) worst = Math.max(worst, Math.abs(s.w.z / rad));
+    }
+    return worst;
+  };
+  const held = drift(false), loose = drift(true);
+  assert(held < 4, "held " + held);
+  assert(loose > held * 2, "loose " + loose);
+});
