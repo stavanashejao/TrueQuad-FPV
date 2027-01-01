@@ -1,3 +1,4 @@
+import { solar } from "./solar.js";
 import * as T from "three";
 
 // Visual approximation of a local solar day. All animation reads the
@@ -57,10 +58,10 @@ export function skyLighting(scene, sunlight, fill, shared = null) {
       // the horizon and the original daylight solution unchanged.
       exposure = (1 - day) * ([0.24, 0.76, 1.12][visibility] ?? 0.76),
       high = clamp(sky.sun * 1.75),
-      overcast = clamp(0.86 * sky.rain + 0.72 * sky.mist),
-      a = ((sky.hour - 6) * Math.PI) / 12;
+      overcast = clamp(0.86 * sky.rain + 0.72 * sky.mist);
     const sun = shared?.sun.value || fallback;
-    sun.set(Math.cos(a), Math.max(0.06, sky.sun), -0.38).normalize();
+    const path = sky.solar ?? solar(sky.hour);
+    sun.set(path.x, Math.max(0.06, sky.sun), path.z).normalize();
     tint
       .copy(horizon)
       .lerp(noon, high)

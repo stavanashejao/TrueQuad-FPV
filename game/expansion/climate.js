@@ -1,3 +1,4 @@
+import { solar } from "../solar.js";
 import { meadow } from "./canopy.js";
 import { liftFraction } from "../parks/interaction.js";
 import * as T from "three";
@@ -106,12 +107,9 @@ export function climateSystem(
     sky.copy(tint);
     zenith.copy(upper);
     if (d) {
+      const path = d.solar ?? solar(d.hour);
       direction
-        .set(
-          -Math.cos(((d.hour - 6) * Math.PI) / 12),
-          Math.max(0.21, sunHeight),
-          0.39,
-        )
+        .set(path.x, Math.max(0.21, sunHeight), path.z)
         .normalize();
       sky
         .copy(nightTint)

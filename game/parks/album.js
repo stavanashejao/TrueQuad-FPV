@@ -16,7 +16,7 @@ function valid({ blob, name }) {
     blob.size <= maxBytes &&
     typeof name === "string" &&
     name.length <= 120 &&
-    !/["'&<>]/.test(name)
+    !/["<>]/.test(name)
   );
 }
 export function album(list, refresh = () => {}) {

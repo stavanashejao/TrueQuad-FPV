@@ -3,6 +3,8 @@ import { BoundaryReturn, impactFailure } from "./flight-outcome.js";
 import {models} from "./expansion/plan.js";
 import {scenery} from "./expansion/scene.js";
 import { selectLens, mountOffset, setParkLimit } from "./envelope.js";
+import { lensPass, sourceFov, curvature, bend, jello, pictureSize } from "./fpv-lens.js";
+import { latitudeOf } from "./solar.js";
 import { parkEvents } from "./parks/events.js";
 import { checkLine } from "./parks/lines.js";
 import { PaceLine } from "./parks/pace-line.js";
@@ -53,7 +55,7 @@ import {graphics,finishPass,adaptiveDetail} from "./parks/graphics.js";
 import {mood} from "./expansion/moods.js";
 import {WaterField} from "./parks/water.js";
 import {traffic,deckDwell} from "./parks/traffic.js";
-import {raceLine,crossed,gateNormal} from "./parks/race.js";
+import {raceLine,crossed,gateNormal,raceGate} from "./parks/race.js";
 import {allFlights as activities, Attempt, departure} from "./parks/activities.js";
 import {parkLife} from "./parks/life.js";
 import {loadPark} from "./parks/load.js";
@@ -74,8 +76,12 @@ const axis = V(0, 1, 0),
 let renderer;
 // A warm restart is scoped to the same map and virtual GPS in this session.
 const recentFix = new Map();
-function buildGates(scene, route, race) {
+function buildGates(scene, route, race, real = false) {
   let rings = [];
+  // A square tube frame, 1.52 m inside, or the park's large round rings.
+  const shape = (tube, n, arc) => real
+    ? new T.TorusGeometry(7.4 * Math.SQRT2, tube, 6, 4).rotateZ(Math.PI / 4)
+    : new T.TorusGeometry(7, tube, n, arc ? 5 : 48, arc);
   route.forEach((p, i) => {
     let group = new T.Group();
     group.position.copy(p);
@@ -85,19 +91,20 @@ function buildGates(scene, route, race) {
       .normalize();
     group.quaternion.setFromUnitVectors(V(0, 0, 1), direction);
     const ring = new T.Mesh(
-      new T.TorusGeometry(7, 0.36, 8, 48),
+      shape(0.36, 8),
       new T.MeshBasicMaterial({ color: 0xff690f }),
     );
     group.add(ring);
-    for (let j = 0; j < 8; j++) {
+    for (let j = 0; j < (real ? 0 : 8); j++) {
       let band = new T.Mesh(
-        new T.TorusGeometry(7, 0.385, 6, 5, 0.17),
+        shape(0.385, 6, 0.17),
         new T.MeshBasicMaterial({ color: 0xfff1de }),
       );
       band.rotation.z = (TAU * j) / 8;
       group.add(band);
     }
-    if(race)group.scale.setScalar((race.definition?.gates[i][3]??race.radius)/7);
+    if(real)group.scale.setScalar(raceGate/7);
+    else if(race)group.scale.setScalar((race.definition?.gates[i][3]??race.radius)/7);
     scene.add(group);
     rings.push({ group, direction, ring });
   });
@@ -251,7 +258,8 @@ export async function enterGame({
   }
   let statsLayout, speedValue, altitudeValue, minor, lastMinor, graphTick = 0,
     contactTime = 0;
-  const rings = mode === 1 ? buildGates(scene, markers,race) : [];
+  const realGates = mode === 1 && !venue && parkOptions.gates === 1;
+  const rings = mode === 1 ? buildGates(scene, markers, race, realGates) : [];
   const detectMap = collisionGrid(stuff.boxes, world, land, pad);
   const site = compact ? {x:path.start.x,z:path.start.z,y:path.start.y+.025,ground:path.start.y,heading:0,
     pilot:V(path.start.x+1.1,path.start.y,path.start.z+1.55)} : launchSite(
@@ -271,6 +279,8 @@ export async function enterGame({
   const paceLine=race&&!(testLine&&practiceGate)?new PaceLine(scene,race,markers,site,parkOptions):null;
   const start = V(site.x, site.y, site.z);
   const sim = new Flight(o, start, weather);
+  // Every free flight meets its own gusts. Timed runs all get the same air.
+  if (mode !== 1 && !task) sim.gustSeed = (Math.random() * 2 ** 32) >>> 0;
   const take=new Take();
   const attempt=task?new Attempt(task,path,land.ground,start,rehearsal):null;
   if(attempt)attempt.updateTarget(life.subjects);
@@ -437,7 +447,7 @@ export async function enterGame({
   const radio = transmitter(radioRoot, sim.hw?.p.radio.style ?? 1, true);
   radioRoot.hidden = true;
   const biome = venue ? 3 : compact?.spec.biome??id;
-  sim.director = scenario(conditions, biome, weather.indoor);
+  sim.director = scenario(conditions, biome, weather.indoor, 0, null, latitudeOf(compact?.spec.n ?? id - 2));
   sim.water = sea;
   sea?.update(sim,true);
   if (sim.director) sim.refreshAir();
@@ -532,7 +542,7 @@ export async function enterGame({
     // restored context cannot sample a stale mirror or shadow attachment.
     gpuClock.dispose();
     world.invalidate?.();
-    lens?.dispose();pace.reset();
+    lens?.dispose();warp.dispose();pace.reset();
     mapDraw=null;
     screen.hidden=false;backup.hidden=true;
     resize();
@@ -545,8 +555,7 @@ export async function enterGame({
   screen.addEventListener("webglcontextlost", contextLost);
   screen.addEventListener("webglcontextrestored", contextRestored);
   function resize() {
-    let x = innerWidth,
-      y = innerHeight;
+    const [x, y] = pictureRect();
     const dpr =
       [1, 0.8, 0.65][o.resolution ?? 0] *
       min(
@@ -568,12 +577,32 @@ export async function enterGame({
     }
     projection();
   }
+  // The camera's picture can be narrower than the screen. Chase view, film
+  // and the Ready screen always fill it.
+  let filming = false, curved = 0, drawnPicture = "";
+  const warp = lensPass(renderer);
+  const inGoggles = () => active && !camMode && !filming;
+  const steadyView = () => o.assist && o.steady === 1;
+  function pictureRect() {
+    return pictureSize(inGoggles() && !mapDraw ? o.picture : 0, innerWidth, innerHeight);
+  }
   function projection() {
-    const x = innerWidth,
-      y = innerHeight;
-    cam.fov = active ? o.fov : 56;
+    const [x, y] = pictureRect();
+    curved = inGoggles() && !mapDraw && o.lens !== 1 && renderer?.copyFramebufferToTexture ? curvature : 0;
     cam.aspect = x / y;
+    cam.fov = curved ? sourceFov(o.fov, cam.aspect, curved) : active ? o.fov : 56;
     cam.updateProjectionMatrix();
+  }
+  // Resize only when the view or the chosen picture really changed.
+  function framePicture() {
+    const [x, y] = pictureRect(), now = [x, y, innerWidth, innerHeight].join();
+    if (now === drawnPicture) return;
+    drawnPicture = now;
+    const play = $("play");
+    play.classList.toggle("framed", x !== innerWidth || y !== innerHeight);
+    play.style.setProperty("--picture-w", x + "px");
+    play.style.setProperty("--picture-h", y + "px");
+    resize();
   }
   const info = () => ({
     time: sim.t,
@@ -748,6 +777,8 @@ export async function enterGame({
     window.removeEventListener("blur", pauseOpen);
     document.removeEventListener("visibilitychange", hidden);
     lens?.dispose();
+    warp.dispose();
+    $("play").classList.remove("framed");
     gpuClock.dispose();
     stuff.updateDistricts?.dispose();
     world.dispose();
@@ -782,7 +813,7 @@ export async function enterGame({
   // Ease the Level camera offset separately from the physical attitude.
   const mount=V();
   const manualView = new T.Quaternion();
-  let levelView = +o.assist,
+  let levelView = +steadyView(),
     lastViewTime = 0;
   function camera(now) {
     const mix = active ? clamp(acc / dt, 0, 1) : 1;
@@ -797,7 +828,7 @@ export async function enterGame({
     history.sample(p, q, mix, delay);
     drone.visible = !active || camMode === 1;
     if (!active || camMode) {
-      if (closing && sim.detached) {p.copy(sim.p);q.copy(sim.q);}
+      if ((closing || wreck) && sim.detached) {p.copy(sim.p);q.copy(sim.q);}
       drone.position.copy(p);
       drone.quaternion.copy(q).multiply(turn);
       rotorPose(drone, sim);
@@ -813,7 +844,7 @@ export async function enterGame({
     }
     const step = clamp((now - lastViewTime) / 180, 0, 1);
     lastViewTime = now;
-    levelView += clamp(+o.assist - levelView, -step, step);
+    levelView += clamp(+steadyView() - levelView, -step, step);
     if (!camMode) {
       cam.position.copy(p).add(mountOffset(mount,q,sim.arm*Math.SQRT2*2));
       cam.quaternion.copy(q);
@@ -847,7 +878,7 @@ export async function enterGame({
       color();
       dir.set(0, 0, -1).applyAxisAngle(axis, history.heading);
       // Stay on the free side of the contact plane during the cutaway.
-      if (closing && sim.impactNormal && Math.abs(sim.impactNormal.y)<.8)
+      if ((closing || wreck) && sim.impactNormal && Math.abs(sim.impactNormal.y)<.8)
         dir.copy(sim.impactNormal).setY(0).normalize().negate();
       cam.position.copy(p).addScaledVector(dir, -0.92);
       cam.position.y += 0.34;
@@ -856,7 +887,7 @@ export async function enterGame({
         0.15,
         land.ground(cam.position.x, cam.position.z) + 0.13,
       );
-      look.copy(p).addScaledVector(dir, closing && sim.detached ? 0 : .56);
+      look.copy(p).addScaledVector(dir, (closing || wreck) && sim.detached ? 0 : .56);
       look.y += 0.054;
       cam.lookAt(look);
     }
@@ -926,6 +957,7 @@ export async function enterGame({
     let p = sites[step].p,
       dist = p.distanceTo(cam.position),
       aim = point.copy(p).project(cam);
+    if (curved && aim.z <= 1) bend(aim, o.fov, cam.aspect, curved);
     if (
       dist > 145 ||
       dist < (compact?3:15) ||
@@ -1020,7 +1052,7 @@ export async function enterGame({
       {
         lift: held(
           "lift",
-          key("KeyE", "ShiftLeft") - key("KeyQ", "ControlLeft"),
+          key("KeyE", "ShiftLeft") - key("KeyQ"),
         ),
         pitch: held("pitch", key("KeyW", "ArrowUp") - key("KeyS", "ArrowDown")),
         roll: held(
@@ -1310,7 +1342,8 @@ export async function enterGame({
       let pos = markers[step],
         ring = rings[step];
       let side = dir.copy(p).sub(pos).dot(ring.direction);
-      if (race ? crossed(lastPosition,p,pos,ring.direction,(race.definition?.gates[step][3]??race.radius)-radius-.4)
+      if (realGates ? crossed(lastPosition,p,pos,ring.direction,raceGate-sim.arm,true)
+        : race ? crossed(lastPosition,p,pos,ring.direction,(race.definition?.gates[step][3]??race.radius)-radius-.4)
         : side >= 0 && previous < 0 && p.distanceTo(pos) < 7) {
         if (sim.ext) lap(sim.ext, sim.t);
         ring.group.visible = false;
@@ -1351,12 +1384,14 @@ export async function enterGame({
     if (marker.hidden === !!sight) marker.hidden = !sight;
     if (!sight) return;
     const m = point.copy(sight).project(cam);
+    if (curved && m.z <= 1) bend(m, o.fov, cam.aspect, curved);
     if (!Number.isFinite(m.z) || m.z > 1) {
       m.x = m.x >= 0 ? -2 : 2;
       m.y = 0;
     }
-    const x = clamp(0.5 * m.x, -0.41, 0.41) * innerWidth;
-    const y = clamp(0.5 - 0.5 * m.y, 0.18, 0.78) * innerHeight;
+    const [wide, tall] = pictureRect();
+    const x = clamp(0.5 * m.x, -0.41, 0.41) * wide;
+    const y = (innerHeight - tall) / 2 + clamp(0.5 - 0.5 * m.y, 0.18, 0.78) * tall;
     positionCue($("firmwareOSD"), marker, x, y);
     const label =
       (abs(m.x) > 0.83 ? (m.x > 0 ? "▶ " : "◀ ") : "◇ ") +
@@ -1572,6 +1607,9 @@ export async function enterGame({
     lastIdleFrame = 0;
   const quietMenu = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function draw(now = performance.now()) {
+    filming = false;
+    framePicture();
+    projection();
     camera(now);
     if (!mapDraw) updateMarker();
     if (!mapDraw) {
@@ -1601,6 +1639,7 @@ export async function enterGame({
     lensWeather(sim,now,camMode||!signalPct||!tier.effects,light===3,sim.covered);
     decode(mapDraw?backup:screen,camMode?"Analog":sim.hw?.p.vtx.type??"Analog",signalPct,now);
   }
+  let shakeLevel = 0;
   function renderWorld(now, film=null, shot=null) {
     const state=film||sim, phase=film?.phase??skyTime, gate=film?.step??step;
     displaySea = state.water ?? sea;
@@ -1641,6 +1680,12 @@ export async function enterGame({
       world.linearOutput?.(true);
       try{lens.draw(scene,cam,focus,!film&&!camMode&&active&&!photographing?sim:null,tier)}finally{world.linearOutput?.(false)}
     }else renderer.render(scene, cam);
+    if (!film && inGoggles()) {
+      // Ease the measured shake so single samples cannot flicker.
+      const level = abs(sim.vibration || 0);
+      shakeLevel = max(level, shakeLevel + (level - shakeLevel) * 0.12);
+      warp.draw(o.fov, cam.aspect, curved, sim.armed && o.vibrationOn ? jello(sim, shakeLevel) : null);
+    }
     if (!film && o.meter && Number.isFinite(inputSampleAt))
       sampleToSubmit = performance.now() - inputSampleAt;
   }
@@ -1668,6 +1713,7 @@ export async function enterGame({
     if (!active && sim.armed && input.lift > 0.025 && !home.blocked && canStart(sim)) {
       nextSample=-1;
       active = true;
+      framePicture();
       projection();
       previous = -1;
       uiTime = 0;
@@ -1881,7 +1927,11 @@ export async function enterGame({
       rotorPose(drone,state);
       drone.userData.lights?.(o.ledMode,t+state.phase,sim.ext?.c,true,false);
       screen.style.filter="none";
-      cam.fov=shot==="FPV"?o.fov:48;
+      filming = true;
+      framePicture();
+      const curve = shot==="FPV" && o.lens !== 1 && renderer.copyFramebufferToTexture ? curvature : 0;
+      cam.aspect = innerWidth / innerHeight;
+      cam.fov=shot!=="FPV"?48:curve?sourceFov(o.fov,cam.aspect,curve):o.fov;
       cam.updateProjectionMatrix();
       if(shot==="FPV"){
         cam.position.copy(p).add(mountOffset(mount,q,sim.arm*Math.SQRT2*2));
@@ -1899,6 +1949,7 @@ export async function enterGame({
       }
       cam.updateMatrixWorld();
       renderWorld(performance.now(),state,shot);
+      if (curve) warp.draw(o.fov, cam.aspect, curve);
       if(audible){
         updateAudio(state,{listener:cam.position,right:cam.matrixWorld.elements,actors:local?.life.actors??fleet?.actors,
           active:true,chase:shot!=="FPV",id,venue,floor:land.ground(p.x,p.z),distance:cam.position.distanceTo(p)});
@@ -1972,6 +2023,7 @@ export async function enterGame({
         "meter",
         "radioHud",
         "hideSticks",
+        "steady", "lens", "picture",
       ]) {
         const value = changes[key];
         if (
@@ -1980,7 +2032,7 @@ export async function enterGame({
           value <=
             (["quality","refresh","shadows","foliage","reflections"].includes(key)?3:key === "hideSticks" ||
             key === "meter" ||
-            key === "radioHud" ||
+            key === "radioHud" || key === "steady" || key === "lens" ||
             key === "bloom" || key === "contact" || key === "effects"
               ? 1
               : 2)
@@ -2016,6 +2068,11 @@ export async function enterGame({
       world.display?.(o.quality, o.color,tier);
       uiTime = 0;
       draw();
+    },
+    setClimbLimit(on) {
+      o.climbLimit = on === 1 ? 1 : 0;
+      if (!weather.indoor) setParkLimit(sim, boundary);
+      uiTime = 0;
     },
     setCamera(values) {
       if (running || closing)

@@ -45,7 +45,7 @@ export function report(hw){
   return '<section class="fitReport '+(list.length?'check':'')+'"><h3>Virtual bench · '+(list.length?'Check fit':'Static estimate')+
     '</h3><div><b>'+r.ratio.toFixed(2)+'×</b> thrust / weight · '+r.thrust.toFixed(2)+' N lift · '+r.weight.toFixed(2)+' N weight</div>'+
     '<div>'+r.volts.toFixed(1)+' V loaded · '+r.amps.toFixed(1)+' A · '+(r.weight/r.area).toFixed(0)+' N/m² disc load</div>'+
-    '<div>Auto FPV '+preset.fov+'° · Game climb limit '+preset.climb+' m</div>'+
+    '<div>Auto FPV '+preset.fov+'° · Optional climb limit '+preset.climb+' m</div>'+
     '<div>Wind drag at 12 m/s · '+Math.round(100*.5*1.225*r.drag*144/r.weight)+'% of weight</div>'+
     '<div>FC accessories · '+hw.build.regulator.toFixed(2)+' W / '+hw.build.rail.toFixed(2)+' W</div>'+
     '<details><summary>Materials</summary><div>Frame · '+hw.materials.frame+

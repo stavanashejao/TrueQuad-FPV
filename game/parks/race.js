@@ -155,7 +155,9 @@ export function raceLine(race) {
       new Vector3(x + u, y + (high ? 69 : 20) + v + (i % 2) * 3, z + w),
   );
 }
-export function crossed(from, to, centre, normal, radius) {
+// Inside of a MultiGP race gate, 5 x 5 feet.
+export const raceGate = 0.762;
+export function crossed(from, to, centre, normal, radius, square = false) {
   const a =
     (from.x - centre.x) * normal.x +
     (from.y - centre.y) * normal.y +
@@ -166,6 +168,15 @@ export function crossed(from, to, centre, normal, radius) {
     (to.z - centre.z) * normal.z;
   if (a >= 0 || b < 0 || from.distanceToSquared(to) > 4) return false;
   const u = a / (a - b);
+  if (square) {
+    // A real gate is a square frame. Its sides are level and upright.
+    const flat = Math.hypot(normal.x, normal.z) || 1;
+    const x = from.x + (to.x - from.x) * u - centre.x,
+      y = from.y + (to.y - from.y) * u - centre.y,
+      z = from.z + (to.z - from.z) * u - centre.z;
+    return Math.abs((x * normal.z - z * normal.x) / flat) < radius &&
+      Math.abs(y * flat - ((x * normal.x + z * normal.z) / flat) * normal.y) < radius;
+  }
   return (
     (from.x + (to.x - from.x) * u - centre.x) ** 2 +
       (from.y + (to.y - from.y) * u - centre.y) ** 2 +

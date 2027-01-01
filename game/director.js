@@ -1,3 +1,4 @@
+import { solar } from "./solar.js";
 import { predict } from "./intelligence/models.js";
 // Offline utility AI. These dimensionless preferences and synthetic weather
 // envelopes are game design parameters, not measured climatology.
@@ -25,6 +26,7 @@ export function directorOptions(o) {
         ? o.start
         : "breeze",
     hour: integer(o?.hour, 16, 0, 23),
+    season: integer(o?.season, 0, 0, 2),
     scale: [0, 1, 60, 300].includes(o?.scale) ? o.scale : 60,
     seed: integer(o?.seed, 357, 1, 999999),
     interval: integer(o?.interval, 30, 10, 120),
@@ -37,8 +39,8 @@ export function clock(hour) {
     .map((i) => String(i).padStart(2, "0"))
     .join(":");
 }
-export function sunAt(hour) {
-  return Math.sin((Math.PI * (hour - 6)) / 12);
+export function sunAt(hour, latitude = 0, season = 0) {
+  return solar(hour, latitude, season).y;
 }
 function entry(s, key, reason) {
   const f = fronts[key],
@@ -65,9 +67,10 @@ function entry(s, key, reason) {
 }
 const quiet = [1, 0, 1, 0, 0, 0, 0, 0, 0, 0];
 export class Director {
-  constructor(opts, biome = 0, now = 0, previous = null) {
+  constructor(opts, biome = 0, now = 0, previous = null, latitude = 0) {
     const o = (this.options = directorOptions(opts));
     this.biome = integer(biome, 0, 0, 3);
+    this.latitude = previous?.latitude ?? latitude;
     this.now = now;
     this.epoch = now;
     this.seed = o.seed;
@@ -185,7 +188,8 @@ export class Director {
     const o = this.options;
     this.hour =
       (this.initialHour + ((this.now - this.epoch) * o.scale) / 3600) % 24;
-    this.sun = sunAt(this.hour);
+    this.solar = solar(this.hour, this.latitude, o.season);
+    this.sun = this.solar.y;
     [
       this.speed,
       this.turn,
@@ -204,9 +208,9 @@ export class Director {
     this.gustTime = this.now + (o.seed % 97);
   }
 }
-export function scenario(opts, biome, indoor, now = 0, previous = null) {
+export function scenario(opts, biome, indoor, now = 0, previous = null, latitude = 0) {
   const config = directorOptions(opts);
   return indoor || config.mode === "off"
     ? null
-    : new Director(config, biome, now, previous);
+    : new Director(config, biome, now, previous, latitude);
 }

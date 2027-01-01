@@ -32,7 +32,7 @@ import {
   tuningExtension,
 } from "../tuning/presets.js";
 import { firmware, alternate, specs } from "./firmware.js";
-import { flightMode, modeSettings, flightModes } from "../flight-controls.js";
+import { flightMode, modeSettings, flightModes, modeHints } from "../flight-controls.js";
 import { frames } from "../physics.js";
 import { turntable } from "./preview.js";
 
@@ -378,7 +378,7 @@ export function garage({
       back = "Edit parts";
     } else if (phase === 2) {
       stage = `<h3>Virtual firmware</h3><p>Select the flight controller model for your ${p.fc.name}. This only changes the simulation. No hardware connection.</p><div class="fwList">${families.map((k, i) => button("fw-" + k, `<strong>${label(k)}</strong><span>${["Rate profiles, PID Tuning, gyro filters and mixer", "Multicopter PID gains, control derivative and rates", "Rate loops, Acro response and Stabilize"][i]}</span>`, k === family, "sku")).join("")}</div><p>${flashed ? "✓ Virtual flash complete · " + label(family) : "Game approximations · You can change firmware later."}</p>`;
-      stage += `<div class="shopSub">${flightModes.map((name, i) => button(name.toLowerCase(), name, controlMode === i)).join("")}</div><p>${["Rate commands with manual throttle", "Self-leveling with climb assistance", "Level near center, manual throttle"][controlMode]} · ${damage.length ? "Damaged parts on board" : "No outstanding repairs"}</p>`;
+      stage += `<div class="shopSub">${flightModes.map((name, i) => button("mode-" + i, name, controlMode === i)).join("")}</div><p>${modeHints[controlMode]} · ${damage.length ? "Damaged parts on board" : "No outstanding repairs"}</p>`;
       if (family === "ap")
         stage +=
           "<p>New Copter builds use a game preset for compact frames. Response test compares it with stock gains.</p>";
@@ -541,8 +541,7 @@ export function garage({
         family = key;
         flashed = false;
       }
-      if (["acro", "level", "horizon"].includes(act))
-        controlMode = ["acro", "level", "horizon"].indexOf(act);
+      if (act === "mode") controlMode = +key;
       if (act === "back") {
         if (phase === 2) {
           resetFirmware();

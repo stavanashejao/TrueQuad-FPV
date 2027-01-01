@@ -5,7 +5,17 @@ import { activities, allFlights } from "../parks/activities.js";
 import { spots } from "../parks/flow.js";
 import "./library.css";
 const key = "truequad.maps.v1";
+// A private window can block the database. Keep this visit's parks in memory.
+const session = new Map();
 const store = (op, id, value) =>
+  database(op, id, value).catch((error) => {
+    if (op === "put") session.set(id, value);
+    else if (op === "getAllKeys") return [...session.keys()];
+    else if (op === "get") return session.get(id);
+    else if (op === "delete") session.delete(id);
+    else throw error;
+  });
+const database = (op, id, value) =>
   new Promise((resolve, reject) => {
     const req = indexedDB.open(key, 1);
     req.onupgradeneeded = () => req.result.createObjectStore("packs");

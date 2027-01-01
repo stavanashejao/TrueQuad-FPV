@@ -2994,3 +2994,14 @@ dialog.rotorPanel { width:min(570px,96vw); }
   #place h1.parkName br { display: inline; }
   #place h1.parkName span { margin-left: 0; }
 }
+
+/* A 4:3 or 16:9 camera picture sits centred on the screen. */
+#play.framed #viewport, #play.framed #backup, #play.framed #interference,
+#play.framed #lensWeather, #play.framed #breakup {
+  inset: auto;
+  left: calc(50% - var(--picture-w) / 2);
+  top: calc(50% - var(--picture-h) / 2);
+  width: var(--picture-w);
+  height: var(--picture-h);
+}
+#play.framed { background: #000; }

@@ -2,6 +2,8 @@ import fs from "node:fs";
 import { createHash } from "node:crypto";
 const files = {};
 for (const f of fs.readdirSync("dist", { recursive: true }).sort()) {
+  // Parks are kept in browser storage once opened, not in the offline cache.
+  if (f.startsWith("map-packs")) continue;
   if (f === "sw.js" || !fs.statSync("dist/" + f).isFile()) continue;
   files[f === "index.html" ? "/" : "/" + f] = createHash("sha256")
     .update(fs.readFileSync("dist/" + f))

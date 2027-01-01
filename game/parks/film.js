@@ -1,3 +1,4 @@
+import { solar } from "../solar.js";
 import { WaterField } from "./water.js";
 // Flight poses, not rendered images. 30 Hz for 45 s at < 330 KiB per flight.
 // All clocks are simulation seconds, including the actor phase at takeoff.
@@ -213,8 +214,11 @@ export class Take {
     s.thrust = s.rps.map((r, k) =>
       this.hasMix ? mix(k + 2) : s.mass * 9.80665 * unit(r / s.maxSpin) ** 2,
     );
-    if (s.director)
+    if (s.director) {
       weatherKeys.forEach((key, k) => (s.director[key] = f(21 + k)));
+      const sky = source.director;
+      s.director.solar = solar(s.director.hour, sky?.latitude ?? 40, sky?.options?.season ?? 0);
+    }
     return s;
   }
 }

@@ -66,6 +66,8 @@ export function pack(dir, out, build, sequence, keyFile, baseline) {
   for (const file of fs.readdirSync(dir, { recursive: true }).sort()) {
     const f = path.join(dir, file);
     if (fs.lstatSync(f).isDirectory() || file === "sw.js") continue;
+    // Web-only copies. The Android bundle already holds every layout.
+    if (file.startsWith("map-packs")) continue;
     if (
       !fs.lstatSync(f).isFile() ||
       file.includes("..") ||

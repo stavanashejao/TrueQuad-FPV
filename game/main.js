@@ -35,6 +35,8 @@ import { skyFlock } from "./flock.js";
 import { openings } from "./routes.js";
 import { laboratory } from "./lab.js";
 import { validated } from "./settings.js";
+import { curvature, diagonal, pictures } from "./fpv-lens.js";
+import { latitudeOf } from "./solar.js";
 import {
   controller,
   controllerPanel,
@@ -169,6 +171,7 @@ function editWeather(source) {
     config: conditions,
     sim,
     options: o,
+    latitude: latitudeOf(id - 2),
     base: sim?.weather ?? worlds[id],
     save(n, time, air) {
       game?.changeWeather(n, time, air);
@@ -267,6 +270,9 @@ if (o.parts && user.parts) {
 }
 o.bf = profile(o.bf);
 o.altTune = o.bf ? null : alternate(o.altTune?.family, o.altTune?.values);
+// A new pilot starts on Betaflight, as most real quads do. Saves keep theirs.
+const newPilot = !read("apex.build", null);
+if (newPilot && !o.bf && !o.altTune) o = restoreTune(o, "bf");
 o = syncTune(o);
 // Keep a parked tune through practice flights and lab experiments. Treat
 // storage as untrusted and accept only the matching build and typed settings.
@@ -306,6 +312,7 @@ function loaner(frame) {
     "response",
     "stickMode",
     "throttleCenter",
+    "steady", "lens", "picture", "climbLimit",
   ])
     next[key] = o[key];
   return syncTune(validated({ ...next, frame }, frames.length));
@@ -338,6 +345,10 @@ function parkedBuild() {
     sound,
     color,
     view,
+    response,
+    stickMode,
+    throttleCenter,
+    steady, lens, picture, climbLimit,
   } = o;
   return syncTune(validated(
     {
@@ -369,6 +380,10 @@ function parkedBuild() {
       sound,
       color,
       view,
+      response,
+      stickMode,
+      throttleCenter,
+      steady, lens, picture, climbLimit,
       banks: snapshot(parked).banks,
       presetMode: parked.presetMode,
       autoVideo: parked.autoVideo, autoFov:parked.autoFov,
@@ -422,6 +437,7 @@ function fittedFrame() {
   return custom ? { ...frames[o.frame], ...custom.frame } : frames[o.frame];
 }
 const parkOptions=read("apex.parkOptions",{});
+const pictureNames = [["Full screen"], ["16:9", "HD systems"], ["4:3", "Most FPV cameras"]];
 let myCircuit=null,testLine=false;
 function studio(){
  let prior=null;
@@ -1223,7 +1239,11 @@ const optionPanes = {
         120,
         "Lower for a tighter view, higher for a wider one.",
       ]) +
+      "<p>Diagonal view " + Math.round(diagonal(o.fov, pictures[o.picture] || innerWidth / innerHeight, o.lens === 1 ? 0 : curvature)) + "°</p>" +
       tiltSlider() +
+      choices("Lens", "lens", [["Real FPV lens", "Curved edges"], ["Flat", "Straight edges"]]) +
+      choices("Picture shape", "picture", pictureNames) +
+      choices("View in Level modes", "steady", [["Fixed to the quad", "Real"], ["Steady horizon", "Easier"]]) +
       (flying
         ? btn("Lens presets, video delay & vibration", "flightLens")
         : "<p>Lens presets, video delay and camera vibration are under Pause → Camera during a flight.</p>")
@@ -1319,6 +1339,10 @@ const optionPanes = {
           ? shortcut(Drone, "Quad & physics", "quadTune")
           : shortcut(Drone, "Hangar", "nav:1", "Loaners & practice"),
       ) +
+      choices("Climb limit", "climbLimit", [
+        ["Off", "Real"],
+        ["On", envelope(fittedFrame(), custom).climb + " m for this quad"],
+      ]) +
       (flying
         ? "<p>Save a tune or apply weather, then resume the same flight.</p>"
         : "<p>Change the quad itself in the Hangar or Parts shop.</p>")
@@ -1584,9 +1608,9 @@ function hangar() {
           " mAh</b></div></div>" +
           "<p>FPV " +
           o.fov +
-          "° · Game climb limit " +
-          envelope(f, custom).climb +
-          " m above launch</p>" +
+          "° · Climb limit " +
+          (o.climbLimit === 1 ? envelope(f, custom).climb + " m above launch" : "off") +
+          "</p>" +
           grid(
             shortcut(SlidersHorizontal, "Tune", "nav:5", tuneName()),
             shortcut(Joystick, "Flight mode & sticks", "openTab:controls", flightModes[flightMode(o)]),
@@ -1597,7 +1621,7 @@ function hangar() {
             "frame",
             frames.map((f) => [
               f.name,
-              f.class + " · " + envelope(f).fov + "° · " + envelope(f).climb + " m",
+              f.class + " · " + envelope(f).fov + "°",
             ]),
           ),
       ) +
@@ -1697,6 +1721,7 @@ function selectMode(challenges = false) {
       btn(icon(Timer)+" Circuit studio · Edit, test & share","studio")+
       grid(shortcut(Video,"PB ghost","shadow",parkOptions.ghost===false?"Off":"On"),
          shortcut(Drone,"Pace pilot","companion",["Off","7 m/s","14 m/s","23 m/s"][parkOptions.companion||0]))+
+      grid(shortcut(CircleDot,"Race gates","raceGates",parkOptions.gates===1?"Real · 1.52 m square":"Park size"))+
       "<p>Teal follows your best run up to five minutes. Gold follows a guide line. Neither can collide with you.</p>"+
       "<h4>Park races · 10 gates</h4>" + parks[id].races.map((r,i)=>
         btn(icon(Timer)+"<span>"+r.name+"<small>"+r.place.name+" · Ø "+r.radius*2+" m"+(stats.races?.[r.id]?" · Best "+stats.races[r.id].toFixed(1)+" s":"")+"</small></span>"+icon(ChevronRight),"race:"+i,"rowbtn")).join("")+
@@ -1885,6 +1910,8 @@ function pilot() {
 function gallery(){
   return '<section id="recentShots">'+photoCards()+'</section>';
 }
+const plain = (text) =>
+  text.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 function photoCards() {
   return photos.length
     ? '<h4>Recent photos</h4><div class="photos">' +
@@ -1894,11 +1921,11 @@ function photoCards() {
               '<a href="' +
               src +
               '" download="' +
-              name +
+              plain(name) +
               '.jpg"><img src="' +
               src +
               '" alt="' +
-              name +
+              plain(name) +
               '"></a>',
           )
           .join("") +
@@ -1949,6 +1976,11 @@ function save(s) {
     stats.sectors??={};
     if(s.splits?.length)stats.sectors[s.raceId]=bestSectors(stats.sectors[s.raceId],s.splits);
     stats.races[s.raceId]=Math.min(stats.races[s.raceId]??Infinity,s.time);
+    // Compact parks fly Time Trial on their first circuit.
+    if(mode===1&&id>=3&&s.raceId===parks[id].races[0].id){
+      stats.wins[key]=true;
+      stats.best[id]=Math.min(stats.best[id]||Infinity,s.time);
+    }
   }else if (s.win&&!s.mission) {
     stats.wins[key] = true;
     if (mode === 1)
@@ -2473,6 +2505,12 @@ document.addEventListener("click", async (e) => {
     }
     case "studio":
       studio();break;
+    case "raceGates":
+      parkOptions.gates = parkOptions.gates === 1 ? 0 : 1;
+      put("apex.parkOptions", parkOptions);
+      selectMode();
+      dialog.scrollTop = oldScroll;
+      break;
     case "companion":
     case "shadow":
       if(action==="companion")parkOptions.companion=((parkOptions.companion||0)+1)%4;
@@ -2682,6 +2720,12 @@ document.addEventListener("click", async (e) => {
         .forEach((b) => b.classList.toggle("live", b === e.target));
       break;
     case "response":
+    case "climbLimit":
+      o.climbLimit = n;
+      game?.setClimbLimit?.(n);
+      put("apex.build", o);
+      if ($("optPane")) paintOptions();
+      break;
     case "controlMode":
     case "setThrottle":
     case "setSticks": {
@@ -2711,6 +2755,9 @@ document.addEventListener("click", async (e) => {
       put("apex.build", o);
       paintOptions();
       break;
+    case "lens":
+    case "picture":
+    case "steady":
     case "resolution":
     case "shadows":
     case "foliage":

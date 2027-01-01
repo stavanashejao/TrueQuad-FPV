@@ -42,7 +42,8 @@ export function levelSpeeds(mass, dragArea, disks, diameter) {
   const scale = Math.min(1, Math.sqrt(loading / 12) * (0.65 + 0.35 * size));
   return {
     up: 7 * Math.max(0.5, scale),
-    down: 7 * Math.max(0.25, scale * scale),
+    // A small light quad still sinks at walking pace or better on idle props.
+    down: 7 * Math.max(0.36, scale * scale),
     // Vertical velocity gain (1/s) for arresting a descent at neutral.
     extraDamping: 2.4 * (1 - scale),
   };

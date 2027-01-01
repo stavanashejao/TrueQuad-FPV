@@ -28,6 +28,8 @@ export default {
         fs.mkdirSync("dist/inference", { recursive: true });
         for (const file of files)
           fs.copyFileSync(path.join(dir, file), "dist/inference/" + file);
+        // Park layouts are fetched on demand. Android reads its bundled copy.
+        fs.cpSync("map-packs", "dist/map-packs", { recursive: true });
       },
     },
   ],

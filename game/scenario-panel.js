@@ -10,6 +10,7 @@ import {
   ArrowUp,
   Wrench,
 } from "lucide";
+import { seasons, daylight } from "./solar.js";
 import { fronts, directorOptions, clock, sunAt, Director } from "./director.js";
 import { corners, short, faults } from "./damage.js";
 import { siteLoad } from "./garage/site.js";
@@ -63,8 +64,8 @@ export function overview(s) {
  <span>${s.wind.length().toFixed(1)} m/s ${Math.hypot(s.wind.x, s.wind.z) > 0.01 ? "toward " + heading + "°" : ""} · ${(s.airState.T - 273.15).toFixed(1)} °C · ${(s.airState.p / 100).toFixed(0)} hPa</span>
  <span>${sky.reason}${sky.options.mode === "fixed" ? "" : " · Next in " + Math.max(0, Math.ceil(sky.decideAt - s.t)) + " s"}</span></div>`;
 }
-function dayPath(hour) {
-  const y = (h) => (31 - 23 * sunAt(h)).toFixed(2);
+function dayPath(hour, latitude, season) {
+  const y = (h) => (31 - 23 * sunAt(h, latitude, season)).toFixed(2);
   const d = Array.from({ length: 97 }, (_, i) =>
     [i ? "L" : "M", i * 4, y(i / 4)].join(" "),
   ).join(" ");
@@ -97,6 +98,7 @@ export function weatherEditor({
   sim,
   base,
   options,
+  latitude = 0,
 }) {
   const fields = controls[0][1];
   const c = directorOptions(config);
@@ -117,7 +119,7 @@ export function weatherEditor({
  <div class="wxPreview" aria-live="polite" id="wxPreview"></div>
  <div class="wxClock"><label for="wxHour">${sim ? "Local time" : "Start time"} <output id="wxTime"></output></label>
  <div id="wxPath"></div><input id="wxHour" type="range" min="0" max="23" step="1" value="${elapsed}"></div>
- <div class="wxForm">${select("wxScale", "Time speed", { 0: "Frozen", 1: "Real time", 60: "60×", 300: "300×" }, c.scale)}
+ <div class="wxForm">${select("wxSeason", "Season", { ...seasons }, c.season)}${select("wxScale", "Time speed", { 0: "Frozen", 1: "Real time", 60: "60×", 300: "300×" }, c.scale)}
  <label id="wxSpan">Change every<input type="number" id="wxInterval" min="10" max="120" step="1" value="${c.interval}" aria-label="Change interval in seconds"><small>10–120 seconds</small></label>
  <label>Weather strength <output id="wxPct"></output><input type="range" min="10" max="100" id="wxStrength" value="${c.strength}"></label>
  <label>Scenario seed<span class="wxSeed"><input id="wxSeed" type="number" min="1" max="999999" value="${c.seed}"><button type="button" id="wxNew" aria-label="New seed">${icon(RefreshCw, 17)}</button></span></label></div>
@@ -144,6 +146,7 @@ export function weatherEditor({
       mode: $("Mode").value,
       hour: +$("Hour").value,
       scale: +$("Scale").value,
+      season: +$("Season").value,
       strength: +$("Strength").value,
       seed: +$("Seed").value,
       interval: +$("Interval").value,
@@ -162,8 +165,8 @@ export function weatherEditor({
     $("Advice").textContent = descriptions[n.mode];
     $("Options").hidden = n.mode === "off";
     $("Span").hidden = n.mode === "fixed";
-    $("Time").value = clock(n.hour);
-    $("Path").innerHTML = dayPath(n.hour);
+    $("Time").value = clock(n.hour) + " · " + daylight(latitude, n.season).toFixed(1) + " h of daylight";
+    $("Path").innerHTML = dayPath(n.hour, latitude, n.season);
     $("Pct").value = n.strength + "%";
     for (const b of root.querySelectorAll("[data-front]"))
       b.setAttribute("aria-pressed", String(b.dataset.front === c.start));
@@ -180,7 +183,7 @@ export function weatherEditor({
       Math.round(100*drag/weight) + "% of weight · " + tilt.toFixed(1) + "° equivalent tilt</span>" +
       "<span>"+Math.round(load.msl)+" m above sea level · "+(sim?load.agl.toFixed(1)+" m AGL":"10 m above map datum")+"</span>"+
       "<span>Still hover · "+Math.round(load.rpm).toLocaleString("en-US")+" RPM · "+load.power.toFixed(1)+" W shaft power</span>"+
-      (base.indoor?"":'<span>'+load.size+'″ frame · Game climb limit '+Math.floor(sim?.climbLimit??load.climb)+' m above launch</span>')+
+      (base.indoor?"":'<span>'+load.size+'″ frame · Climb limit '+(options.climbLimit===1?Math.floor(sim?.climbLimit??load.climb)+' m above launch':'off')+'</span>')+
       columnPreview(load,sim) +
       (load.wet ? "<span>" + (temperature < 0 ? "Ice can build up unevenly on the rotors." :
         "Rain can load the blades and reach exposed boards.") + "</span>" : "");

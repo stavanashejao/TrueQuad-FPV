@@ -7,6 +7,7 @@ version=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' android/AndroidMa
 rm -rf build/ota-assets
 cp -R dist build/ota-assets
 rm -f build/ota-assets/sw.js
+rm -rf build/ota-assets/map-packs
 node ota/package.js dist build/ota-assets "$version" 0
 cp -R android/res/. build/res/
 cp public/icon512.png build/res/drawable-nodpi/icon.png

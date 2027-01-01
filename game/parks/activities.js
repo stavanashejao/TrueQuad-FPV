@@ -589,13 +589,14 @@ export class Attempt {
       return false;
     sight.normalize();
     attitude.copy(sim.q);
-    if (sim.o.assist) {
+    const steady = sim.o.assist && sim.o.steady === 1;
+    if (steady) {
       euler.setFromQuaternion(attitude, "YXZ");
       euler.x = euler.x * 0.42 - 0.09;
       euler.z *= 0.56;
       attitude.setFromEuler(euler);
     }
-    const tilt = ((sim.o.tilt - (sim.o.assist ? 12 : 0)) * Math.PI) / 180;
+    const tilt = ((sim.o.tilt - (steady ? 12 : 0)) * Math.PI) / 180;
     direction.set(0, Math.sin(tilt), -Math.cos(tilt)).applyQuaternion(attitude);
     const angle =
       ((this.practice ? 0.42 : 0.28) *
