@@ -4,7 +4,7 @@
 
 ## Build it. Tune it. Fly it.
 
-**[Download Android 1.18](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18.apk)** · [Altitude, wind and water](WATER.md) · [Video and radio](RF-MODEL.md) · [Explore the parks and performance tests](PARKS-DEVELOPMENT.md) · [1.12 missions and race circuits](FLIGHT-PARKS-1.12.md)
+**[Download Android 1.19](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.19/TrueQuad-FPV-1.19.apk)** · [Altitude, wind and water](WATER.md) · [Video and radio](RF-MODEL.md) · [Explore the parks and performance tests](PARKS-DEVELOPMENT.md) · [1.12 missions and race circuits](FLIGHT-PARKS-1.12.md)
 
 Skim the surf in a 3″ toothpick. Fly the same stretch in a 10″ cruiser. Watch the shoreline change in the lens, feel the crosswind on the climb and check the battery after the turn.
 
@@ -16,9 +16,9 @@ Here, you can afford to find out.
 
 **TrueQuad FPV** is a free, open-source first-person view drone simulator for Android and the web. You choose the parts, tune the flight controller, and fly the quad you just built. When something feels wrong, you can pause, read the flight data, and find out why.
 
-[![Android 1.18 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.18/TrueQuad-FPV-1.18.apk?label=Android%201.18%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18.apk)
+[![Android 1.19 APK downloads](https://img.shields.io/github/downloads/stavanashejao/TrueQuad-FPV/v1.19/TrueQuad-FPV-1.19.apk?label=Android%201.19%20downloads&color=ff7518)](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.19/TrueQuad-FPV-1.19.apk)
 
-**[Download Android 1.18](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
+**[Download Android 1.19](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.19/TrueQuad-FPV-1.19.apk)** · [First flight](#android-download) · [Run the latest source](#run-the-web-version-from-source) · [Join the project](CONTRIBUTING.md)
 
 ## Chase the train. Dive the falls. Land on a moving ferry.
 
@@ -99,39 +99,38 @@ Under **Tune → GPS**, the three virtual controller profiles have different [re
 
 ## Android download
 
-**[Download TrueQuad-FPV-1.18.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.18) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.18/TrueQuad-FPV-1.18-source.zip)
+**[Download TrueQuad-FPV-1.19.apk](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.19/TrueQuad-FPV-1.19.apk)** · [Release notes](https://github.com/stavanashejao/TrueQuad-FPV/releases/tag/v1.19) · [SHA-256 checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.19/TrueQuad-FPV-1.19-SHA256.txt) · [Matching source ZIP](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.19/TrueQuad-FPV-1.19-source.zip)
 
-**New in the source** · [What changed in 1.19](#what-changed-in-119).
-
-**New in 1.18** · Try [lighter quad handling](FLIGHT-LOADING.md) and [new park lighting](FLIGHT-LIGHTING.md).
+**New in 1.19** · [Crashes, landings, flight modes and the FPV view](#what-changed-in-android-119).
 
 Swipe the Flight parks row or use its arrows to browse all 39 parks. Tap a card to select it, then press Start Flight. The Android app includes all 39 layouts. On the web, selecting a new park saves its free layout for offline use. Open **All 39** for search, favourites, local import and pack management.
 
 ![The in-flight pause menu](docs/views/flight-pause.jpg)
 
-**Already playing on Android 1.5–1.17?** Get the 1.18 game content directly. Open **Game updates → Check for updates → Install changes → Restart game**. On some older builds, Game updates is under Settings. A newer menu may show a glowing download icon instead. Tap it and keep the game open.
+**Already playing on Android 1.5–1.18?** Get the 1.19 game content directly. Open **Game updates → Check for updates → Install changes → Restart game**. On some older builds, Game updates is under Settings. A newer menu may show a glowing download icon instead. Tap it and keep the game open.
 
 | Your installed app | [Signed game update](ota/README.md) |
 | --- | --- |
-| 1.5 | Pack 10 |
-| 1.6 | Pack 9 |
-| 1.7 | Pack 12 |
-| 1.8 | Pack 9 |
-| 1.9 | Pack 8 |
-| 1.10 | Pack 7 |
-| 1.11 | Pack 6 |
-| 1.12 | Pack 6 |
-| 1.13 | Pack 6 |
-| 1.13.1 | Pack 5 |
-| 1.14 | Pack 4 |
-| 1.15 | Pack 3 |
-| 1.16 | Pack 2 |
-| 1.17 | Pack 1 |
-| 1.18 | Bundled |
+| 1.5 | Pack 11 |
+| 1.6 | Pack 10 |
+| 1.7 | Pack 13 |
+| 1.8 | Pack 10 |
+| 1.9 | Pack 9 |
+| 1.10 | Pack 8 |
+| 1.11 | Pack 7 |
+| 1.12 | Pack 7 |
+| 1.13 | Pack 7 |
+| 1.13.1 | Pack 6 |
+| 1.14 | Pack 5 |
+| 1.15 | Pack 4 |
+| 1.16 | Pack 3 |
+| 1.17 | Pack 2 |
+| 1.18 | Pack 1 |
+| 1.19 | Bundled |
 
-You can skip earlier packs. An OTA changes the game content and keeps your installed app version. A phone showing 1.7 with Pack 12 has the 1.18 game content. If an update takes a few minutes to appear, reopen the game and check again.
+You can skip earlier packs. An OTA changes the game content and keeps your installed app version. A phone showing 1.7 with Pack 13 has the 1.19 game content. If an update takes a few minutes to appear, reopen the game and check again.
 
-**When to install the APK** · Use the APK on 1.4 or earlier. On versions before 1.12, install it for improved Android display mode selection. Versions before 1.9 also need it for background downloads while the app is open. Android frame rates, sound and controller feedback still need physical device testing.
+**When to install the APK** · Use the APK on 1.4 or earlier. On versions before 1.12, install it for improved Android display mode selection. Versions before 1.19 need it to keep the game open when a gamepad connects mid-flight. Versions before 1.9 also need it for background downloads while the app is open. Android frame rates, sound and controller feedback still need physical device testing.
 
 ![The pulsing install control shown with a simulated ready update](docs/views/update-ready.png)
 
@@ -220,9 +219,7 @@ The four props use the selected blade count and spin in opposing pairs at a deli
 
 [See the Halo 3.5″ menu](docs/views/alpine-valley.jpg)
 
-## What changed in 1.19
-
-*In the source and web version now. The signed Android app and in-app update follow. Android downloads on this page are 1.18.*
+## What changed in Android 1.19
 
 **Land it, flip it over, fly on.**
 

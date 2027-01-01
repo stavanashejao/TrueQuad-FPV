@@ -1,26 +1,27 @@
 # Signed game updates
 
-## Current game content · TrueQuad FPV 1.18
+## Current game content · TrueQuad FPV 1.19
 
-You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 12** and **1.8 Pack 9** contain identical game files. The installed Android version stays the same.
+You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 13** and **1.8 Pack 10** contain identical game files. The installed Android version stays the same.
 
 | Installed APK | Build | Current game content | Bytes from a fresh installation |
 | --- | --- | --- | ---: |
-| 1.5 | 6 | [Pack 10](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 44,381,405 |
-| 1.6 | 7 | [Pack 9](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 44,333,164 |
-| 1.7 | 8 | [Pack 12](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 44,046,612 |
-| 1.8 | 9 | [Pack 9](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 44,046,611 |
-| 1.9 | 10 | [Pack 8](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 44,052,292 |
-| 1.10 | 11 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/11.idx) | 44,046,612 |
-| 1.11 | 12 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/12.idx) | 32,945,497 |
-| 1.12 | 13 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/13.idx) | 32,440,660 |
-| 1.13 | 14 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/14.idx) | 29,266,858 |
-| 1.13.1 | 15 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/15.idx) | 29,266,858 |
-| 1.14 | 16 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/16.idx) | 29,266,858 |
-| 1.15 | 17 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/17.idx) | 29,214,862 |
-| 1.16 | 18 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/18.idx) | 28,510,104 |
-| 1.17 | 19 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/19.idx) | 13,657,512 |
-| 1.18 | 20 | Bundled | 0 |
+| 1.5 | 6 | [Pack 11](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 44,414,367 |
+| 1.6 | 7 | [Pack 10](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 44,366,127 |
+| 1.7 | 8 | [Pack 13](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 44,079,574 |
+| 1.8 | 9 | [Pack 10](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 44,079,574 |
+| 1.9 | 10 | [Pack 9](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 44,085,254 |
+| 1.10 | 11 | [Pack 8](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/11.idx) | 44,079,574 |
+| 1.11 | 12 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/12.idx) | 32,978,459 |
+| 1.12 | 13 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/13.idx) | 32,478,462 |
+| 1.13 | 14 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/14.idx) | 29,304,660 |
+| 1.13.1 | 15 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/15.idx) | 29,304,660 |
+| 1.14 | 16 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/16.idx) | 29,304,660 |
+| 1.15 | 17 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/17.idx) | 29,274,481 |
+| 1.16 | 18 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/18.idx) | 28,569,723 |
+| 1.17 | 19 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/19.idx) | 13,788,761 |
+| 1.18 | 20 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/20.idx) | 676,600 |
+| 1.19 | 21 | Bundled | 0 |
 
 Transfer sizes include compressed blocks and the signed index, before HTTPS overhead. Previous packs can reduce the download. The in-game size on older versions is measured before compression. Index links are for inspection only.
 
