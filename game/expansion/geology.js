@@ -137,7 +137,7 @@ export function geology(photo, s, profile, low, weather, file) {
  float lum=dot(floorPhoto,vec3(.3,.59,.11));
  diffuseColor.rgb*=${file === "sandy_gravel" ? "clamp(.12+pow(lum*2.67,1.7)*.72,.2,1.7)" : "clamp(.32+lum*3.8,.24,1.62)"};
  ${["soil", "sand"].includes(profile.floor) && !low ? `// Damp, compacted and wind-sorted patches at three scales.
- diffuseColor.rgb*=.74+.52*(.5*groundPatch(site.xz*.052+2.)+.3*groundPatch(site.xz*.31)+.2*groundPatch(site.xz*1.9));` : ""}
+ diffuseColor.rgb*=.74+.52*(.72*variation+.28*groundPatch(site.xz*1.9));` : ""}
  ${profile.floor === "sand" || desert ? "diffuseColor.rgb*=clamp(.54+lum*1.38,.44,1.4);" : ""}
  ${profile.floor === "asphalt" ? "diffuseColor.rgb=clamp(.27+floorPhoto*7.9,.19,1.74)*(.94+.16*fleck);" : ""}
  ${["wood", "tile"].includes(profile.floor) ? "diffuseColor.rgb=clamp(floorPhoto*5.2+vec3(.12),vec3(.13),vec3(1.57));" : ""}

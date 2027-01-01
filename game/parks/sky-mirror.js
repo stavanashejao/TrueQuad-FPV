@@ -23,11 +23,14 @@ uniform vec3 mirrorLow,mirrorHigh,mirrorFloor;
 uniform vec4 mirrorState;
 vec3 skyReflection(vec3 d,float rough){
  vec3 c=mix(mirrorLow,mirrorHigh,sqrt(clamp(d.y*1.4,0.,1.)));
- if(mirrorState.x>0.){
+ // Brick, soil and bark blur the sky into its gradient. Only smoother
+ // surfaces pay for the photograph.
+ float clear=mirrorState.x*(1.-smoothstep(.4,.56,rough));
+ if(clear>0.&&d.y>-.085){
   vec2 st=vec2(atan(d.z,d.x)*.159155+mirrorState.w,.5+asin(clamp(d.y,-1.,1.))*.31831);
   vec3 photo=textureLod(mirrorPhoto,st,2.+7.*sqrt(rough)).rgb;
   photo*=mix(vec3(.05,.085,.19),vec3(1.16),mirrorState.y);
-  c=mix(c,mix(photo,mirrorLow*(.5+photo.g),mirrorState.z*.74),.8*mirrorState.x*smoothstep(-.085,.23,d.y));
+  c=mix(c,mix(photo,mirrorLow*(.5+photo.g),mirrorState.z*.74),.8*clear*smoothstep(-.085,.23,d.y));
  }
  return mix(mirrorFloor,c,smoothstep(-.12-.3*rough,.06+.3*rough,d.y));
 }

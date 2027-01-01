@@ -13,11 +13,11 @@ const albedo = {
 
 // Walls, containers, painted steel, timber and glazing for box-shaped props.
 // kind: "facade" has bays of windows, "cargo" has pressed steel ribs.
-export function masonry(material, { skin, kind, low, uniforms }) {
+export function masonry(material, { skin, kind, low, fine, uniforms }) {
   const [r, g, b, scale] = albedo[skin];
   const wood = skin === "weathered_brown_planks",
     brick = skin === "brick_wall_005";
-  material.customProgramCacheKey = () => ["masonry", skin, kind, low].join();
+  material.customProgramCacheKey = () => ["masonry", skin, kind, low, fine].join();
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader =
@@ -67,7 +67,7 @@ export function masonry(material, { skin, kind, low, uniforms }) {
  relief=axis.y>.65?vec3(groove.x,0.,groove.y):axis.x>.65?vec3(0.,groove.y,groove.x):vec3(groove,0.);
  coarse=surface.b;`}
  #endif
- ${low ? "" : `macro=.62*groundPatch(uvFace*.29+mark*31.)+.38*groundPatch(uvFace*1.37);
+ ${low ? "" : `macro=${fine ? ".62*groundPatch(uvFace*.29+mark*31.)+.38*groundPatch(uvFace*1.37)" : ".12+.76*groundPatch(uvFace*.41+mark*31.)"};
  run=groundPatch(vec2(uvFace.x*3.3+mark*17.,uvFace.y*.21));`}
  float luma=dot(tone,vec3(.2126,.7152,.0722));
  vec3 raw=diffuseColor.rgb;
@@ -147,6 +147,7 @@ export function masonry(material, { skin, kind, low, uniforms }) {
  diffuseColor.rgb*=1.-.35*q.x*(1.-open)*smoothstep(.6,0.,-hw.y-m.y)*step(m.y,-hw.y)*run*(1.-soft);
  vec3 sash=mix(vec3(.46,.45,.42),vec3(.045,.05,.055),step(.45,fract(mark*7.)));
  diffuseColor.rgb=mix(diffuseColor.rgb,sash,open*(1.-glass));
+ if(glass>.002){
  vec3 sight=normalize(localP-cameraPosition);
  vec3 s=axis.x>.65?sight.zyx:sight;
  float into=max(.05,abs(s.z));
@@ -185,6 +186,7 @@ export function masonry(material, { skin, kind, low, uniforms }) {
  // The head and jamb of the reveal shade the top edge of the pane.
  lamp*=1.-.5*(1.-soft)*smoothstep(.22,0.,hw.y-m.y)*(1.-dusk);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006),glass);
+ }
  relief*=1.-glass;coarse=mix(coarse,.1,glass);
  }`
      : ""

@@ -180,7 +180,7 @@ export function finish(
   const { floor: mat, mineral } = geology(photo, s, p, low, weather, file);
   const stone = low
     ? boulder(0.57, 2, n)
-    : crag(0.57, options.quality >= 2 ? 6 : 4, n, [14, 15, 23].includes(n));
+    : crag(0.57, options.quality >= 2 ? 5 : 3, n, [14, 15, 23].includes(n));
   const rough = new T.MeshStandardMaterial({ roughness: 0.78 });
   const steel = new T.MeshStandardMaterial({ roughness: 0.5 });
   const foliage = new T.MeshLambertMaterial();
@@ -255,7 +255,7 @@ export function finish(
     scene.add(apron);
     const terrain = ["hills", "snow", "dunes"].includes(p.sky);
     if (terrain) {
-      mountains(scene, H, n, p.sky, low, photo, apron);
+      mountains(scene, H, n, p.sky, options.quality ?? 1, photo, apron);
     } else if (p.sky !== "ocean") {
       for (let i = 0; i < 138; i++) {
         const a = i * 2.39996,
@@ -366,10 +366,10 @@ export function finish(
      ? ""
      : `// Clumps of leaves with deep gaps between them. Light reaches the outer
  // and upper leaves first, so the crown is darkest underneath.
- vec3 face3=abs(crownN);face3/=dot(face3,vec3(1.));
- float clump=groundPatch(crownP.zy*9.+3.)*face3.x+groundPatch(crownP.xz*9.)*face3.y+groundPatch(crownP.xy*9.+7.)*face3.z;
- float tuft=groundPatch(crownP.zy*31.)*face3.x+groundPatch(crownP.xz*31.+5.)*face3.y+groundPatch(crownP.xy*31.+9.)*face3.z;
- clump=.62*clump+.38*tuft;
+ // The strongest axis alone picks the plane. Leaf clumps hide the change.
+ vec3 face3=abs(crownN);
+ vec2 leafUv=face3.y>max(face3.x,face3.z)?crownP.xz:face3.x>face3.z?crownP.zy+3.:crownP.xy+7.;
+ float clump=.62*groundPatch(leafUv*9.)+.38*groundPatch(leafUv*31.);
  float gaps=smoothstep(.26,.64,clump);
  float rows=.5+.5*sin(crownP.y*26.+clump*11.);
  diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.8);
@@ -433,6 +433,7 @@ export function finish(
       skin,
       kind,
       low,
+      fine: options.quality >= 2,
       uniforms: {
         ...weather,
         ...mirror,

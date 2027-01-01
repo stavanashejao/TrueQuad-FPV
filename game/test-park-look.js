@@ -86,12 +86,12 @@ test("Mountain ranges close at the seam, stay finite and remain outside the flyi
     assert.ok(Number.isFinite(h) && h >= 0 && h < 1.5);
   }
   for (const [n, kind] of [[19, "snow"], [22, "dunes"], [24, "hills"]])
-    for (const low of [true, false]) {
+    for (const quality of [0, 1, 3]) {
       const scene = new T.Scene(),
         H = 500;
-      mountains(scene, H, n, kind, low, () => new T.Texture(), 0);
+      mountains(scene, H, n, kind, quality, () => new T.Texture(), 0);
       const p = scene.children.at(-1).geometry.attributes.position;
-      const N = low ? 256 : 512;
+      const N = [256, 320, 512, 512][quality];
       for (let j = 0; j * (N + 1) < p.count; j++)
         for (const axis of ["getX", "getY", "getZ"])
           assert.ok(

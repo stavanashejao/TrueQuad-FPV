@@ -40,9 +40,10 @@ export function ridged(x, y, z) {
 // A closed visual range beyond the flying area. Sampling noise on a cylinder
 // closes the seam. Rock, scree, forest and snow are mixed per pixel by slope
 // and height, in world metres, from one photograph.
-export function mountains(scene, H, n, kind, low, photo, apron) {
-  const N = low ? 256 : 512,
-    K = low ? 16 : 40;
+export function mountains(scene, H, n, kind, quality, photo, apron) {
+  const low = quality === 0;
+  const N = [256, 320, 512, 512][quality],
+    K = [16, 24, 40, 40][quality];
   const v = [],
     idx = [];
   const high = H * (kind === "snow" ? 1.12 : kind === "dunes" ? 0.42 : 0.62);
