@@ -3,7 +3,7 @@ import { BoundaryReturn, impactFailure } from "./flight-outcome.js";
 import {models} from "./expansion/plan.js";
 import {scenery} from "./expansion/scene.js";
 import { selectLens, mountOffset, setParkLimit } from "./envelope.js";
-import { lensPass, sourceFov, curvature, bend, jello, pictureSize } from "./fpv-lens.js";
+import { lensPass, sourceFov, curveFor, bend, jello, pictureSize } from "./fpv-lens.js";
 import { latitudeOf } from "./solar.js";
 import { parkEvents } from "./parks/events.js";
 import { checkLine } from "./parks/lines.js";
@@ -588,8 +588,8 @@ export async function enterGame({
   }
   function projection() {
     const [x, y] = pictureRect();
-    curved = inGoggles() && !mapDraw && o.lens !== 1 && renderer?.copyFramebufferToTexture ? curvature : 0;
     cam.aspect = x / y;
+    curved = inGoggles() && !mapDraw && o.lens !== 1 && renderer?.copyFramebufferToTexture ? curveFor(o.fov, cam.aspect) : 0;
     cam.fov = curved ? sourceFov(o.fov, cam.aspect, curved) : active ? o.fov : 56;
     cam.updateProjectionMatrix();
   }
@@ -1380,7 +1380,8 @@ export async function enterGame({
   // Keep the cue locked to the interpolated camera, independent of the
   // lower-frequency battery/radio readouts. Transforms avoid layout work.
   function updateMarker() {
-    const sight = target();
+    // The ground buttons sit where the marker would be.
+    const sight = $("groundBar").hidden ? target() : null;
     if (marker.hidden === !!sight) marker.hidden = !sight;
     if (!sight) return;
     const m = point.copy(sight).project(cam);
@@ -1929,8 +1930,8 @@ export async function enterGame({
       screen.style.filter="none";
       filming = true;
       framePicture();
-      const curve = shot==="FPV" && o.lens !== 1 && renderer.copyFramebufferToTexture ? curvature : 0;
       cam.aspect = innerWidth / innerHeight;
+      const curve = shot==="FPV" && o.lens !== 1 && renderer.copyFramebufferToTexture ? curveFor(o.fov, cam.aspect) : 0;
       cam.fov=shot!=="FPV"?48:curve?sourceFov(o.fov,cam.aspect,curve):o.fov;
       cam.updateProjectionMatrix();
       if(shot==="FPV"){

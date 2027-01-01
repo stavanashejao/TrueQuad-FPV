@@ -465,3 +465,17 @@
   white-space: nowrap;
 }
 #play .hud #groundBar #turtleButton { background: #ffc15a; color: #2b1a00; }
+/* Small landscape phones keep the flight name by moving the modes below it. */
+@media (min-width: 601px) and (max-width: 700px) {
+  #play .bar #flightModes {
+    position: absolute;
+    top: calc(100% + 7px);
+    right: 0;
+    background: #081825ea;
+  }
+  #play #flightModes button {
+    padding: 0 8px;
+    min-height: 32px;
+    font-size: 11px;
+  }
+}

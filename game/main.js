@@ -35,7 +35,7 @@ import { skyFlock } from "./flock.js";
 import { openings } from "./routes.js";
 import { laboratory } from "./lab.js";
 import { validated } from "./settings.js";
-import { curvature, diagonal, pictures } from "./fpv-lens.js";
+import { curveFor, diagonal, pictures } from "./fpv-lens.js";
 import { latitudeOf } from "./solar.js";
 import {
   controller,
@@ -1228,6 +1228,7 @@ const optionPanes = {
   },
   camera() {
     const preset = selectLens(o, fittedFrame(), custom);
+    const shape = pictures[o.picture] || window.innerWidth / window.innerHeight;
     return (
       viewChoices() +
       choices("Field of view", "autoFov", [["Manual"], ["By size · " + preset + "°"]]) +
@@ -1239,7 +1240,7 @@ const optionPanes = {
         120,
         "Lower for a tighter view, higher for a wider one.",
       ]) +
-      "<p>Diagonal view " + Math.round(diagonal(o.fov, pictures[o.picture] || window.innerWidth / window.innerHeight, o.lens === 1 ? 0 : curvature)) + "°</p>" +
+      "<p>Diagonal view " + Math.round(diagonal(o.fov, shape, o.lens === 1 ? 0 : curveFor(o.fov, shape))) + "°</p>" +
       tiltSlider() +
       choices("Lens", "lens", [["Real FPV lens", "Curved edges"], ["Flat", "Straight edges"]]) +
       choices("Picture shape", "picture", pictureNames) +

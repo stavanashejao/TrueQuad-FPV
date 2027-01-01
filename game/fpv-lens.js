@@ -22,6 +22,33 @@ export function sourceFov(fov, aspect, s = curvature) {
   const corner = Math.hypot(aspect, 1);
   return (Math.atan(spread(corner, fov, s) / corner) * 360) / Math.PI;
 }
+// Share of the flat render's detail left at the centre of the curved picture.
+export function sharpness(fov, aspect, s) {
+  const v = half(fov);
+  return s ? ((s * v) / Math.tan(s * v)) * Math.tan(v) / Math.tan(half(sourceFov(fov, aspect, s))) : 1;
+}
+// Real cameras are 4:3 or 16:9. A phone filling its whole wide screen asks
+// for corners no sensor has, so ease the curve before the middle goes soft.
+const eased = new Map();
+export function curveFor(fov, aspect) {
+  const key = fov.toFixed(1) + "/" + aspect.toFixed(3);
+  let s = eased.get(key);
+  if (s === undefined) {
+    s = curvature;
+    if (sharpness(fov, aspect, s) < 0.75) {
+      let low = 0.05, high = curvature;
+      for (let i = 0; i < 24; i++) {
+        s = (low + high) / 2;
+        if (sharpness(fov, aspect, s) < 0.75) high = s;
+        else low = s;
+      }
+      s = low;
+    }
+    if (eased.size > 64) eased.clear();
+    eased.set(key, s);
+  }
+  return s;
+}
 // Diagonal view in degrees, the figure camera makers print on the box.
 export function diagonal(fov, aspect, s = curvature) {
   return (Math.atan(spread(Math.hypot(aspect, 1), fov, s)) * 360) / Math.PI;
@@ -46,19 +73,24 @@ export function pictureSize(shape, width, height) {
   return [Math.round(w), Math.round(w / aspect)];
 }
 // Lines of wobble down the picture follow the vibration frequency times the
-// sensor readout time. A healthy frame shakes too little to see.
+// sensor readout time. The real lens always shows a rotor that lost material.
+// Camera vibration adds the frame's own shake. Flat leaves damage out.
 export function jello(s, level) {
   const camera = s.hw?.p.camera;
   const readout = !camera || camera.type === "Analog" ? 0.012 : 0.008;
-  let worst = 0, rps = 0;
+  let worst = 0, which = 0;
   for (let i = 0; i < 4; i++) {
-    const uneven = s.propWear[i] * (1 - s.propWear[i] * 0.35) + s.motorDamage[i] * 0.2;
-    if (uneven >= worst) (worst = uneven), (rps = s.rps[i]);
+    const loss = s.damage[i], wear = s.motorDamage[i] + 0.65 * (s.armDamage?.[i] ?? 0);
+    // Same imbalance as the frame model. A bare hub turns smoothly.
+    const bare = Math.min(1, Math.max(0, (1 - loss) / 0.04));
+    const pull = (0.27 * loss * (1 - 0.35 * loss) * bare + 0.044 * wear) * (s.rps[i] / s.maxSpin);
+    if (pull > worst) (worst = pull), (which = i);
   }
+  const damage = s.o.lens === 1 ? 0 : 0.18 * worst;
   return {
-    amount: Math.min(0.011, Math.max(0, level - 0.005) * 0.5 * s.o.cameraVib * 0.01),
-    waves: 2 * Math.PI * Math.min(14, rps * readout),
-    phase: s.phase || 0,
+    amount: Math.min(0.018, damage + Math.max(0, level - 0.005) * 0.005 * s.o.cameraVib),
+    waves: 2 * Math.PI * Math.min(14, s.rps[which] * readout),
+    phase: s.rotorPhase?.[which] ?? 0,
   };
 }
 
