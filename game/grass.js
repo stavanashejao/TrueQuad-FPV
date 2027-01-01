@@ -1,6 +1,7 @@
 import * as T from "three";
 import { rng } from "./world.js";
 import { lightingGLSL } from "./surfaces.js";
+import { washAirGLSL } from "./parks/wash.js";
 import { mixture, tuftGLSL, tuftGeometry } from "./parks/flora.js";
 
 // Root each clump in a persistent world cell. Only refresh the local buffer
@@ -18,7 +19,7 @@ export function grass(group, id, ground, quality, uniforms, plantCover) {
     vertexShader: `
  uniform float clock,range;
  uniform vec2 breeze;
-uniform vec4 rotorFlow;
+ ${washAirGLSL}
  uniform sampler2D gravel,aerial;uniform float extent;uniform int biome;
  varying vec3 world,albedo;varying vec2 sheet;
  ${tuftGLSL}
@@ -32,11 +33,9 @@ uniform vec4 rotorFlow;
   float gust=sin(dot(root.xz,vec2(.84,.35))-clock*3.71);
   vec3 lean=clamp(vec3(breeze.x,0.,breeze.y),vec3(-10.),vec3(10.))*t*t*(.038+.021*gust);
   world=root+grow*(mat3(instanceMatrix)*(position*kind.zyz)+lean*instanceMatrix[1].y);
-  vec3 offset=world-rotorFlow.xyz;
- offset.xz-=clamp(breeze,vec2(-8.),vec2(8.))*clamp(-offset.y,0.,3.)*.06;
- float spread=.35+.3*max(0.,-offset.y);
- float blast=rotorFlow.w*(1.-smoothstep(0.,3.,-offset.y))*step(offset.y,0.)*(1.-smoothstep(.1,spread,length(offset.xz)));
- world.xz+=offset.xz*inversesqrt(.01+dot(offset.xz,offset.xz))*blast*t*t*.19;
+  vec3 push=washBend(world,root.x*3.1+root.z,5.,0.)*t*t*instanceMatrix[1].y*kind.y*grow;
+  // A flattened blade keeps its length, so it drops as it leans.
+  world+=push;world.y-=min(.6*t*instanceMatrix[1].y*kind.y,length(push.xz)*.55);
   // Blades take the colour of the ground they grow from, so the meadow has no
   // visible edge where the clumps stop. Tips are lighter and a little drier.
   vec3 soil=textureLod(gravel,root.xz/18.,3.).rgb*(biome==1?vec3(1.42,1.42,1.37):vec3(.65,.87,.85));

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { leafLight } from "./materials.js";
 import { lightingGLSL } from "../surfaces.js";
+import { washAirGLSL } from "./wash.js";
 
 // Trees, bushes and ground plants made from photographed plants. One 4x4 sheet
 // holds leafy branches, boughs, bushes, grasses, flowers and bark, so a whole
@@ -393,14 +394,16 @@ export function leafMaterial(wind, chill = 0, smooth = false) {
     leafLight(sh);
     Object.assign(sh.uniforms, wind);
     sh.vertexShader =
-      "uniform vec3 airMotion;varying vec3 skyward;varying float barkness;\n" +
+      "uniform vec3 airMotion;varying vec3 skyward;varying float barkness;\n" + washAirGLSL +
       sh.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
  skyward=normal;barkness=step(.5,uv.x)*step(uv.x,.75)*step(uv.y,.25);
  float flex=position.y*position.y;
  float phase=airMotion.y+instanceMatrix[3].x*.31+instanceMatrix[3].z*.17;
- transformed.xz+=airMotion.xz*flex*(.0035+.0022*sin(phase))+(1.-barkness)*.0035*length(airMotion.xz)*vec2(sin(phase*2.3+position.x*23.),cos(phase*2.1+position.z*19.))*flex;`,
+ transformed.xz+=airMotion.xz*flex*(.0035+.0022*sin(phase))+(1.-barkness)*.0035*length(airMotion.xz)*vec2(sin(phase*2.3+position.x*23.),cos(phase*2.1+position.z*19.))*flex;
+ vec3 leafAt=(instanceMatrix*vec4(transformed,1.)).xyz;
+ transformed+=washLocal(instanceMatrix,washBend(leafAt,leafAt.x*1.7+leafAt.y*2.3+leafAt.z,7.,.65)*(1.-barkness)*min(.4,.03+.4*abs(position.y)*instanceMatrix[1].y));`,
       );
     sh.fragmentShader =
       "varying vec3 skyward;varying float barkness;\n" +
@@ -422,7 +425,8 @@ export function leafMaterial(wind, chill = 0, smooth = false) {
 
 // Large parks: the same plants under the landscape's own sun, haze and shadow.
 const wildVS = `
-uniform vec2 breeze;uniform vec4 rotorFlow;uniform float clock;
+uniform vec2 breeze;uniform float clock;
+${washAirGLSL}
 attribute vec3 color;
 varying vec3 world,tint,N;varying vec2 sheet;
 void main(){
@@ -437,10 +441,9 @@ void main(){
  float gust=.59+.27*sin(phase)+.14*sin(clock*3.12+root.x);
  p.xz+=clamp(breeze,vec2(-12.),vec2(12.))*gust*flex*.0055;
  p+=vec3(sin(clock*3.1+p.x*2.3),.5*sin(clock*2.7+p.z*2.1),cos(clock*2.9+p.z*2.6))*min(length(breeze),10.)*.0011*flex;
- vec3 offset=p-rotorFlow.xyz;
- float spread=.35+.3*max(0.,-offset.y);
- float blast=rotorFlow.w*(1.-smoothstep(0.,3.,-offset.y))*step(offset.y,0.)*(1.-smoothstep(.1,spread,length(offset.xz)));
- p.xz+=offset.xz*inversesqrt(.01+dot(offset.xz,offset.xz))*blast*position.y*.2;
+ // Leafy twigs give way, wood does not.
+ float wood=step(.5,uv.x)*step(uv.x,.75)*step(uv.y,.25);
+ p+=washBend(p,p.x*1.7+p.y*2.3+p.z,7.,.65)*(1.-wood)*min(.4,.03+.4*max(0.,position.y)*tall);
  world=p;
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;

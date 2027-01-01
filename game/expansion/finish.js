@@ -11,6 +11,7 @@ import { skyMirror } from "../parks/sky-mirror.js";
 import { masonry } from "./masonry.js";
 import { mountains } from "./mountains.js";
 import { crown, planting } from "./canopy.js";
+import { rotorWash, washAirGLSL } from "../parks/wash.js";
 import { stand, leafMaterial } from "../parks/flora.js";
 import { geology } from "./geology.js";
 import * as T from "three";
@@ -124,6 +125,8 @@ export function finish(
     airMotion: { value: new T.Vector3() },
     detailRange: { value: 0 },
   };
+  const wash = rotorWash((x, z) => Math.max(0, ground(x, z)));
+  Object.assign(wind, wash.uniforms);
   const { plants, rest } = planting(draw, s, p, ground);
   draw = rest;
   const leafy = leafMaterial(wind, { 19: 0.85, 20: 0.4 }[n] ?? 0, options.quality >= 2);
@@ -414,13 +417,15 @@ export function finish(
     leafLight(sh);
     Object.assign(sh.uniforms, wind);
     sh.vertexShader =
-      "uniform vec3 airMotion;\n" +
+      "uniform vec3 airMotion;\n" + washAirGLSL +
       sh.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
     float flutter=sin(airMotion.y+instanceMatrix[3].z*.64+position.x*4.);
     transformed.y+=.056*length(airMotion.xz)*flutter*pow(position.x+.5,2.);
-    transformed.z+=.016*airMotion.z*flutter*(position.x+.5);`,
+    transformed.z+=.016*airMotion.z*flutter*(position.x+.5);
+    vec3 frondAt=(instanceMatrix*vec4(transformed,1.)).xyz;
+    transformed+=washLocal(instanceMatrix,washBend(frondAt,frondAt.x+frondAt.z,7.,.5)*.7*pow(position.x+.5,2.));`,
       );
   };
   for (const [m, kind, skin] of [
@@ -601,6 +606,7 @@ export function finish(
     mirror,
     turn,
     plantPhoto,
+    wash,
     ready: Promise.all(jobs),
     tick(t, state, cam, tier) {
       useRadiance.value = radiance.value && tier.post ? 1 : 0;
@@ -611,6 +617,7 @@ export function finish(
           1 - T.MathUtils.smoothstep(state.director.sun, -0.12, 0.19);
       const x = state.wind?.x || 0,
         z = state.wind?.z || 0;
+      wash.update(s.room ? null : state, t);
       wind.airMotion.value.set(
         Math.tanh(x * 0.1) * 5 + 0.45,
         t * 1.9,

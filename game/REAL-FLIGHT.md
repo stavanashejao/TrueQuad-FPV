@@ -63,6 +63,17 @@ Damaged props bend the picture into jello, line by line, at the shaft frequency.
 
 The sun rises in the east and sets in the west. Its path follows the latitude of the place behind each park and the season you pick under **Weather**.
 
+## Rotor wash on the surroundings
+
+`parks/wash.js` holds one air jet that plants, dust, snow, leaves, cloth and water all read. Visual only.
+
+- Speed comes from momentum theory (a 700 g five-inch at hover: about 15 m/s just below the rotors), then falls with distance like a free round jet: about 8 m/s at 2 m and 4 m/s at 4 m.
+- The jet follows the tilt of the quad, trails behind in fast flight, drifts with the wind and stops at roofs.
+- At the ground it turns into a sheet running outward that slows with radius.
+- Each surface has its own starting speed: snow 2.6 m/s, dirt 4, sand 4.5, water spray 8. Rain holds dust down.
+- Loose leaves are simulated one by one (`parks/leaves.js`). Plants ring down in about a second.
+- Only the player's own quad makes wash. Rival quads do not yet.
+
 ## Still open
 
 - Past `horizon_limit_degrees` Betaflight Horizon stops leveling. Roll or pitch the rest of the way yourself. INAV and ArduPilot recover by themselves.

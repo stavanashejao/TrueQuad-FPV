@@ -140,11 +140,20 @@ test("Wash scales with normal thrust, size and clearance and respects replay mot
   const pressure = () => rotorEffect(new T.Vector4(), s, 0).z;
   assert.equal(liftFraction(s), 1);
   const low = pressure();
-  s.p.y = 1;
+  s.p.y = 3;
   const high = pressure();
   assert.ok(high > 0 && high < low);
+  // Wider propellers carry the same weight with slower air near the rotors.
+  s.p.y = 0.2;
   s.arm = 0.24;
+  assert.ok(pressure() < low);
+  s.arm = 0.15;
+  s.p.y = 3;
+  s.mass = 2;
+  s.thrust.fill((2 * 9.80665) / 4);
   assert.ok(pressure() > high);
+  s.mass = 1;
+  s.thrust.fill(9.80665 / 4);
   s.p.y = 12;
   assert.equal(pressure(), 0);
   const replay = Object.create(s);

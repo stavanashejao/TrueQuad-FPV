@@ -1,5 +1,6 @@
 import { leafLight } from "../parks/materials.js";
 import { mixture, tuftGLSL, tuftGeometry } from "../parks/flora.js";
+import { washAirGLSL } from "../parks/wash.js";
 import * as T from "three";
 import { boulder } from "../parks/organic.js";
 
@@ -128,23 +129,27 @@ export function meadow(scene, ground, seed, climate, launches = [], look = "mead
     leafLight(sh);
     Object.assign(sh.uniforms, climate, { radiusGrass: range, mixture: { value: mixture(look) } });
     sh.vertexShader =
-      "uniform float clock,radiusGrass;uniform vec2 breeze;uniform vec4 rotorFlow;varying float tip,straw;\n" +
+      "uniform float clock,radiusGrass;attribute float nearby;uniform vec2 breeze;varying float tip,straw;\n" + washAirGLSL +
       tuftGLSL +
       sh.vertexShader
       .replace("#include <uv_vertex>", "#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv=tuftUV(uv,tuftKind(instanceMatrix[3].xyz).x);\n#endif\ntip=uv.y;float kindCell=tuftKind(instanceMatrix[3].xyz).x;straw=abs(kindCell-9.)>1.5&&kindCell>6.5&&kindCell<11.5&&kindCell!=8.?.62:1.;")
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
- vec3 origin=instanceMatrix[3].xyz;
+ vec3 origin=instanceMatrix[3].xyz,kindHere=tuftKind(origin);
  float top=position.y*position.y;
- transformed*=tuftKind(origin).zyz;
- vec2 delta=origin.xz-rotorFlow.xz;
- float wash=rotorFlow.w*(1.-smoothstep(.12,2.4,length(origin-rotorFlow.xyz)));
+ transformed*=kindHere.zyz;
  float wave=.48+.23*sin(clock*2.5+origin.x*.91+origin.z*.68)+.13*sin(clock*3.62-origin.z*2.);
- vec2 swing=wave*breeze/max(6.,length(breeze))+wash*delta/max(.1,length(delta));
+ vec2 swing=wave*breeze/max(6.,length(breeze));
  transformed.xz+=swing*top*.55;
  transformed.y*=1.-min(.53,.37*length(swing)*top);
- transformed*=1.-smoothstep(radiusGrass*.62,radiusGrass,distance(cameraPosition,origin));`,
+ vec3 tipAt=(instanceMatrix*vec4(transformed,1.)).xyz;
+ float bladeTall=instanceMatrix[1].y*kindHere.y;
+ vec3 push=washBend(tipAt,origin.x*3.1+origin.z,5.,0.)*top*length(instanceMatrix[1].xyz)*kindHere.y;
+ push.y-=min(.6*position.y*bladeTall,length(push.xz)*.55);
+ transformed+=washLocal(instanceMatrix,push);
+ float reachGrass=mix(radiusGrass,radiusGrass*.45,nearby);
+ transformed*=1.-smoothstep(reachGrass*.62,reachGrass,distance(cameraPosition,origin));`,
       );
     sh.fragmentShader =
       "varying float tip,straw;\n" +
@@ -154,6 +159,10 @@ export function meadow(scene, ground, seed, climate, launches = [], look = "mead
   };
   const field = new T.InstancedMesh(geo, mat, 11000);
   field.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  // Extra tufts fill the turf close to the eye, where gaps would show.
+  const nearby = new T.InstancedBufferAttribute(new Float32Array(11000), 1);
+  nearby.setUsage(T.DynamicDrawUsage);
+  geo.setAttribute("nearby", nearby);
   field.name = "Wind grass";
   field.frustumCulled = false;
   field.visible = false;
@@ -167,7 +176,8 @@ export function meadow(scene, ground, seed, climate, launches = [], look = "mead
       r =
         [0, 14, 20][tier.vegetation] +
         (tier.quality === 3 && tier.vegetation === 2 ? 6 : 0),
-      each = Math.ceil((r > 20 ? 15 : r > 14 ? 9 : 7) * open);
+      each = Math.ceil((r > 20 ? 13 : r > 14 ? 9 : 7) * open),
+      fill = Math.ceil((r > 20 ? 30 : r > 14 ? 15 : 7) * open);
     field.visible = r > 0 && p.y - ground(p.x, p.z) < r * 1.2;
     if (!field.visible) return;
     const x = Math.floor(p.x / 2),
@@ -180,11 +190,13 @@ export function meadow(scene, ground, seed, climate, launches = [], look = "mead
     field.count = 0;
     for (let j = z - r / 2; j <= z + r / 2; j++) {
       for (let i = x - r / 2; i <= x + r / 2; i++) {
-        if ((i * 2 + 1 - p.x) ** 2 + (j * 2 + 1 - p.z) ** 2 > (r + 2) ** 2) continue;
+        const gap = (i * 2 + 1 - p.x) ** 2 + (j * 2 + 1 - p.z) ** 2;
+        if (gap > (r + 2) ** 2) continue;
+        const here = gap < (r * 0.5 + 2.5) ** 2 ? each + fill : each;
         let a = (Math.imul(i, 37159) ^ Math.imul(j, 97193) ^ seed) >>> 0;
         const rand = () =>
           (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296;
-        tufts: for (let k = 0; k < each; k++) {
+        tufts: for (let k = 0; k < here; k++) {
           const px = i * 2 + rand() * 2,
             pz = j * 2 + rand() * 2;
           const y = ground(px, pz),
@@ -194,7 +206,8 @@ export function meadow(scene, ground, seed, climate, launches = [], look = "mead
             if (Math.max(Math.abs(px - p.x), Math.abs(pz - p.z)) < 2)
               continue tufts;
           spin.makeRotationY(rand() * 6.283);
-          m.makeScale(h * 1.9, h, h * 1.9).premultiply(spin).setPosition(px, y - 0.012, pz);
+          m.makeScale(h * 1.7, h, h * 1.7).premultiply(spin).setPosition(px, y - 0.012, pz);
+          nearby.array[field.count] = k < each ? 0 : 1;
           field.setMatrixAt(field.count, m);
           field.setColorAt(
             field.count++,
@@ -205,6 +218,7 @@ export function meadow(scene, ground, seed, climate, launches = [], look = "mead
         }
       }
     }
+    nearby.needsUpdate = true;
     field.instanceMatrix.needsUpdate = true;
     if (field.count) field.instanceColor.needsUpdate = true;
   };

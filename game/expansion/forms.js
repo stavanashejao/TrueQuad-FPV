@@ -66,12 +66,14 @@ export function canvasFabric(wind) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, wind);
     sh.vertexShader =
-      "varying vec2 stitch;uniform vec3 airMotion;\n" +
+      "varying vec2 stitch;uniform vec3 airMotion;\n" + washAirGLSL +
       sh.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
  stitch=uv;
- transformed.y+=.0015*length(airMotion.xz)*sin(airMotion.y*1.7+position.z*11.+instanceMatrix[3].x)*(.5+position.y);`,
+ transformed.y+=.0015*length(airMotion.xz)*sin(airMotion.y*1.7+position.z*11.+instanceMatrix[3].x)*(.5+position.y);
+ vec3 clothAt=(instanceMatrix*vec4(transformed,1.)).xyz;
+ transformed+=washLocal(instanceMatrix,washBend(clothAt,position.x*9.+position.z*7.,9.,.3)*.16*(.5+position.y));`,
       );
     sh.fragmentShader =
       "varying vec2 stitch;\n" +

@@ -1,4 +1,5 @@
 import { materialLoader, loadRadiance } from "./parks/materials.js";
+import { rotorWash } from "./parks/wash.js";
 import { liftFraction, rotorEffect } from "./parks/interaction.js";
 import {crag} from "./parks/organic.js";
 import { waterVisibility } from "./water-visibility.js";
@@ -204,6 +205,7 @@ export async function landscape(
     T.FloatType,
   );
   seaFloor.needsUpdate = true;
+  const air = rotorWash((x, z) => Math.max(0, ground(x, z)));
   const shared = {
     sky: { value: sky },
     skyRadiance: { value: radiance ?? sky },
@@ -250,6 +252,7 @@ export async function landscape(
     aurora: { value: 0 },
     skyTint: { value: v(1, 1, 1) },
     rotorFlow: { value: new T.Vector4() },
+    ...air.uniforms,
     breeze: { value: new T.Vector2(world.speed, 0) },
     leafFloor: { value: leafFloor },
     wood: { value: wood },
@@ -413,7 +416,7 @@ export async function landscape(
   );
   const rockBatches = outcrops(scene, forest.stones, shared, quality, id === 1);
   const details = groundDetails(scene, id, ground),
-    particles = airDetails(scene, id, ground, shared);
+    particles = airDetails(scene, id, ground, shared, undefined, undefined, undefined, air);
   const depthOnly = new T.MeshDepthMaterial();
   depthOnly.colorWrite = false;
   // Procedural trees use packed branch parameters as vertices. Their
@@ -640,6 +643,7 @@ export async function landscape(
         .multiplyScalar(skySource.intensity);
       contact(sim);
       shared.clock.value = t;
+      air.update(sim, t);
       const field = sim?.water ?? previewSea;
       if (field===previewSea) field.setWind(sim?.wind.x??0,sim?.wind.z??0);
       const uniforms=water.material.uniforms;

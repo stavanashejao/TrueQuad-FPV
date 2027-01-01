@@ -1,12 +1,15 @@
 import * as T from "three";
 import {surfacePlume} from "./interaction.js";
 import { parks } from "./catalog.js";
+import { washAirGLSL } from "./wash.js";
+import { looseLeaves } from "./leaves.js";
 
 // One pool of point sprites centred on a ground cell. Reconstruct motion
 // from time, phase and wind, keeping the pool independent of map area.
-export function airDetails(scene, id, ground, shared, park=parks[id], floor, launches=[]) {
+export function airDetails(scene, id, ground, shared, park=parks[id], floor, launches=[], wash=null) {
   const kind=park.n===19?"snow":floor==="sand"||floor==="soil"?floor:floor&&floor!=="grass"?"sealed":id===1?"soil":"grass";
-  const plume=surfacePlume(scene,shared,kind)
+  const plume=surfacePlume(scene,shared,kind);
+  const leaves=wash&&kind==="grass"?looseLeaves(scene,ground,wash,park):null;
   const waveSample={};
   const geometry = new T.BufferGeometry();
   let state = park.seed;
@@ -32,6 +35,7 @@ export function airDetails(scene, id, ground, shared, park=parks[id], floor, lau
     uniform float clock,kind,baseY,strength;
     uniform vec2 breeze;
     uniform vec4 rotorFlow;
+    ${washAirGLSL}
     varying float alpha;
     varying vec3 tint;
     void main(){
@@ -63,8 +67,8 @@ export function airDetails(scene, id, ground, shared, park=parks[id], floor, lau
         h=mod(q.z*15.-clock*1.9,15.);
         tint=vec3(.91,.97,1.);px=11.;
       }
-      float blast=rotorFlow.w*(1.-smoothstep(.2,2.,length(center+xz-rotorFlow.xz)))*(1.-smoothstep(.15,2.,rotorFlow.y-baseY));
-      xz+=blast*(q.xy-.5)*2.;h+=blast*q.y;
+      vec3 wake=washAir(vec3(center.x+xz.x,baseY+h,center.y+xz.y));
+      xz+=wake.xz*.16;h=max(.02,h+wake.y*.12+length(wake.xz)*.05*q.y);
       vec4 eye=viewMatrix*vec4(center.x+xz.x,baseY+h,center.y+xz.y,1.);
       alpha=strength*(1.-smoothstep(9.,16.,length(xz)))*smoothstep(.4,2.,-eye.z)*smoothstep(.03,.25,h);
       gl_Position=projectionMatrix*eye;
@@ -159,6 +163,7 @@ export function airDetails(scene, id, ground, shared, park=parks[id], floor, lau
     }
     pool.visible = false;
     plume(null,tier);
+    leaves?.(s,tier);
     if (!tier.effects || !s || tier.quality === 0) return;
     const { x, y, z } = s.p,
       base = ground(x, z),
@@ -166,7 +171,9 @@ export function airDetails(scene, id, ground, shared, park=parks[id], floor, lau
       level = wave ? s.water.height(x,z,shared.clock.value,base,wave) : Math.max(0,base),
       h = y - level;
     const onPad = launches.some(({p}) => Math.max(Math.abs(x-p.x), Math.abs(z-p.z)) < (park.small ? 0.7 : 2));
-    if (!onPad) plume(s,tier,base,level);
+    // Dust and spray rise where the air lands, not under the aircraft.
+    const foot=wash?.state.hit?wash.state:null, bed=foot?ground(foot.x,foot.z):base;
+    if (!onPad) plume(s,tier,bed,foot&&bed>=0?bed:level);
     const wind = Math.hypot(s.wind.x, s.wind.z);
     const breaking = (wave?.breaker??0) > .25;
     const splash = breaking ||

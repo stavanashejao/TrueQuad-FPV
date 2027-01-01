@@ -41,6 +41,7 @@ export function climateSystem(
     breeze: { value: new T.Vector2() },
     rotorFlow: { value: new T.Vector4() },
   };
+  Object.assign(climate, details.wash.uniforms);
   const grass =
     !s.room && ["grass", "soil", "sand", "stone"].includes(theme.floor) && !["rubble", "scaffold", "ramps", "refinery"].includes(theme.style)
       ? meadow(
@@ -51,7 +52,7 @@ export function climateSystem(
       : null;
   const particles = s.room
     ? null
-    : airDetails(scene, s.biome, g, climate, s, theme.floor, launches);
+    : airDetails(scene, s.biome, g, climate, s, theme.floor, launches, details.wash);
   const understory =
     !s.room && ["grass", "soil", "sand", "stone"].includes(theme.floor)
       ? groundDetails(scene, theme.floor === "grass" ? 0 : 1, g, s, litter(s, theme))
