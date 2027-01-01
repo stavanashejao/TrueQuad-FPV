@@ -94,7 +94,15 @@ test("Normal restitution, sliding, angular impulse, damage and damage opt-out", 
         energy,
     );
   }
-  assert(Math.max(...s.damage) > 0 && Math.max(...noDamage.damage) === 0);
+  // A flat 6 m/s drop is taken by the feet. A hard one reaches the arms.
+  assert(!s.damage.some(Boolean) && !noDamage.incidents.length);
+  for (const q of [s, noDamage]) {
+    q.w.set(0, 0, 0);
+    q.v.set(0, -14, 0);
+    q.t += 1;
+    contact(q, n, 0.001);
+  }
+  assert(Math.max(...s.armDamage) > 0 && Math.max(...noDamage.armDamage) === 0);
 });
 test("RC queue delays, specific force, feedforward and center of thrust", () => {
   let s = create({ rcLag: 20, feed: 45 });

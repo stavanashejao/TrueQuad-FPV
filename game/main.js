@@ -11,6 +11,8 @@ import {
   flightModes,
   flightMode,
   modeSettings,
+  modeHints,
+  autoThrottle,
   responses,
   stickLayout,
 } from "./flight-controls.js";
@@ -285,6 +287,7 @@ function loaner(frame) {
   } else {
     next.assist = o.assist;
     next.aid = o.aid === 1 ? 1 : 0;
+    next.hold = o.hold > 0 && o.hold < 3 ? o.hold : 0;
   }
   for (const key of [
     "quality",
@@ -347,6 +350,7 @@ function parkedBuild() {
       bf,
       altTune,
       aid: parked.aid,
+      hold: parked.hold,
       extensions: parked.extensions,
       osd: parked.osd,
       construction: user.builds[user.parts.frame],
@@ -965,10 +969,10 @@ function experiment(index) {
 function stickOptions() {
   const help =
     "<p>" +
-    layoutDescription(stickLayout(o), o.assist, o.throttleCenter) +
+    layoutDescription(stickLayout(o), autoThrottle(o), o.throttleCenter) +
     "</p>";
-  if (o.assist) return "<h4>Stick release</h4>" + help;
-  const allowed = flightMode(o) === 2 ? [1, 2, 3] : [0, 1, 2, 3];
+  if (autoThrottle(o)) return "<h4>Stick release</h4>" + help;
+  const allowed = flightMode(o) >= 2 ? [1, 2, 3] : [0, 1, 2, 3];
   return (
     '<h4>Stick release</h4><div class="choices">' +
     allowed
@@ -1069,7 +1073,7 @@ function modeChoices(action) {
   return choices(
     "Flight mode",
     action,
-    flightModes.map((name) => [name]),
+    flightModes.map((name, i) => [name, i === 5 && !(o.parts && o.parts.gps !== "gps-0") ? "Needs GPS" : ""]),
     action,
     flightMode(o),
   );
@@ -1191,15 +1195,11 @@ const optionPanes = {
     return (
       modeChoices("controlMode") +
       '<p class="modeHint">' +
-      [
-        "Manual throttle and rotation. Center each rotation axis to stop turning.",
-        "Self-leveling with assisted braking and climb.",
-        "Self-leveling near center, rotation at the edges. Manual throttle." +
-          (o.altTune?.family === "ap" ? " Simulator assist on ArduPilot." : ""),
-      ][flightMode(o)] +
+      modeHints[flightMode(o)] +
+      (flightMode(o) === 2 && o.altTune?.family === "ap" ? " Simulator assist on ArduPilot." : "") +
       "</p>" +
       responseChoices() +
-      '<p class="modeHint">Soft and Balanced ease small inputs and slow fast yaw turns in Level and Horizon. Direct uses your original rates.</p>' +
+      '<p class="modeHint">Soft and Balanced ease small inputs and slow fast yaw turns in the self-leveling modes. Direct uses your original rates.</p>' +
       grid(
         shortcut(Gamepad2, "Gamepad", "controller", "Set up"),
         shortcut(Vibrate, "Vibration", "flightFeedback"),
@@ -1823,11 +1823,11 @@ function linkPanel(){
 function controls(back) {
   panel(
     "Flight guide",
-    '<h4>Touch controls · Mode 2</h4><div class="guide"><div><b>Left stick</b><p>Up adds throttle. Down reduces it. Left and right turn the nose.</p></div><div><b>Right stick</b><p>Up pitches forward, down pitches back. Left and right bank the quad.</p></div></div><p>Tap Acro, Level or Horizon during flight. The camera button switches FPV and chase. Pause to change settings. Most apply at once and Resume is always on screen.</p><h4>Stick release · ' +
-      (o.assist ? "Level" : layouts[stickLayout(o)][0]) +
+    '<h4>Touch controls · Mode 2</h4><div class="guide"><div><b>Left stick</b><p>Up adds throttle. Down reduces it. Left and right turn the nose.</p></div><div><b>Right stick</b><p>Up pitches forward, down pitches back. Left and right bank the quad.</p></div></div><p>Tap Acro, Level or Horizon during flight. Tap Angle again for altitude hold and GPS position hold. Land on open ground to stop, then raise the throttle to take off again. The camera button switches FPV and chase. Pause to change settings. Most apply at once and Resume is always on screen.</p><h4>Stick release · ' +
+      (autoThrottle(o) ? flightModes[flightMode(o)] : layouts[stickLayout(o)][0]) +
       "</h4><p>" +
-      layoutDescription(stickLayout(o), o.assist, o.throttleCenter) +
-      "</p><h4>Keyboard or gamepad</h4><p>B or LB to arm or disarm · 1/2/3 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up buttons under Controls → Gamepad. Hold directions to steer. Flip upright works when inverted and nearly stationary on the ground. Reset immediately restarts the flight.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, arm and lift off, then tap RTH or D-pad up to start a simulated return. Configure altitude, speed and landing in Tune → GPS. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Flight parks are fictional. In Settings → Controls → Vibration, adjust flight vibration separately from impacts. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Alpine Valley is 4 km wide, Red Canyon 5 km and Pacific Coast 6 km. Wind, aircraft and video reception are simulated.</p>" +
+      layoutDescription(stickLayout(o), autoThrottle(o), o.throttleCenter) +
+      "</p><h4>Keyboard or gamepad</h4><p>B or LB to arm or disarm · 1–6 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up buttons under Controls → Gamepad. Hold directions to steer. Flip upright works when inverted and nearly stationary on the ground. Reset immediately restarts the flight.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, arm and lift off, then tap RTH or D-pad up to start a simulated return. Configure altitude, speed and landing in Tune → GPS. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Flight parks are fictional. In Settings → Controls → Vibration, adjust flight vibration separately from impacts. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Alpine Valley is 4 km wide, Red Canyon 5 km and Pacific Coast 6 km. Wind, aircraft and video reception are simulated.</p>" +
       btn("Got it", "close", "primary"),
     back,
   );

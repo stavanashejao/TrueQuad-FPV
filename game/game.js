@@ -23,6 +23,8 @@ import {
   flightMode,
   flipUpright,
   modeSettings,
+  modeLabels,
+  autoThrottle,
   stickLayout,
 } from "./flight-controls.js";
 import { attachSticks } from "./sticks.js";
@@ -595,7 +597,15 @@ export async function enterGame({
     keys.clear();
   }
   const modes = $("flightModes");
+  // The last button is shared by the modes real firmware groups together.
+  const holdButton = modes.querySelector("#holdButton");
+  let holdMode = flightMode(o) > 2 ? flightMode(o) : 3;
   function paintMode() {
+    if (flightMode(o) > 2) holdMode = flightMode(o);
+    if (holdButton) {
+      holdButton.dataset.flyMode = holdMode;
+      holdButton.textContent = ["Angle", "Alt", "GPS"][holdMode - 3];
+    }
     for (const el of modes.children)
       el.setAttribute(
         "aria-pressed",
@@ -603,7 +613,7 @@ export async function enterGame({
       );
   }
   function changeMode(index) {
-    if (closing || ![0, 1, 2].includes(index)) return;
+    if (closing || ![0, 1, 2, 3, 4, 5].includes(index)) return;
     if (home.phase) toggleHome();
     if (flightMode(o) !== index) {
       const change = modeSettings(index);
@@ -614,17 +624,23 @@ export async function enterGame({
       sim.receiver.samples.length = 0;
       sim.receiver.last = {};
       sim.aid.resetBlend();
+      sim.hold.reset();
       sticks.configure();
       spins.fill(0);
       onModeChange(change);
     }
     paintMode();
+    if (index === 5 && !home.ready)
+      credit(0, home.installed ? "Waiting for GPS · Holding height only"
+        : "No GPS fitted · Holding height only", "warning");
     firstFrame = true;
     hud();
   }
   modes.onclick = (e) => {
     const el = e.target.closest("[data-fly-mode]");
-    if (el && running) changeMode(+el.dataset.flyMode);
+    if (!el || !running) return;
+    const index = +el.dataset.flyMode, last = home.installed ? 5 : 4;
+    changeMode(index > 2 && flightMode(o) === index ? (index >= last ? 3 : index + 1) : index);
   };
   paintMode();
   function pause() {
@@ -917,7 +933,7 @@ export async function enterGame({
         openAtlas();
         return;
       }
-      if (/^Digit[123]$/.test(e.code)) changeMode(+e.code.slice(-1) - 1);
+      if (/^Digit[1-6]$/.test(e.code)) changeMode(+e.code.slice(-1) - 1);
       if (e.code === "KeyB") requestSwitch = true;
       if (e.code === "KeyC") toggleView();
       if (e.code === "KeyG") toggleHome();
@@ -962,7 +978,7 @@ export async function enterGame({
         credit(0, "Quad upright");
       }
     }
-    for (const [index, name] of ["acro", "level", "horizon"].entries())
+    for (const [index, name] of ["acro", "level", "horizon", "angle", "altitudeHold", "positionHold"].entries())
       if (actions.includes(name)) changeMode(index);
     if (actions.includes("restart")) {
       $("restart").click();
@@ -973,7 +989,7 @@ export async function enterGame({
       openAtlas();
       return;
     }
-    if (actions.includes("flightMode")) changeMode((flightMode(o) + 1) % 3);
+    if (actions.includes("flightMode")) changeMode((flightMode(o) + 1) % (home.installed ? 6 : 5));
     if (actions.includes("home")) toggleHome();
     if (actions.includes("camera")) toggleView();
     if (actions.includes("photo")) shoot();
@@ -1414,9 +1430,10 @@ export async function enterGame({
           : attempt?attempt.label:testLine&&!custom?"Practice · Join gate "+(practiceGate+1):"Ready  ·  " + weather.name;
     $("toast").hidden = t > toastTime || !toastTime;
     const flightStatus = [
-      visible(o,"mode") && (home.phase ? "RTH" : o.assist ? "LEVEL" :
-        (o.aid === 1 ? "HORIZON " : o.aid === 2 && o.bf ? "TRAINER " : "ACRO ") +
-        Math.round(100 * (sim.armed && active ? sim.throttle : 0)) + "%"),
+      visible(o,"mode") && (home.phase ? "RTH" :
+        (o.aid === 2 && o.bf && !o.assist ? "TRAINER" : modeLabels[flightMode(o)]) +
+        (o.hold === 3 && o.assist && active && !sim.hold.locked ? " · NO GPS" : "") +
+        (autoThrottle(o) ? "" : " " + Math.round(100 * (sim.armed && active ? sim.throttle : 0)) + "%")),
       visible(o,"wind") && sim.wind.length().toFixed(1)+" m/s WIND",
     ].filter(Boolean).join(" · ");
     const lines=[
@@ -1454,7 +1471,7 @@ export async function enterGame({
     $("hint").hidden = active || !!o.hideSticks || home.blocked;
     if (!active)
       $("hint").textContent = !sim.armed ? (visible(o,"motorSwitch") ? "Tap Arm to fly" : "Pause → Arm") : matchMedia("(pointer:coarse)").matches
-        ? o.assist
+        ? autoThrottle(o)
           ? "Raise throttle to lift off"
           : o.throttleCenter === 1
             ? "Center = 0% · Push up for power"

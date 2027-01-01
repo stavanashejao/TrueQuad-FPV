@@ -284,7 +284,7 @@ export class VirtualSystems {
     if (f === "ap") {
       if (
         c.MOT_HOVER_LEARN &&
-        s.o.assist &&
+        s.autoThrust &&
         Math.abs(s.v.y) < 0.6 &&
         s.up.y > 0.95
       ) {
@@ -321,7 +321,7 @@ export class VirtualSystems {
             Math.max(0.6 * c.MOT_BAT_VOLT_MAX, c.MOT_BAT_VOLT_MIN),
             c.MOT_BAT_VOLT_MAX,
           );
-        s.throttle = clamp(s.throttle * (s.o.assist ? scale : scale * scale));
+        s.throttle = clamp(s.throttle * (s.autoThrust ? scale : scale * scale));
       }
     } else if (f === "inav") {
       if (this.airEnabled) {
@@ -402,7 +402,7 @@ export class VirtualSystems {
       c.motorStop &&
       c.motorstop_on_low &&
       this.rawThrottle < 0.05 &&
-      !s.o.assist &&
+      !s.autoThrust &&
       !this.airmode
     )
       y.fill(0);

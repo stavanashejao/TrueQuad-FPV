@@ -171,7 +171,7 @@ test("Wear persists per rotor and item across changes, practice reset and re-ent
   const user = checkout(account(), { frame: "frame-1" }),
     s = model(equip(factory(), user));
   const hit = new Vector3(1, 0, 0);
-  impactDamage(s, hit, new Vector3(-14, 0, 0), new Vector3());
+  impactDamage(s, hit, new Vector3(-20, 0, 0), new Vector3());
   const d = s.propWear.slice();
   assert(d[0] > 0 && !d[1] && d[3] > 0);
   requestFault(s, "stop", 2);

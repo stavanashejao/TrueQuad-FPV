@@ -1,5 +1,5 @@
 import { equipmentShock, strikeProfile } from "./impact-materials.js";
-import {strikeArm} from "./fracture.js";
+import {strikeArm, impactEnergy} from "./fracture.js";
 import {releaseBlade,breakup} from "./fragments.js";
 import { predict } from "./intelligence/models.js";
 // Virtual component wear. Rotor indices run clockwise from front left
@@ -145,6 +145,47 @@ export function brushTree(s, info, dt) {
   }
   return speed;
 }
+// Loss fraction from energy over strength: nothing below the yield point,
+// then a smooth rise to complete failure.
+function yieldLoss(x, start) {
+  const u = clip((x - start) / (1 - start));
+  return u * (0.55 + 0.45 * u);
+}
+// A spinning blade that touches the ground chips at every pass and brakes the
+// rotor. Its reaction kicks the quad sideways, which is how a low clip at
+// speed turns into a tumble. Energy comes from the rotor.
+export function scrapeProps(s, touching, n, face) {
+  for (const c of touching) {
+    if (c.kind !== "prop" || c.ring || !(c.normal > 0)) continue;
+    const i = c.i, rps = s.rps[i];
+    if (rps < 4 || s.propWear[i] >= 1) continue;
+    const tip = Math.PI * s.d * rps, h = 1 / 480;
+    const chip = Math.min(0.2, h * 9 * face.wear * (tip / 110) ** 1.5 * (s.hw?.build.wear ?? 1));
+    s.propWear[i] = add(s.propWear[i], chip);
+    s.onLoss?.("prop", i, chip);
+    refreshProps(s);
+    const inertia = s.propInertia || 1e-6;
+    const kick = Math.min(0.35 * face.friction * c.normal + 2e-4 * tip * s.mass,
+      (0.08 * inertia * 2 * Math.PI * rps) / (0.5 * s.d));
+    s.rps[i] = Math.max(0, rps - (kick * 0.5 * s.d) / (inertia * 2 * Math.PI));
+    // Blade travel at the outer edge is across the arm. FL and RR turn clockwise.
+    const turn = Math.sign(s.rotors?.spin[i] ?? 1) * (i % 2 ? -1 : 1);
+    const len = Math.hypot(c.r.x, c.r.z) || 1;
+    const k = s.v.clone().set((turn * c.r.z) / len, 0, (-turn * c.r.x) / len);
+    k.addScaledVector(n, -k.dot(n));
+    const moment = c.r.clone().cross(k).multiplyScalar(kick);
+    s.v.addScaledVector(k.applyQuaternion(s.q), kick / s.mass);
+    s.w.x += moment.x / s.J[0];
+    s.w.y += moment.y / s.J[1];
+    s.w.z += moment.z / s.J[2];
+    const scar = (s.scrape ??= [0, 0, 0, 0]);
+    scar[i] += chip;
+    if (scar[i] > 0.06 || s.propWear[i] >= 0.9) {
+      log(s, short[i] + " · prop strike", { kind: "impact", speed: tip, loss: scar[i], scrape: true });
+      scar[i] = 0;
+    }
+  }
+}
 // The contact plane is known, not the exact struck blade. Project the
 // hub locations onto its body-space normal, allowing tied leading edges.
 // Closing speed at each hub includes the pre-impact body rotation.
@@ -165,9 +206,19 @@ export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01, surface="so
   );
   const contactWeight = i => clip(1 - (projection(i)-leading)/(.22*s.d));
   const total=contactWeight(0)+contactWeight(1)+contactWeight(2)+contactWeight(3);
+  // Strength of one prop, one motor and the chassis, in joules. They follow
+  // the fitted weight, so heavy long-range parts survive more and a loaded
+  // quad hits its parts harder.
+  const grams = s.hw?.p;
+  const props = s.hw?.build.wear ?? 1;
+  const propJ = (3.1 * (grams ? grams.prop.g / 4 : s.f.mass * 0.0085)) / props;
+  const motorJ = 1.9 * (grams ? grams.motor.g / 4 : s.f.mass * 0.055);
+  const frameJ = (1.15 * s.materials.frameCapacity * (grams ? grams.frame.g : s.f.mass * 0.22)) /
+    (s.hw?.build.impact ?? 1);
   let loss = 0,
     failedArms = 0,
     maxSpeed = 0,
+    chassis = 0,
     peak = null,
     hit = [];
   for (let i = 0; i < 4; i++) {
@@ -191,18 +242,25 @@ export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01, surface="so
     maxSpeed = Math.max(maxSpeed, approach);
     const profile = strikeProfile(s, n, surface, approach, s.guardDamage[i]);
     if (!peak || profile.meanG > peak.meanG) peak = profile;
-    // Squared closing speed is a proxy for specific impact energy.
     const severity = predict("impact", [
       Math.min(1, approach / 16),
       s.mass / (s.mass + 0.45),
       exposure,
       s.o.stiffness / 200,
     ]);
-    const load =
-      ((damageShare * proximity * (approach ** 2 - 2.5 ** 2)) / 172) * (1 + 0.25 * severity);
+    // Energy this corner has to absorb: its share of the moving mass,
+    // reduced by what the surface gives, plus part of the sideways slide.
+    const across = Math.hypot(v.x + w.y * z, v.y + w.z * x - w.x * z, v.z - w.y * x);
+    const slide = Math.sqrt(Math.max(0, across ** 2 - approach ** 2));
+    const share = (damageShare * proximity) / Math.max(1, 0.3 * total);
+    const mass = impactEnergy(s.mass, s.J, n, x, z, 1, restitution) * 2;
+    const energy = share * profile.hard * (1 + 0.25 * severity) *
+      mass * (0.5 * (approach ** 2 - 2.5 ** 2) + 0.3 * approach * Math.min(slide, 2.5 * approach));
     const protection = profile.shielding;
     const previous = s.armDamage[i];
-    strikeArm(s,i,x,z,n,approach,damageShare*profile.hard*proximity/total,protection,restitution);
+    // Props give way first and spare the motor and arm behind them.
+    const spare = Math.max(0, energy - 0.5 * propJ * (1 - s.propWear[i]) * exposure);
+    strikeArm(s,i,x,z,n,approach,energy>0?spare/(mass*0.5*approach**2):0,protection,restitution);
     if (previous < 1 && s.armDamage[i] >= 1) failedArms |= 1 << i;
     if (guarded) {
       const crush = profile.guardLoss * proximity * damageShare;
@@ -211,13 +269,12 @@ export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01, surface="so
       loss = Math.max(loss, crush);
     }
     const spin = clip(s.rps[i] / s.maxSpin);
-    const blade =
-      (s.hw?.build.wear ?? 1) * load * profile.hard * (0.08 + 0.92 * exposure) *
-      (0.55 + spin) * profile.penetration * (1 - 0.45 * protection);
-    const bearing =
-      Math.max(0, load * profile.hard - 0.15) *
-      (0.13 + 0.34 * exposure) *
-      (1 - 0.5 * protection);
+    const blade = yieldLoss(
+      (energy * (0.08 + 0.92 * Math.sqrt(exposure)) * (0.6 + 0.7 * spin) *
+        profile.penetration * (1 - 0.45 * protection)) / propJ, 0.07);
+    const bearing = yieldLoss(
+      (spare * (0.3 + 0.7 * exposure) * (1 - 0.5 * protection)) / motorJ, 0.1);
+    chassis += spare * (1 - protection);
     if(blade>=1 && s.propWear[i]<1)releaseBlade(s,i,x,z);
     s.onLoss?.("prop", i, blade);
     s.onLoss?.("motor", i, bearing);
@@ -231,13 +288,16 @@ export function impactDamage(s, n, v, w, restitution=s.o.bounce*.01, surface="so
     hit.push(short[i]);
   }
   if (!hit.length) return;
-  const frameLoss = (s.hw?.build.impact ?? 1) * Math.max(0, maxSpeed ** 2 - 36) *
-    peak.hard * (1 - peak.shielding) / (450 * s.materials.frameCapacity);
+  const frameLoss = yieldLoss(chassis / frameJ, 0.12);
   s.onLoss?.("frame", 0, frameLoss);
   s.frameDamage = add(s.frameDamage, frameLoss);
   equipmentShock(s, n, peak.meanG, maxSpeed);
-  const normalSpeed = Math.max(0, -v.dot(n));
-  if (failedArms || normalSpeed > 16) breakup(s, normalSpeed, n, failedArms);
+  // Mounts and straps let go one after another as the shock grows. Express it
+  // as the speed of an equal hit on concrete. Extra payload pulls harder.
+  const load = Math.sqrt(s.mass * 1000 / (s.hw?.referenceMass ?? s.f.mass));
+  const shock = Math.max(0, -v.dot(n)) * peak.hard ** 0.3 *
+    Math.min(1.3, Math.max(0.8, load)) * (guarded ? 0.8 : 1);
+  if (failedArms || shock > 14) breakup(s, shock, n, failedArms);
   refreshProps(s);
   const detail = peak.first + " · " + peak.material + " · " + surface +
     " · ~" + Math.round(peak.meanG) + " g avg";

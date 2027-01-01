@@ -22,6 +22,8 @@ export class BoundaryReturn {
   }
 }
 
+// A prop with a tenth of its blades left makes no useful lift.
+const dead = { propWear: 0.9, motorDamage: 0.97, armDamage: 1 };
 // Only evaluate on impact. A practice cutout, throttle chop, inverted quad
 // or momentary brownout alone is not evidence of permanent crash damage.
 export function impactFailure(s) {
@@ -31,7 +33,7 @@ export function impactFailure(s) {
     ["motorDamage", "motor failed"],
     ["propWear", "prop broke"],
   ]) {
-    const i = s[field].findIndex((x) => x >= 1);
+    const i = s[field].findIndex((x) => x >= dead[field]);
     if (i !== -1) return corners[i] + " " + label;
   }
   for (const id of ["pack", "fc", "esc", "rx"]) {

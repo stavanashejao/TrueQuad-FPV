@@ -14,6 +14,8 @@ import { altitudeLoad, shoreRoughness } from "./altitude.js";
 import { dynamicInflow, liftOffset } from "./blade-sections.js";
 import { mixFirmware, spin, hoverInput } from "./tuning/mixer.js";
 import { AttitudeAid } from "./tuning/level.js";
+import { Hold } from "./flight-hold.js";
+import { autoThrottle } from "./flight-controls.js";
 import { hardware } from "./garage/parts.js";
 import { setWear, prepareLedger, logImpact } from "./garage/store.js";
 import {
@@ -58,6 +60,7 @@ export const factory = () => ({
   band: 5.8,
   videoNoise: 0, radioNoise: 0, polarization: 0, djiRegion: 0, djiGoggles: 0,
   assist: true,
+  hold: 0,
 
   quality: 1,
   shadows: 0, foliage: 0, effects: 1,
@@ -124,6 +127,9 @@ export class Flight {
     this.ext = extensions(opt, dt);
     this.alt = opt.altTune ? new RateLoop(opt.altTune, dt) : null;
     this.aid = new AttitudeAid();
+    this.hold = new Hold((opt.seed ?? 6215) ^ 5171);
+    this.landed = false;
+    this.autoThrust = autoThrottle(opt);
     this.o = opt;
     this.receiver = new InputQueue();
     initDamage(this);
@@ -252,8 +258,8 @@ export class Flight {
     this.powertrain.rotorPower.fill(this.power / (4 * opt.efficiency * 0.01));
     this.powertrain.update(this, 0);
     // Mid-air labs request a hover initial condition at the real electrical
-    // load. Limit it to the
-    // loaded drive's attainable steady speed. Keep the theoretical hover
+    // load. Limit it to the loaded drive's attainable steady speed. Keep the
+    // theoretical hover
     // target separate so a weak build still asks for full collective.
     let specificY = g;
     {
@@ -543,6 +549,7 @@ export class Flight {
         : [-curve(pitch), -curve(yaw) * 0.69, -curve(roll)];
     const outputScale = tune ? tune.ceiling * this.meter.sagScale() : 1;
     let collective;
+    const auto = (this.autoThrust = autoThrottle(o, returning));
     if (o.assist) {
       const lateral = v.x * Math.cos(e.y) - v.z * Math.sin(e.y),
         fwd = -v.x * Math.sin(e.y) - v.z * Math.cos(e.y);
@@ -551,13 +558,17 @@ export class Flight {
         bank = this.alt?.axes[2].max ?? tilt,
         bound = bf || this.alt ? tilt : 0.82,
         strength = bf ? bf.angle_p_gain * 0.1 : (this.alt?.axes[0].level ?? 6);
+      // Only the game's Level mode and the return flight brake by leaning.
+      const assistBrake = returning || !(o.hold > 0) ? brake : 0;
+      const held = !returning && o.hold === 3
+        ? this.hold.lean(this, pitch, roll, dt) : null;
       const a = clamp(
-        tilt * pitch - fwd * brake * (1 - Math.abs(pitch)),
+        held?.[0] ?? tilt * pitch - fwd * assistBrake * (1 - Math.abs(pitch)),
         -bound,
         bound,
       );
       const b = clamp(
-        bank * roll - lateral * brake * (1 - Math.abs(roll)),
+        held?.[1] ?? bank * roll - lateral * assistBrake * (1 - Math.abs(roll)),
         this.alt ? -bank : -bound,
         this.alt ? bank : bound,
       );
@@ -568,6 +579,8 @@ export class Flight {
         tune || this.alt ? target[1] : -yaw * 2.7,
         clamp((-b - e.z) * (this.alt?.axes[2].level ?? strength), -5, 5),
       ];
+    }
+    if (auto) {
       // Return profiles already specify their own vertical speed in m/s.
       const speed = returning ? 7 : lift < 0 ? this.levelSpeeds.down : this.levelSpeeds.up;
       const requested = lift * speed;
@@ -575,13 +588,18 @@ export class Flight {
       // speed transitions continuously to the usual climb controller.
       const braking = returning ? 0 :
         this.levelSpeeds.extraDamping * Math.max(0, Math.min(requested, 0) - v.y);
-      collective =
-        (this.mass * clamp(g + 3.6 * (requested - v.y) + braking, 0, 4 * g)) /
+      const climb = !returning && o.hold > 1
+        ? this.hold.climb(this, lift, dt)
+        : 3.6 * (requested - v.y) + braking;
+      // Landed: the controller spools down until the stick asks for a climb.
+      if (this.landed && lift > 0.05) this.landed = false;
+      collective = this.landed ? 0 :
+        (this.mass * clamp(g + climb, 0, 4 * g)) /
         (this.alt?.ap && !this.alt.c.ATC_ANGLE_BOOST
           ? 1
           : Math.max(0.45, up.y));
     } else {
-      // Manual throttle in Acro. Copter commands thrust, other profiles command drive.
+      // Manual throttle. Copter commands thrust, other profiles command drive.
       this.throttle = clamp(
         throttle ?? this.trim + lift * (lift > 0 ? 1 - this.trim : this.trim),
       );
@@ -594,7 +612,15 @@ export class Flight {
           tune.throttle(input * this.meter.cut),
           raw,
         );
-      } else if (this.alt) this.throttle = this.alt.throttle(this.throttle);
+      } else if (this.alt) {
+        this.throttle = this.alt.throttle(this.throttle);
+        // Stabilize adds thrust as it leans. Betaflight and INAV have their
+        // own tilt compensation settings.
+        if (o.assist && this.alt.ap && this.alt.c.ATC_ANGLE_BOOST)
+          this.throttle = clamp(
+            (this.throttle * clamp(10 * up.y)) / Math.max(0.1, up.y),
+          );
+      }
       collective =
         4 *
         thrust(
@@ -712,7 +738,7 @@ export class Flight {
     this.clipped = false;
     const inverse = 1 / thrust(rho, 1, this.d, this.ct);
     if(this.heightLimit!=null)collective=limitClimb(this,collective,up.y);
-    if (o.assist||this.braking)
+    if (auto||this.braking)
       this.throttle = maxRps
         ? driveFraction(
             clamp(Math.sqrt((collective * inverse) / 4) / maxRps),

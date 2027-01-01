@@ -13,7 +13,7 @@ export const optionTabs = [
 // A target is a control on that tab. A leading > opens a panel directly.
 // where: 1 only before takeoff, 2 only during a flight.
 export const optionIndex = [
-  ["Flight mode", "controls", "controlMode", "acro level horizon angle beginner"],
+  ["Flight mode", "controls", "controlMode", "acro level horizon angle beginner stabilize altitude position hold loiter gps baro"],
   ["Stick response", "controls", "response", "soft balanced direct sensitivity expo"],
   ["Touch sticks", "controls", "hideSticks", "hide show on-screen joystick"],
   ["Gamepad gimbals", "controls", "radioHud", "radio overlay stick display"],

@@ -20,6 +20,9 @@ const actions = {
   acro: "Select Acro",
   level: "Select Level",
   horizon: "Select Horizon",
+  angle: "Select Angle",
+  altitudeHold: "Select Altitude hold",
+  positionHold: "Select Position hold",
   up: "Pitch forward (hold)",
   down: "Pitch back (hold)",
   left: "Roll left (hold)",
@@ -30,7 +33,7 @@ const actions = {
   yawRight: "Yaw right (hold)",
   map: "Open map",
   home: "Return to Home / cancel",
-  flightMode: "Cycle Acro / Level / Horizon",
+  flightMode: "Cycle flight modes",
   start: "Start flight",
 };
 const sign = [1, -1, 1, -1];

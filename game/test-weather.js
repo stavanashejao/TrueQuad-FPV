@@ -129,7 +129,7 @@ test("Front selection drives actual density, gust direction, immersion, thermal 
   assert.notEqual(calm.rho, advance(create({ windOn: false }, null), 25).rho);
 });
 test("Impact maps contact direction into body axes, including tied edges and rotated quads", () => {
-  const a = strike(create({ guardOn: false }), 1, 0, 1, 9);
+  const a = strike(create({ guardOn: false }), 1, 0, 1, 12);
   assert.deepEqual(a.damage.map(Boolean), [true, false, false, false]);
   assert(a.motorDamage[0] > 0 && a.frameDamage > 0);
   const b = strike(create({ guardOn: false }), -1, 0, 0, 9);

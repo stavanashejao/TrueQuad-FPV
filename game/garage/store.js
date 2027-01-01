@@ -47,7 +47,8 @@ export function snapshot(o = {}) {
         )
       : {}),
     ...(typeof o?.assist === "boolean"
-      ? { assist: o.assist, aid: [1, 2].includes(o.aid) ? o.aid : 0 }
+      ? { assist: o.assist, aid: [1, 2].includes(o.aid) ? o.aid : 0,
+          hold: [1, 2, 3].includes(o.hold) ? o.hold : 0 }
       : {}),
     navigation: navigation(o?.navigation),
     osd: cleanLayout(o?.osd),

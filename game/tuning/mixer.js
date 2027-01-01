@@ -55,7 +55,7 @@ export function mixFirmware(s, cmd, direction, deflection) {
   const idle = tune?.idle ?? (ap ? 0 : (alt?.idle ?? 0.045));
   const span = 1 - idle;
   let throttle = s.throttle;
-  if (s.o.assist || s.braking) {
+  if (s.autoThrust || s.braking) {
     throttle = ap
       ? copterThrust(alt.c, throttle)
       : clamp((throttle - idle) / span);
@@ -88,7 +88,7 @@ export function mixFirmware(s, cmd, direction, deflection) {
   // Preserve that thrust budget and leave room for bank/pitch corrections.
   // Copter already mixes in thrust units and has its own yaw headroom.
   s.yawLimited = 0;
-  if (!ap && s.o.assist && cmd[1]) {
+  if (!ap && s.autoThrust && cmd[1]) {
     const factor = alt ? 1 : span;
     const drive = idle + span * throttle;
     let floor = idle,
@@ -156,7 +156,7 @@ export function mixFirmware(s, cmd, direction, deflection) {
     );
   }
   if (ap && ex?.mixing) {
-    const priority = s.o.assist
+    const priority = s.autoThrust
       ? deflection > 0.1
         ? ex.c.ATC_THR_MIX_MAX
         : ex.c.ATC_THR_MIX_MIN

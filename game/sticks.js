@@ -1,4 +1,4 @@
-import { responseCurve, stickLayout } from "./flight-controls.js";
+import { autoThrottle, responseCurve, stickLayout } from "./flight-controls.js";
 
 // Touch gimbals, a spring-return gamepad and digital inputs all feed this
 // state. Retain commands here, never in the aircraft or the attitude solver.
@@ -15,7 +15,7 @@ export const curves = [
 ];
 export function layoutDescription(mode, assist, curve = 0) {
   if (assist)
-    return "Both sticks center. Level helps brake horizontal motion and requests zero climb at center. Acro and Horizon use manual throttle.";
+    return "Both sticks center. Level, Altitude hold and Position hold request zero climb at center. Acro, Horizon and Angle use manual throttle.";
   const release = [
     "Throttle and yaw center. Pitch and roll stay where you release them and keep commanding rotation.",
     "Throttle stays where you leave it. Yaw, pitch and roll center. Select Midpoint for a conventional full throttle range.",
@@ -158,7 +158,7 @@ export function attachSticks(sim) {
     stickLayout(sim.o),
     sim.trim,
     sim.o.throttleCenter,
-    sim.o.assist,
+    autoThrottle(sim.o),
   );
   const left = document.getElementById("throttle"),
     right = document.getElementById("steer"),
@@ -168,7 +168,7 @@ export function attachSticks(sim) {
   function configure() {
     const oldMode = sticks.mode;
     sticks.trim = sim.trim;
-    sticks.assist = sim.o.assist;
+    sticks.assist = autoThrottle(sim.o);
     sticks.mode = stickLayout(sim.o);
     sticks.curve = sticks.assist ? 0 : sim.o.throttleCenter;
     // Keep captured fingers under control. Drop any latched commands

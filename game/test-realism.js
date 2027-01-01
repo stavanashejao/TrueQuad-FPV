@@ -1,7 +1,10 @@
 // Behaviour taken from bench data, flight physics and the owner's fix plan.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
+import { contact, kinetic, reach } from "./contact.js";
+import { refreshProps } from "./damage.js";
+import { impactFailure } from "./flight-outcome.js";
 import { Flight, factory, frames, dt, g, rad } from "./physics.js";
 import { fit, hardware } from "./garage/parts.js";
 import { restoreTune } from "./tuning/presets.js";
@@ -212,4 +215,102 @@ test("Motor direction must match the firmware, and old saves keep flying", () =>
   assert.equal(migrateSpin(save).navigation.bf.rotors.reversed, 15);
   assert(!spinMismatch(migrateSpin(save)) && spinMismatch(save));
   assert.equal(migrateSpin({ bf: {} }).navigation, undefined);
+});
+
+const outline = new Vector3(0, 1, 0);
+const crash = (s, { pitch = 0, roll = 0, v, surface = "soil", throttle = 0, seconds = 3 }) => {
+  s.q.setFromAxisAngle(new Vector3(1, 0, 0), pitch * rad)
+    .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * rad));
+  s.v.set(...v);
+  s.w.set(0, 0, 0);
+  s.p.set(0, reach(s, outline) + 0.001, 0);
+  let turned = 0, gained = 0;
+  for (let i = 0; i < seconds / dt && !s.detached; i++) {
+    s.step({ throttle });
+    const depth = reach(s, outline) - s.p.y;
+    if (depth > 0) {
+      const before = kinetic(s), spin = s.rps.reduce((a, b) => a + b * b, 0);
+      contact(s, outline, depth, surface);
+      // Anything gained must come out of the rotors.
+      if (spin === s.rps.reduce((a, b) => a + b * b, 0))
+        gained = Math.max(gained, kinetic(s) - before);
+    }
+    if (!s.powered && s.rps.some(Boolean) === false && s.v.length() < 0.02) break;
+    turned += s.w.length() * dt;
+  }
+  return { turned, gained };
+};
+test("Crash damage rises smoothly with speed, without a special speed", () => {
+  const hurt = (speed, surface) => {
+    const s = fly("frame-0", { damageOn: true });
+    s.rps.fill(s.hoverSpin);
+    s.v.set(0, 0, -speed);
+    contact(s, new Vector3(0, 0, 1), 0.001, surface);
+    return [...s.propWear, ...s.motorDamage, ...s.armDamage].reduce((a, b) => a + b, 0);
+  };
+  let last = 0;
+  for (let v = 3; v <= 15; v += 0.25) {
+    const x = hurt(v, "concrete");
+    assert(x >= last - 1e-9 && x - last < 0.45, v + " " + x + " after " + last);
+    last = x;
+  }
+  assert(hurt(2.4, "concrete") < 0.02);
+  // About 48 km/h into concrete: a prop is lost, motor and arm are hurt.
+  const s = fly("frame-0", { damageOn: true });
+  s.v.set(-9.4, 0, -9.4);
+  contact(s, new Vector3(1, 0, 1).normalize(), 0.001, "concrete");
+  assert(s.propWear[0] === 1 && s.motorDamage[0] > 0.2 && s.armDamage[0] > 0.1);
+  assert(!s.detached && impactFailure(s).includes("prop"));
+  // Softer ground hurts less.
+  for (const v of [9, 12, 15])
+    assert(hurt(v, "concrete") > hurt(v, "wood") && hurt(v, "wood") > hurt(v, "soil") &&
+      hurt(v, "soil") > hurt(v, "snow"));
+});
+
+test("A heavier quad on the same frame breaks more at the same speed", () => {
+  const hit = (weight) => {
+    const s = fly("frame-0", { damageOn: true, weight });
+    s.v.set(0, 0, -9);
+    contact(s, new Vector3(0, 0, 1), 0.001, "concrete");
+    return s.propWear[0];
+  };
+  assert(hit(140) > hit(100) + 0.03 && hit(100) > hit(80));
+});
+
+test("Crashes tumble to rest on the real outline and never gain energy", () => {
+  for (const frame of ["frame-0", "frame-3", "frame-6"]) {
+    const s = fly(frame, { damageOn: true });
+    s.powered = false;
+    const soft = crash(s, { v: [0.3, -1, 0], seconds: 2 });
+    assert(s.up.y > 0.99 && s.v.length() < 0.05 && soft.gained < 1e-9, frame);
+    const q = fly(frame, { damageOn: true });
+    q.powered = false;
+    const hard = crash(q, { pitch: -45, v: [0, -12, -20], seconds: 3 });
+    assert(hard.turned > Math.PI && hard.gained < 1e-9, frame + " " + hard.turned);
+    assert(q.v.length() < 6);
+  }
+});
+
+test("Blades chip and the quad flips when a spinning prop drags on tarmac", () => {
+  const drag = (surface) => {
+    const s = fly("frame-6", { damageOn: true });
+    crash(s, { pitch: -38, v: [0, -0.8, -18], surface, throttle: 0.3, seconds: 1.5 });
+    return Math.max(...s.propWear);
+  };
+  assert(drag("asphalt") > 0.2 && drag("asphalt") > drag("soil"));
+});
+
+test("A badly broken prop shakes harder than a chipped one, a bare hub runs smooth", () => {
+  const shake = (loss) => {
+    const s = fly("frame-0");
+    s.propWear[0] = loss;
+    refreshProps(s);
+    let peak = 0;
+    for (let i = 0; i < 480; i++) {
+      s.step({ throttle: 0.4 });
+      peak = Math.max(peak, Math.abs(s.vibration));
+    }
+    return peak;
+  };
+  assert(shake(0.83) > shake(0.43) && shake(0.43) > shake(0.1) && shake(1) < shake(0.43));
 });

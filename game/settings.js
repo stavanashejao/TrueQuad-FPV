@@ -649,6 +649,7 @@ export function validated(o, n) {
   }
   result.bloom = result.bloom === 0 ? 0 : 1;
   result.climbLimit = result.climbLimit === 1 ? 1 : 0;
+  if (![0, 1, 2, 3].includes(result.hold)) result.hold = 0;
   result.contact = result.contact === 0 ? 0 : 1;
   if (![0, 1, 2, 3].includes(result.ledMode)) result.ledMode = 0;
   for(const [k,def] of Object.entries({quality:1,reflections:1,shadows:0,foliage:0}))

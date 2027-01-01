@@ -151,7 +151,11 @@ test("Light taps scuff only once per bounce cluster and do not mask a hard secon
     const before = JSON.stringify(s.ledger);
     s.t += 0.05;
     hit(s, 4, "metal");
-    assert.equal(JSON.stringify(s.ledger), before);
+    // Another touch only lets the spinning blades graze the metal.
+    const again = JSON.parse(before), worn = JSON.parse(JSON.stringify(s.ledger));
+    assert(worn.prop.every((x, i) => x - again.prop[i] < 0.02));
+    worn.prop = again.prop;
+    assert.deepEqual(worn, again);
     hit(s, 14, "metal");
     assert.notEqual(JSON.stringify(s.ledger), before);
   }

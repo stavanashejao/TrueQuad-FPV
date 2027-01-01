@@ -1,4 +1,5 @@
 import { arrange } from "./placement.js";
+import { flightMode, modeLabels } from "../flight-controls.js";
 import { clamp } from "../tuning/profile.js";
 import { registry, unpack } from "./registry.js";
 const deg = 180 / Math.PI,
@@ -230,7 +231,7 @@ function nativeDisplay(s) {
     quality = ex.link ?? 100,
     dbm = ex.dbm ?? -30;
   const t = s.t,
-    mode = s.o.assist ? "LEVEL" : s.o.aid === 1 ? "HORIZON" : "ACRO",
+    mode = modeLabels[flightMode(s.o)],
     throttle = percent(100 * s.throttle),
     mah = s.meter.used,
     wh = s.meter.usedWh / 1000;
@@ -803,7 +804,7 @@ function extraReading(key, s) {
     case "stickR":
       return "R " + stick(rc.roll, rc.pitch);
     case "flightMode":
-      return s.o.assist ? "LEVEL" : s.o.aid === 1 ? "HORIZON" : "ACRO";
+      return modeLabels[flightMode(s.o)];
     case "speedAir":
       return "AIR " + s.air.length().toFixed(1) + "m/s";
     case "windVector":

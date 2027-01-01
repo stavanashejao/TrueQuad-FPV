@@ -1,15 +1,36 @@
 // Keep the saved assist/aid fields compatible with existing aircraft.
-export const flightModes = ["Acro", "Level", "Horizon"];
+// hold splits the self-leveling family: 0 game Level, 1 Angle with a manual
+// throttle, 2 barometer altitude hold, 3 GPS position hold.
+export const flightModes = [
+  "Acro", "Level", "Horizon", "Angle", "Altitude hold", "Position hold",
+];
+export const modeLabels = ["ACRO", "LEVEL", "HORIZON", "ANGLE", "ALT HOLD", "POS HOLD"];
+export const modeHints = [
+  "Manual throttle and rotation. Center each rotation axis to stop turning.",
+  "Easiest. Levels itself, brakes and holds its climb speed for you.",
+  "Self-leveling near center, rotation at the edges. Manual throttle.",
+  "Levels itself. You work the throttle, and the quad drifts on until you brake.",
+  "Levels itself and holds height with the barometer. It still drifts with the wind.",
+  "Holds height and place with GPS when you let go. Needs a GPS and six satellites.",
+];
 export const responses = ["Soft", "Balanced", "Direct"];
 export function flightMode(o) {
-  return o.assist ? 1 : o.aid === 1 ? 2 : 0;
+  return o.assist ? (o.hold > 0 ? 2 + o.hold : 1) : o.aid === 1 ? 2 : 0;
+}
+// True while the flight controller works the throttle.
+export function autoThrottle(o, returning = false) {
+  return !!o.assist && (o.hold !== 1 || returning);
 }
 export function modeSettings(index) {
-  return { assist: index === 1, aid: index === 2 ? 1 : 0 };
+  return {
+    assist: index === 1 || index > 2,
+    aid: index === 2 ? 1 : 0,
+    hold: index > 2 ? index - 2 : 0,
+  };
 }
 export function stickLayout(o) {
-  // Horizon needs spring-return bank and pitch to recover on release.
-  if (o.assist || (o.aid === 1 && o.stickMode === 0)) return 2;
+  // Self-leveling needs spring-return bank and pitch to recover on release.
+  if (autoThrottle(o) || ((o.assist || o.aid === 1) && o.stickMode === 0)) return 2;
   return o.stickMode;
 }
 // Pilot-side shaping only. Lab signals and the firmware rate tables stay raw.

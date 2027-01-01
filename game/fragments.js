@@ -176,21 +176,21 @@ const mounts = [
   ["gps", 23, 0, 0.33, 0.88, 18, 0.32, 0.14, 0.32, 0xe3dfd1],
   ["buzzer", 24, 0.28, 0.21, 0.75, 19, 0.23, 0.21, 0.23, 0x241f28],
   ["rx", 25, -0.14, 0.25, 0.7, 21, 0.32, 0.08, 0.23, 0x193027],
-  ["camera", 6, 0, 0.14, -1, 17, 0.52, 0.43, 0.36, 0x313842],
-  ["pack", 5, 0, 0.43, 0, 19, 0.75, 0.53, 1.45, 0x535866],
+  ["camera", 6, 0, 0.14, -1, 18.5, 0.52, 0.43, 0.36, 0x313842],
+  ["pack", 5, 0, 0.43, 0, 16.5, 0.75, 0.53, 1.45, 0x535866],
   ["vtx", 4, 0, 0.17, 0.57, 20, 0.57, 0.13, 0.5, 0x60616b],
   ["esc", 3, 0, 0.045, 0, 23, 0.55, 0.075, 0.55, 0x204535],
   ["fc", 2, 0, 0.18, 0, 24, 0.54, 0.068, 0.54, 0x235868],
 ];
 export function breakup(s, speed, n, failedArms = 0) {
-  if ((speed <= 16 && !failedArms) || !s.o.damageOn || s.detached) return;
+  if (!s.o.damageOn || s.detached) return;
   const detached = new Uint8Array(27);
   const parts = s.hw?.p;
   let brokenFrame = false;
   const list = (s.fragments ??= []);
-  // A fatigue failure below the terminal-impact threshold only releases
-  // components on the failed arms, even on a fragile build.
-  const stress = speed > 16 ? speed * Math.sqrt(s.hw?.build.impact ?? 1) : 0;
+  // Speed of an equal hit on concrete. Each mount has its own limit below, so
+  // parts come off one by one as crashes get harder.
+  const stress = speed * Math.sqrt(s.hw?.build.impact ?? 1);
   function eject(kind, slot, x, y, z, w, h, d, tint) {
     const r = new Vector3(x, y, z).multiplyScalar(s.arm);
     const v = new Vector3();
@@ -245,7 +245,7 @@ export function breakup(s, speed, n, failedArms = 0) {
       z = ((i < 2 ? -1 : 1) * (s.armZ ?? s.arm)) / s.arm;
     const residual=1-.42*s.armDamage[i];
     if (!(failedArms & (1 << i)) &&
-        stress * (1 - 0.22 * (x * n.x + z * n.z)) < 21*residual) continue;
+        stress * (1 - 0.22 * (x * n.x + z * n.z)) < 24*residual) continue;
     s.armDamage[i]=1;
     const offset=3*i;
     const sections=s.sectionsWear;

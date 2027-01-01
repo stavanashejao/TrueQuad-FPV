@@ -76,8 +76,11 @@ export function frameResponse(s, h, mean) {
       wear = s.motorDamage[i]+.65*(s.armDamage?.[i]??0)+(s.practice?.shaft[i]??0)*.65;
     if (!loss && !wear) continue;
     const speed = s.rps[i];
+    // Imbalance grows with every missing blade piece. Only a bare hub, with
+    // nothing left to throw, runs smoothly again.
+    const bare = Math.min(1, Math.max(0, (1 - loss) / 0.04));
     const amp =
-      (0.27 * loss * (1 - loss) + 0.044 * wear) * (speed / s.maxSpin) ** 2;
+      ((0.27 * loss * (1 - 0.35 * loss)) * bare + 0.044 * wear) * (speed / s.maxSpin) ** 2;
     if (amp){
       faults[count++]=amp;
       faults[count++]=s.rotorPhase[i];
