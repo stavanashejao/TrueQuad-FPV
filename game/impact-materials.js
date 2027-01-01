@@ -43,19 +43,19 @@ export function materials(base, design = 0, cfg = {}) {
 // bounce and grip. wear: how fast it chips a spinning blade, concrete = 1.
 // Game estimates ordered by everyday experience, not material tests.
 const surfaces = {
-  soil: { crush: 0.018, rebound: 0.72, friction: 1, wear: 0.14, wetRebound: -0.32, wetFriction: 0.35 },
-  dirt: { crush: 0.011, rebound: 0.7, friction: 0.95, wear: 0.35, wetRebound: -0.3, wetFriction: -0.2 },
-  sand: { crush: 0.035, rebound: 0.35, friction: 1.1, wear: 0.3, wetRebound: 0.1, wetFriction: 0 },
-  snow: { crush: 0.08, rebound: 0.25, friction: 0.45, wear: 0.05, wetRebound: 0, wetFriction: -0.1 },
-  shore: { crush: 0.045, rebound: 0.3, friction: 0.9, wear: 0.12, wetRebound: 0, wetFriction: 0 },
-  gravel: { crush: 0.008, rebound: 0.6, friction: 0.85, wear: 0.9, wetRebound: -0.05, wetFriction: -0.1 },
-  wood: { crush: 0.005, rebound: 0.82, friction: 1, wear: 0.5 },
-  floor: { crush: 0.003, rebound: 0.9, friction: 0.9, wear: 0.55 },
-  asphalt: { crush: 0.0015, rebound: 0.97, friction: 1.05, wear: 1 },
-  concrete: { crush: 0.001, rebound: 1, friction: 1, wear: 1 },
-  rock: { crush: 0.001, rebound: 1, friction: 0.95, wear: 1.1 },
-  metal: { crush: 0.001, rebound: 1, friction: 0.78, wear: 0.7, wetFriction: -0.38 },
-  solid: { crush: 0.002, rebound: 1, friction: 1, wear: 0.85 },
+  soil: { crush: 0.018, rebound: 0.72, friction: 1, wear: 0.05, wetRebound: -0.32, wetFriction: 0.35 },
+  dirt: { crush: 0.011, rebound: 0.7, friction: 0.95, wear: 0.12, wetRebound: -0.3, wetFriction: -0.2 },
+  sand: { crush: 0.035, rebound: 0.35, friction: 1.1, wear: 0.15, wetRebound: 0.1, wetFriction: 0 },
+  snow: { crush: 0.08, rebound: 0.25, friction: 0.45, wear: 0.02, wetRebound: 0, wetFriction: -0.1 },
+  shore: { crush: 0.045, rebound: 0.3, friction: 0.9, wear: 0.06, wetRebound: 0, wetFriction: 0 },
+  gravel: { crush: 0.008, rebound: 0.6, friction: 0.85, wear: 0.5, wetRebound: -0.05, wetFriction: -0.1 },
+  wood: { crush: 0.005, rebound: 0.82, friction: 1, wear: 0.4 },
+  floor: { crush: 0.003, rebound: 0.9, friction: 0.9, wear: 0.45 },
+  asphalt: { crush: 0.0015, rebound: 0.97, friction: 1.05, wear: 0.8 },
+  concrete: { crush: 0.001, rebound: 1, friction: 1, wear: 0.8 },
+  rock: { crush: 0.001, rebound: 1, friction: 0.95, wear: 0.9 },
+  metal: { crush: 0.001, rebound: 1, friction: 0.78, wear: 0.6, wetFriction: -0.38 },
+  solid: { crush: 0.002, rebound: 1, friction: 1, wear: 0.7 },
 };
 export const surfaceNames = Object.keys(surfaces);
 const face = { crush: 0, rebound: 1, friction: 1, wear: 1 };

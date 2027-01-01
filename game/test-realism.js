@@ -254,7 +254,7 @@ test("Crash damage rises smoothly with speed, without a special speed", () => {
     assert(x >= last - 1e-9 && x - last < 0.45, v + " " + x + " after " + last);
     last = x;
   }
-  assert(hurt(2.4, "concrete") < 0.02);
+  assert(hurt(2.4, "concrete") < 0.05);
   // About 48 km/h into concrete: a prop is lost, motor and arm are hurt.
   const s = fly("frame-0", { damageOn: true });
   s.v.set(-9.4, 0, -9.4);

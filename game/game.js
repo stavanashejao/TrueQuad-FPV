@@ -32,7 +32,8 @@ import { enterPass } from "./routes.js";
 import { wildlife } from "./wildlife.js";
 import {ParkFlow} from "./park-flow.js";
 import { windField } from "./air.js";
-import { contact } from "./contact.js";
+import { contact, reach } from "./contact.js";
+import { openGround, groundType, groundNormal } from "./ground-types.js";
 import { practice } from "./practice.js";
 import { Recorder, channels } from "./telemetry.js";
 import { graph } from "./scope.js";
@@ -59,7 +60,7 @@ import {loadPark} from "./parks/load.js";
 import {parks,inside} from "./parks/catalog.js";
 import { course, worlds, tasks } from "./world.js";
 import { brushTree, requestFault } from "./damage.js";
-import {fragmentView,stepFragments} from "./fragments.js";
+import {fragmentView} from "./fragments.js";
 import { craft, rotorPose } from "./craft.js";
 import { scenario, clock, fronts } from "./director.js";
 import { precipitation } from "./weather-view.js";
@@ -341,6 +342,50 @@ export async function enterGame({
     stuff.boxes, world.items,
   );
   let lifted=false,settled=0,deckAward=false;
+  // down: landed and staying put. resting: on the ground, any way up.
+  // wreck: a broken quad tumbling to a stop before the flight ends.
+  let down=false,resting=false,wreck=null,tipped=0;
+  const baseGround = openGround({ n: compact?.spec.n, venue, id });
+  const groundBar = $("groundBar"), turtleButton = $("turtleButton"),
+    finishButton = $("finishFlight");
+  function setDown(actor) {
+    down = sim.landed = true;
+    // A moving deck still has to be held before it counts.
+    lifted = !!actor;
+    flightCueSound("land");
+    if (home.phase) {
+      home.stop();
+      clear();
+      powerOff();
+      credit(0, "Home · Landed", null);
+    } else credit(0, "Landed · Raise throttle to fly on", null);
+  }
+  function powerOff() {
+    sim.armed = sim.powered = false;
+    sim.turtle = null;
+    sim.outputs.fill(0);
+    sim.throttle = 0;
+  }
+  function powerOn() {
+    sim.armed = sim.powered = sim.landed = true;
+    sim.crashStopped = false;
+    if (sim.tune) sim.tune.crashSince = null;
+    if (sim.ext && "raised" in sim.ext) sim.ext.raised = false;
+    sim.I.fill(0);
+  }
+  function toggleTurtle() {
+    if (closing || wreck || !active) return;
+    // One tap arms and flips, as with a turtle switch on a radio.
+    if (!sim.armed && resting && sim.up.y < 0.5) powerOn();
+    const message = flipUpright(sim, detect(sim.p, radius).floor);
+    if (message) credit(0, message, "warning");
+    else {
+      home.stop();
+      clear();
+      credit(0, "Turtle mode · Push pitch or roll", null);
+    }
+    uiTime = 0;
+  }
   const practiceCoach = new PracticeCoach();
   let coach = new FlightCoach();
   const returnButton = $("returnHome");
@@ -350,16 +395,16 @@ export async function enterGame({
     if (sim.armed) {
       home.stop();
       clear();
-      sim.armed = sim.powered = false;
-      sim.outputs.fill(0);
-      sim.throttle = 0;
+      powerOff();
       credit(0, "Disarmed");
     } else {
-      if (active || sim.faultEvent || sim.crashStopped) return;
+      if (wreck || sim.faultEvent) return;
+      if (active && !resting) return credit(0, "Arm again once it is on the ground", "warning");
+      if (active && sim.up.y < 0.5) return toggleTurtle();
       if (home.blocked) return credit(0, "Waiting for GPS", "warning");
       if (!canStart(sim)) return credit(0, "Tilt exceeds small_angle", "warning");
       if (input.lift > 0.025) return credit(0, "Lower throttle to arm", "warning");
-      sim.armed = sim.powered = true;
+      powerOn();
       credit(0, "Armed · Raise throttle");
       effect("start");
     }
@@ -445,6 +490,7 @@ export async function enterGame({
     tricks = new Set(),
     found = new Set(),
     toastTime = 0,
+    screenTime = 0,
     committed = false;
   let maxSpeed = 0,
     maxHeight = 0,
@@ -578,7 +624,7 @@ export async function enterGame({
   }
   function credit(amount, msg, tone = amount ? "reward" : null) {
     score += amount;
-    toastTime = sim.t + 2.5;
+    toastTime = screenTime + 2.5;
     $("toast").textContent = msg + (amount ? "  +" + amount + " XP" : "");
     if (tone) flightCueSound(tone);
   }
@@ -665,31 +711,12 @@ export async function enterGame({
     if (sim.faultEvent?.smoke) flightCueSound("fuse");
     else if (won) effect("win");
     else if (message === "Water contact") flightCueSound("splash");
-    else if (message === "Soft landing" || message === "Pilot disarm") flightCueSound("land");
+    else if (message === "Soft landing") flightCueSound("land");
     else if (message !== "Severe impact") effect("warning");
     if (won&&!testLine) score += attempt ? (rehearsal ? 0 : 150 + attempt.result(sim,travel).rating) : 150;
     commit(won);
-    // Freeze the flight ledger and pilot inputs at terminal impact. Only
-    // the loose pieces advance during this optional chase-camera cutaway.
-    if(message==="Severe impact"&&sim.detached&&sim.fragments?.length&&!quietMenu&&!mapDraw&&!rendererForTest){
-      const priorView=camMode;
-      camMode=1;
-      $("interference").style.opacity=0;
-      const start=performance.now();
-      let ticks=0;
-      // Keep the chase view clear even when the camera or VTX was lost.
-      $("videoWarning").hidden=true;
-      $("breakup").hidden=true;
-      const showImpact=now=>{
-        const target=Math.min(360,Math.floor((now-start)*.48));
-        while(ticks<target){stepFragments(sim,dt,sim.p.y-sim.d*.52);ticks++}
-        draw(now);
-        if(ticks<360&&!document.hidden)frame=requestAnimationFrame(showImpact);
-        else {camMode=priorView;finish(message,won,info());}
-      };
-      frame=requestAnimationFrame(showImpact);
-      return;
-    }
+    if (wreck) camMode = wreck.view;
+    groundBar.hidden = true;
     finish(message, won, info());
   }
   function resume() {
@@ -707,7 +734,8 @@ export async function enterGame({
     audioScene("menu", compact?.spec.biome??id, mode);
     motorSwitch.onclick = null;
     modes.onclick = null;
-    returnButton.onclick = null;
+    returnButton.onclick = turtleButton.onclick = finishButton.onclick = null;
+    groundBar.hidden = true;
     scope.onclick = null;
     for (const id of ["pause", "cam", "videoWarning", "snap", "restart"])
       $(id).onclick = null;
@@ -935,6 +963,8 @@ export async function enterGame({
       }
       if (/^Digit[1-6]$/.test(e.code)) changeMode(+e.code.slice(-1) - 1);
       if (e.code === "KeyB") requestSwitch = true;
+      if (e.code === "KeyT") toggleTurtle();
+      if (e.code === "Enter" && !groundBar.hidden) finishButton.click();
       if (e.code === "KeyC") toggleView();
       if (e.code === "KeyG") toggleHome();
       if (e.code === "KeyH") sticks.center();
@@ -966,18 +996,7 @@ export async function enterGame({
       return;
     }
     if (actions.includes("motorSwitch")) requestSwitch = true;
-    if (actions.includes("turtle")) {
-      const message = flipUpright(sim, detect(sim.p, radius).floor);
-      if (message) credit(0, message, "warning");
-      else {
-        clear();
-        home.stop();
-        history = new PoseBuffer(sim, dt);
-        spins.fill(0);
-        contactTime = 0;
-        credit(0, "Quad upright");
-      }
-    }
+    if (actions.includes("turtle")) toggleTurtle();
     for (const [index, name] of ["acro", "level", "horizon", "angle", "altitudeHold", "positionHold"].entries())
       if (actions.includes(name)) changeMode(index);
     if (actions.includes("restart")) {
@@ -1045,6 +1064,15 @@ export async function enterGame({
     for(const s of extra)if(Math.abs(p.x-s.p.x)<72&&Math.abs(p.z-s.p.z)<72)nearSights.push(s);
     for(const s of path.secrets||[])if(Math.abs(p.x-s.p.x)<32&&Math.abs(p.z-s.p.z)<32)nearSecrets.push(s);
   }
+  // A broken quad falls, slides and sheds its energy before the flight ends.
+  function startWreck() {
+    wreck = { t: sim.t, still: 0, view: camMode };
+    home.stop();
+    clear();
+    powerOff();
+    // Show a break-up from outside. The camera itself may be gone.
+    if (sim.detached && !quietMenu && !mapDraw) camMode = 1;
+  }
   function check(pointInfo, elapsed) {
     const { p, v, w } = sim,
       speed = v.length(),
@@ -1074,17 +1102,38 @@ export async function enterGame({
       );
       flightCueSound("brush", Math.min(1, brush / 13));
     }
-    const contactRadius = sim.d * 0.52;
-    if (!lifted && height > contactRadius + 0.14) lifted = true;
-    if (pointInfo.hit || (height < contactRadius && pointInfo.floor >= 0)) {
+    const standing = sim.d * 0.52;
+    if (height > standing + 0.14) {
+      lifted = true;
+      down = sim.landed = false;
+    }
+    // Contact starts at the real outline: feet, blade tips or the battery.
+    const lie = pointInfo.floor >= 0 && height < sim.d * 2
+      ? groundNormal(land.ground, p.x, p.z, pointInfo.floor) : null;
+    const sunk = lie ? reach(sim, lie) - height * lie.y : -1;
+    const grounded = sunk > 0;
+    const drift = pointInfo.surfaceVelocity ? v.distanceTo(pointInfo.surfaceVelocity) : speed;
+    resting = lie !== null && sunk > -0.03 && drift < 0.8 && w.length() < 6;
+    // Level looks after you and ArduPilot has a crash check. Elsewhere an
+    // overturned quad keeps its motors until you disarm.
+    tipped = resting && sim.armed && !sim.turtle && sim.up.y < 0.5 ? tipped + elapsed : 0;
+    if (tipped > (o.assist && !(o.hold > 0) ? 0.4 : sim.ext?.f === "ap" ? 2 : Infinity)) {
+      tipped = 0;
+      home.stop();
+      powerOff();
+      credit(0, "Overturned · Motors off", "warning");
+    }
+    if (pointInfo.hit || grounded) {
       const surface=pointInfo.surfaceVelocity;
+      const material = pointInfo.actor ? "metal" : pointInfo.trunk ? "wood" : pointInfo.hit ? "solid"
+        : groundType(baseGround, pointInfo.floor, land.ground(p.x, p.z), !!sea && !compact);
       const firstRelease=sim.fragments?.length??0;
       if(surface)v.sub(surface);
       const impact = contact(
         sim,
-        pointInfo.hit ? pointInfo.normal : axis,
-        pointInfo.hit ? pointInfo.depth : contactRadius - height,
-        pointInfo.actor?"metal":pointInfo.trunk?"wood":pointInfo.hit?"solid":"soil",
+        pointInfo.hit ? pointInfo.normal : lie,
+        pointInfo.hit ? pointInfo.depth : sunk,
+        material,
       );
       if(surface){
         v.add(surface);
@@ -1103,30 +1152,39 @@ export async function enterGame({
       touching = true;
       if (impact > 0.4) {
         const surfaceSound = pointInfo.trunk ? "branch" : pointInfo.actor ? "metal" :
-          !pointInfo.hit && impact < 6 ? "gravel" : "impact";
+          !pointInfo.hit && impact < 6 && !["asphalt", "concrete", "solid", "rock"].includes(material) ? "gravel" : "impact";
         flightCueSound(surfaceSound, Math.min(1, impact / 14));
       }
       if (impact > 2.5 && (!sim.o.damageOn || incident === sim.incidents[0]))
         credit(0, "Impact · " + impact.toFixed(1) + " m/s");
-      if (event?.kind === "impact") sim.crashReason = impactFailure(sim);
-      if (impact > 16 || sim.crashReason) return end("Severe impact");
-      if (!sim.armed && (!pointInfo.hit || pointInfo.normal.y > 0.7))
-        return end("Pilot disarm");
-      if(lifted&&speed<=2.5&&!home.phase&&!pointInfo.hit&&!pointInfo.actor&&attempt?.land(sim)){
-        if(attempt.won)return end(task.name+" complete",true);
-        lifted=false;contactTime=0;credit(0,attempt.label,"gate");
+      if (event?.kind === "impact" && !wreck) {
+        sim.crashReason = impactFailure(sim);
+        if (sim.crashReason) startWreck();
       }
-      if (lifted && !pointInfo.actor && !pointInfo.hit && sim.ext?.landing(impact, sim))
-        return end("Landing disarm");
-      if (lifted && !pointInfo.actor && !pointInfo.hit && speed < 2.5 && sim.up.y > 0.88) {
-        if (!home.phase && mode === 5 && pointInfo.padDist < (compact?1:3))
+      if(lifted&&!wreck&&speed<=2.5&&!home.phase&&!pointInfo.hit&&!pointInfo.actor&&attempt?.land(sim)){
+        if(attempt.won)return end(task.name+" complete",true);
+        lifted=false;down=sim.landed=true;contactTime=0;credit(0,attempt.label,"gate");
+      }
+      if (lifted && !pointInfo.actor && !pointInfo.hit && sim.ext?.landing(impact, sim)) {
+        home.stop();
+        powerOff();
+        credit(0, "Landed · Motors off");
+      }
+      if (lifted && !wreck && !pointInfo.hit && drift < 2.5 && sim.up.y > 0.88) {
+        if (!home.phase && !pointInfo.actor && mode === 5 && pointInfo.padDist < (compact?1:3))
           return end("Precision landing", true);
         contactTime += elapsed;
-        if (contactTime > 0.12) return end("Soft landing");
+        if (contactTime > 0.12 && !down) setDown(pointInfo.actor);
       } else contactTime = 0;
     } else {
       touching = false;
-      if (height > contactRadius + 0.01) contactTime = 0;
+      if (sunk < -0.01) contactTime = 0;
+    }
+    if (wreck) {
+      wreck.still = drift < 0.4 && w.length() < 2 ? wreck.still + elapsed : 0;
+      if (wreck.still > 0.35 || sim.t - wreck.t > 3.5) return end("Severe impact");
+      lastPosition.copy(p);
+      return;
     }
     if(pointInfo.actor&&!home.phase&&lifted){
       settled=deckDwell(settled,pointInfo,sim,elapsed);
@@ -1189,7 +1247,7 @@ export async function enterGame({
       const before=attempt.index;
       if(attempt.motion&&(pointInfo.hit||touching))attempt.motion.clear();
       const key=attempt.current?.actor;
-      if(task.clean&&!rehearsal&&lifted&&(pointInfo.hit||(pointInfo.actor&&height<contactRadius)))return end("Obstacle contact");
+      if(task.clean&&!rehearsal&&lifted&&(pointInfo.hit||(pointInfo.actor&&grounded)))return end("Obstacle contact");
       if(key){
         life.subjects[key].pose(sim.t);
         if(attempt.current.both)life.subjects.tail.pose(sim.t);
@@ -1314,9 +1372,14 @@ export async function enterGame({
     sampleLinks(true);
     const video = sim.hw?.p;
     const tx = sim.armed ? sim.ext?.radio : sim.ext?.standby;
-    const action = sim.armed ? "Disarm" : active ? "Off" : "Arm";
+    const canArm = !active || (resting && !wreck);
+    const action = sim.armed ? "Disarm" : canArm ? "Arm" : "Off";
     if (motorSwitch.textContent !== action) motorSwitch.textContent = action;
-    motorSwitch.disabled = !sim.armed && active;
+    motorSwitch.disabled = !sim.armed && !canArm;
+    const inverted = active && resting && sim.up.y < 0.5 && !wreck;
+    groundBar.hidden = !active || closing || !!wreck || !(down || inverted || sim.turtle || (resting && !sim.armed));
+    turtleButton.hidden = !inverted && !sim.turtle;
+    turtleButton.textContent = sim.turtle ? "Cancel flip" : "Flip over";
     motorSwitch.dataset.armed = String(sim.armed);
     const linkType = video?.vtx.type ?? "Analog";
     sim.homeFix = home.fix;
@@ -1428,7 +1491,7 @@ export async function enterGame({
             " sats" +
             (Number.isFinite(sim.hdop) ? " · HDOP " + sim.hdop.toFixed(1) : "")
           : attempt?attempt.label:testLine&&!custom?"Practice · Join gate "+(practiceGate+1):"Ready  ·  " + weather.name;
-    $("toast").hidden = t > toastTime || !toastTime;
+    $("toast").hidden = screenTime > toastTime || !toastTime;
     const flightStatus = [
       visible(o,"mode") && (home.phase ? "RTH" :
         (o.aid === 2 && o.bf && !o.assist ? "TRAINER" : modeLabels[flightMode(o)]) +
@@ -1497,7 +1560,7 @@ export async function enterGame({
       const direction = abs(p.x)>abs(p.z) ? p.x>0?"west":"east" : p.z>0?"north":"south";
       $("toast").textContent = high?(sim.climbLimit?"Climb limit · "+Math.floor(sim.climbLimit)+" m above launch":"Ceiling · Descend"):"Map edge · Turn "+direction;
       $("toast").hidden = false;
-    } else if (blocked && t > toastTime) {
+    } else if (blocked && screenTime > toastTime) {
       $("toast").textContent = "Ridge blocking video";
       $("toast").hidden = false;
     }
@@ -1592,6 +1655,8 @@ export async function enterGame({
     if (!running) return;
     let elapsed = clamp((now - then) * 0.001, 0, 0.075);
     then = now;
+    // Messages time out before take-off too, when the flight clock is still.
+    screenTime += elapsed;
     if (o.meter) inputSampleAt = performance.now();
     let input = read(elapsed);
     if (!running || !input) return;
@@ -1638,9 +1703,9 @@ export async function enterGame({
             controller.vibrate(flightCue(0,sim.faultEvent));
             return end(sim.faultEvent.what);
           }
-          if (sim.crashStopped) {
-            recorder.push(sim);
-            return end("Crash disarm");
+          if (sim.crashStopped && sim.armed) {
+            powerOff();
+            credit(0, "Crash disarm · Arm again on the ground", "warning");
           }
           if (lastPhase && !home.phase)
             credit(0, "RTH interrupted · Pilot control", "warning");
@@ -1774,6 +1839,8 @@ export async function enterGame({
   $("pause").onclick = pauseOpen;
   motorSwitch.onclick = () => { if (running && !closing) requestSwitch = true; };
   returnButton.onclick = toggleHome;
+  turtleButton.onclick = toggleTurtle;
+  finishButton.onclick = () => { if (running && active && !wreck) end("Soft landing"); };
   $("cam").onclick = $("videoWarning").onclick = toggleView;
   $("snap").hidden = !!venue || (mode !== 3 && mode !== 0);
   $("snap").onclick = shoot;

@@ -442,3 +442,26 @@
   #play .bar #motorSwitch { flex-basis: 54px; font-size: 11px; }
   #play .bar .readings { max-width: 18vw; }
 }
+
+/* On the ground: finish, or flip an upturned quad. */
+#play .hud #groundBar {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+#play .hud #groundBar[hidden], #play .hud #groundBar [hidden] { display: none; }
+#play .hud #groundBar button {
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 14px;
+  border: 1px solid #ccefff66;
+  background: var(--glass);
+  color: white;
+  font: 800 14px/1 system-ui, sans-serif;
+  white-space: nowrap;
+}
+#play .hud #groundBar #turtleButton { background: #ffc15a; color: #2b1a00; }

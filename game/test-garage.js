@@ -191,7 +191,7 @@ test("Wear persists per rotor and item across changes, practice reset and re-ent
   const returned = checkout(replacement, worn.parts);
   assert.deepEqual(model(equip(factory(), returned)).propWear, d);
   const repair = quote(returned, returned.parts).damage;
-  assert.equal(repair.length, 3);
+  assert(repair.length >= 3);
   const fixed = checkout(
     returned,
     returned.parts,

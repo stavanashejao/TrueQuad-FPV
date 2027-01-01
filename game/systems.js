@@ -110,7 +110,7 @@ export class Power {
       desired = max * rotorFraction(clip(desired / max, 0, 1), s.bend);
     const command = clip(
       desired * (1 + spread) * (1 - wear) * (1-.47*debris),
-      (s.tune?.idle ??
+      s.turtle && !desired ? 0 : (s.tune?.idle ??
         (s.alt?.ap ? s.alt.c.MOT_SPIN_MIN : (s.alt?.idle ?? 0.045))) * limit,
       limit,
     );

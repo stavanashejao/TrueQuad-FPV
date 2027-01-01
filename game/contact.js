@@ -21,6 +21,10 @@ export function supports(s) {
     // real quad whose motors sit just above the ground.
     tip.r.set(x + (ax / span) * reach, s.d * (ring ? -0.36 : -0.23), z + (az / span) * reach);
     tip.ring = ring;
+    // Upside down the quad leans on the prop nuts beside the battery.
+    const crown = points[10 + i] ??= { r: new V(), kind: "prop", i };
+    crown.r.set(tip.r.x, s.d * 0.12, tip.r.z);
+    crown.ring = ring;
   }
   for (let i = 0; i < 2; i++) {
     const top = points[8 + i] ??= { r: new V(), kind: "top", i };

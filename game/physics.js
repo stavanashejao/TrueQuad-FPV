@@ -15,7 +15,7 @@ import { dynamicInflow, liftOffset } from "./blade-sections.js";
 import { mixFirmware, spin, hoverInput } from "./tuning/mixer.js";
 import { AttitudeAid } from "./tuning/level.js";
 import { Hold } from "./flight-hold.js";
-import { autoThrottle } from "./flight-controls.js";
+import { autoThrottle, turtleOutputs } from "./flight-controls.js";
 import { hardware } from "./garage/parts.js";
 import { setWear, prepareLedger, logImpact } from "./garage/store.js";
 import {
@@ -129,6 +129,7 @@ export class Flight {
     this.aid = new AttitudeAid();
     this.hold = new Hold((opt.seed ?? 6215) ^ 5171);
     this.landed = false;
+    this.turtle = null;
     this.autoThrust = autoThrottle(opt);
     this.o = opt;
     this.receiver = new InputQueue();
@@ -603,6 +604,11 @@ export class Flight {
       this.throttle = clamp(
         throttle ?? this.trim + lift * (lift > 0 ? 1 - this.trim : this.trim),
       );
+      // A centred touch stick asks for hover. On the ground it means idle.
+      if (this.landed) {
+        if (lift > 0.05) this.landed = false;
+        else if (!o.throttleCenter) this.throttle = 0;
+      }
       if (ex) ex.rawThrottle = this.throttle;
       if (tune) {
         const raw = this.throttle;
@@ -800,6 +806,10 @@ export class Flight {
           : 0;
       }
     }
+    // On the ground an automatic throttle idles and stops correcting.
+    if (this.landed && auto && maxRps)
+      this.outputs.fill(tune?.idle ?? this.alt?.idle ?? 0.045);
+    if (this.turtle) turtleOutputs(this, pitch, roll, maxRps);
     this.centerThrust.set(0, 0, 0);
     this.wake.start(t);
     fx.envelope = fx.wash;
@@ -828,10 +838,12 @@ export class Flight {
       dt,
       this.powered ? (this.maxSpin * outputScale) / (4.2 * f.cells) : 0,
     );
+    // Turtle mode runs the props backwards, at about half their thrust.
+    const sense = this.turtle?.ready ? -1 : (ex?.sign ?? 1);
     for (let i = 0; i < 4; i++) {
       const x = xdir[i],
         z = zdir[i],
-        s = spin[i] * this.rotors.spin[i] * (ex?.sign ?? 1);
+        s = spin[i] * this.rotors.spin[i] * sense;
       const previous = this.rps[i],
         rotation = (this.rps[i] = drive.nextSpeed[i]);
       this.rotorPhase[i] =
@@ -956,7 +968,7 @@ export class Flight {
       const force = (this.thrust[i] =
         thrust(rho, rotation, this.d, ct) * aeroFactor *
         this.rotors.force[i] * (1 - .055 * drive.film - drive.ice * (.22+.04*i)) *
-        (ex?.sign ?? 1));
+        (this.turtle?.ready ? -0.5 : sense));
       if (o.wakeOn && force >= 0)
         this.wake.emit(
           i,

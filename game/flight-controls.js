@@ -39,25 +39,55 @@ export function responseCurve(x, preset) {
   return x * (1 - amount * (1 - x * x));
 }
 
-// Simulator recovery assist. Require a slow, inverted quad resting on a
-// solid surface. Preserve horizontal position, wear, battery and firmware.
+// Turtle mode, as in Betaflight. The motors stop, then the pair on the side
+// you push spins backwards and rolls the quad over its other edge.
+// Returns a message when it cannot start.
 export function flipUpright(sim, floor) {
-  if (sim.crashStopped || !sim.powered) return "Motors stopped · Reset flight";
-  if (sim.up.y >= -0.25) return "Flip requires an upside-down quad";
+  if (sim.turtle) {
+    sim.turtle = null;
+    return "Turtle mode off";
+  }
+  if (!sim.armed || !sim.powered) return "Arm first, then flip";
+  if (sim.up.y >= 0.5) return "Flip requires an upside-down quad";
   if (
     !(floor >= 0) ||
-    Math.abs(sim.p.y - floor) > sim.d * 0.52 + 0.04 ||
+    Math.abs(sim.p.y - floor) > sim.d * 0.75 + 0.04 ||
     sim.v.length() > 1.5 ||
     sim.w.length() > 6
   )
     return "Wait for ground contact";
-  const nose = sim.up.clone().set(0, 0, -1).applyQuaternion(sim.q);
-  sim.up.set(0, 1, 0);
-  sim.q.setFromAxisAngle(sim.up, Math.atan2(-nose.x, -nose.z));
-  sim.p.y = floor + sim.d * 0.52 + 0.012;
-  sim.v.set(0, 0, 0);
-  sim.w.set(0, 0, 0);
+  sim.turtle = { ready: false, since: sim.t };
   sim.I.fill(0);
   sim.aid.resetBlend();
   return null;
+}
+// Motor order FL FR RR RL. Body pitch up is +X, left bank is +Z.
+const side = [-1, 1, 1, -1], end = [-1, -1, 1, 1];
+export function turtleOutputs(s, pitch, roll, limit) {
+  const mode = s.turtle, still = s.rps.every((n) => n < 4);
+  s.outputs.fill(0);
+  s.throttle = 0;
+  // The ESCs reverse only once the props have stopped, both ways round.
+  // Cut the power past the edge and let it fall onto its feet.
+  if (mode.over ||= mode.ready && s.up.y > 0.1) {
+    if (still) {
+      s.turtle = null;
+      s.landed = true;
+    }
+    return;
+  }
+  if (!mode.ready) {
+    mode.ready = still;
+    return;
+  }
+  // The stronger axis wins, so two motors always share the lift. A careful
+  // pilot eases off as it starts to turn.
+  const sideways = Math.abs(roll) > Math.abs(pitch);
+  const push = sideways ? roll : pitch;
+  if (Math.abs(push) < 0.15 || !limit) return;
+  const turning = Math.abs(sideways ? s.w.z : s.w.x);
+  const power = 0.85 * Math.abs(push) * Math.max(0, Math.min(1, 2 - turning / 3.5));
+  for (let i = 0; i < 4; i++)
+    // Reversed thrust on this side turns the quad the way the stick points.
+    if ((sideways ? side[i] : -end[i]) * push > 0) s.outputs[i] = power;
 }

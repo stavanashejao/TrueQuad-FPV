@@ -284,23 +284,44 @@ function mountSticks() {
   globalThis.document = dom.window.document;
 }
 
-test("Turtle recovery needs inverted ground contact and preserves wear and battery", async () => {
+test("Turtle mode reverses two motors and pushes the quad over, keeping wear and battery", async () => {
   const { flipUpright } = await import("./flight-controls.js");
-  const s = new Flight(factory(), new Vector3(1, 4, 3), worlds[0]);
+  const { contact, reach } = await import("./contact.js");
+  const up = new Vector3(0, 1, 0);
+  const s = new Flight({ ...factory(), windOn: false }, new Vector3(1, 4, 3), worlds[0]);
+  s.armed = false;
   s.up.set(0, -1, 0);
   s.q.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI);
-  assert(flipUpright(s, 0));
-  s.p.y = s.d * 0.52;
+  assert(flipUpright(s, 0), "needs arming");
+  s.armed = true;
+  assert(flipUpright(s, 0), "needs the ground");
+  s.rps.fill(0);
+  s.p.y = reach(s, up);
   s.propWear[1] = 0.25;
   s.energy = 0.6;
   s.w.x = 10;
-  assert(flipUpright(s, 0));
+  assert(flipUpright(s, 0), "needs to lie still");
   s.w.x = 0;
   assert.equal(flipUpright(s, 0), null);
-  assert.equal(s.up.y, 1);
-  assert.equal(s.energy, 0.6);
-  assert.equal(s.propWear[1], 0.25);
-  assert(flipUpright(s, 0));
-  s.step({});
-  assert(s.up.y > 0.99);
+  const run = (seconds, input) => {
+    let back = 0;
+    for (let i = 0; i < seconds * 480; i++) {
+      s.step(s.turtle ? input : {}, 0);
+      const r = reach(s, up);
+      if (s.p.y < r) contact(s, up, r - s.p.y, "soil");
+      back = Math.min(back, ...s.thrust);
+    }
+    return back;
+  };
+  // No stick, no movement. The pilot does the flip.
+  assert(run(0.5, {}) >= 0);
+  assert(s.up.y < -0.9 && s.turtle);
+  assert(run(2, { roll: 1 }) < 0, "props run backwards");
+  assert(s.up.y > 0.97 && !s.turtle && s.landed);
+  assert(s.energy < 0.6 && s.energy > 0.59);
+  assert(s.propWear[1] >= 0.25);
+  assert(s.p.distanceTo(new Vector3(1, s.p.y, 3)) < 1.5);
+  // Raise the throttle and it flies again.
+  for (let i = 0; i < 960; i++) s.step({ lift: 1 }, 0);
+  assert(s.p.y > 2 && !s.landed);
 });
