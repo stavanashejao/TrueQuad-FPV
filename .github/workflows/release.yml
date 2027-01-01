@@ -1,0 +1,18 @@
+name: Publish verified Android 1.19
+on:
+  push:
+    branches: [android-1.19]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish signed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c TrueQuad-FPV-1.19-SHA256.txt
+          echo "26f9ea8fe149e1c0924395f3f32d8e6235473644956b66616749f83beb6efdc6  TrueQuad-FPV-1.19.apk" | sha256sum -c -
+          gh release create v1.19 --target 7bc347a93ceb48788cdff664b9bc76b58315ba2e --latest --title 'TrueQuad FPV 1.19 – Realistic crashes, landings, flight modes and FPV view' --notes-file NOTES.md TrueQuad-FPV-1.19.apk TrueQuad-FPV-1.19-source.zip TrueQuad-FPV-1.19-SHA256.txt
