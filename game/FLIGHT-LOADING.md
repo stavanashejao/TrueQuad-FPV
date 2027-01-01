@@ -13,11 +13,11 @@ The workshop applied the same loaded fraction of no-load RPM across very differe
 | [F1404](https://www.ligpower.com/product/f1404-kv4600-fpv-motor.html) | 4600 KV, 15.64 V, GF3016 | 40,053 | 0.557 |
 | [P2207](https://www.ligpower.com/product/p2207-v3-fpv-motor.html) | 1750 KV, 24.8 V, P49436 | 33,011 | 0.761 |
 
-The 1604 extrapolates the 1404 point. Other workshop families retain 0.76 as a rough reference. Matching the P2207 point does not establish its accuracy for other builds. Prop load, density and voltage sag still vary. Loaner motor limits are unchanged.
+The 1604 extrapolates the 1404 point. Other workshop families retain 0.76 as a rough reference. Matching the P2207 point does not establish its accuracy for other builds. Prop load, density and voltage sag still vary. Loaner motors use the same calibration since 1.19.
 
 ## Releasing the throttle
 
-**Hover trim** returns a spring stick to the estimated receiver input for hover. The previous calculation sent the required mixer fraction straight to the receiver. The virtual receiver could then remove part of it through its low-end threshold or expo. For example, the stock Quill with Betaflight needs about 34.6% above idle at 100 m in still air. With a 1050 µs threshold that takes about 37.9% of receiver travel. In a four-second test from a stationary hover, that change reduced height loss from 12.73 m to 0.17 m.
+**Hover trim** returns a spring stick to the estimated receiver input for hover. The previous calculation sent the required mixer fraction straight to the receiver. The virtual receiver could then remove part of it through its low-end threshold or expo. For example, the stock Quill with Betaflight needs about 34.6% above idle at 100 m in still air. With a 1050 µs threshold that takes about 37.9% of receiver travel. In a four-second test from a stationary hover, that change reduced height loss from 12.73 m to 0.17 m in version 1.18.
 
 The [trim calculation](tuning/mixer.js) works backward through the configured steady response at setup and retune. It uses the closest input on stepped curves and leaves the live filters alone. A saturated build may lack enough thrust to hover. Acro and Horizon keep manual throttle. Returning to trim cannot instantly stop an existing descent or compensate for tilt, sag or lost lift. **Zero** and **Midpoint** retain their explicit mappings, and a held throttle stays where you leave it.
 
@@ -27,12 +27,12 @@ Run `node checks/throttle-release.mjs > docs/throttle-release.csv` to repeat the
 
 | Stock Betaflight build | Four-second hover loss | Extra drop after Level release | Manual recovery time | Manual recovery drop |
 |---|---:|---:|---:|---:|
-| Midge 1.6″ | 0.09 m | 0.35 m | 0.83 s | 2.93 m |
-| Quill 3″ | 0.17 m | 0.65 m | 0.59 s | 2.34 m |
-| Halo 3.5″ | 0.22 m | 0.57 m | 0.65 s | 2.52 m |
-| Vortex 5″ | 0.18 m | 1.83 m | 0.36 s | 1.64 m |
-| Kestrel 7″ | 0.27 m | 2.04 m | 0.64 s | 2.98 m |
-| Atlas 10″ | 0.55 m | 2.25 m | 0.81 s | 3.93 m |
+| Midge 1.6″ | 0.25 m | 0.50 m | 0.75 s | 2.66 m |
+| Quill 3″ | 0.29 m | 0.65 m | 0.51 s | 2.05 m |
+| Halo 3.5″ | 0.35 m | 0.57 m | 0.57 s | 2.22 m |
+| Vortex 5″ | 0.24 m | 2.09 m | 0.30 s | 1.39 m |
+| Kestrel 7″ | 0.24 m | 2.04 m | 0.50 s | 2.35 m |
+| Atlas 10″ | 0.32 m | 2.28 m | 0.59 s | 2.94 m |
 
 ## Full throttle cuts
 
@@ -46,12 +46,12 @@ Run `node checks/flight-loading.mjs > docs/flight-loading.csv`. The [156 runs](d
 
 | Stock frame | Rise (m) | Cut (m/s) | Level descent (m/s) |
 |---|---:|---:|---:|
-| Midge 1.6″ | −0.13 | 8.93 | 1.69 |
-| Quill 3″ | 8.11 | 10.16 | 2.86 |
-| Halo 3.5″ | 5.64 | 9.44 | 2.51 |
-| Vortex 5″ | 25.09 | 12.71 | 6.32 |
-| Kestrel 7″ | 13.03 | 13.06 | 6.59 |
-| Atlas 10″ | 11.47 | 14.77 | 6.99 |
+| Midge 1.6″ | 5.23 | 8.91 | 2.39 |
+| Quill 3″ | 13.47 | 10.09 | 2.86 |
+| Halo 3.5″ | 10.98 | 9.40 | 2.51 |
+| Vortex 5″ | 34.45 | 13.90 | 7.03 |
+| Kestrel 7″ | 20.77 | 12.89 | 6.59 |
+| Atlas 10″ | 19.54 | 14.56 | 6.99 |
 
 ## What absorbs the impact
 
@@ -68,11 +68,11 @@ Run `node checks/flight-loading.mjs > docs/flight-loading.csv`. The [156 runs](d
 
 [Contact](contact.js) resolves the relative normal velocity and rebound against each surface. [Damage](damage.js) projects the surface into body space, includes angular velocity at each hub and distributes tied loads. [Arm sections](fracture.js) use effective mass, compression and bending work, previous wear and layup. [Material response](impact-materials.js) estimates mean local deceleration as v²/(2 × stopping distance × 9.80665), in g, following [constant-deceleration stopping kinematics](https://ntrs.nasa.gov/api/citations/19700001337/downloads/19700001337.pdf#page=118). This estimate uses assumed flex and surface travel. It cannot predict peak acceleration, IMU readings or exact fracture locations. First contact is inferred from orientation and leading hubs.
 
-Light strikes have a progressive wear response between 4 and 9 m/s. The solver still handles every bounce. A second light contact below 6 m/s at the same corner within 140 ms adds no further wear. Intact guards take scuffs and absorb blade loads until incident energy exceeds remaining capacity. A crushed ring can expose a blade on a later hit. Foliage causes a small scuff per pass. Electronics require both high local shock and closing speed above 8 m/s. These are gameplay thresholds.
+Damage starts at the yield energy of each part and rises smoothly to failure. The solver still handles every bounce. A second light contact below 6 m/s at the same corner within 140 ms adds no further wear. Intact guards take scuffs and absorb blade loads until incident energy exceeds remaining capacity. A crushed ring can expose a blade on a later hit. Foliage causes a small scuff per pass. Electronics fail by local shock, which depends on the mount. These strengths are game estimates.
 
-Run `node checks/impacts.mjs > docs/impact-study.csv`. The [impact data](docs/impact-study.csv) cover 39 assemblies × 4 directions × 4 surfaces × 5 speeds, from fresh hover each time. Wear is the maximum percentage per part group. The stop column reports permanent failure or the game's existing severe-impact rule above 16 m/s. Flight modes can impose other objectives.
+Run `node checks/impacts.mjs > docs/impact-study.csv`. The [impact data](docs/impact-study.csv) cover 39 assemblies × 4 directions × 4 surfaces × 5 speeds, from fresh hover each time. Wear is the maximum percentage per part group. The stop column reports a part failure that leaves the quad unable to fly. Flight modes can impose other objectives.
 
-Across 624 cases at each speed, the maximum exposed prop wear was 0.103% at 3 m/s and 1.991% at 5 m/s. Every protected blade remained intact in these cases. No motor, arm or frame was damaged at either speed. The maximum guard wear was 1.441%. One 9 m/s left-side strike against a hard surface gave the stock Quill 41.425% wear on the two leading props. With PA12 ducts the same strike produced 31.195% guard wear and no prop wear. At 14 m/s the ring failed and the prop lost 32.768% effectiveness. These represent a single synthetic load case, not universal speed limits.
+Across 624 cases at each speed, the maximum exposed prop wear was 1.573% at 3 and 5 m/s, from spinning blades that scrape. Every protected blade remained intact in these cases. No motor, arm or frame was damaged at either speed. The maximum guard wear was 1.214%. At 9 m/s 40 of 624 cases left the quad unable to fly, at 14 m/s 176 and at 20 m/s 460. One 9 m/s left-side strike against a hard surface gave the stock Quill 59.28% wear on the leading props. With PA12 ducts the same strike produced 31.195% guard wear and no prop wear. At 14 m/s the duct failed and the prop lost 44.241%. These represent a single synthetic load case, not universal speed limits.
 
 ## Video checks around launch
 

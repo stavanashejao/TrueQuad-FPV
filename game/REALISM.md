@@ -1,5 +1,7 @@
 # TrueQuad FPV · realism audit
 
+**New in 1.19** · [Closer to real flight](REAL-FLIGHT.md) lists the changes to power, air, crashes, firmware and the camera, with sources.
+
 **The strongest agreement is with basic mechanics. The largest measured discrepancy here is rotor speed.** Use the simulator for comparing virtual builds, practicing stick movements and learning cause and effect. The available data cannot support a percentage score for overall realism or predictions for a particular aircraft.
 
 ## Motor response against flight logs

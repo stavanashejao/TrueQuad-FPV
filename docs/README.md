@@ -10,6 +10,7 @@ The current project and full technical documentation are kept in [game/](../game
 - [Workshop and component selection](../game/WORKSHOP.md)
 
 ## Flight physics & learning
+- [Closer to real flight · 1.19](../game/REAL-FLIGHT.md)
 - [Realism audit](../game/REALISM.md) · [Model coverage](../game/COVERAGE.md)
 - [Flight study](../game/FLIGHT-STUDY.md) · [Research](../game/RESEARCH.md) · [Evidence](../game/EVIDENCE.md)
 - [Digital Twin](../game/DIGITAL-TWIN.md) · [Flight validation](../game/VALIDATION.md)

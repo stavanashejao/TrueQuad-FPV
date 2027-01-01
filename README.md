@@ -18,7 +18,7 @@ A free, open-source FPV drone simulator for Android and the web. Build your own 
 
 - **Build:** assemble a quad from frames, motors, props, batteries, cameras, flight controllers and video systems. Inspect your build in 3D.
 - **Tune:** experiment with PID, rates, expo, feedforward, filters and OSD using educational Betaflight, INAV and ArduPilot Copter profiles.
-- **Fly:** practice in Acro, Level or Horizon with touch, keyboard or a compatible gamepad. Switch between FPV and chase views.
+- **Fly:** practice in Acro, Level, Horizon, Angle, Altitude hold or Position hold with touch, keyboard or a compatible gamepad. Land, flip over and take off again. Switch between FPV and chase views.
 - **Crash & repair:** damage can persist on equipped components. Inspect damaged props, motors and frames, replace parts, then compare how the quad flies.
 - **Learn:** use Physics Lab, guided experiments, paired flight comparisons, live plots, telemetry replay and Digital Twin studies to understand flight response.
 
@@ -51,8 +51,8 @@ The fixed-step solver runs at **480 simulated updates per second** (not screen F
 - **Aerodynamics:** propwash, rotor wakes, wind, turbulence, ground/surface effects and altitude-dependent air density.
 - **Power & heat:** LiPo/Li-ion behaviour, voltage sag, power draw, simulated motor/ESC/VTX heating and cooling.
 - **Environment:** weather, vegetation contact, water waves, spray, dust and rotor-driven surface effects.
-- **Damage:** impacts, wear, damaged-prop vibration, virtual component failures and repairs.
-- **FPV & radio:** analog noise, digital breakup, video delay, independent control/video link degradation, GPS reception and simulated Return to Home.
+- **Damage:** energy-based impacts on grass, sand, snow, asphalt or rock, tumbling, wear, damaged-prop vibration, virtual component failures and repairs.
+- **FPV & radio:** curved FPV lens, 4:3 or 16:9 picture, jello, analog noise, digital breakup, video delay, independent control/video link degradation, GPS reception and simulated Return to Home.
 - **Feedback:** motor sound tracks rotor speed; impact and propwash feedback depend on device support.
 
 [Model coverage & limitations](game/REALISM.md) · [Research and evidence](game/RESEARCH.md) · [Flight study](game/FLIGHT-STUDY.md)

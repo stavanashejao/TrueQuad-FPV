@@ -91,7 +91,7 @@ TrueQuad uses educational controller models. It cannot flash or control an aircr
 
 Choose an M8 or M10 under **Shop → Control → GPS**. The quad starts on a circular mat with your pilot standing behind it. Watch satellites appear. **Tune → GPS** can require a fix before launch. The default allows immediate flight. Open sky helps, buildings and trees can cost you reception. A compass-equipped module unlocks the compass tape in **Tune → OSD**. Drag it into place, apply and save.
 
-Tap **Arm**, press **B** on the keyboard or use **LB** on a standard gamepad. Raise throttle to take off. **Disarm** cuts motor power, including in the air. A disarmed airborne quad falls and finishes on contact with the ground. With the button hidden in Tune → OSD → Flight HUD, open Pause to find the same control.
+Tap **Arm**, press **B** on the keyboard or use **LB** on a standard gamepad. Raise throttle to take off. **Disarm** cuts motor power, including in the air. A disarmed airborne quad falls and tumbles. After a landing the flight goes on, so you can arm again. Tap **Finish flight** or press Enter to end it. Upside down, tap **Flip over** or press **T**. With the button hidden in Tune → OSD → Flight HUD, open Pause to find the same control.
 
 Tap **RTH**, press **G** or **D-pad up**, or select **Return to Home** in Pause. With a good fix, the quad climbs, returns and descends toward launch height. Watch for trees and structures. Move a stick or tap **Cancel** to take over. Loss of fix interrupts the assist.
 
@@ -218,6 +218,19 @@ The four props use the selected blade count and spin in opposing pairs at a deli
 
 [See the Halo 3.5″ menu](docs/views/alpine-valley.jpg)
 
+## What changed in Android 1.19
+
+**Land it, flip it over, fly on.**
+
+- **Crashes follow energy.** Every part has its own strength. Grass, asphalt and snow hurt differently. Quads tumble to rest.
+- **Land and take off again.** Upside down? Tap **Flip over** and two motors push the quad back on its feet.
+- **Six flight modes.** Angle, Altitude hold and Position hold join Acro, Level and Horizon.
+- **A real FPV view.** Curved lens, 4:3 or 16:9 picture, a camera fixed to the quad and jello from broken props. Each has an easier option.
+- **Stronger, more honest power.** Motors match published bench tests, props run out of thrust at speed and LiPo voltage falls like a real pack.
+- **Real-size race gates**, a sun that follows place and season, new menus and optional graphics effects.
+
+[What changed and where the numbers come from](REAL-FLIGHT.md)
+
 ## What changed in Android 1.18
 
 ### Try a lighter quad
@@ -319,10 +332,10 @@ These controls only affect the simulation. Even **Save and Reboot** preserves yo
 | --- | --- |
 | Quick | Flight only. Flight mode, stick response, view, camera tilt, volume, graphics and touch sticks. Shortcuts to Tune, Weather and Vibration. |
 | Controls | Flight mode, stick response, stick release and throttle behavior. Set up a gamepad, vibration or advanced input. |
-| Camera | FPV or chase, field of view and tilt with a live preview. During a flight, also lens presets, video delay and camera vibration. |
+| Camera | FPV or chase, field of view, tilt, lens, picture shape and view in Level modes, with a live preview. During a flight, also lens presets, video delay and camera vibration. |
 | Graphics | Preset, frame rate and frame counter. Open Picture or Fine detail for the rest. Actual refresh depends on your device. |
 | Sound | Balance the motors, wind, music and effects, or pick a track. |
-| Quad & air | Tune, weather, and video & radio. During a flight, also damage & repairs and quad & physics. |
+| Quad & air | Tune, weather, video & radio, and the optional climb limit. During a flight, also damage & repairs and quad & physics. |
 | More | Live physics, flight film, telemetry replay, response and thermal tests, and the flight guide. |
 
 The **Hangar** has three tabs: My quad, Practice & tests, and Physics.
@@ -345,7 +358,7 @@ In Free Flight open **Pause → Quad & air → Damage & repairs** to inspect the
 
 ### Flight modes and stick response
 
-Tap **Acro**, **Level** or **Horizon** on the [flight screen](docs/views/flight-modes.jpg). The keyboard shortcuts are **1**, **2** and **3**. D-pad down cycles through all three modes by default. A mode selection hands control back to the pilot during Return to Home. Freestyle tricks score in Acro.
+Tap **Acro**, **Level**, **Horizon** or **Angle** on the [flight screen](docs/views/flight-modes.jpg). Tap the last button again for **Altitude hold** and **Position hold**. The keyboard shortcuts are **1** to **6**. D-pad down cycles through the modes by default. Position hold needs a GPS. A mode selection hands control back to the pilot during Return to Home. Freestyle tricks score in Acro.
 
 **Level** adds self-leveling, braking and climb assistance. **Horizon** blends leveling near center with rate commands at larger inputs, with manual throttle. Horizon on TrueQuad and ArduPilot is a simulator assist. Switching from Level to either manual mode uses your saved throttle mapping immediately. With **Zero** selected, a centered stick commands zero throttle.
 
@@ -409,11 +422,11 @@ Pair in Android Bluetooth settings first. The Android source has a shortcut to t
 | Y | Change camera |
 | X | Open the map during outdoor flight |
 | D-pad up | Start or cancel Return to Home with virtual GPS |
-| D-pad down | Cycle Acro, Level and Horizon |
+| D-pad down | Cycle the flight modes |
 | A | Take a picture in Free Flight or Photo Run |
 | View | Open the restart prompt |
 
-If the selected controller disconnects during flight, the game pauses. A reconnected pad must return to neutral. Touch and keyboard still work. Keyboard controls are B to arm or disarm, W/S pitch, A/D roll, E/Q throttle, Z/X yaw, C camera, P pause, R restart and F shutter. Touch may still be needed in settings and menus.
+If the selected controller disconnects during flight, the game pauses. A reconnected pad must return to neutral. Touch and keyboard still work. Keyboard controls are B to arm or disarm, W/S pitch, A/D roll, E/Q throttle, Z/X yaw, C camera, P pause, R restart, F shutter, T flip over, Enter finish flight and 1–6 flight modes. Touch may still be needed in settings and menus.
 
 ### Flight vibration
 

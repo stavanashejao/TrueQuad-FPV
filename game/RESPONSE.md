@@ -36,25 +36,27 @@ Run `node response-study.js > response.csv` after installing the project depende
 
 | Virtual profile | Target °/s | Rise ms | Overshoot | Settling ms | RMS error °/s |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Betaflight 2026.12.2 | 171.84 | 16.67 | 25.31% | 120.83 | 19.04 |
-| INAV | 44.00 | 18.75 | 53.28% | 181.25 | 6.30 |
-| Copter reference | 131.99 | 93.75 | 8.26% | 285.42 | 7.90 |
-| Copter game preset | 131.99 | 89.58 | 7.66% | 216.67 | 13.66 |
+| Betaflight 2026.12.2 | 171.84 | 18.75 | 22.50% | 114.58 | 18.06 |
+| INAV | 44.00 | 18.75 | 58.26% | 172.92 | 6.20 |
+| Copter reference | 132.43 | 85.42 | 16.13% |  | 13.16 |
+| Copter game preset | 130.79 | 70.83 | 23.76% | 375.00 | 15.13 |
 
-In this trial the Copter game preset settles about 69 ms sooner with slightly lower peak overshoot and higher RMS error. New Copter setups use simulated roll and pitch P of 0.055 and D of 0.0008 because the reference gains produced large oscillations on compact game frames. The reference defaults and saved profiles remain available. These are test inputs for the game only.
+Copter targets include the attitude correction of its Acro mode. In this trial only the game preset settles during the pulse, with a faster rise and more overshoot. New Copter setups use simulated roll and pitch P of 0.055 and D of 0.0008 because the reference gains produced large oscillations on compact game frames. The reference defaults and saved profiles remain available. These are test inputs for the game only.
 
 | Profile | No settling result out of 63 | Largest residual °/s |
 | --- | ---: | ---: |
-| Betaflight 2026.12.2 | 1 | 0.35 |
-| INAV | 6 | 0.67 |
-| Copter reference | 45 | 204.07 |
-| Copter game preset | 23 | 18.59 |
+| Betaflight 2026.12.2 | 0 | 0.66 |
+| INAV | 22 | 46.45 |
+| Copter reference | 47 | 146.53 |
+| Copter game preset | 18 | 50.70 |
 
-Some cases have little residual after release but miss the tight settling criterion during the pulse. The Quill 3″ with Copter reference gains still rotates at 143.25°/s RMS at the end of the 15% roll trial. That instability is a concern even at low input. All 252 comparisons maintain ground clearance. Separate [impact and tuning experiments](VALIDATION.md) test contact damage and the effect of changing individual settings. Treat these as limitations of this plant, sample rate and controller combination. The data cannot establish what a real aircraft would do.
+The largest INAV and Copter game residuals come from the TrueQuad 5″, whose stronger motors need the fitted preset.
+
+Some cases have little residual after release but miss the tight settling criterion during the pulse. The Quill 3″ with Copter reference gains still rotates at 88.73°/s RMS at the end of the 15% roll trial. That instability is a concern even at low input. All 252 comparisons maintain ground clearance. Separate [impact and tuning experiments](VALIDATION.md) test contact damage and the effect of changing individual settings. Treat these as limitations of this plant, sample rate and controller combination. The data cannot establish what a real aircraft would do.
 
 ### Profiles installed by Restore tune
 
-The [additional 189 trials](docs/restored-frames.csv) use the per-build settings returned by `restoreTune` for each stock frame. Run `node checks/stock-frames.mjs` to repeat them. At 15% roll the Quill reaches the same 27.39°/s target with all three Copter profiles. The generic reference, generic starter and per-frame preset have residuals of 143.25, 0.10 and 0.21°/s respectively. The per-frame preset settles in 145.83 ms during the pulse. The generic starter takes 150 ms and the generic reference misses the settling criterion. Different metrics can favor different profiles.
+The [additional 189 trials](docs/restored-frames.csv) use the per-build settings returned by `restoreTune` for each stock frame. Run `node checks/stock-frames.mjs` to repeat them. At 15% roll the Quill receives the same stick command with all three Copter profiles. The generic reference, generic starter and per-frame preset have residuals of 88.73, 0.12 and 0.25°/s respectively. The generic starter settles in 275 ms, the per-frame preset in 364.58 ms, and the generic reference misses the settling criterion. Different metrics can favor different profiles.
 
 ## Independent log checks
 

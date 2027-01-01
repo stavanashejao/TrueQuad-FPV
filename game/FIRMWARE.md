@@ -13,6 +13,8 @@ The original 375 entries each have a positive [solver probe](docs/firmware-audit
 - Calibration, divider ratio and smoothing affect the displayed voltage. Warning and critical thresholds use per-cell readings, hysteresis and timers. A fitted virtual buzzer can sound when alerts are active. The modeled cutoff latches after a critical reading and ramps down the manual throttle ceiling over ten seconds. Sag compensation uses a separately filtered voltage reading. The RPM limiter takes priority.
 - Compare [settings and version tags](tuning/README.md), [voltage](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/sensors/voltage.c), [battery state](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/sensors/battery.c) and [mixer and RPM limiting](https://github.com/betaflight/betaflight/blob/2026.12.2/src/main/flight/mixer.c).
 
+- The flight modes are **Acro, Level, Horizon, Angle, Altitude hold** and **Position hold** for every family. See [how they differ](REAL-FLIGHT.md#firmware). Level is a game assist.
+
 ## INAV 9.0.1
 
 - Center and end-stick response, virtual receiver smoothing, throttle midpoint, expo, idle, scaling, board alignment, Horizon behavior and direction affect the modeled control path. The auto cutoff assumes a steady 120 Hz receiver.
@@ -23,13 +25,13 @@ The original 375 entries each have a positive [solver probe](docs/firmware-audit
 ## ArduPilot Copter 4.6.3
 
 - The simulator uses virtual RC1–4 channels for roll, pitch, throttle and yaw. Endpoints, trim where applicable, reversal and dead zones affect how much command reaches the controller.
-- Compare Acro with Level using angle gain, target smoothing, rate and acceleration limits, yaw shaping and feedforward. Throttle midpoint, hover thrust, filtering, motor slew and yaw headroom can alter the response even with identical rate gains.
+- Acro holds the attitude the sticks asked for, using `ATC_ANG_*_P`. `ACRO_OPTIONS` can select the rate loop only. Compare Acro with Level using angle gain, target smoothing, rate and acceleration limits, yaw shaping and feedforward. Throttle midpoint, hover thrust, filtering, motor slew and yaw headroom can alter the response even with identical rate gains.
 - Low and critical voltage timers and capacity thresholds feed the warning display. The monitor integrates current from the start of the virtual flight. A configured capacity that differs from the actual fitted pack can mislead the pilot. This is a simulated meter. The physical energy model still determines depletion.
 - See [attitude control](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AC_AttitudeControl/AC_AttitudeControl.cpp), [motors](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AP_Motors/AP_MotorsMulticopter.cpp), [battery monitor](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AP_BattMonitor/AP_BattMonitor_Backend.cpp) and the [parameter catalog](WORKSHOP.md#firmware-references-and-limits).
 
 ## Remaining limits
 
-All three families use the same 480 Hz physics model. The 240 Hz Nyquist limit precludes matching high-frequency firmware behavior. Betaflight loop division can lower the effective bandwidth further. Motor telemetry, sampling clocks, voltage sensing, adaptive filters, controller safeguards, Level assistance and mode transitions are reduced models. Copter reference settings still produce unstable results on some virtual frames. See the [response study](RESPONSE.md) before comparing setups.
+All three families use the same 480 Hz physics model. Betaflight and INAV run their gyro filters and PID loops up to four times per physics step, about 1.9 kHz. `pid_process_denom` divides an 8 kHz clock and slows the Betaflight loop below that. Copter filters the gyro as fast and updates its rate loop once per step, close to its 400 Hz. Forces still change at 480 Hz, which limits high-frequency behavior. Motor telemetry, sampling clocks, voltage sensing, adaptive filters, controller safeguards, Level assistance and mode transitions are reduced models. Copter reference settings still produce unstable results on some virtual frames. See the [response study](RESPONSE.md) before comparing setups.
 
 The indexed names include board-specific features, peripherals, navigation and other settings outside the manual recreational simulation. Read-only entries have no effect. No standalone firmware binaries run in this project. The UI, parameter coverage and real-time execution differ from the upstream applications. Do not transfer these settings to aircraft.
 

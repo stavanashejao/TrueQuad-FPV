@@ -1,5 +1,12 @@
 # Verification and validation status
 
+## TrueQuad FPV 1.19 source
+
+- 518 automated tests passed with no skips. The production walkthrough, interrupted update test and every browser check passed.
+- 126 flights covered seven loaner frames, three firmware families and six flight modes in wind. All stayed upright except Betaflight Horizon after a flip beyond its tilt limit, where that firmware stops leveling too.
+- 87 throttle release trials on 29 frames recovered within 1.05 s. All 39 parks loaded online and offline.
+- Android hardware, sustained frame rates and real-world flight equivalence remain unverified.
+
 ## TrueQuad FPV 1.18
 
 - 479 automated tests passed with no skips. Production checks included flight, thermal interference, branch contact, haptics, input, pause and disposal. See the [flight model study](FLIGHT-LOADING.md) for calibration limits.
