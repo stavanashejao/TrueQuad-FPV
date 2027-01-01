@@ -1239,7 +1239,7 @@ const optionPanes = {
         120,
         "Lower for a tighter view, higher for a wider one.",
       ]) +
-      "<p>Diagonal view " + Math.round(diagonal(o.fov, pictures[o.picture] || innerWidth / innerHeight, o.lens === 1 ? 0 : curvature)) + "°</p>" +
+      "<p>Diagonal view " + Math.round(diagonal(o.fov, pictures[o.picture] || window.innerWidth / window.innerHeight, o.lens === 1 ? 0 : curvature)) + "°</p>" +
       tiltSlider() +
       choices("Lens", "lens", [["Real FPV lens", "Curved edges"], ["Flat", "Straight edges"]]) +
       choices("Picture shape", "picture", pictureNames) +
@@ -2719,13 +2719,13 @@ document.addEventListener("click", async (e) => {
         .querySelectorAll("button")
         .forEach((b) => b.classList.toggle("live", b === e.target));
       break;
-    case "response":
     case "climbLimit":
       o.climbLimit = n;
       game?.setClimbLimit?.(n);
       put("apex.build", o);
       if ($("optPane")) paintOptions();
       break;
+    case "response":
     case "controlMode":
     case "setThrottle":
     case "setSticks": {
