@@ -6,9 +6,9 @@ A tick of the simulator still takes 1/480 s. What happens inside it changed. Thi
 
 | Part | Now | Source or check |
 |---|---|---|
-| Loaner motors | Pull as hard as the matching shop build. The Vortex 5″ makes about 1,200 gf per motor | [P2207](https://www.ligpower.com/product/p2207-v3-fpv-motor.html), [F1404](https://www.ligpower.com/product/f1404-kv4600-fpv-motor.html), [F1204](https://www.ligpower.com/product/f1204-fpv-motor.html) bench tables |
+| Loaner motors | Pull as hard as the matching shop build. The Vortex 5″ peaks at about 1,230 gf per motor | [P2207](https://www.ligpower.com/product/p2207-v3-fpv-motor.html), [F1404](https://www.ligpower.com/product/f1404-kv4600-fpv-motor.html), [F1204](https://www.ligpower.com/product/f1204-fpv-motor.html) bench tables |
 | Props at speed | Thrust fades to zero near the prop's pitch speed, then the prop brakes | UIUC curve shape, extended |
-| Top speed in Acro | 140 km/h Vortex 5″, 149 km/h TrueQuad 5″, 110 km/h Kestrel 7″ and Atlas 10″, 74 km/h Quill 3″, 67 km/h Halo 3.5″, 55 km/h Midge | Simulated, still air |
+| Top speed in Acro | 145 km/h Vortex 5″, 151 km/h TrueQuad 5″, 113 km/h Kestrel 7″, 114 km/h Atlas 10″, 77 km/h Quill 3″, 69 km/h Halo 3.5″, 57 km/h Midge | [Level flight in still air](docs/top-speed.csv) |
 | Disarm | Rotors coast down | Prop and bell inertia |
 | LiPo voltage | Drops fast from full, holds a plateau, falls off a cliff near empty | [Rested voltage table](https://www.circuits-diy.com/tools/lipo-voltage-to-charge-percentage-estimator) |
 | Cell resistance | Grows as the pack gets smaller | Game fit |
@@ -67,5 +67,6 @@ The sun rises in the east and sets in the west. Its path follows the latitude of
 
 - Past `horizon_limit_degrees` Betaflight Horizon stops leveling. Roll or pitch the rest of the way yourself. INAV and ArduPilot recover by themselves.
 - Measured on no Android phone. The lens copies the finished picture once per frame. Select Flat if the frame rate drops.
+- A steady hover lasts 12–14 minutes on the Vortex 5″ before the pack reaches 20%. Its motors give 4.2 gf/W near 230 gf, where the P2207 bench shows 4.0. Expect shorter real flights, because pilots climb, turn and race.
 - Crash strength, gust strength, jello size and prop scraping are estimates.
 - Generic reference tunes still oscillate on some frames. The fitted presets do not. See [response experiments](RESPONSE.md).

@@ -1,0 +1,8 @@
+frame,mass_g,peak_thrust_gf_per_motor,level_top_speed_km_h,tilt_deg
+Vortex 5″,590,1234,144.8,54
+Halo 3.5″,315,368,69.0,68
+Kestrel 7″,880,1426,113.0,58
+Midge 1.6″,42,50,56.9,68
+Quill 3″,116,184,77.0,50
+TrueQuad 5″,465,1299,151.2,58
+Atlas 10″,1880,3033,113.8,50
