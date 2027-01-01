@@ -157,6 +157,12 @@ export function raceLine(race) {
 }
 // Inside of a MultiGP race gate, 5 x 5 feet.
 export const raceGate = 0.762;
+// Race gates stand upright even where the route climbs or dives.
+export function upright(direction) {
+  if (Math.hypot(direction.x, direction.z) < 0.15) return direction;
+  direction.y = 0;
+  return direction.normalize();
+}
 export function crossed(from, to, centre, normal, radius, square = false) {
   const a =
     (from.x - centre.x) * normal.x +

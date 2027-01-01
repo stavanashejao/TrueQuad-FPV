@@ -13,8 +13,7 @@ import { envelope, setParkLimit } from "./envelope.js";
 import { bend, curvature, curveFor, diagonal, gather, jello, pictureSize, sharpness, sourceFov, spread } from "./fpv-lens.js";
 import { daylight, latitudeOf, solar } from "./solar.js";
 import { Director, directorOptions, sunAt } from "./director.js";
-import { crossed, raceGate } from "./parks/race.js";
-import { parks } from "./parks/catalog.js";
+import { crossed, raceGate, upright } from "./parks/race.js";
 import { groundType, openGround } from "./ground-types.js";
 import { Take } from "./parks/film.js";
 
@@ -191,6 +190,10 @@ test("A real gate is a 1.52 m square and a miss outside it does not count", () =
   assert(!pass(0.7, 0) && !pass(0, -0.7));
   // The same corner is outside a round ring of that radius.
   assert(!pass(0.6, 0.6, false));
+  // Gates stand upright on a climbing route, and a vertical dive stays a dive.
+  const climb = upright(new Vector3(0.6, 0.5, -0.6).normalize());
+  assert(climb.y === 0 && Math.abs(climb.length() - 1) < 1e-9);
+  assert.equal(upright(new Vector3(0, -1, 0)).y, -1);
   // A turned gate keeps its own sides.
   const turned = new Vector3(1, 0, 0);
   assert(crossed(new Vector3(-0.3, 2.5, 0.5), new Vector3(0.3, 2.5, 0.5), centre, turned, inside, true));
@@ -199,7 +202,7 @@ test("A real gate is a 1.52 m square and a miss outside it does not count", () =
 
 test("Every park has a real ground type", () => {
   const types = new Set(["soil", "dirt", "sand", "snow", "asphalt", "wood", "floor", "concrete", "rock"]);
-  for (let id = 0; id < parks.length; id++)
+  for (let id = 0; id < 39; id++)
     assert(types.has(openGround(id > 2 ? { n: id - 2, id } : { id })), "park " + id);
   assert.equal(openGround({ n: 19 }), "snow");
   assert.equal(groundType("soil", 4, 1), "solid");

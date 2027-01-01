@@ -55,7 +55,7 @@ import {graphics,finishPass,adaptiveDetail} from "./parks/graphics.js";
 import {mood} from "./expansion/moods.js";
 import {WaterField} from "./parks/water.js";
 import {traffic,deckDwell} from "./parks/traffic.js";
-import {raceLine,crossed,gateNormal,raceGate} from "./parks/race.js";
+import {raceLine,crossed,gateNormal,raceGate,upright} from "./parks/race.js";
 import {allFlights as activities, Attempt, departure} from "./parks/activities.js";
 import {parkLife} from "./parks/life.js";
 import {loadPark} from "./parks/load.js";
@@ -89,6 +89,7 @@ function buildGates(scene, route, race, real = false) {
       .clone()
       .sub(route[i - 1] || V(0, 19, 240))
       .normalize();
+    if (real) upright(direction);
     group.quaternion.setFromUnitVectors(V(0, 0, 1), direction);
     const ring = new T.Mesh(
       shape(0.36, 8),
