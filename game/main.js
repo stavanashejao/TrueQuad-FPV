@@ -16,6 +16,7 @@ import {
 } from "./flight-controls.js";
 import { packBench } from "./pack-bench.js";
 import { heatPanel } from "./heat-lab.js";
+import { optionTabs, findOptions } from "./options.js";
 import { selectLens, envelope } from "./envelope.js";
 import { cameraPanel } from "./camera-panel.js";
 import { grade } from "./pacing.js";
@@ -69,7 +70,8 @@ import {
   Gauge,
   Monitor,
   CircleHelp,
-  CirclePause,
+  Search,
+  Zap,
   Map as MapIcon,
   Wrench,
   LogOut,
@@ -158,9 +160,9 @@ function weatherButton(source) {
 function editWeather(source) {
   const sim = game?.info().sim;
   weatherEditor({
-    panel,
+    panel: draftPanel,
     close,
-    back: sim ? () => openPause(game.info()) : source === 1 ? hangar : trip,
+    back: sim ? () => openPause(game.info()) : source === 1 ? hangar : source === 3 ? settings : trip,
     config: conditions,
     sim,
     options: o,
@@ -685,6 +687,8 @@ function render() {
   put("apex.mode", mode);
   put("apex.build", o);
 }
+// True only while a paused flight can continue.
+let flying = false;
 function close() {
   if (dialog.open) dialog.close();
   let cb = onClose;
@@ -698,13 +702,20 @@ function panel(title, body, cb = () => {}, large = false) {
   dialog.innerHTML =
     '<div class="panelHead"><h2>' +
     title +
-    '</h2><button data-act="close" aria-label="Close">' +
-    icon(X, 23) +
+    "</h2>" +
+    (flying ? '<button class="quickResume" data-act="resumeFlight">' + icon(Play, 15) + "Resume</button>" : "") +
+    '<button data-act="close" aria-label="' + (flying ? "Back" : "Close") + '">' +
+    icon(flying ? ChevronLeft : X, 23) +
     '</button></div><div class="body">' +
     body +
     "</div>";
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
+}
+// Panels holding an unsaved draft leave through Save or Back.
+function draftPanel(...args) {
+  panel(...args);
+  dialog.querySelector(".quickResume")?.remove();
 }
 function btn(label, action, style = "btn") {
   return (
@@ -937,37 +948,26 @@ function experiment(index) {
   view.bind(dialog);
   $("experiment").onchange = (e) => experiment(+e.target.value);
 }
-function stickOptions(inSettings = false) {
+function stickOptions() {
   const help =
     "<p>" +
     layoutDescription(stickLayout(o), o.assist, o.throttleCenter) +
     "</p>";
-  if (o.assist) return help;
+  if (o.assist) return "<h4>Stick release</h4>" + help;
+  const allowed = flightMode(o) === 2 ? [1, 2, 3] : [0, 1, 2, 3];
   return (
-    (flightMode(o) === 2
-      ? '<h4>Stick release</h4><div class="choices">' +
-        [1, 2, 3]
-          .map((i) =>
-            btn(
-              layouts[i][0] + "<small>" + layouts[i][1] + "</small>",
-              (inSettings ? "setSticks:" : "stickMode:") + i,
-              "choice " + (stickLayout(o) === i ? "live" : ""),
-            ),
-          )
-          .join("") +
-        "</div>"
-      : choices(
-          "Stick release",
-          "stickMode",
-          layouts,
-          inSettings ? "setSticks" : "stickMode",
-        )) +
-    choices(
-      "Throttle at center",
-      "throttleCenter",
-      curves,
-      inSettings ? "setThrottle" : "throttleCenter",
-    ) +
+    '<h4>Stick release</h4><div class="choices">' +
+    allowed
+      .map((i) =>
+        btn(
+          layouts[i][0] + "<small>" + layouts[i][1] + "</small>",
+          "setSticks:" + i,
+          "choice " + (stickLayout(o) === i ? "live" : ""),
+        ),
+      )
+      .join("") +
+    "</div>" +
+    choices("Throttle at center", "throttleCenter", curves, "setThrottle") +
     help
   );
 }
@@ -1004,7 +1004,7 @@ function tuneEditor(start, returnTo) {
   if (config.altTune && start === "pid") {
     tuneAlternate({
       config, changeFirmware,issue,
-      panel,
+      panel: draftPanel,
       back,
       save(next) {
         applyTune(next);
@@ -1017,7 +1017,7 @@ function tuneEditor(start, returnTo) {
     start,
     cancel: back,
     show(cancel) {
-      panel(
+      draftPanel(
         fittedFrame().name +
           " · " +
           (start === "pid" && config.bf
@@ -1084,10 +1084,97 @@ function backToHub() {
   if (game) openPause(game.info());
   else settings();
 }
-function controlPanel() {
-  panel(
-    "Sticks & modes",
-    "<section>" +
+// Settings and the pause sheet share one shell. The tab stays put while a
+// detail panel is open, so Back returns to the place the pilot came from.
+let optionTab = "controls",
+  pauseNotice = "",
+  lensFrame;
+const tabIcons = {
+  quick: Zap,
+  controls: Joystick,
+  camera: Camera,
+  graphics: Monitor,
+  sound: Volume2,
+  quad: Drone,
+  more: Grid2X2,
+};
+const mixSlider = ([key, label]) =>
+  '<label class="range">' +
+  label +
+  "<output>" +
+  mix[key] +
+  '%</output><input data-mix="' +
+  key +
+  '" type="range" min="0" max="100" value="' +
+  mix[key] +
+  '"></label>';
+const viewChoices = () =>
+  choices(
+    "View",
+    "view",
+    [["FPV"], ["Chase"]],
+    "view",
+    flying ? game.info().view : o.view,
+  );
+const tiltSlider = () =>
+  slider(["tilt", "FPV camera tilt", "°", -30, 65, "More tilt suits faster forward flight."]);
+const qualityChoices = () =>
+  choices("Graphics", "quality", [
+    ["Low", "Eco"],
+    ["Medium", "Balanced"],
+    ["High", "Fine detail"],
+    ["Ultra", "Max detail"],
+  ]);
+const stickChoices = () =>
+  choices("Touch sticks", "hideSticks", [["Show"], ["Hide"]]);
+const fold = (name, body) =>
+  '<details data-fold="' +
+  name +
+  '"><summary>' +
+  name +
+  icon(ChevronDown, 16) +
+  "</summary>" +
+  body +
+  "</details>";
+const tuneName = () =>
+  o.altTune
+    ? o.altTune.family === "ap"
+      ? "ArduPilot"
+      : "INAV"
+    : o.bf
+      ? "Betaflight"
+      : "TrueQuad";
+const weatherTile = () =>
+  flying && game.info().sim.weather.indoor
+    ? ""
+    : shortcut(
+        Wind,
+        "Weather",
+        flying ? "weather:2" : "weather:3",
+        conditions.mode !== "off" ? fronts[conditions.start][0] : "",
+      );
+const optionPanes = {
+  quick() {
+    return (
+      pauseNotice +
+      modeChoices("controlMode") +
+      responseChoices() +
+      viewChoices() +
+      tiltSlider() +
+      grid(
+        shortcut(SlidersHorizontal, "Tune", "pidTune", tuneName()),
+        weatherTile(),
+        shortcut(Vibrate, "Vibration", "flightFeedback"),
+      ) +
+      "<h4>Volume</h4>" +
+      mixSlider(["master", "Master"]) +
+      mixSlider(["music", "Music"]) +
+      qualityChoices() +
+      stickChoices()
+    );
+  },
+  controls() {
+    return (
       modeChoices("controlMode") +
       '<p class="modeHint">' +
       [
@@ -1099,118 +1186,463 @@ function controlPanel() {
       "</p>" +
       responseChoices() +
       '<p class="modeHint">Soft and Balanced ease small inputs and slow fast yaw turns in Level and Horizon. Direct uses your original rates.</p>' +
-      choices("Touch sticks", "hideSticks", [["Show"], ["Hide"]]) +
+      grid(
+        shortcut(Gamepad2, "Gamepad", "controller", "Set up"),
+        shortcut(Vibrate, "Vibration", "flightFeedback"),
+        shortcut(Radio, "Advanced input", "flightPad"),
+      ) +
+      stickChoices() +
       choices("Gamepad gimbals", "radioHud", [["Hidden"], ["Show in flight"]]) +
-      btn(icon(Radio, 18) + " Advanced input", "flightPad") +
-      "</section><section>" +
-      (o.assist ? "<h4>Stick release</h4>" : "") +
-      stickOptions(true) +
-      btn("Done", "close", "primary") +
-      "</section>",
-    backToHub,
-  );
-  dialog.classList.add("stickPanel");
-}
-function hangar() {
-  const f = fittedFrame();
-  panel(
-    "Hangar",
-    btn(
-      unlimited
-        ? "Parts shop · ∞ credits"
-        : "Parts shop · " + user.credits + " cr",
-      "shop",
-      "primary",
-    ) +
-      (parkedBuild() ? btn("Return to my quad & tune", "restoreBuild") : "") +
-      (custom
-        ? "<p>Equipped · " +
-          f.name +
-          " · " +
-          custom.p.motor.name +
-          " · " +
-          custom.p.vtx.name +
-          " · " +
-          (o.altTune
-            ? firmware[o.altTune.family]
-            : o.bf
-              ? "Betaflight " + o.bf.v
-              : "TrueQuad") +
-          "</p>"
-        : "") +
-      choices(
-        "Free loaners · picking one parks your build",
-        "frame",
-        frames.map((f) => [f.name, f.class+" · "+envelope(f).fov+"° · "+envelope(f).climb+" m"]),
+      stickOptions()
+    );
+  },
+  camera() {
+    const preset = selectLens(o, fittedFrame(), custom);
+    return (
+      viewChoices() +
+      choices("Field of view", "autoFov", [["Manual"], ["By size · " + preset + "°"]]) +
+      slider([
+        "fov",
+        "Vertical field of view",
+        "°",
+        25,
+        120,
+        "Lower for a tighter view, higher for a wider one.",
+      ]) +
+      tiltSlider() +
+      (flying
+        ? btn("Lens presets, video delay & vibration", "flightLens")
+        : "<p>Lens presets, video delay and camera vibration are under Pause → Camera during a flight.</p>")
+    );
+  },
+  graphics() {
+    const perf = flying && game.info().performance;
+    return (
+      qualityChoices() +
+      choices("Frame rate · display dependent", "refresh", [
+        ["Auto", "Up to 120"],
+        ["60 Hz", "Battery saver"],
+        ["120 Hz", "High refresh"],
+        ["30 Hz", "Steady"],
+      ]) +
+      choices("Frame counter", "meter", [["Hidden"], ["FPS + resolution"]]) +
+      fold(
+        "Picture",
+        choices("Color grade", "color", [["Natural"], ["Vivid"], ["Punch"]]) +
+          choices("Night visibility", "night", [["Dim"], ["Moonlight"], ["Bright"]]) +
+          slider([
+            "blur",
+            "Motion blur",
+            "%",
+            0,
+            100,
+            "Edge blur above 60 km/h with effects on High or Ultra.",
+          ]),
       ) +
-      '<div class="numbers"><div><small>Mass</small><b id="mass">' +
-      Math.round((f.mass * o.weight) / 100) +
-      " g</b></div><div><small>Prop</small><b>" +
-      f.diam +
-      "″ " +
-      (f.duct ? "ducted" : "open") +
-      "</b></div><div><small>Battery</small><b>" +
-      f.cells +
-      "S · " +
-      f.capacity +
-      " mAh</b></div></div>" +
-      '<p>FPV '+o.fov+'° · Game climb limit '+envelope(f,custom).climb+' m above launch</p>'+
-      (custom?btn("Battery bench","packBench"):"")+
-      modeChoices("assist") +
-      responseChoices() +
-      stickOptions() +
-      "<h4>Practice</h4>" +
-      grid(
-        shortcut(Drone, "Indoor gym", "practice:1"),
-        shortcut(Sun, "Open field", "practice:2"),
-        shortcut(Wind, "Weather", "weather:1"),
+      fold(
+        "Fine detail",
+        choices("Render resolution", "resolution", [["Adaptive"], ["80%"], ["65%"]]) +
+          choices("Shadows", "shadows", [["Auto"], ["Baked"], ["Soft"], ["Fine"]]) +
+          choices("Vegetation", "foliage", [["Auto"], ["Low"], ["Medium"], ["High"]]) +
+          choices("Water reflections", "reflections", [["Sky"], ["Auto"], ["Low"], ["High"]]) +
+          choices("Particles & camera effects", "effects", [["Off"], ["On"]]) +
+          choices("Emissive bloom · High / Ultra", "bloom", [["Off"], ["On"]]) +
+          "<p>Auto detail follows the graphics preset. Low uses sky reflections.</p>",
       ) +
-      "<h4>Analysis</h4>" +
+      (perf ? fold("Frame report", frameReport(perf)) : "")
+    );
+  },
+  sound() {
+    return (
+      '<div class="nowPlaying"><div>' +
+      icon(Volume2) +
+      '<strong id="playingNow" role="status">' +
+      playing() +
+      '</strong></div><button class="btn" id="toggleMix">' +
+      (o.sound ? "Mute" : "Enable sound") +
+      '</button></div><div class="soundMix">' +
+      [
+        ["master", "Master"],
+        ["music", "Music"],
+        ["motors", "Motors"],
+        ["air", "Wind"],
+        ["world", "Environment"],
+        ["effects", "Effects"],
+      ]
+        .map(mixSlider)
+        .join("") +
+      '</div><h4>Soundtrack</h4><div class="trackList">' +
+      [{ name: "Auto", genre: "Map & activity" }, ...tracks]
+        .map(
+          ({ name, genre }, i) =>
+            '<button data-track="' +
+            i +
+            '" aria-pressed="' +
+            (mix.track === i) +
+            '" class="choice ' +
+            (mix.track === i ? "live" : "") +
+            '"><span>' +
+            name +
+            "</span><small>" +
+            genre +
+            "</small></button>",
+        )
+        .join("") +
+      '</div><p>Auto chooses an opening track for the map or challenge, then cycles through the score. Pick a track to repeat it. Music softens during flight.</p><button class="btn" id="mixRestore">Reset mix</button>'
+    );
+  },
+  quad() {
+    return (
       grid(
-        shortcut(Activity, "Physics Lab", "lab"),
-        shortcut(ChartNoAxesCombined, "Compare", "bench"),
-        shortcut(Thermometer, "Thermal test", "heatLab"),
+        shortcut(SlidersHorizontal, "Tune", "pidTune", tuneName()),
+        weatherTile(),
+        shortcut(Radio, "Video & radio", "linkPanel"),
+        flying
+          ? shortcut(Wrench, "Damage & repairs", "damage")
+          : shortcut(ShoppingBag, "Parts shop", "shop"),
+        flying
+          ? shortcut(Drone, "Quad & physics", "quadTune")
+          : shortcut(Drone, "Hangar", "nav:1", "Loaners & practice"),
+      ) +
+      (flying
+        ? "<p>Save a tune or apply weather, then resume the same flight.</p>"
+        : "<p>Change the quad itself in the Hangar or Parts shop.</p>")
+    );
+  },
+  more() {
+    if (!flying)
+      return (
+        grid(
+          shortcut(CircleHelp, "Flight guide", "help"),
+          shortcut(Activity, "Physics Lab", "lab"),
+          native ? "" : shortcut(Expand, "Fullscreen", "full"),
+          install ? shortcut(Download, "Install", "install") : "",
+        ) +
+        '<p id="ready">' +
+        ready +
+        "</p>" +
+        (!native && !install
+          ? "<p>On Android, select Add to Home screen in Chrome to install.</p>"
+          : "")
+      );
+    const s = game.info();
+    return (
+      grid(
+        shortcut(Gauge, "Live physics", "flightData"),
+        s.take ? shortcut(Video, "Flight film", "film", "Last 45 s") : "",
+        s.recorder.cursor > 6
+          ? shortcut(ChartSpline, "Telemetry replay", "flightReplay")
+          : "",
         o.bf || o.altTune
           ? shortcut(ChartSpline, "Response test", "testResponse")
           : "",
+        shortcut(Thermometer, "Thermal test", "heatLab"),
+        shortcut(CircleHelp, "Flight guide", "help"),
+        shortcut(ShoppingBag, "End & shop", "confirm:2"),
       ) +
-      "<h4>Advanced</h4>" +
-      groups
-        .map(
-          ([heading, fields], i) =>
-            "<details><summary>" +
-            heading +
-            icon(ChevronDown, 16) +
-            "</summary>" +
-            fields
-              .filter(
-                ([key]) => !(o.bf || o.altTune) || !basicKeys.includes(key),
-              )
-              .map(slider)
-              .join("") +
-            (i === 2
-              ? '<h4>Video band</h4><div class="choices">' +
-                [2.4, 5.8]
-                  .map((x, i) =>
-                    btn(
-                      x + " GHz",
-                      "band:" + i,
-                      "choice " + (o.band === x ? "live" : ""),
-                    ),
-                  )
-                  .join("") +
-                "</div>"
-              : "") +
-            "</details>",
+      "<p>" +
+      s.gpsStatus +
+      "</p><p>" +
+      objective() +
+      "</p>"
+    );
+  },
+  find() {
+    return (
+      '<input id="optionSearch" type="search" placeholder="Find a setting, e.g. tilt" aria-label="Find a setting" autocomplete="off"><div id="foundOptions" class="foundOptions">' +
+      foundOptions("") +
+      "</div>"
+    );
+  },
+};
+function foundOptions(query) {
+  const names = Object.fromEntries(optionTabs);
+  return (
+    findOptions(query, flying)
+      .map(([name, tab, target]) =>
+        btn(
+          icon(tabIcons[tab]) + "<span>" + name + "<small>" + names[tab] + "</small></span>" + icon(ChevronRight, 16),
+          target[0] === ">" ? target.slice(1) : "show:" + tab + ":" + target,
+          "rowbtn",
+        ),
+      )
+      .join("") || "<p>No setting found. Try another word.</p>"
+  );
+}
+function frameReport(perf) {
+  return `<section id="renderReport"><h4>Flight sample · ${perf.draws} draws</h4><div class="numbers">
+        <div><small>FPS · 1% low</small><b>${perf.fps} · ${perf.low1}</b></div>
+        <div><small>P95 · P99 ms</small><b>${perf.p95} · ${perf.p99}</b></div>
+        <div><small>Peak ms · stalls &gt;100</small><b>${perf.peakMs} · ${perf.stalls}</b></div>
+        <div><small>Poll to submit P95</small><b>${perf.poll95} ms</b></div></div>
+        <p>Render scale ${Math.round(perf.minScale*100)}–${Math.round(perf.maxScale*100)}%${perf.gpuSamples?` · GPU P95 ${perf.gpu95} ms (${perf.gpuSamples} samples)`:""}</p>
+        <p>Peak ${perf.calls} calls · ${Math.ceil(perf.triangles/1000)}k triangles · ${perf.tiles} detail tiles · ${perf.textures} textures · ${perf.geometries} geometries
+        ${perf.jsHeap?' · JS heap '+Math.round(perf.jsHeap/1048576)+' MB':''}</p><button class="btn" data-act="exportFrames">Save frame timings</button></section>`;
+}
+function optionShell(title, foot, done) {
+  const tabs = optionTabs.filter(([key]) => flying || key !== "quick");
+  if (!tabs.some(([key]) => key === optionTab)) optionTab = tabs[0][0];
+  panel(
+    title,
+    '<div class="optLayout"><div class="optRail" role="navigation" aria-label="Options">' +
+      tabs
+        .map(([key, name]) =>
+          btn(icon(tabIcons[key], 18) + "<span>" + name + "</span>", "tab:" + key, "optTab"),
         )
         .join("") +
-      '<p>Illustrative models. Sliders use game values only. No aircraft connection or real tuning profiles.</p><div class="choices">' +
-      btn("Reset quad tune", "defaults") +
-      btn("Done", "close", "primary") +
-      "</div>",
+      '</div><section id="optPane" tabindex="-1"></section></div>' +
+      foot,
+    done,
+  );
+  dialog.classList.add("optionsSheet");
+  dialog.querySelector(".quickResume")?.remove();
+  dialog
+    .querySelector('.panelHead [data-act="close"]')
+    .insertAdjacentHTML(
+      "beforebegin",
+      '<button class="findOption" data-act="findOption" aria-label="Find a setting">' +
+        icon(Search) +
+        "</button>",
+    );
+  paintOptions(true);
+}
+// Redraw the open tab only. Keep scroll, open sections and focus in place.
+function paintOptions(fresh = false) {
+  const pane = $("optPane");
+  if (!pane) return;
+  const top = fresh ? 0 : pane.scrollTop;
+  const focused = document.activeElement?.dataset?.act;
+  const open = fresh
+    ? []
+    : [...pane.querySelectorAll("details[open]")].map((d) => d.dataset.fold);
+  pane.innerHTML = optionPanes[optionTab]();
+  for (const d of pane.querySelectorAll("details"))
+    d.open = open.includes(d.dataset.fold);
+  for (const b of pane.querySelectorAll(".choice"))
+    b.setAttribute("aria-pressed", String(b.classList.contains("live")));
+  pane.scrollTop = top;
+  for (const b of dialog.querySelectorAll(".optTab")) {
+    const current = b.dataset.act === "tab:" + optionTab;
+    b.setAttribute("aria-current", String(current));
+    if (current && fresh) b.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }
+  const perf = flying && game.info().performance;
+  if (perf && $("renderReport"))
+    $("renderReport").dataset.frames = JSON.stringify(perf);
+  const search = $("optionSearch");
+  if (search)
+    search.oninput = () => {
+      $("foundOptions").innerHTML = foundOptions(search.value);
+    };
+  const line = dialog.querySelector(".flightLine b");
+  if (line && flying) line.textContent = flightStatus();
+  bindMix(pane);
+  if (!fresh && focused)
+    pane
+      .querySelector('[data-act="' + focused + '"]')
+      ?.focus({ preventScroll: true });
+}
+function showTab(tab, target) {
+  if (!optionPanes[tab] || (tab === "quick" && !flying)) return;
+  optionTab = tab;
+  paintOptions(true);
+  if (!target) return;
+  const found = $("optPane").querySelector(
+    `[data-act^="${target}:"],[data-key="${target}"],[data-mix="${target}"]`,
+  );
+  if (!found) return;
+  const fold = found.closest("details");
+  if (fold) fold.open = true;
+  const row = found.closest(".choices,.range") ?? found;
+  row.classList.add("foundOption");
+  row.scrollIntoView?.({ block: "center" });
+  found.focus({ preventScroll: true });
+}
+function bindMix(root) {
+  function apply() {
+    put("apex.mix", mix);
+    put("apex.build", o);
+    configureAudio(o.sound, mix);
+    if (o.sound) startAudio();
+    if ($("playingNow")) $("playingNow").textContent = playing();
+  }
+  root.querySelectorAll("[data-track]").forEach((b) => {
+    b.onclick = () => {
+      mix.track = +b.dataset.track;
+      for (const el of root.querySelectorAll("[data-track]")) {
+        el.classList.toggle("live", el === b);
+        el.setAttribute("aria-pressed", String(el === b));
+      }
+      apply();
+    };
+  });
+  root.querySelectorAll("[data-mix]").forEach((b) => {
+    b.oninput = () => {
+      mix[b.dataset.mix] = +b.value;
+      b.previousElementSibling.textContent = b.value + "%";
+      apply();
+    };
+    b.onchange = () => {
+      if (b.dataset.mix === "effects") effect("reward");
+    };
+  });
+  if (!$("toggleMix")) return;
+  $("mixRestore").onclick = () => {
+    mix = mixSettings();
+    apply();
+    paintOptions();
+  };
+  $("toggleMix").onclick = () => {
+    o.sound = !o.sound;
+    apply();
+    $("toggleMix").textContent = o.sound ? "Mute" : "Enable sound";
+  };
+}
+// Draw the paused scene at most once per display frame while dragging.
+function previewLens() {
+  cancelAnimationFrame(lensFrame);
+  lensFrame = requestAnimationFrame(() => {
+    if (flying && game) game.setCamera({ fov: o.fov, tilt: o.tilt, autoFov: o.autoFov });
+  });
+}
+function settings() {
+  optionShell("Settings", "", render);
+}
+let hangarTab = "quad";
+function paintHangar() {
+  for (const el of dialog.querySelectorAll("[data-hangar]"))
+    el.hidden = el.dataset.hangar !== hangarTab;
+  for (const el of dialog.querySelectorAll('[data-act^="hangarTab:"]'))
+    el.setAttribute("aria-current", String(el.dataset.act === "hangarTab:" + hangarTab));
+  dialog.scrollTop = 0;
+}
+function hangar() {
+  const f = fittedFrame();
+  const section = (name, body) =>
+    '<section data-hangar="' + name + '">' + body + "</section>";
+  panel(
+    "Hangar",
+    '<div class="hangarTabs" role="navigation" aria-label="Hangar">' +
+      [
+        ["quad", "My quad"],
+        ["practice", "Practice & tests"],
+        ["physics", "Physics"],
+      ]
+        .map(([key, name]) => btn(name, "hangarTab:" + key, "optTab"))
+        .join("") +
+      "</div>" +
+      section(
+        "quad",
+        btn(
+          unlimited
+            ? "Parts shop · ∞ credits"
+            : "Parts shop · " + user.credits + " cr",
+          "shop",
+          "primary",
+        ) +
+          (parkedBuild() ? btn("Return to my quad & tune", "restoreBuild") : "") +
+          (custom
+            ? "<p>Equipped · " +
+              f.name +
+              " · " +
+              custom.p.motor.name +
+              " · " +
+              custom.p.vtx.name +
+              " · " +
+              (o.altTune
+                ? firmware[o.altTune.family]
+                : o.bf
+                  ? "Betaflight " + o.bf.v
+                  : "TrueQuad") +
+              "</p>"
+            : "") +
+          '<div class="numbers"><div><small>Mass</small><b id="mass">' +
+          Math.round((f.mass * o.weight) / 100) +
+          " g</b></div><div><small>Prop</small><b>" +
+          f.diam +
+          "″ " +
+          (f.duct ? "ducted" : "open") +
+          "</b></div><div><small>Battery</small><b>" +
+          f.cells +
+          "S · " +
+          f.capacity +
+          " mAh</b></div></div>" +
+          "<p>FPV " +
+          o.fov +
+          "° · Game climb limit " +
+          envelope(f, custom).climb +
+          " m above launch</p>" +
+          grid(
+            shortcut(SlidersHorizontal, "Tune", "nav:5", tuneName()),
+            shortcut(Joystick, "Flight mode & sticks", "openTab:controls", flightModes[flightMode(o)]),
+            custom ? shortcut(Gauge, "Battery bench", "packBench") : "",
+          ) +
+          choices(
+            "Free loaners · picking one parks your build",
+            "frame",
+            frames.map((f) => [
+              f.name,
+              f.class + " · " + envelope(f).fov + "° · " + envelope(f).climb + " m",
+            ]),
+          ),
+      ) +
+      section(
+        "practice",
+        "<h4>Practice</h4>" +
+          grid(
+            shortcut(Drone, "Indoor gym", "practice:1"),
+            shortcut(Sun, "Open field", "practice:2"),
+            shortcut(Wind, "Weather", "weather:1"),
+          ) +
+          "<h4>Tests</h4>" +
+          grid(
+            shortcut(Activity, "Physics Lab", "lab"),
+            shortcut(ChartNoAxesCombined, "Compare", "bench"),
+            shortcut(Thermometer, "Thermal test", "heatLab"),
+            o.bf || o.altTune
+              ? shortcut(ChartSpline, "Response test", "testResponse")
+              : "",
+          ),
+      ) +
+      section(
+        "physics",
+        "<p>Illustrative models. Sliders use game values only. No aircraft connection or real tuning profiles.</p>" +
+          groups
+            .map(
+              ([heading, fields], i) =>
+                "<details><summary>" +
+                heading +
+                icon(ChevronDown, 16) +
+                "</summary>" +
+                fields
+                  .filter(
+                    ([key]) => !(o.bf || o.altTune) || !basicKeys.includes(key),
+                  )
+                  .map(slider)
+                  .join("") +
+                (i === 2
+                  ? '<h4>Video band</h4><div class="choices">' +
+                    [2.4, 5.8]
+                      .map((x, i) =>
+                        btn(
+                          x + " GHz",
+                          "band:" + i,
+                          "choice " + (o.band === x ? "live" : ""),
+                        ),
+                      )
+                      .join("") +
+                    "</div>"
+                  : "") +
+                "</details>",
+            )
+            .join("") +
+          btn("Reset quad tune", "defaults"),
+      ),
     render,
     true,
   );
+  dialog.classList.add("hangarPanel");
+  paintHangar();
 }
 function selectMode(challenges = false) {
   panel(
@@ -1272,159 +1704,6 @@ function gamepadSettings(back = settings) {
     controller,
     custom?.p.radio.style ?? 1,
   );
-}
-function soundPanel(back = settings) {
-  const faders = [
-    ["master", "Master"],
-    ["music", "Music"],
-    ["motors", "Motors"],
-    ["air", "Wind"],
-    ["world", "Environment"],
-    ["effects", "Effects"],
-  ];
-  panel(
-    "Sound & music",
-    '<div class="nowPlaying"><div>' +
-      icon(Volume2) +
-      '<strong id="playingNow" role="status">' +
-      playing() +
-      "</strong></div>" +
-      '<button class="btn" id="toggleMix">' +
-      (o.sound ? "Mute" : "Enable sound") +
-      "</button></div>" +
-      '<h4>Soundtrack</h4><div class="trackList">' +
-      [{ name: "Auto", genre: "Map & activity" }, ...tracks]
-        .map(
-          ({ name, genre }, i) =>
-            '<button data-track="' +
-            i +
-            '" aria-pressed="' +
-            (mix.track === i) +
-            '" class="choice ' +
-            (mix.track === i ? "live" : "") +
-            '"><span>' +
-            name +
-            "</span><small>" +
-            genre +
-            "</small></button>",
-        )
-        .join("") +
-      '</div><div class="soundMix">' +
-      faders
-        .map(
-          ([key, label]) =>
-            '<label class="range">' +
-            label +
-            "<output>" +
-            mix[key] +
-            '%</output><input data-mix="' +
-            key +
-            '" type="range" min="0" max="100" value="' +
-            mix[key] +
-            '"></label>',
-        )
-        .join("") +
-      "</div><p>Auto chooses an opening track for the map or challenge, then cycles through the score. Pick a track to repeat it. Music softens during flight.</p>" +
-      '<div class="choices"><button class="btn" id="mixRestore">Reset mix</button>' +
-      btn("Done", "close", "primary") +
-      "</div>",
-    back,
-    true,
-  );
-  function apply() {
-    put("apex.mix", mix);
-    put("apex.build", o);
-    configureAudio(o.sound, mix);
-    if (o.sound) startAudio();
-    $("playingNow").textContent = playing();
-  }
-  dialog.querySelectorAll("[data-track]").forEach((b) => {
-    b.onclick = () => {
-      mix.track = +b.dataset.track;
-      for (const el of dialog.querySelectorAll("[data-track]")) {
-        el.classList.toggle("live", el === b);
-        el.setAttribute("aria-pressed", String(el === b));
-      }
-      apply();
-    };
-  });
-  dialog.querySelectorAll("[data-mix]").forEach((b) => {
-    b.oninput = () => {
-      mix[b.dataset.mix] = +b.value;
-      b.previousElementSibling.textContent = b.value + "%";
-      apply();
-    };
-    b.onchange = () => {
-      if (b.dataset.mix === "effects") effect("reward");
-    };
-  });
-  $("mixRestore").onclick = () => {
-    mix = mixSettings();
-    apply();
-    soundPanel(back);
-  };
-  $("toggleMix").onclick = () => {
-    o.sound = !o.sound;
-    apply();
-    $("toggleMix").textContent = o.sound ? "Mute" : "Enable sound";
-  };
-}
-function displayChoices() {
-  return (
-    choices("Graphics", "quality", [
-      ["Low", "Eco"],
-      ["Medium", "Balanced"],
-      ["High", "Fine detail"],
-      ["Ultra", "Max detail"],
-    ]) +
-    choices("Frame rate · display dependent", "refresh", [
-      ["Auto", "Up to 120"],
-      ["60 Hz", "Battery saver"],
-      ["120 Hz", "High refresh"],
-      ["30 Hz", "Steady"],
-    ]) +
-    choices("Render resolution", "resolution", [
-      ["Adaptive"],
-      ["80%"],
-      ["65%"],
-    ]) +
-    choices("Shadows","shadows",[["Auto"],["Baked"],["Soft"],["Fine"]])+
-    choices("Vegetation","foliage",[["Auto"],["Low"],["Medium"],["High"]])+
-    choices("Water reflections", "reflections", [["Sky"], ["Auto"],["Low"],["High"]]) +
-    choices("Particles & camera effects","effects",[["Off"],["On"]])+
-    choices("Emissive bloom · High / Ultra","bloom",[["Off"],["On"]])+
-    "<h4>FPV picture</h4>" +
-    slider([
-      "blur",
-      "Motion blur",
-      "%",
-      0,
-      100,
-      "Edge blur above 60 km/h with effects on High or Ultra.",
-    ]) +
-    choices("Night visibility", "night", [["Dim"], ["Moonlight"], ["Bright"]]) +
-    choices("Color grade", "color", [["Natural"], ["Vivid"], ["Punch"]]) +
-    choices("Frame counter", "meter", [["Hidden"], ["FPS + resolution"]])
-  );
-}
-function flightDisplay() {
-  const perf=game?.info().performance;
-  panel(
-    "Graphics & FPS",
-    (perf?`<section id="renderReport"><h4>Flight sample · ${perf.draws} draws</h4><div class="numbers">
-        <div><small>FPS · 1% low</small><b>${perf.fps} · ${perf.low1}</b></div>
-        <div><small>P95 · P99 ms</small><b>${perf.p95} · ${perf.p99}</b></div>
-        <div><small>Peak ms · stalls &gt;100</small><b>${perf.peakMs} · ${perf.stalls}</b></div>
-        <div><small>Poll to submit P95</small><b>${perf.poll95} ms</b></div></div>
-        <p>Render scale ${Math.round(perf.minScale*100)}–${Math.round(perf.maxScale*100)}%${perf.gpuSamples?` · GPU P95 ${perf.gpu95} ms (${perf.gpuSamples} samples)`:""}</p>
-        <p>Peak ${perf.calls} calls · ${Math.ceil(perf.triangles/1000)}k triangles · ${perf.tiles} detail tiles · ${perf.textures} textures · ${perf.geometries} geometries
-        ${perf.jsHeap?' · JS heap '+Math.round(perf.jsHeap/1048576)+' MB':''}</p><button class="btn" data-act="exportFrames">Save frame timings</button></section>`:"")+
-    displayChoices() +
-      "<p>Auto follows your display up to 120 Hz. Low uses sky reflections. Auto detail follows the graphics preset.</p>" +
-      btn("Done", "close", "primary"),
-    backToHub,
-  );
-  if(perf)$("renderReport").dataset.frames=JSON.stringify(perf);
 }
 const updateButton = $("menuUpdates");
 function showUpdateState(value) {
@@ -1524,66 +1803,16 @@ function linkPanel(){
     choices("Video antenna polarization","polarization",[["Matched"],["Mixed"],["Opposite"]])+
     choices("DJI range scenario","djiRegion",[["FCC"],["CE"]])+
     "<p>Simulated conditions. RC loss holds the last input for 250 ms, then requests zero throttle or a Level descent. Active RTH continues.</p>"+
-    btn("Done","close","primary"),game?()=>moreTools(game.info()):settings);
-}
-function settings() {
-  panel(
-    "Settings",
-    grid(
-      shortcut(Joystick, "Sticks & modes", "sticks"),
-      shortcut(Gamepad2, "Gamepad", "controller"),
-      shortcut(Vibrate, "Vibration", "flightFeedback"),
-      shortcut(Camera, "Camera", "defaultCamera"),
-      shortcut(Radio, "Video & radio", "linkPanel"),
-      shortcut(Monitor, "Graphics & FPS", "flightDisplay"),
-      shortcut(Volume2, "Sound", "audioMix"),
-      shortcut(CircleHelp, "Flight guide", "help"),
-      native ? "" : shortcut(Expand, "Fullscreen", "full"),
-      install ? shortcut(Download, "Install", "install") : "",
-    ) +
-      '<p id="ready">' +
-      ready +
-      "</p>" +
-      (!native && !install
-        ? "<p>On Android, select Add to Home screen in Chrome to install.</p>"
-        : ""),
-    render,
-  );
-}
-function defaultCamera() {
-  const preset=selectLens(o,fittedFrame(),custom);
-  panel(
-    "Starting camera",
-    choices("View", "view", [["FPV"], ["Chase"]]) +
-      choices("Field of view","autoFov",[["Manual"],["By size · "+preset+"°"]]) +
-      slider([
-        "fov",
-        "Vertical field of view",
-        "°",
-        25,
-        120,
-        "Lower for a tighter view, higher for a wider one.",
-      ]) +
-      slider([
-        "tilt",
-        "FPV camera tilt",
-        "°",
-        -30,
-        65,
-        "Upward camera angle for fast forward flight.",
-      ]) +
-      btn("Done", "close", "primary"),
-    settings,
-  );
+    btn("Done","close","primary"),backToHub);
 }
 function controls(back) {
   panel(
     "Flight guide",
-    '<h4>Touch controls · Mode 2</h4><div class="guide"><div><b>Left stick</b><p>Up adds throttle. Down reduces it. Left and right turn the nose.</p></div><div><b>Right stick</b><p>Up pitches forward, down pitches back. Left and right bank the quad.</p></div></div><p>Tap Acro, Level or Horizon during flight. The camera button switches FPV and chase. Pause to adjust stick response or tune your quad.</p><h4>Stick release · ' +
+    '<h4>Touch controls · Mode 2</h4><div class="guide"><div><b>Left stick</b><p>Up adds throttle. Down reduces it. Left and right turn the nose.</p></div><div><b>Right stick</b><p>Up pitches forward, down pitches back. Left and right bank the quad.</p></div></div><p>Tap Acro, Level or Horizon during flight. The camera button switches FPV and chase. Pause to change settings. Most apply at once and Resume is always on screen.</p><h4>Stick release · ' +
       (o.assist ? "Level" : layouts[stickLayout(o)][0]) +
       "</h4><p>" +
       layoutDescription(stickLayout(o), o.assist, o.throttleCenter) +
-      "</p><h4>Keyboard or gamepad</h4><p>B or LB to arm or disarm · 1/2/3 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up buttons under Gamepad. Hold directions to steer. Flip upright works when inverted and nearly stationary on the ground. Reset immediately restarts the flight.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, arm and lift off, then tap RTH or D-pad up to start a simulated return. Configure altitude, speed and landing in Tune → GPS. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Flight parks are fictional. In Settings → Vibration, adjust flight vibration separately from impacts. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Alpine Valley is 4 km wide, Red Canyon 5 km and Pacific Coast 6 km. Wind, aircraft and video reception are simulated.</p>" +
+      "</p><h4>Keyboard or gamepad</h4><p>B or LB to arm or disarm · 1/2/3 or D-pad down to change modes · W/S pitch · A/D roll · E/Q throttle · Z/X yaw · C camera · H center held axes · G Return to Home · P pause · R restart · F shutter. Set up buttons under Controls → Gamepad. Hold directions to steer. Flip upright works when inverted and nearly stationary on the ground. Reset immediately restarts the flight.</p><h4>GPS &amp; Return to Home</h4><p>Fit a GPS in Shop → Control. Outdoors, arm and lift off, then tap RTH or D-pad up to start a simulated return. Configure altitude, speed and landing in Tune → GPS. Watch for obstacles. Move a stick or tap Cancel to take over.</p><h4>What to watch</h4><p>AGL is height over terrain or water. VTX shows video quality. A ridge can weaken the picture. Descending fast into your own wake can cause wobble. A gentle descent with forward motion feels different.</p><p>Flight parks are fictional. In Settings → Controls → Vibration, adjust flight vibration separately from impacts. Choose the sky control for visibility and launch points. Press M for the map or use Pause. The shutter works anywhere in Free Flight. Alpine Valley is 4 km wide, Red Canyon 5 km and Pacific Coast 6 km. Wind, aircraft and video reception are simulated.</p>" +
       btn("Got it", "close", "primary"),
     back,
   );
@@ -1748,6 +1977,7 @@ function summary(s) {
   );
 }
 function leave(keepPractice = false) {
+  flying = false;
   if (!keepPractice) venue = 0;
   onClose = () => {};
   close();
@@ -1766,6 +1996,7 @@ function storePins(pins){
   put("apex.pins."+p.id+"."+p.revision,pins.slice(-8));
 }
 function openAtlas() {
+  flying = true;
   const report=game.info(),data = report.atlas;
   const consumed=data.sim.o.charge/100-data.sim.energy;
   const estimate=dist=>report.travel>100&&consumed>.001?" · ~"+Math.ceil(100*consumed*dist/report.travel)+"% pack":"";
@@ -1816,52 +2047,27 @@ function openAtlas() {
     close();
   });
 }
+const flightStatus = () =>
+  flightModes[flightMode(o)] + " · " + game.info().time.toFixed(1) + " s";
+// The flight calls this. Start on Quick, where the usual changes are.
+function pauseFlight(s, retry, disconnected) {
+  if (!retry) optionTab = "quick";
+  openPause(s, retry, disconnected);
+}
 function openPause(s, retry = false, disconnected = false) {
+  flying = true;
   if (retry) return confirmFlight("retry");
-  const name = o.altTune
-    ? o.altTune.family === "ap"
-      ? "ArduPilot"
-      : "INAV"
-    : o.bf
-      ? "Betaflight"
-      : "TrueQuad";
   const location = venue
     ? ["", "Indoor gym", "Open field"][venue]
     : current().name;
-  panel(
-    "Paused",
+  pauseNotice =
     (disconnected
       ? "<p role=alert>Controller disconnected. Reconnect and center the sticks, or use touch.</p>"
       : "") +
-      '<div class="flightLine">' +
-      icon(MapPin, 16) +
-      location +
-      " · " +
-      activityName() +
-      "<b>" +
-      flightModes[flightMode(o)] +
-      " · " +
-      s.time.toFixed(1) +
-      " s</b></div>" +
-      (s.mission?'<p class="fieldNote">'+mission().brief+'</p>':"")+
-      grid(
-        shortcut(SlidersHorizontal, "Tune", "pidTune", name),
-        shortcut(Joystick, "Sticks & modes", "sticks", responses[o.response]),
-        shortcut(Camera, "Camera", "flightLens", s.view ? "Chase" : "FPV"),
-        shortcut(
-          Monitor,
-          "Graphics",
-          "flightDisplay",
-          ["Low", "Medium", "High","Ultra"][o.quality],
-        ),
-        shortcut(Gamepad2, "Gamepad", "controller"),
-        shortcut(Volume2, "Sound", "flightMix"),
-        s.sim.weather.indoor
-          ? shortcut(Vibrate, "Vibration", "flightFeedback")
-          : shortcut(Wind, "Weather", "weather:2"),
-        shortcut(Grid2X2, "More", "moreTools"),
-      ) +
-      '<div class="flightFoot">' +
+    (s.mission ? '<p class="fieldNote">' + mission().brief + "</p>" : "");
+  optionShell(
+    "Paused",
+    '<div class="flightFoot">' +
       (venue ? "" : btn(icon(MapIcon, 18) + "Map", "atlas", "flightLink")) +
       (s.sim.o.osd?.hud?.motorSwitch === false && (s.armed || !s.time)
         ? btn(s.armed ? "Disarm" : "Arm", "motorSwitch", "flightLink")
@@ -1879,13 +2085,22 @@ function openPause(s, retry = false, disconnected = false) {
     () => game?.resume(),
   );
   dialog.classList.add("pauseHub");
-  const resume = dialog.querySelector(".panelHead button");
+  const resume = dialog.querySelector('.panelHead [data-act="close"]');
   resume.className = "resumeFlight";
   resume.setAttribute("aria-label", "Resume flight");
   resume.innerHTML = icon(Play, 18) + "Resume";
   dialog
     .querySelector("h2")
-    .insertAdjacentHTML("afterbegin", icon(CirclePause, 24));
+    .insertAdjacentHTML(
+      "afterend",
+      '<div class="flightLine"><span>' +
+        location +
+        " · " +
+        activityName() +
+        "</span><b>" +
+        flightStatus() +
+        "</b></div>",
+    );
 }
 function confirmFlight(action) {
   const label = {
@@ -1893,40 +2108,12 @@ function confirmFlight(action) {
     leave: "Exit flight",
     "shop:1": "End flight & shop",
   }[action];
-  panel(
+  draftPanel(
     label + "?",
     '<div class="choices">' +
       btn("Cancel", "close") +
       btn(label, action, "primary") +
       "</div>",
-    backToHub,
-  );
-}
-function moreTools(s) {
-  panel(
-    "Flight tools",
-    grid(
-      shortcut(Drone, "Quad & physics", "quadTune"),
-      shortcut(Wrench, "Damage & repairs", "damage"),
-      s.sim.weather.indoor
-        ? ""
-        : shortcut(Vibrate, "Vibration", "flightFeedback"),
-      shortcut(Radio, "Video & radio", "linkPanel"),
-      shortcut(Gauge, "Live physics", "flightData"),
-      s.take?shortcut(Video,"Flight film","film","Last 45 s"):"",
-      s.recorder.cursor > 6 ? shortcut(ChartSpline, "Telemetry replay", "flightReplay") : "",
-      o.bf || o.altTune
-        ? shortcut(ChartSpline, "Response test", "testResponse")
-        : "",
-      shortcut(Thermometer, "Thermal test", "heatLab"),
-      shortcut(CircleHelp, "Flight guide", "flightGuide"),
-      shortcut(ShoppingBag, "End & shop", "confirm:2"),
-    ) +
-      "<p>" +
-      s.gpsStatus +
-      "</p><p>" +
-      objective() +
-      "</p>",
     backToHub,
   );
 }
@@ -1989,6 +2176,7 @@ function flightData(s) {
   );
 }
 function finish(message, won, s) {
+  flying = false;
   const sim = s.sim;
   const practice = s.testLine || s.mission?.practice;
   const worn = o.parts ? quote(user, user.parts).damage.length : 0;
@@ -2045,6 +2233,7 @@ async function launch() {
   }
   launched = true;
   if (game) leave(true);
+  flying = false;
   busy = true;
   panel(
     "Preparing flight",
@@ -2064,7 +2253,7 @@ async function launch() {
       o: { ...o },
       id,
       mode,
-      openPause,
+      openPause: pauseFlight,
       onReset: launch,
       onModeChange(change) {
         Object.assign(o, change);
@@ -2098,7 +2287,10 @@ async function launch() {
 }
 $("fly").onclick = launch;
 $("mode").onclick = () => selectMode();
-$("gear").onclick = settings;
+$("gear").onclick = () => {
+  optionTab = "controls";
+  settings();
+};
 $("sound").onclick = () => {
   o.sound = !o.sound;
   render();
@@ -2155,6 +2347,7 @@ document.addEventListener("input", (e) => {
     }
   }
   if (game && k === "blur") game.setDisplay({ blur: o.blur });
+  if (flying && (k === "fov" || k === "tilt")) previewLens();
   let out = e.target.previousElementSibling;
   out.textContent = out.textContent.replace(/-?\d+/, o[k]);
   if (k === "weight")
@@ -2190,19 +2383,32 @@ document.addEventListener("click", async (e) => {
       break;
     }
     case "film":
-      watch(panel,dialog,game,()=>moreTools(game.info()));
+      watch(panel,dialog,game,backToHub);
       break;
-    case "moreTools":
-      moreTools(game.info());
+    case "tab":
+      showTab(data.split(":")[1]);
+      break;
+    case "show":
+      showTab(...data.split(":").slice(1));
+      break;
+    case "findOption":
+      showTab("find");
+      $("optionSearch").focus();
+      break;
+    case "openTab":
+      optionTab = data.split(":")[1];
+      settings();
+      break;
+    case "hangarTab":
+      hangarTab = data.split(":")[1];
+      paintHangar();
+      break;
+    case "resumeFlight":
+      // Each panel runs its own cleanup on the way back to the flight.
+      for (let i = 0; i < 9 && dialog.open; i++) close();
       break;
     case "flightData":
       flightData(game.info());
-      break;
-    case "sticks":
-      controlPanel();
-      break;
-    case "defaultCamera":
-      defaultCamera();
       break;
     case "virtualLog":
       downloadRecord(game.info().firmwareLog, n);
@@ -2213,7 +2419,10 @@ document.addEventListener("click", async (e) => {
     case "nav":
       [
         () => {},
-        hangar,
+        () => {
+          hangarTab = "quad";
+          hangar();
+        },
         () => selectMode(true),
         pilot,
         shop,
@@ -2361,7 +2570,7 @@ document.addEventListener("click", async (e) => {
         },
       );
       dialog.classList.add("vibrationSettings");
-      const done = dialog.querySelector(".panelHead button");
+      const done = dialog.querySelector('.panelHead [data-act="close"]');
       done.innerHTML = icon(Check, 22);
       done.setAttribute("aria-label", "Done");
       refreshFeedback = bindFeedback(dialog);
@@ -2374,14 +2583,11 @@ document.addEventListener("click", async (e) => {
       game.toggleHome();
       close();
       break;
-    case "flightDisplay":
-      flightDisplay();
-      break;
     case "flightLens":
       cameraPanel({
         game,
         config: o,
-        panel,
+        panel: draftPanel,
         back: () => openPause(game.info()),
         save(next) {
           o = next;
@@ -2398,12 +2604,6 @@ document.addEventListener("click", async (e) => {
     case "bench":
       experiment(0);
       break;
-    case "audioMix":
-      soundPanel();
-      break;
-    case "flightMix":
-      soundPanel(() => openPause(game.info()));
-      break;
     case "controller":
       gamepadSettings(backToHub);
       break;
@@ -2412,11 +2612,11 @@ document.addEventListener("click", async (e) => {
     case "pidTune":
       tuneEditor(
         { flightPad: "controller", quadTune: "quad", pidTune: "pid" }[action],
-        action === "flightPad" ? controlPanel : undefined,
+        $("optPane") ? backToHub : undefined,
       );
       break;
     case "help":
-      controls(settings);
+      controls(backToHub);
       break;
     case "full":
       if (document.fullscreenElement) document.exitFullscreen();
@@ -2444,15 +2644,6 @@ document.addEventListener("click", async (e) => {
       render();
       hangar();
       break;
-    case "assist":
-    case "throttleCenter":
-    case "stickMode":
-      if (action === "assist") Object.assign(o, modeSettings(n));
-      else o[action] = n;
-      hangar();
-      dialog.scrollTop = oldScroll;
-      render();
-      break;
     case "linkPanel":
       linkPanel();
       break;
@@ -2479,7 +2670,6 @@ document.addEventListener("click", async (e) => {
     case "controlMode":
     case "setThrottle":
     case "setSticks": {
-      const inHangar = !!dialog.querySelector('[data-act="defaults"]');
       if (action === "response") {
         o.response = n;
         game?.setResponse(n);
@@ -2492,12 +2682,7 @@ document.addEventListener("click", async (e) => {
         game?.configure({ [key]: n });
       }
       put("apex.build", o);
-      if (inHangar) hangar();
-      else controlPanel();
-      dialog.scrollTop = oldScroll;
-      dialog
-        .querySelector('[data-act="' + data + '"]')
-        ?.focus({ preventScroll: true });
+      paintOptions();
       break;
     }
     case "radioHud":
@@ -2509,8 +2694,7 @@ document.addEventListener("click", async (e) => {
       }
       o[action] = n;
       put("apex.build", o);
-      controlPanel();
-      dialog.scrollTop = oldScroll;
+      paintOptions();
       break;
     case "resolution":
     case "shadows":
@@ -2526,19 +2710,19 @@ document.addEventListener("click", async (e) => {
       game?.setDisplay({ [action]: n });
       o[action] = n;
       put("apex.build", o);
-      flightDisplay();
-      dialog.scrollTop = oldScroll;
-      dialog
-        .querySelector(`[data-act="${data}"]`)
-        ?.focus({ preventScroll: true });
+      paintOptions();
       break;
     case "autoFov":
     case "view":
-      if(action==="autoFov")o.autoFov=!!n;
+      if (flying)
+        Object.assign(
+          o,
+          game.setCamera(action === "view" ? { view: n } : { autoFov: !!n }),
+        );
+      else if (action === "autoFov") o.autoFov = !!n;
       else o.view = n;
-      defaultCamera();
-      dialog.scrollTop = oldScroll;
-      render();
+      put("apex.build", o);
+      paintOptions();
       break;
     case "atlas":
       openAtlas();
@@ -2572,9 +2756,6 @@ document.addEventListener("click", async (e) => {
       game.mark(n);
       onClose = () => game.resume();
       close();
-      break;
-    case "flightGuide":
-      controls(() => openPause(game.info()));
       break;
     case "leave":
       leave();

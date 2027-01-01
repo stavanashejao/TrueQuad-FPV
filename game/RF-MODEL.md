@@ -1,6 +1,6 @@
 # TrueQuad virtual video and control links
 
-Use Settings → Video & radio or Pause → More → Video & radio. Start with quiet conditions and matching antennas. Change one interference control at a time. The HUD reports separate VTX and RC percentages. Tap NO SIGNAL to switch to chase view. Mismatched camera warnings remain available with the optional video warning turned off.
+Use Settings or Pause → Quad & air → Video & radio. Start with quiet conditions and matching antennas. Change one interference control at a time. The HUD reports separate VTX and RC percentages. Tap NO SIGNAL to switch to chase view. Mismatched camera warnings remain available with the optional video warning turned off.
 
 The [development experiments](RESEARCH.md) cover changes to terrain diffraction and the relative sensitivity of selectable ExpressLRS packet rates. The distances below describe reference conditions. A different packet rate can change simulated control range independently of the video feed.
 

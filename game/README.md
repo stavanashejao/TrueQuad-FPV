@@ -151,7 +151,7 @@ Play offline after installation. The [update check](ota/README.md) contacts GitH
 *Red Canyon at launch in the simulator with the analog video effect and Betaflight overlay enabled. [Pack 1 source](https://github.com/stavanashejao/TrueQuad-FPV/tree/android-1.5-pack-1) · [Update details](ota/README.md)*
 
 - **Tune → Virtual systems** brings the total to [1,301 editable controls](VIRTUAL-SYSTEMS.md) across Betaflight 2026.12.2, INAV 9.0.1 and ArduPilot Copter 4.6.3. Experiment with filters, simulated sensors, power limits and an on-screen display. Settings for instruments and displays can change what you see without changing motion.
-- **Pause → Virtual instruments & logs** shows synthetic readings when virtual systems are configured. Use **View synthetic JSON → Copy JSON** on Android 1.5. The browser version supports file downloads. The native Android file picker requires a later APK.
+- **Pause → More → Live physics → Virtual instruments & logs** shows synthetic readings when virtual systems are configured. Use **View synthetic JSON → Copy JSON** on Android 1.5. The browser version supports file downloads. The native Android file picker requires a later APK.
 - **Analog and digital video** respond differently to simulated reception problems. Watch for monochrome noise on analog and block breakup on digital.
 - **Betaflight 2026** is the only selectable Betaflight profile in the pack. Compatible fields migrate from older saves. See the [controller guide](FIRMWARE.md), [core tests](docs/firmware-audit.csv) and [additional tests](docs/virtual-systems-audit.csv) for coverage and limitations.
 
@@ -171,15 +171,15 @@ Want to help? [Report a reproducible issue](https://github.com/stavanashejao/Tru
 - **Brush a tree** in a mapped landscape. Branches slow the quad and can nick a spinning prop. Guards reduce the wear. A solid trunk can still cause a crash.
 - **Tune** sits next to **Shop**. Finish the build first, then open the installed virtual controller from the main menu or pause screen. Betaflight gains Level Race Mode and crash recovery settings.
 - **Airframe → LEDs** offers Static, Flash, Sequence and Rainbow after you fit a light. Monitor VTX temperature as the transmitter heats up. Watch for analog interference or digital breakup in FPV.
-- **Pause → Graphics & FPS** adds resolution, water reflections and motion blur. See the [realism audit](REALISM.md) for motor prediction errors, firmware coverage and test conditions.
+- **Pause → Graphics → Fine detail** adds resolution, water reflections and motion blur. See the [realism audit](REALISM.md) for motor prediction errors, firmware coverage and test conditions.
 
 ## New in Android 1.4
 
-- **Pause → Graphics & FPS → Night visibility** offers Dim, Moonlight and Bright. Moonlight lifts dark terrain and preserves a cool night sky. Compare [before](docs/views/night-before.png), [Moonlight](docs/views/night.png) and [Bright](docs/views/night-bright.png) from the same midnight position.
-- **Pause → Vibration** controls phone and gamepad feedback for impacts, damage and propwash. The game prefers a vibration-capable controller. You can also run both together.
-- **Pause → Live physics** shows the pack, motors, ESC and video transmitter. **Thermal test** in Pause or Hangar runs a separate three-minute comparison without advancing your flight. Explore [1,260 flight, response and thermal trials](VALIDATION.md).
-- **Pause → Camera & view** gives a live preview against the paused scene. Switch between FPV and Chase, adjust tilt or drag the vertical field of view from 25° to 120°. Tap **Apply** to save it or close to cancel.
-- **Pause → Graphics & FPS** changes detail, frame pacing, color, the controller overlay and the frame counter without restarting. The camera now interpolates delayed poses and keeps its heading through vertical flips. Grass and nearby branches use less work on close passes. See [test results and device limits](TESTS.md).
+- **Pause → Graphics → Picture → Night visibility** offers Dim, Moonlight and Bright. Moonlight lifts dark terrain and preserves a cool night sky. Compare [before](docs/views/night-before.png), [Moonlight](docs/views/night.png) and [Bright](docs/views/night-bright.png) from the same midnight position.
+- **Pause → Quick → Vibration** controls phone and gamepad feedback for impacts, damage and propwash. The game prefers a vibration-capable controller. You can also run both together.
+- **Pause → More → Live physics** shows the pack, motors, ESC and video transmitter. **Thermal test** in Pause or Hangar runs a separate three-minute comparison without advancing your flight. Explore [1,260 flight, response and thermal trials](VALIDATION.md).
+- **Pause → Camera → Lens presets** gives a live preview against the paused scene. Switch between FPV and Chase, adjust tilt or drag the vertical field of view from 25° to 120°. Tap **Apply** to save it or close to cancel.
+- **Pause → Graphics** changes detail, frame pacing, color, the controller overlay and the frame counter without restarting. The camera now interpolates delayed poses and keeps its heading through vertical flips. Grass and nearby branches use less work on close passes. See [test results and device limits](TESTS.md).
 - **Shop** has unlimited development credits and 212 illustrated cards. Compare frame sizes at a common scale from the 73 mm Pico to the 446 mm Summit. Rotate the [3D preview](docs/views/workshop.png), inspect LEDs, and check [visible damage](docs/views/repairs.png) after a crash. Buy parts first. Only the first build and newly purchased or replaced flight controllers require setup.
 - **Response test** compares the equipped controller with its reference settings on identical stick inputs. See [315 virtual trials, example logs and limitations](RESPONSE.md) and the [workshop guide](WORKSHOP.md).
 
@@ -274,7 +274,7 @@ The flight limits are game design choices. These virtual measurements cannot est
 
 - **Listen to the quad.** Motor pitch follows the four simulated shaft speeds and blade counts. Compare the 3.5″ Halo and 10″ Atlas with the music muted. Listen for propwash, wind, impacts and electrical failures. [Explore the sound design](FLIGHT-AUDIO-1.13.md).
 - **Pick a line.** Try 30 signature flights, 30 freestyle lines and 30 park races across three expanded landscapes. Practice a section, design a circuit or look for timed sightings. [See the park guide and performance results](PARKS-DEVELOPMENT.md).
-- **Replay a pass.** Open **Pause → More tools → Flight film** to switch cameras, save keyframes and hear your flight again. Android can save poses and photos. Compatible browsers can also record a WebM with game audio.
+- **Replay a pass.** Open **Pause → More → Flight film** to switch cameras, save keyframes and hear your flight again. Android can save poses and photos. Compatible browsers can also record a WebM with game audio.
 
 ## What changed in Android 1.11
 
@@ -293,14 +293,16 @@ The flight limits are game design choices. These virtual measurements cannot est
 - **Tune** opens the selected model. The first checkout offers virtual firmware setup. Repairs keep the controller settings. Use the firmware selector in Tune to change family later. Each loaner keeps its own settings. The shop remembers parts by frame and saved settings by controller.
 - **Quad preset** follows the fitted build until you edit the tune. **Reset tune** restores the active preset. Save to keep it. **Tune → OSD** lets you [move the instruments](docs/views/drag-osd.png).
 - **Shop** offers 195 choices, including four GPS modules and both LiPo and Li-ion packs. Hardware affects the simulated mass, inertia, drag, power or equipment. Cosmetic finishes stay cosmetic.
-- **Sticks & modes** has separate visibility controls for the two touch sticks and the gamepad display. Pause stays accessible when the sticks are hidden.
-- **Pause → Camera** shows the fitted video delay. Auto uses the transmitter profile, from 3–4 ms for analog to 8–27 ms for the digital options. These are game assumptions. Select Manual for 0–150 ms. Swapping transmitters restores Auto. Chase view bypasses FPV delay.
+- **Settings → Controls** has separate visibility controls for the two touch sticks and the gamepad display. Pause stays accessible when the sticks are hidden.
+- **Pause → Camera → Lens presets, video delay & vibration** shows the fitted video delay. Auto uses the transmitter profile, from 3–4 ms for analog to 8–27 ms for the digital options. These are game assumptions. Select Manual for 0–150 ms. Swapping transmitters restores Auto. Chase view bypasses FPV delay.
 - **Gamepad** lets you map individual direction buttons, throttle, yaw, direct mode selection, immediate reset and flip recovery. Assignments are optional. Each button has one action. Hold a direction to steer. The current stick release rules still apply. Flip recovery is a game assist for a nearly stationary, inverted quad on the ground. It keeps wear and battery state. A crash disarm requires a restart.
 - **Game updates** downloads signed game changes while the new Android app is open. Tap **Install update** on the menu to apply and restart. See [update behavior by Android version](ota/README.md).
 
 ## Change settings during flight
 
-The redesigned [pause menu](docs/views/flight-pause.jpg) is available in Android 1.8 and 1.7 Pack 3. Open it with the pause icon, **P** or the controller Menu button. [See the portrait layout](docs/views/flight-pause-portrait.jpg).
+Open the pause sheet with the pause icon, **P** or the controller Menu button. It opens on **Quick**, which holds the settings pilots change most. Most controls apply at once. Tap **Resume** at the top to carry on with the same flight. It also appears on most detail screens, so you can skip the way back. Editors with unsaved changes need Save or Back first.
+
+Settings on the main menu uses the same tabs in the same order. Tap the magnifying glass in either place to search for a setting by name.
 
 **Pause → Tune → Save → Resume** keeps you in the same flight. The Tune tile names the controller on your quad. It opens the corresponding virtual editor directly. Close the editor to discard a draft. Saving takes you back to Pause, where the orange Resume button continues the flight.
 
@@ -313,15 +315,17 @@ The redesigned [pause menu](docs/views/flight-pause.jpg) is available in Android
 
 These controls only affect the simulation. Even **Save and Reboot** preserves your flight. To switch families, open **Tune** from the main menu.
 
-| Pause shortcut | What to try |
+| Tab | What is there |
 | --- | --- |
-| Sticks & modes | Pick a response curve, change flight mode or set stick release and throttle behavior. |
-| Gamepad | Calibrate, invert axes, assign buttons or test vibration. |
-| Camera | Choose FPV or chase and an automatic or manual field of view. Adjust tilt, video delay and vibration. |
-| Graphics | Adjust detail, resolution, blur, color and frame pacing. Actual refresh depends on your device. |
-| Sound | Balance the motors, wind, music and effects. |
-| Weather | Change outdoor conditions and compare the wind at six heights. In the indoor gym, this space holds Vibration. |
-| More | Inspect the live physics, replay, tune response or damage. Find quad setup, thermal tests and the flight guide here. |
+| Quick | Flight only. Flight mode, stick response, view, camera tilt, volume, graphics and touch sticks. Shortcuts to Tune, Weather and Vibration. |
+| Controls | Flight mode, stick response, stick release and throttle behavior. Set up a gamepad, vibration or advanced input. |
+| Camera | FPV or chase, field of view and tilt with a live preview. During a flight, also lens presets, video delay and camera vibration. |
+| Graphics | Preset, frame rate and frame counter. Open Picture or Fine detail for the rest. Actual refresh depends on your device. |
+| Sound | Balance the motors, wind, music and effects, or pick a track. |
+| Quad & air | Tune, weather, and video & radio. During a flight, also damage & repairs and quad & physics. |
+| More | Live physics, flight film, telemetry replay, response and thermal tests, and the flight guide. |
+
+The **Hangar** has three tabs: My quad, Practice & tests, and Physics.
 
 ![In-game PID Tuning panel showing profile controls, sliders and an axis table](docs/views/tuning.png)
 
@@ -335,7 +339,7 @@ New builds start with the controller chosen in the workshop. The **TrueQuad** te
 
 Open **Hangar → Weather** to choose the starting weather, time of day and speed of the clock. Try **Adaptive AI** to let local rules select conditions using the environment and the quad’s workload. **Seeded sequence** lets you practice the same series of changes. Map settings remain the default.
 
-In Free Flight open **Pause → More → Damage & repairs** to inspect the four corners, schedule a simulated propeller or motor fault, or temporarily repair rotors and frame. For lasting repairs on owned components, open **Shop → Repairs** after a flight and replace worn parts. Development credits are unlimited. For a first comparison, try **Physics Lab → Guided experiments → A bent propeller**. The two traces start together. Only B loses blade effectiveness at 0.6 seconds.
+In Free Flight open **Pause → Quad & air → Damage & repairs** to inspect the four corners, schedule a simulated propeller or motor fault, or temporarily repair rotors and frame. For lasting repairs on owned components, open **Shop → Repairs** after a flight and replace worn parts. Development credits are unlimited. For a first comparison, try **Physics Lab → Guided experiments → A bent propeller**. The two traces start together. Only B loses blade effectiveness at 0.6 seconds.
 
 [See the weather controls](docs/views/director.png) · [Read the scenario and damage guide](SCENARIOS.md) · [View a simulated evening shower](docs/views/shower.png)
 
@@ -345,7 +349,7 @@ Tap **Acro**, **Level** or **Horizon** on the [flight screen](docs/views/flight-
 
 **Level** adds self-leveling, braking and climb assistance. **Horizon** blends leveling near center with rate commands at larger inputs, with manual throttle. Horizon on TrueQuad and ArduPilot is a simulator assist. Switching from Level to either manual mode uses your saved throttle mapping immediately. With **Zero** selected, a centered stick commands zero throttle.
 
-[**Pause → Sticks & modes → Stick response**](docs/views/stick-response.jpg) changes the pilot input before the rate curve. Balanced, the default, reduces roll, pitch and yaw sensitivity near center by 25%. Soft reduces it by 45%. Direct restores the original input. All three preserve full stick travel and throttle. These preferences leave the firmware rates and lab test signals unchanged.
+[**Pause → Quick → Stick response**](docs/views/stick-response.jpg) changes the pilot input before the rate curve. Balanced, the default, reduces roll, pitch and yaw sensitivity near center by 25%. Soft reduces it by 45%. Direct restores the original input. All three preserve full stick travel and throttle. These preferences leave the firmware rates and lab test signals unchanged.
 
 Select **Hangar → Flight mode → Acro**. Acro commands angular rates. Returning pitch or roll to center requests zero rotation and leaves the quad at its current attitude, subject to momentum and disturbances. A held pitch or roll input keeps the quad rotating. Level has two spring-return sticks and ignores the stored Acro layout and throttle mapping.
 
@@ -392,7 +396,7 @@ See [Landscape sources and limitations](LANDSCAPES.md) for mapping methods, vege
 
 ## Bluetooth gamepad
 
-Pair in Android Bluetooth settings first. The Android source has a shortcut to the system settings. The browser uses the standard Gamepad API. Press A so the device becomes visible, then release the sticks. Open **Settings → Gamepad**, select the pad, assign the axes, and invert any reversed directions. Tap **Calibrate sticks**, leave them centered during the reading, then rotate both through their entire travel. Finish the sweep and check the four indicators. Adjust the dead zone only as needed. Select a button assignment and press the intended button. A button can own one action at a time. Profiles are stored locally per reported device type. Identical devices may share one profile.
+Pair in Android Bluetooth settings first. The Android source has a shortcut to the system settings. The browser uses the standard Gamepad API. Press A so the device becomes visible, then release the sticks. Open **Settings → Controls → Gamepad**, select the pad, assign the axes, and invert any reversed directions. Tap **Calibrate sticks**, leave them centered during the reading, then rotate both through their entire travel. Finish the sweep and check the four indicators. Adjust the dead zone only as needed. Select a button assignment and press the intended button. A button can own one action at a time. Profiles are stored locally per reported device type. Identical devices may share one profile.
 
 | Input | Default action |
 |---|---|
@@ -413,11 +417,11 @@ If the selected controller disconnects during flight, the game pauses. A reconne
 
 ### Flight vibration
 
-Open **Settings → Gamepad** or **Pause → Gamepad**. Select your controller and tap **Test gamepad**. Strength defaults to 100% for new controller profiles and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
+Open **Settings → Controls → Gamepad** or **Pause → Controls → Gamepad**. Select your controller and tap **Test gamepad**. Strength defaults to 100% for new controller profiles and is saved with the controller profile. Set it to zero to switch vibration off. Sound and rumble are independent.
 
-Phone strength starts at 90% in **Settings → Vibration**. Existing saved levels are preserved. The selected controller takes priority when its driver reports a usable actuator. Check **Vibrate both devices** to enable both outputs. A muted controller still takes priority. If its driver reports an actuator but drops the request, use the dual setting to keep phone feedback.
+Phone strength starts at 90% in **Settings → Controls → Vibration**. Existing saved levels are preserved. The selected controller takes priority when its driver reports a usable actuator. Check **Vibrate both devices** to enable both outputs. A muted controller still takes priority. If its driver reports an actuator but drops the request, use the dual setting to keep phone feedback.
 
-- **Settings → Vibration** has independent gamepad, phone and flight vibration levels. In flight use **Pause → More → Vibration** outdoors or **Pause → Vibration** indoors. Lower flight vibration to soften the effects of turbulence, frame vibration, propwash and bumps while keeping impacts. The simulator samples changes in airflow and frame vibration over 50 ms windows. The strength and timing are designed for feedback. Hardware response depends on your controller and driver.
+- **Settings → Controls → Vibration** has independent gamepad, phone and flight vibration levels. In flight use **Pause → Quick → Vibration**. Lower flight vibration to soften the effects of turbulence, frame vibration, propwash and bumps while keeping impacts. The simulator samples changes in airflow and frame vibration over 50 ms windows. The strength and timing are designed for feedback. Hardware response depends on your controller and driver.
 - Wake exposure and current thrust determine propwash pulse spacing and strength. Collisions interrupt these softer pulses.
 - Branch brushes and small changes in acceleration give short, spaced taps. Faster hits last longer and use more of the strong motor. Damage adds a sharper pulse to the same hit. Water contact has a separate cue.
 - A simulated propeller or motor fault gives a brief shudder when it takes effect in flight. A fault applied while paused is felt when the simulation runs again. Repairs, canceled drills and replay are silent on the pad.

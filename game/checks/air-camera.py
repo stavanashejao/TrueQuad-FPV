@@ -54,6 +54,7 @@ with sync_playwright() as pw:
     page.wait_for_function("!/0\\.0 s$/.test(document.querySelector('#objective').textContent)")
     page.keyboard.up("e")
     click("#pause")
+    act("tab:camera")
     act("flightLens")
     assert page.locator('[data-lens-mode="auto"]').get_attribute("aria-pressed")=="true"
     assert page.locator('[data-lens="fov"]').input_value()=="99"
@@ -70,6 +71,7 @@ with sync_playwright() as pw:
     capture("camera-portrait")
     click("#lensApply")
     assert saved()["fov"]==99 and saved()["autoFov"] is True
+    act("tab:quad")
     act("weather:2")
     assert page.locator(".wxColumn tbody tr").count()==6
     assert "150 m above launch" in page.locator("#wxLoad").inner_text()

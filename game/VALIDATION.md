@@ -42,7 +42,7 @@ Chromium SwiftShader, 736 × 390 mobile viewport, Ultra in rain, 21–25 draws, 
 
 The measured average rate was lower on all three runs. There is no demonstrated speedup in this environment. Hardware verification needs sustained frame presentation data for both 16.67 and 8.33 ms budgets, including fast turns near vegetation, rain, thermal load and the actual render scale.
 
-With the frame counter enabled, **Pause → Graphics & FPS → Save frame timings** exports per-draw scale and optional GPU milliseconds. On supported WebGL2 contexts the meter samples once per eight draws using [disjoint timer queries](https://developer.mozilla.org/en-US/docs/Web/API/EXT_disjoint_timer_query). There are at most three pending queries. The game skips unavailable samples, drops invalid ones and records missing values as null. Results exclude Android composition, display queue time and touch latency. The automated export check collected one timer result in 18 intervals, enough to verify the path only. The test also exercised WebGL context loss and recovery.
+With the frame counter enabled, **Pause → Graphics → Frame report → Save frame timings** exports per-draw scale and optional GPU milliseconds. On supported WebGL2 contexts the meter samples once per eight draws using [disjoint timer queries](https://developer.mozilla.org/en-US/docs/Web/API/EXT_disjoint_timer_query). There are at most three pending queries. The game skips unavailable samples, drops invalid ones and records missing values as null. Results exclude Android composition, display queue time and touch latency. The automated export check collected one timer result in 18 intervals, enough to verify the path only. The test also exercised WebGL context loss and recovery.
 
 ## Airflow and impacts
 

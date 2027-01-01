@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     p.wait_for_function("parseFloat(document.querySelector('#stats div:nth-child(2) strong')?.textContent)>4")
     p.keyboard.up("e")
     click("#pause")
-    act("moreTools")
+    act("tab:more")
     act("film")
     click(".filmOptions summary")
     p.select_option('[aria-label="Playback rate"]',value=".5")

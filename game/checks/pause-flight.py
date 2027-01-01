@@ -1,5 +1,6 @@
 """Optional mobile browser regression. Run after npm run build, with Python Playwright and Chromium."""
 import os
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -59,11 +60,18 @@ def check(browser, fw, key, value):
     assert "Level" in paused and "0.0 s" not in paused
     for width, height in [(360, 770), (568, 320), (800, 360)]:
         page.set_viewport_size({"width": width, "height": height})
-        assert page.locator("#popup").evaluate(
-            "e => e.scrollHeight <= e.clientHeight+1 && e.scrollWidth <= e.clientWidth+1"
-        ), (fw, width)
+        # Each tab fits sideways. Resume and every tab stay on screen.
+        for tab in ("controls", "camera", "graphics", "sound", "quad", "more", "quick"):
+            action("tab:" + tab)
+            assert page.locator("#optPane").evaluate("e => e.scrollWidth <= e.clientWidth+1"), (fw, width, tab)
+        for target in (".resumeFlight", '[data-act="confirm:1"]', "#optPane"):
+            box = page.locator(target).bounding_box()
+            assert box["x"] >= 0 and box["x"]+box["width"] <= width+1 and box["y"] >= 0 and box["y"]+box["height"] <= height+1, (width, target)
+        if height >= 360:
+            box = page.locator('[data-act="tab:more"]').bounding_box()
+            rail = page.locator(".optRail").bounding_box()
+            assert box["y"]+box["height"] <= rail["y"]+rail["height"]+1 and box["x"]+box["width"] <= width, width
     if fw == "bf":
-        action("moreTools")
         action("flightFeedback")
         assert page.locator("#padRumble").is_disabled()
         page.evaluate("""() => {
@@ -85,7 +93,6 @@ def check(browser, fw, key, value):
         assert abs(page.evaluate("testPulses[0].strongMagnitude") - .60) < 1e-6
         action("close")
         assert line.inner_text() == paused
-        action("moreTools")
         action("flightFeedback")
         assert page.locator("#motionIntensity").input_value() == "50"
         assert page.locator("#padRumble").input_value() == "75"
@@ -129,15 +136,21 @@ def check(browser, fw, key, value):
     assert page.locator("#levelButton").is_visible()
     assert page.locator("#liveGraph").is_visible()
     assert build()["osd"]["hud"]["setpointTrace"] is False
-    action("sticks")
+    action("tab:controls")
     action("controlMode:2")
     action("response:0")
     action("hideSticks:1")
     assert page.locator("#steer").is_hidden()
     action("hideSticks:0")
     assert page.locator("#steer").is_visible()
-    action("close")
+    action("tab:camera")
+    # These apply at once, without leaving the sheet.
+    page.locator('#optPane [data-key="tilt"]').fill("41")
+    action("view:1")
+    assert build()["tilt"] == 41 and build()["view"] == 1
+    action("view:0")
     action("flightLens")
+    assert page.locator('[data-lens="tilt"]').input_value() == "41"
     delay = page.locator('[data-lens="video"]')
     assert delay.is_disabled()
     default_delay = delay.input_value()
@@ -152,19 +165,26 @@ def check(browser, fw, key, value):
     assert delay.input_value() == default_delay
     click("#lensApply")
     assert build()["autoVideo"]
-    action("sticks")
-    action("close")
     assert "Horizon" in line.inner_text() and build()["response"] == 0
-    for code in ["flightLens", "controller", "flightDisplay", "flightMix", "weather:2",
-                 "moreTools", "confirm:0", "confirm:1"]:
+    for tab, code in [("camera", "flightLens"), ("controls", "controller"), ("quick", "weather:2"),
+                      ("quad", "linkPanel"), ("more", "flightData"), ("sound", "confirm:0"), ("sound", "confirm:1")]:
+        action("tab:" + tab)
         action(code)
         action("close")
-        assert line.is_visible(), code
+        assert page.locator('.optTab[aria-current="true"]').get_attribute("data-act") == "tab:" + tab, code
     clock = page.locator("#objective").text_content()
     page.locator(".resumeFlight").tap()
     page.wait_for_function("s => document.querySelector('#objective').textContent !== s", arg=clock)
     page.locator("#pause").tap()
     assert float(line.inner_text().split()[-2]) > float(paused.split()[-2])
+    # Resume straight from a detail panel. A new pause starts on Quick.
+    action("tab:more")
+    action("flightData")
+    clock = page.locator("#objective").text_content()
+    page.locator(".quickResume").tap()
+    page.wait_for_function("s => document.querySelector('#objective').textContent !== s", arg=clock)
+    page.locator("#pause").tap()
+    assert page.locator('.optTab[aria-current="true"]').get_attribute("data-act") == "tab:quick"
     assert not errors, errors
     print(f"{fw} passed · saved {key}, discarded second draft and resumed in Horizon", flush=True)
     page.close()
@@ -178,5 +198,6 @@ if __name__ == "__main__":
                   "--ignore-gpu-blocklist", "--disable-dev-shm-usage"],
         )
         for case in [("bf", "p_roll", 51), ("inav", "mc_p_roll", 67), ("ap", "ATC_RAT_RLL_P", 0.061)]:
-            check(browser, *case)
+            if len(sys.argv) < 2 or case[0] in sys.argv[1:]:
+                check(browser, *case)
         browser.close()

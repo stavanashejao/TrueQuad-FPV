@@ -1583,7 +1583,7 @@ dialog.vibrationSettings .panelHead button {
   opacity: 0.86;
   pointer-events: none;
 }
-.body > .choices:has([data-act^="frame"]) {
+.body .choices:has([data-act^="frame:"]) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
@@ -1989,7 +1989,6 @@ dialog.labPanel {
     left: 9%;
   }
 }
-.choices:has([data-act^="stickMode:"]),
 .choices:has([data-act^="setSticks:"]) {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2605,76 +2604,119 @@ dialog.cameraPanel::backdrop {
 .shortcut span {line-height:1.2}
 .body .shortcut small {font-size:12px;margin-top:3px;color:#b8cbd9}
 .modeHint {margin:10px 0 16px;font-size:13px}
+/* Settings and the pause sheet: tabs on the side, one pane, fixed footer. */
+dialog.optionsSheet {
+  width:min(95vw,720px);
+  height:min(92dvh,620px);
+  max-height:none;
+  overflow:hidden;
+}
+dialog.optionsSheet[open] {display:flex;flex-direction:column}
+.optionsSheet .panelHead {flex:none;padding:8px 14px;gap:10px;justify-content:flex-start}
+.optionsSheet .panelHead h2 {font-size:27px}
+.optionsSheet .findOption {margin-left:auto;flex:none;width:44px;height:44px}
+.optionsSheet .panelHead [data-act="close"] {flex:none;height:44px;min-width:44px}
+.optionsSheet .body {flex:1;min-height:0;padding:0;display:flex;flex-direction:column}
+.optLayout {flex:1;min-height:0;display:grid;grid-template-columns:132px minmax(0,1fr)}
+.optRail {
+  display:flex;flex-direction:column;gap:2px;padding:6px;
+  overflow:auto;scrollbar-width:none;
+  border-right:1px solid var(--line);background:#0000002e;
+}
+.optTab {
+  display:flex;align-items:center;justify-content:flex-start;gap:9px;
+  flex:1 0 40px;max-height:52px;padding:0 9px;
+  border-radius:9px;border:1px solid transparent;
+  font-size:14px;font-weight:620;color:#c5d3dd;text-align:left;
+  transition:none;
+}
+.optTab svg {flex:none;color:#a5deee}
+.body .optTab[aria-current="true"] {background:#ff601930;border-color:var(--hot);color:#fff}
+.optTab[aria-current="true"] svg {color:#ffae75}
+#optPane {overflow:auto;overscroll-behavior:contain;padding:12px 16px 20px;outline:0;scrollbar-width:thin}
+#optPane > h4:first-child {margin-top:0}
+#optPane h4 {margin:16px 0 8px}
+#optPane .choices {gap:7px}
+#optPane .choice {min-height:44px;padding:7px 5px;font-size:14px}
+#optPane .choice small {font-size:12px;line-height:1.3}
+#optPane .range {margin:13px 0}
+#optPane .soundMix .range {margin:0}
+#optPane .shortcuts {margin:14px 0}
+#optPane .shortcut {min-height:68px;font-size:13px;gap:5px;padding:8px 4px}
+#optPane .fieldNote {margin-top:0}
+#optPane .choices + details,#optPane p + details {margin-top:16px}
+.foundOption {border-radius:9px;outline:2px solid var(--hot);outline-offset:4px}
+#optionSearch {
+  width:100%;height:46px;box-sizing:border-box;padding:0 14px;border-radius:10px;
+  border:1px solid #aec7df55;background:#0a131c;color:#fff;font:500 16px Inter,sans-serif;
+}
+.foundOptions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.foundOptions .rowbtn {margin:0;min-height:50px;padding:7px 10px;font-size:13px;gap:9px}
+.foundOptions .rowbtn small {font-size:12px}
+.panelHead .quickResume,.pauseHub .panelHead .resumeFlight {
+  width:auto;height:44px;color:#fff;flex:none;padding:0 20px;gap:7px;
+  background:var(--hot);border:0;border-radius:11px;font-weight:750;font-size:15px;
+}
+.panelHead .quickResume {height:40px;margin-left:auto;margin-right:9px;padding:0 15px;font-size:14px}
+.quickResume svg,.resumeFlight svg {fill:currentColor}
+/* Dock the pause sheet so view, tilt and graphics changes show in the scene. */
 dialog.pauseHub {
-  width:min(94vw,720px);
-  max-height:95dvh;
-  background:linear-gradient(145deg,#1d3140fa,#0c1723fc 68%);
-  border-color:#b3d9f83d;
+  width:min(66vw,600px);
+  height:100dvh;
+  margin:0 0 0 auto;
+  border-radius:17px 0 0 17px;
+  border-right:0;
+  padding-right:env(safe-area-inset-right);
+  background:linear-gradient(145deg,#1b2d3b,#0c1723 68%);
 }
-.pauseHub .panelHead {padding:13px 20px;background:#11202ef7}
-.pauseHub h2,.flightLine,.flightFoot {display:flex;align-items:center;gap:9px}
-.pauseHub h2 svg {color:var(--hot)}
-.pauseHub .panelHead .resumeFlight {
-  width:auto; height:44px; padding:0 24px; background:var(--hot);
-  border-radius:11px; border:0; font-weight:750; font-size:16px;
-}
-.resumeFlight svg {fill:currentColor}
-.pauseHub .body {padding:0 20px 10px}
-.flightLine {
-  color:#bdd1de;
-  font-size:13px;
-  font-weight:550;
-  padding:14px 0;
-}
-.flightLine b {margin-left:auto;color:#86efd7;font-variant-numeric:tabular-nums}
-.pauseHub .shortcuts {grid-template-columns:repeat(4,minmax(0,1fr))}
-.pauseHub .shortcut[data-act=pidTune] {
-  border-color:#ff904a98;
-  background:linear-gradient(140deg,#ff7b3338,#ff893315);
-}
-.pauseHub .shortcut[data-act=pidTune] :is(svg,small) {color:#ffae75}
+dialog.pauseHub::backdrop {background:#03070c40;backdrop-filter:none}
+.flightLine {min-width:0;color:#bdd1de;font-size:12px;font-weight:550;line-height:1.35}
+.flightLine span {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flightLine b {color:#86efd7;font-variant-numeric:tabular-nums}
 .flightFoot {
-  margin-top:14px;
-  padding-top:8px;
+  flex:none;display:flex;align-items:center;gap:3px;padding:3px 10px;
   border-top:1px solid var(--line);
-  gap:3px;
 }
 .flightLink {padding:0 9px;border-radius:8px;font-size:13px;min-height:44px;gap:6px;font-weight:590}
 .flightLink[data-act="confirm:0"] {margin-left:auto}
 .flightLink[data-act="confirm:1"] svg {color:#ff9877}
-@media (max-height:460px), (max-width:560px) {
-  .pauseHub .panelHead {padding:7px 13px}
-  .pauseHub .panelHead .resumeFlight {height:40px;padding:0 18px;font-size:14px}
-  .pauseHub h2 {font-size:26px}
-  .pauseHub .body {padding:0 12px 4px}
-  .flightLine {padding:9px 0; font-size:12px;gap:5px}
-  .shortcuts {gap:7px}
-  .shortcut {font-size:13px; min-height:72px; padding:8px 3px;gap:5px}
-  .body .shortcut small {margin-top:1px;font-size:11px}
-  .flightFoot {margin-top:8px;padding-top:3px}
-  .flightLink {font-size:12px; padding:0 6px;gap:4px}
+.hangarTabs {display:flex;gap:5px;margin-bottom:14px}
+.hangarTabs .optTab {justify-content:center;text-align:center;flex:1;min-height:44px;background:#ffffff08}
+.hangarPanel .shortcuts {margin:12px 0}
+.hangarPanel [data-hangar] > h4:first-child {margin-top:0}
+.hangarPanel .body {padding-top:14px}
+@media (max-height:460px) and (orientation:landscape) {
+  dialog.optionsSheet {height:96dvh}
+  dialog.pauseHub {height:100dvh}
+  .optionsSheet .panelHead {padding:4px 12px}
+  .optLayout {grid-template-columns:120px minmax(0,1fr)}
+  .optRail {padding:4px;gap:0}
+  .optRail .optTab {font-size:13px;gap:7px;padding:0 7px;flex-basis:35px}
+  .flightFoot {padding:0 8px}
+  #optPane {padding:10px 13px 16px}
 }
-@media (max-width:560px) and (orientation:portrait) {
-  .pauseHub .shortcuts {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .pauseHub .shortcut {min-height:80px}
-  .flightLine {flex-wrap:wrap}
-  .flightFoot {flex-wrap:wrap}
-  .flightLink {font-size:11px}
+@media (orientation:portrait) and (max-width:700px) {
+  dialog.pauseHub {
+    width:100vw;max-width:none;height:74dvh;margin:auto 0 0;
+    border-radius:17px 17px 0 0;padding:0 0 env(safe-area-inset-bottom);
+  }
+  .optLayout {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .optRail {flex-direction:row;border-right:0;border-bottom:1px solid var(--line)}
+  .optRail {padding:4px 3px;gap:1px}
+  .optRail .optTab {flex:1 1 0;min-width:0;min-height:52px;flex-direction:column;justify-content:center;gap:3px;font-size:11px;line-height:1.15;padding:3px 0;text-align:center;white-space:nowrap;letter-spacing:-.02em}
+  .optionsSheet .panelHead h2 {font-size:24px}
+  .optionsSheet .panelHead {gap:7px}
+  .pauseHub .panelHead .resumeFlight {padding:0 14px}
+  #optPane .choices:has([data-act^="quality:"]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media (max-height:355px) and (orientation:landscape) {
-  .pauseHub .shortcut {min-height:57px; flex-direction:row;gap:6px}
-  .pauseHub .shortcut svg {width:18px}
-  .pauseHub .flightLine {padding:6px 0}
+@media (max-width:380px) {
+  .flightLink {font-size:12px;padding:0 6px;gap:4px}
 }
 @media (orientation:portrait) and (max-width:780px) {
   #menuUpdateState {top:calc(100% + 60px)}
 }
 @media (max-width:550px) {
   .shortcuts {grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media (orientation:landscape) and (max-height:355px){
-  .pauseHub .shortcut {font-size:12px}
-  .pauseHub .shortcut span {flex-shrink:0}
 }
 
 .bar #snap {background:var(--hot);border:2px solid #fff}
@@ -2702,22 +2744,9 @@ dialog.pauseHub {
 @media (max-width:620px) {
   #menu #tabs button {min-width:0}
 }
-@media (orientation:landscape) and (min-width:701px) {
-  dialog.stickPanel {width:min(94vw,790px)}
-  .stickPanel .body {display:grid;grid-template-columns:1fr 1fr;column-gap:20px;padding:14px 18px}
-  .stickPanel .body h4:first-child {margin-top:0}
-  .stickPanel .body h4 {margin-top:14px}
-  .stickPanel .body p {font-size:12px;margin:6px 0 10px}
-  .stickPanel .shortcut {min-height:58px;font-size:12px;gap:4px;padding:5px}
-  .stickPanel .panelHead {padding:7px 16px}
-}
-.choices:has([data-act="stickMode:1"]):not(:has([data-act="stickMode:0"])),
-.stickPanel .choices:has([data-act="setSticks:1"]):not(:has([data-act="setSticks:0"])) {
+.choices:has([data-act="setSticks:1"]):not(:has([data-act="setSticks:0"])) {
   grid-template-columns:repeat(3,minmax(0,1fr))
 }
-.stickPanel .choices .choice {font-size:14px}
-.stickPanel .choices .choice small {font-size:11px}
-
 dialog.layoutEditor { width:min(920px,96vw);max-height:96dvh;overflow:auto;padding:0;background:#101a24;color:white;border:1px solid #425569;border-radius:14px;z-index:30;font:14px Inter,sans-serif; }
 .layoutEditor header, .osdMove {display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;}
 .layoutEditor header {background:#192a39}

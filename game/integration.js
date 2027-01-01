@@ -1,3 +1,4 @@
+import { optionIndex } from "./options.js";
 import { JSDOM } from "jsdom";
 import { createCanvas } from "@napi-rs/canvas";
 import fs from "node:fs";
@@ -357,18 +358,25 @@ for (let i = 1; i < 4; i++) {
   click('[data-act="nav:' + i + '"]');
   assert(document.querySelector("dialog").open);
   if (i === 1) {
-    assert(!document.querySelector('[data-act="stickMode:0"]'));
-    click('[data-act="assist:0"]');
-    click('[data-act="stickMode:3"]');
-    click('[data-act="throttleCenter:1"]');
+    for(const tab of ["practice","physics","quad"]){
+      click('[data-act="hangarTab:'+tab+'"]');
+      assert.deepEqual([...document.querySelectorAll("[data-hangar]:not([hidden])")].map(x=>x.dataset.hangar),[tab]);
+    }
+    click('[data-act="openTab:controls"]');
+    assert(!document.querySelector('[data-act="setSticks:0"]'));
+    click('[data-act="controlMode:0"]');
+    click('[data-act="setSticks:3"]');
+    click('[data-act="setThrottle:1"]');
     const pref = JSON.parse(localStorage.getItem("apex.build"));
     assert.equal(pref.stickMode, 3);
     assert.equal(pref.throttleCenter, 1);
-    click('[data-act="assist:1"]');
-    assert(!document.querySelector('[data-act="throttleCenter:1"]'));
-    click('[data-act="assist:0"]');
-    assert(document.querySelector('[data-act="stickMode:3"].live'));
-    assert(document.querySelector('[data-act="throttleCenter:1"].live'));
+    click('[data-act="controlMode:1"]');
+    assert(!document.querySelector('[data-act="setThrottle:1"]'));
+    click('[data-act="controlMode:0"]');
+    assert(document.querySelector('[data-act="setSticks:3"].live'));
+    assert(document.querySelector('[data-act="setThrottle:1"].live'));
+    click('[data-act="close"]');
+    click('[data-act="nav:1"]');
     click('[data-act="defaults"]');
     click('[data-act="frame:1"]');
     assert(document.querySelector("#mass").textContent.includes("315"));
@@ -445,6 +453,26 @@ for (let i = 0; i < 6; i++) {
   click('[data-act="task:' + i + '"]');
 }
 click("#gear");
+// Every listed option must exist where the menu and the search send the pilot.
+for (const [name, tab, target, , where] of optionIndex) {
+  if (where === 2) continue;
+  if (target[0] === ">") {
+    if (target.startsWith(">show:")) continue;
+    click('[data-act="tab:'+tab+'"]');
+    assert(document.querySelector('#optPane [data-act="'+target.slice(1)+'"]'), name);
+    continue;
+  }
+  click('[data-act="findOption"]');
+  const search = document.getElementById("optionSearch");
+  search.value = name;
+  search.dispatchEvent(new window.Event("input"));
+  click('#foundOptions [data-act="show:'+tab+':'+target+'"]');
+  const found = document.querySelector("#optPane .foundOption");
+  assert(found, name);
+  assert(!found.closest("details:not([open])"), name);
+}
+assert(!document.querySelector('[data-act="tab:quick"]'));
+click('[data-act="tab:quad"]');
 click('[data-act="linkPanel"]');
 for(const key of ["videoNoise","radioNoise","polarization","djiRegion","rcPower","packetMode"]){
   click('[data-act="'+key+':1"]');
@@ -452,7 +480,8 @@ for(const key of ["videoNoise","radioNoise","polarization","djiRegion","rcPower"
   click('[data-act="'+key+':0"]');
 }
 click('[data-act="close"]');
-click('[data-act="sticks"]');
+assert(document.querySelector('[data-act="tab:quad"][aria-current="true"]'));
+click('[data-act="tab:controls"]');
 click('[data-act="controlMode:2"]');
 click('[data-act="response:0"]');
 assert.equal(JSON.parse(localStorage.getItem("apex.build")).response, 0);
@@ -460,15 +489,14 @@ assert.equal(JSON.parse(localStorage.getItem("apex.build")).aid, 1);
 assert(!document.querySelector('[data-act="setSticks:0"]'));
 click('[data-act="response:1"]');
 click('[data-act="controlMode:1"]');
-click('[data-act="close"]');
-click('[data-act="flightDisplay"]');
+click('[data-act="tab:graphics"]');
 for (const bloom of [0,1]) {
   click('[data-act="bloom:'+bloom+'"]');
   assert.equal(JSON.parse(localStorage.getItem("apex.build")).bloom,bloom);
 }
 click('[data-act="quality:0"]');
 click('[data-act="close"]');
-click('[data-act="close"]');
+assert(!document.querySelector("dialog").open);
 console.log("UI logic passed · maps, aircraft, menus, six modes and settings");
 const change = (id, value) => {
   const e = document.getElementById(id);

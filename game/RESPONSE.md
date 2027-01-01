@@ -1,6 +1,6 @@
 # Flight response experiments
 
-Open **Pause → Response test** or **Hangar → Response test** with a workshop controller. Choose roll, pitch or yaw and a stick pulse. A uses the reference defaults for the selected firmware. B uses your saved tune. Watch the paired replay, then compare setpoint, gyro, control terms and motor clipping at the same time. The game runs a separate experiment and leaves the paused flight in place. An identical A and B is a useful control.
+Open **Pause → More → Response test** or **Hangar → Practice & tests → Response test** with a workshop controller. Choose roll, pitch or yaw and a stick pulse. A uses the reference defaults for the selected firmware. B uses your saved tune. Watch the paired replay, then compare setpoint, gyro, control terms and motor clipping at the same time. The game runs a separate experiment and leaves the paused flight in place. An identical A and B is a useful control.
 
 The comparison uses the same parts, wear, simulation options and input sequence in still air. It starts each virtual quad in Acro at 120 m above the floor. It does not replay the local weather, velocity or exact crash trajectory of the current flight. For an environmental comparison use the Physics Lab with the TrueQuad teaching controller.
 

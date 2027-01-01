@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         click(f'[data-step="{step}"]')
     p.locator('#popup').wait_for(state='hidden')
     p.locator("#gear").tap()
-    click('[data-act="audioMix"]')
+    click('[data-act="tab:sound"]')
     for i,name in [(4,'Thrust Vector'),(5,'Blue Hour'),(2,'Slipstream'),(3,'Tideline'),(1,'Summit Light')]:
         click(f'[data-track="{i}"]')
         p.wait_for_function('name=>document.querySelector("#playingNow").textContent=="Playing · "+name',arg=name)

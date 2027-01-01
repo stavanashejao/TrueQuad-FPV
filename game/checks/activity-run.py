@@ -79,7 +79,7 @@ with sync_playwright() as pw:
         click('#pause')
         assert page.locator('.fieldNote').is_visible()
         if i==0:
-            act("moreTools")
+            act("tab:more")
             act("film")
             page.locator(".filmBar").wait_for()
             for angle in ["Chase","Orbit","Tripod","FPV"]:
@@ -88,7 +88,6 @@ with sync_playwright() as pw:
                 if angle=="Chase":shot("film")
             click('.scrub button')
             page.wait_for_timeout(500)
-            act('close')
             act('close')
             assert not page.locator('#play.inFilm').count()
         act("atlas")

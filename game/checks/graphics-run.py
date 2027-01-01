@@ -74,7 +74,7 @@ with sync_playwright() as pw:
         shot(label+"-air")
         assert page.locator("#viewport").is_visible()
         click("#pause")
-        act("flightDisplay")
+        act("tab:graphics")
         sample=page.locator("#renderReport").get_attribute("data-frames")
         assert page.locator(f'[data-act="quality:{tier}"]').first.evaluate("el=>el.classList.contains('live')")
         print(json.dumps(dict(park=park,tier=tier,departure=departure,cold=cold,**json.loads(sample))),flush=True)

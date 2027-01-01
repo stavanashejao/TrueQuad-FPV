@@ -2,7 +2,7 @@
 
 ## Try the coach
 
-1. Open **Hangar → Response test** or **Pause → Response test** with a workshop firmware profile. Choose the axis and stick amplitude. A uses the firmware reference and B uses your settings.
+1. Open **Hangar → Practice & tests → Response test** or **Pause → More → Response test** with a workshop firmware profile. Choose the axis and stick amplitude. A uses the firmware reference and B uses your settings.
 2. Read **Instructor · Evidence → Tuning coach**. Check for worn components, output limiting and mismatched commanded rates first. Look at the gyro alongside the setpoint. Does the trace reach the command late, pass it or keep moving after release?
 3. Tap **Remember B measurements**. This replaces one local measurement snapshot. Close the test, open **Tune** and decide whether to try the suggested experiment. You choose and save every setting yourself. Note your previous value before changing one field. Direct edits can disable simplified sliders.
 4. Repeat the same axis and amplitude with the same airframe, parts, wear and firmware. The coach reports differences from the saved B. Check tracking error, overshoot, settling and noise together. Undo a change manually if the trade-off is worse. Other model settings can affect comparisons.

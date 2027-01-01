@@ -23,7 +23,7 @@ See the [development evidence](EVIDENCE.md) for the new GPS fields, corrected in
 - **INAV** — In Acro, compare the filtered gyro and tracking response with the Smith predictor enabled and bypassed. Keep the same input, motor model and sensor latency. A smoother gyro may come with extra delay. Set a continuous current limit before exploring burst time and recovery. A short run below the limit may show no difference.
 - **Copter** — Enable **Show firmware OSD**, enable a screen and set its selector within the screen's channel range. Each screen has independent instrument switches and positions. A GPS glitch changes reported position. Inspect the replay to check whether true motion changed. To try a target or error notch, enable a filter slot and select its number with the corresponding NTF or NEF setting.
 - **Video and lights** — Enable **Use virtual VTX table** to model video power draw, heat and reception. Pit mode and low-power idle are conditional. Betaflight's LED controls require lights on the virtual build and **Use firmware LED effects**. Switch between race, beacon and the game's cycling status pattern.
-- **Logging** — Open **Pause → Virtual instruments & logs** to view statistics and export local synthetic JSON. Select the corresponding log channels and sample rate before flying. The separate replay recorder remains available if a logging mode suppresses the instrument log.
+- **Logging** — Open **Pause → More → Live physics → Virtual instruments & logs** to view statistics and export local synthetic JSON. Select the corresponding log channels and sample rate before flying. The separate replay recorder remains available if a logging mode suppresses the instrument log.
 
 ## Model boundaries
 
