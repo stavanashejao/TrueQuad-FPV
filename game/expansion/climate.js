@@ -42,8 +42,12 @@ export function climateSystem(
     rotorFlow: { value: new T.Vector4() },
   };
   const grass =
-    !s.room && theme.floor === "grass"
-      ? meadow(scene, g, s.seed, climate, launches)
+    !s.room && ["grass", "soil", "sand", "stone"].includes(theme.floor) && !["rubble", "scaffold", "ramps", "refinery"].includes(theme.style)
+      ? meadow(
+          scene, g, s.seed, climate, launches,
+          [19, 20, 24, 31].includes(s.n) ? "cold" : theme.floor !== "grass" ? "desert" : [17, 22].includes(s.n) ? "forest" : "meadow",
+          details.plantPhoto,
+        )
       : null;
   const particles = s.room
     ? null

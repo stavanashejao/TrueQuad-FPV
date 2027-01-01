@@ -156,14 +156,26 @@ export function districts(scene, id, boxes, path) {
           9 * Math.sin(index * 0.6 + j * 1.41) ** 2 +
           (style === "spire" ? j * 8 : 0);
         const east = style === "falls" && j < 2 ? 49 : 20 + (j % 2) * 5;
-        block(east, h * 0.5, -27 + j * 10, 7 + (j % 3), h, 9, rock);
-        block(-29, h * 0.36, -28 + j * 10, 10, h * 0.72, 8, rock);
+        // Overlapping ledges form one broken ridge with a wide foot. They only
+        // widen away from the flight line, so every opening keeps its size.
+        const wide = 7 + (j % 3),
+          inner = east - wide / 2;
+        for (let k = 0; k < 3; k++) {
+          // The hidden find beyond the ridge, 39 m out, stays in the open.
+          const a = Math.min(
+              wide + 9 - 4.2 * k + 2 * Math.sin(j * 2.3 + k),
+              inner > 39 ? 12 : 34 - inner - k * 0.8,
+            ),
+            b = 3.4 + Math.cos(j * 1.7 + k * 2);
+          block(inner + k * 0.8 + a / 2, h * (0.13 + 0.31 * k), -27 + j * 10 + (k - 1) * 0.9, a, h * 0.38, 9 + b - 2.4 * k, rock);
+          block(-24 - k * 0.8 - a / 2, h * (0.09 + 0.22 * k), -28 + j * 10 - (k - 1) * 0.9, a, h * 0.28, 8 + b - 2.4 * k, rock);
+        }
         if (id === 0 && y > 310)
           trim(
-            20 + (j % 2) * 5,
-            h + 0.15,
-            -27 + j * 10,
-            7.1 + (j % 3),
+            inner + 1.6 + (wide + 0.6) / 2,
+            h * 0.94 + 0.15,
+            -26.1 + j * 10,
+            wide * 0.7,
             0.32,
             9.1,
             id === 0 ? 0xe1f6ff : 0xd58e62,

@@ -312,7 +312,7 @@ function loaner(frame) {
     "response",
     "stickMode",
     "throttleCenter",
-    "steady", "lens", "picture", "video", "climbLimit",
+    "steady", "lens", "picture", "footage", "climbLimit", "signalFree",
   ])
     next[key] = o[key];
   return syncTune(validated({ ...next, frame }, frames.length));
@@ -348,7 +348,7 @@ function parkedBuild() {
     response,
     stickMode,
     throttleCenter,
-    steady, lens, picture, climbLimit,
+    steady, lens, picture, climbLimit, footage, signalFree,
   } = o;
   return syncTune(validated(
     {
@@ -383,7 +383,7 @@ function parkedBuild() {
       response,
       stickMode,
       throttleCenter,
-      steady, lens, picture, climbLimit,
+      steady, lens, picture, climbLimit, footage, signalFree,
       banks: snapshot(parked).banks,
       presetMode: parked.presetMode,
       autoVideo: parked.autoVideo, autoFov:parked.autoFov,
@@ -1254,7 +1254,7 @@ const optionPanes = {
     const perf = flying && game.info().performance;
     return (
       qualityChoices() +
-      choices("Video look", "video", [["Real FPV video", "Analog grain and haze"], ["Clean HD", "Sharp and clear"]]) +
+      choices("Video look", "footage", [["Real FPV video", "Analog grain and haze"], ["Clean HD", "Sharp and clear"]]) +
       choices("Frame rate · display dependent", "refresh", [
         ["Auto", "Up to 120"],
         ["60 Hz", "Battery saver"],
@@ -1341,6 +1341,10 @@ const optionPanes = {
           ? shortcut(Drone, "Quad & physics", "quadTune")
           : shortcut(Drone, "Hangar", "nav:1", "Loaners & practice"),
       ) +
+      choices("Signal limits", "signalFree", [
+        ["Realistic", "Range, obstacles, radio and VTX setup"],
+        ["Off", "Always full signal"],
+      ]) +
       choices("Climb limit", "climbLimit", [
         ["Off", "Real"],
         ["On", envelope(fittedFrame(), custom).climb + " m for this quad"],
@@ -1838,6 +1842,7 @@ function linkPanel(){
     return [i?label:"Auto · "+label,p.sensitivity==null?"":p.sensitivity+" dBm"];
   });
   panel("Video & radio",
+    choices("Signal limits","signalFree",[["Realistic","Range, obstacles, radio and VTX setup"],["Off","Always full signal"]])+
     choices("Video interference","videoNoise",noise)+
     choices("RC interference","radioNoise",noise)+
     choices("Virtual RC packet rate","packetMode",packetRates)+
@@ -2721,6 +2726,13 @@ document.addEventListener("click", async (e) => {
         .querySelectorAll("button")
         .forEach((b) => b.classList.toggle("live", b === e.target));
       break;
+    case "signalFree":
+      o.signalFree = n;
+      game?.setSignalFree?.(n);
+      put("apex.build", o);
+      if ($("optPane")) paintOptions();
+      else linkPanel();
+      break;
     case "climbLimit":
       o.climbLimit = n;
       game?.setClimbLimit?.(n);
@@ -2759,7 +2771,7 @@ document.addEventListener("click", async (e) => {
       break;
     case "lens":
     case "picture":
-    case "video":
+    case "footage":
     case "steady":
     case "resolution":
     case "shadows":

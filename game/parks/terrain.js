@@ -18,6 +18,43 @@ export function cell(x) {
 }
 const smooth = (x) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 const bump = (x, z, w, d) => Math.exp(-((x / w) ** 2 + (z / d) ** 2));
+// Frost and gravity take the tops off mountains. Rock steeper than it can
+// stand slides down and builds a fan at the foot, and lone spikes wear round.
+// Only the high ground moves. Valley, launch sites and districts keep their
+// surveyed height, and the result is the one height field for sight and contact.
+function weather(h, coords, districts) {
+  const side = coords.length,
+    free = new Float32Array(side * side);
+  for (let j = 1; j < side - 1; j++)
+    for (let i = 1; i < side - 1; i++) {
+      let w = smooth((h[j * side + i] - 105) / 70);
+      if (w)
+        for (const p of districts)
+          w *= smooth((Math.max(Math.abs(p.x - coords[i]), Math.abs(p.z - coords[j])) - 170) / 90);
+      free[j * side + i] = w;
+    }
+  for (let pass = 0; pass < 26; pass++) {
+    for (let j = 1; j < side - 1; j++)
+      for (let i = 1; i < side - 1; i++) {
+        const k = j * side + i;
+        if (!free[k]) continue;
+        const dx = coords[i + 1] - coords[i],
+          dz = coords[j + 1] - coords[j];
+        // Exposed crests stand steeper than the fans below them.
+        const stand = 1.02 + 0.2 * Math.sin(coords[i] * 0.021 + coords[j] * 0.013);
+        for (const [n, run] of [[k - 1, dx], [k + 1, dx], [k - side, dz], [k + side, dz]]) {
+          const over = h[k] - h[n] - stand * run;
+          if (over <= 0) continue;
+          h[k] -= over * 0.2 * free[k];
+          h[n] += over * 0.2 * free[n];
+        }
+        // Round what still sticks out above all its surroundings.
+        const mean = (h[k - 1] + h[k + 1] + h[k - side] + h[k + side]) / 4,
+          proud = h[k] - mean - 0.05 * dx;
+        if (proud > 0) h[k] -= proud * 0.3 * free[k];
+      }
+  }
+}
 export function heightsFor(id, coords, original, noise) {
   const side = coords.length,
     heights = new Float32Array(side * side);
@@ -130,5 +167,6 @@ export function heightsFor(id, coords, original, noise) {
       heights[j * side + i] = h;
     }
   }
+  if (id === 0) weather(heights, coords, districts);
   return heights;
 }

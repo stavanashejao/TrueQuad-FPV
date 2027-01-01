@@ -161,10 +161,15 @@ export function streets(model, box, random) {
       continue;
     }
     if (rocky) {
-      const u = 2 + L * (n === 23 ? 23 : 11),
-        v = u * (n === 24 ? 2.3 : n === 23 ? 3 : 1);
-      if (clear(x, y + v * 0.34, z, u, v, u))
-        box(x, y + v * 0.34, z, u, v, u * 0.9, L > 0.8 ? b : a, true, "stone");
+      const u = 1.6 + L * L * (n === 23 ? 15 : 10),
+        // Seat it on the lowest ground under its footprint. Nothing stays on
+        // a face too steep to hold it.
+        low = Math.min(ground(x - u * 0.4, z), ground(x + u * 0.4, z), ground(x, z - u * 0.4), ground(x, z + u * 0.4)),
+        // Fallen and bedded rock lies on its broad side, sunk into the ground.
+        v = u * (0.48 + 0.3 * random());
+      if (y - low > u * 0.28) continue;
+      if (clear(x, low + v * 0.24, z, u, v, u))
+        box(x, low + v * 0.24, z, u, v, u * (0.72 + 0.3 * random()), a, true, "stone");
       continue;
     }
     if (s.room) {
@@ -489,13 +494,15 @@ export function streets(model, box, random) {
               part(X, 5, t, 3, 3, 3, 0xc99245, "roof");
             } else if (n === 31) part(X, 5 + j * 0.5, t, 6, 10 + j, 3.56, a);
             else
+              // Canyon walls are piled ledges with a wide foot.
+              for (let k = 0; k < 3; k++)
               part(
-                X,
-                L * 0.45,
-                t,
-                6,
-                L,
-                5,
+                X + v * (2.6 - 1.2 * k),
+                L * (0.14 + 0.29 * k),
+                t + (k - 1) * 0.7,
+                11 - 2.6 * k,
+                L * 0.42,
+                7.5 - 1.2 * k,
                 n === 24 ? a : j % 2 ? 0xdf8655 : a,
                 "stone",
               );

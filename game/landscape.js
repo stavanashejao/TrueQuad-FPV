@@ -145,8 +145,6 @@ export async function landscape(
     photo,
     horizon,
     wood,
-    twig,
-    mask,
     leafFloor,
     rockSurface,
     soilSurface,
@@ -154,6 +152,7 @@ export async function landscape(
     pavement,
     aggregate,
     cragMap,
+    plantSheet,
   ] = await Promise.all(
     [
       worlds[light === 3 ? 2 : light].sky,
@@ -163,8 +162,6 @@ export async function landscape(
       land.real ? "/land/area" + id : null,
       land.real ? "/land/horizon" + id : null,
       "fir_tree_01_bark_diff",
-      "fir_tree_01_twig_diff",
-      "fir_tree_01_twig_alpha",
       id === 1 ? "red_sand" : "leafy_grass",
       world.rock + "_surface",
       world.ground + "_surface",
@@ -172,6 +169,7 @@ export async function landscape(
       id===1 && quality>0 ? "asphalt_02" : null,
       id===1 && quality>0 ? "asphalt_02-n" : null,
       id === 1 ? "marble_cliff_03_crag" : "marble_cliff_01_crag",
+      "plants",
     ].map(async (file) => {
       if (!file) return null;
       if (file === "@radiance") return loadRadiance(worlds[light === 3 ? 2 : light].sky, quality);
@@ -182,7 +180,7 @@ export async function landscape(
         console.warn("Fallback surface", file, err.message);
         tex = new T.DataTexture(
           new Uint8Array(
-            /_surface$|_crag$/.test(file)
+            /_surface$|_crag$|^plants$/.test(file)
               ? [128, 128, 191, 255]
               : [118, 124, 123, 255],
           ),
@@ -213,6 +211,7 @@ export async function landscape(
     skyLight: { value: new T.Color() },
     rockSurface: { value: rockSurface },
     cragMap: { value: cragMap },
+    plantSheet: { value: plantSheet },
     soilSurface: { value: soilSurface },
     pavement: {value:pavement},
     aggregate: {value:aggregate},
@@ -254,8 +253,6 @@ export async function landscape(
     breeze: { value: new T.Vector2(world.speed, 0) },
     leafFloor: { value: leafFloor },
     wood: { value: wood },
-    twig: { value: twig },
-    mask: { value: mask },
     horizon: { value: horizon || sand },
     gravel: { value: gravel },
     rock: { value: rock },

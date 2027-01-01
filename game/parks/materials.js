@@ -48,6 +48,18 @@ export function unpackSurface(buffer, low) {
   return texture;
 }
 
+// The plant sheet is the one surface with a cutout, so it keeps alpha and has
+// twice the size. Its mips are baked with constant leaf coverage.
+function unpackPlants(buffer, low) {
+  const data = new KTXLoader().parse(buffer, true);
+  if (data.format !== T.RGBA_ETC2_EAC_Format || data.width !== 2048 || data.mipmapCount !== 12)
+    throw Error("Invalid plant sheet");
+  const mips = data.mipmaps.slice(low ? 1 : 0);
+  const texture = new T.CompressedTexture(mips, mips[0].width, mips[0].height, data.format);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export function materialLoader(renderer, quality) {
   const etc = renderer?.extensions?.has?.("WEBGL_compressed_texture_etc");
   const loader = new T.TextureLoader();
@@ -61,6 +73,16 @@ export function materialLoader(renderer, quality) {
       } catch {
         // Older offline packs and some WebViews only have the JPEG route.
       }
+    }
+    if (name === "plants") {
+      if (etc)
+        try {
+          const response = await fetch(base + ".ktx.bin");
+          if (response.ok) return unpackPlants(await response.arrayBuffer(), quality === 0);
+        } catch {
+          // Fall through to the picture file.
+        }
+      return loader.loadAsync(base + ".webp");
     }
     return loader.loadAsync(base + ".jpg");
   };

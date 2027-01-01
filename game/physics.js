@@ -496,7 +496,7 @@ export class Flight {
     this.clearance=p.y-(floor===-100?0:floor);
     windField(this, floor, wall, wallX, wallZ);
     this.windRun += this.meanWind * dt;
-    const received = this.receiver.read(this.hw?.build.controlOK === false ? {throttle:0} : input, t, o),
+    const received = this.receiver.read(this.hw?.build.controlOK === false && o.signalFree !== 1 ? {throttle:0} : input, t, o),
       rc = ex ? ex.receive(this, received) : received;
     this.sticks = rc;
     if (ex) ex.rc = rc;

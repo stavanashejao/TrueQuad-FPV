@@ -146,29 +146,40 @@ export function landmarks(scene, id, ground, course) {
       box(x, y + 4 * j + 2, z + 4.8 - 0.28 * j, 0.85, 1.8, 0.16, steel, false);
     cabin(x + 10, z + 3, 0.78);
   }
-  function mesa(x, z, r, h, base = ground(x, z) - 18) {
+  function mesa(x, z, r, h, base = ground(x, z) - 18, lean = 0) {
     const steps = 20,
-      S = 16;
+      coarse = 16,
+      S = 48;
     let geo = new T.CylinderGeometry(1, 1, 1, S, steps),
       p = geo.attributes.position;
-    let offsets = Array.from({ length: S }, () => 0.8 + 0.31 * rand());
+    let offsets = Array.from({ length: coarse }, () => 0.8 + 0.31 * rand());
+    // Buttresses run smoothly from one survey point to the next.
+    const around = (list, i) => {
+      const a = ((i % S) / S) * coarse,
+        k = Math.floor(a),
+        f = a - k,
+        t = f * f * (3 - 2 * f);
+      return list[k % coarse] * (1 - t) + list[(k + 1) % coarse] * t;
+    };
+    let widest = 0;
     for (let j = 0; j <= steps; j++) {
-      let k = j / steps,
-        scale =
-          r *
-          (j === 0
-            ? 0.47
-            : 0.65 + 0.077 * Math.sin(j * 0.69) + 0.088 * rand() + k * k * 0.5);
+      const k = j / steps,
+        foot = T.MathUtils.smoothstep(k, 0.5, 1);
+      const bed = j === 0 ? 0.47 : 0.65 + 0.077 * Math.sin(j * 0.69) + 0.088 * rand() + k * k * 0.5;
+      // A harder bed may jut out a little. No cap hangs far over its neck.
+      widest = Math.max(widest - 0.02, bed);
+      const scale = r * widest;
+      const rough = Array.from({ length: coarse + 1 }, () => (j ? 1 + 0.08 * rand() : 1));
       for (let i = 0; i <= S; i++) {
-        let n = j * (S + 1) + i,
-          q =
-            scale *
-            offsets[i % S] *
-            (j === 0 ? 1 / offsets[i % S] : 1 + 0.08 * rand());
+        const n = j * (S + 1) + i,
+          // Fallen rock spreads the foot. The legs of an arch spread only
+          // away from the opening.
+          away = lean ? Math.max(0, p.getX(n) * lean) : 1,
+          q = scale * (j ? around(offsets, i) * around(rough, i) : 1) * (1 + 0.55 * foot * away);
         p.setXYZ(
           n,
           p.getX(n) * q,
-          h * (1 - k) + (j === 0 ? 0 : 0.023 * h * Math.sin((i % S) + 1)),
+          h * (1 - k) + (j === 0 ? 0 : 0.023 * h * Math.sin(((i % S) * coarse) / S + 1)),
           p.getZ(n) * q,
         );
       }
@@ -185,7 +196,7 @@ export function landmarks(scene, id, ground, course) {
     solid(x, base + h / 2, z, r * 1.4, h, r * 1.4);
   }
   function arch(x, z, y) {
-    for (let sign of [-1, 1]) mesa(x + sign * 31, z, 14, 65, y - 10);
+    for (let sign of [-1, 1]) mesa(x + sign * 31, z, 14, 42, y - 10, sign);
     const columns = 41,
       R = 21,
       points = [],
@@ -264,8 +275,12 @@ export function landmarks(scene, id, ground, course) {
     for (let i = 0; i < 57; i++) {
       let x = (rand() > 0.5 ? 1 : -1) * (172 + 700 * rand()),
         z = (rand() - 0.5) * 1550;
-      if (Math.hypot(x - c.x, z - c.z) > 94)
-        mesa(x, z, 13 + rand() * 49, 45 + rand() * 137);
+      if (Math.hypot(x - c.x, z - c.z) > 94) {
+        // Broad buttes only. A tall thin chimney would not stand for long.
+        const r = 20 + rand() * 42,
+          h = 45 + rand() * 137;
+        mesa(x, z, r, Math.min(h, 18 + r * 1.9));
+      }
     }
   } else {
     beacon(a.x, a.z);

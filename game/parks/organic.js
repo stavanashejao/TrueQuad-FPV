@@ -202,37 +202,3 @@ export function crag(radius, detail, seed = 0, layered = false) {
   g.computeVertexNormals();
   return g;
 }
-
-// A standing rock: full width from the ground to a harder cap, with worn beds,
-// a narrower neck and upright joints. It fills its collision box better than a
-// stretched boulder, which met the ground at a point. Unit size, centred.
-export function pillar(detail, seed = 0, layered = false) {
-  const source = new T.IcosahedronGeometry(1, detail);
-  source.deleteAttribute("normal");
-  source.deleteAttribute("uv");
-  const g = mergeVertices(source, 1e-5),
-    p = g.attributes.position;
-  const step = (x, a, b) => T.MathUtils.smoothstep(x, a, b);
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      z = p.getZ(i),
-      up = p.getY(i);
-    const rho = Math.hypot(x, z),
-      full = (rho ** 4 + up ** 4) ** -0.25,
-      y = up * full;
-    const angle = Math.atan2(z, x);
-    let wide = 0.94;
-    const bed = y * 5.3 + 0.35 * Math.sin(angle * 2 + seed) + 0.4 * Math.sin(y * 9 + seed),
-      f = bed - Math.floor(bed);
-    wide -= (layered ? 0.13 : 0.05) * (1 - step(f, 0.05, 0.4) * (1 - step(f, 0.82, 1)));
-    wide -= (layered ? 0.2 : 0.08) * step(y, -0.25, 0.42) * (1 - step(y, 0.52, 0.66));
-    wide -= 0.07 * (1 - Math.abs(Math.sin(angle * 2.5 + seed + y * 0.7))) ** 3;
-    wide += 0.05 * Math.sin(angle * 3 + y * 4 + seed) + 0.02 * Math.sin(angle * 11 - y * 13);
-    wide = Math.min(1, wide) * 0.53;
-    // The foot runs on below the ground, so no gap opens on a steep slope.
-    const root = y < -0.55 ? (y + 0.55) * 0.9 : 0;
-    p.setXYZ(i, x * full * wide, y * 0.5 + root + 0.012 * Math.sin(5 * x + 4 * z + seed), z * full * wide);
-  }
-  g.computeVertexNormals();
-  return g;
-}

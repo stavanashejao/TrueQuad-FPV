@@ -108,6 +108,19 @@ test("Radio-only outage, interference, regional profiles, power, damage and inco
   b.ledger = { camera: [0], vtx: [1] };
   assert.equal(evaluate(path(1), b).video, 0);
 });
+test("With signal limits off the link is full at any range and setup until the parts break", () => {
+  const s = model("vtx-3");
+  s.hw = hardware({ vtx: "vtx-3", camera: "camera-0", rx: "rx-0" });
+  s.o = { signalFree: 1, radioNoise: 2, videoNoise: 2, polarization: 2 };
+  const far = evaluate(path(30000), s, { mw: 0 });
+  assert.deepEqual([far.video, far.rc, far.telemetry], [1, 1, 1]);
+  s.ledger = { camera: [0], vtx: [1], rx: [1] };
+  const broken = evaluate(path(1), s, { mw: 25 });
+  assert.deepEqual([broken.video, broken.rc], [0, 0]);
+  s.ledger = undefined;
+  s.o.signalFree = 0;
+  assert.equal(evaluate(path(30000), s, { mw: 25 }).video, 0);
+});
 test("RC loss holds, times out, recovers and clears on reset", () => {
   const r = new ReceiverLink();
   r.read({ roll: 0.5 }, 0, 1);

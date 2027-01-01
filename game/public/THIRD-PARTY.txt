@@ -380,3 +380,26 @@ https://polyhaven.com/a/grass_path_2
 
 Jacaranda leaf alpha from the CC0 model, reduced to 512 px.
 https://polyhaven.com/a/jacaranda_tree
+
+=== Rock relief · Poly Haven · CC0 ===
+Normal and height scans packed as one 1K relief map per rock type (*_crag.jpg).
+https://polyhaven.com/a/marble_cliff_01
+https://polyhaven.com/a/marble_cliff_03
+
+=== Plant sheet · Poly Haven · CC0 ===
+Leaves, boughs, grasses, flowers and bark photographed from these scans and
+arranged on one 2K sheet (plants.webp, plants.ktx.bin). See checks/pack-plants.py.
+https://polyhaven.com/a/celandine_01
+https://polyhaven.com/a/dandelion_01
+https://polyhaven.com/a/fern_02
+https://polyhaven.com/a/fir_sapling
+https://polyhaven.com/a/flower_gazania
+https://polyhaven.com/a/grass_medium_01
+https://polyhaven.com/a/grass_medium_02
+https://polyhaven.com/a/island_tree_02
+https://polyhaven.com/a/jacaranda_tree
+https://polyhaven.com/a/periwinkle_plant
+https://polyhaven.com/a/pine_sapling_small
+https://polyhaven.com/a/searsia_lucida
+https://polyhaven.com/a/tree_small_02
+https://polyhaven.com/a/wild_rooibos_bush

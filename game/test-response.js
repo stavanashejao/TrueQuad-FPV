@@ -184,7 +184,8 @@ test("Moving vegetation fills incrementally, reuses fixed cells, and bounds each
     () => 1,
   );
   const p = new Vector3(5, 6, 20);
-  for (let j = 0; j < 12; j++) {
+  // The meadow is complete within half a second at 60 frames a second.
+  for (let j = 0; j < 30; j++) {
     samples = 0;
     step(p);
     assert(samples <= 24 * 64 * 3 + 1);

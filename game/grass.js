@@ -1,53 +1,37 @@
 import * as T from "three";
 import { rng } from "./world.js";
 import { lightingGLSL } from "./surfaces.js";
+import { mixture, tuftGLSL, tuftGeometry } from "./parks/flora.js";
 
 // Root each clump in a persistent world cell. Only refresh the local buffer
 // when crossing cells. The outer few meters shrink below the soil first.
 export function grass(group, id, ground, quality, uniforms, plantCover) {
-  const r = rng(3890);
-  const pos = [],
-    index = [];
-  // Sixteen thin blades from a wider foot read as turf, not as single spikes.
-  for (let j = 0; j < 16; j++) {
-    const a = j * 2.4,
-      h = 0.57 + r() * 0.6,
-      w = 0.017 + 0.02 * r(),
-      foot = 0.12 + 1.15 * Math.sqrt(r()),
-      s = Math.sin(a),
-      c = Math.cos(a),
-      bend = 0.12 + r() * 0.62;
-    const k = pos.length / 3;
-    for (let t of [0, 0.55]) {
-      const x = (foot + t * t * bend) * c,
-        z = (foot + t * t * bend) * s;
-      for (let side of [-1, 1])
-        pos.push(x - side * s * w, t * h, z + side * c * w);
-    }
-    pos.push((bend + foot) * c, h, (bend + foot) * s);
-    index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4);
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-  g.setIndex(index);
+  const g = tuftGeometry();
   const range = [12, 22, 32][quality];
   const mat = new T.ShaderMaterial({
-    uniforms: { ...uniforms, range: { value: range } },
+    uniforms: {
+      ...uniforms,
+      range: { value: range },
+      mixture: { value: mixture(id === 1 ? "desert" : id === 0 ? "alpine" : "meadow") },
+    },
     side: T.DoubleSide,
     vertexShader: `
  uniform float clock,range;
  uniform vec2 breeze;
 uniform vec4 rotorFlow;
  uniform sampler2D gravel,aerial;uniform float extent;uniform int biome;
- varying vec3 world,albedo;
+ varying vec3 world,albedo;varying vec2 sheet;
+ ${tuftGLSL}
  void main(){
   vec3 root=instanceMatrix[3].xyz;
   float grow=1.-smoothstep(.69*range,range,distance(root,cameraPosition));
   if(instanceMatrix[3].w==0. || grow==0.){ gl_Position=vec4(2.,2.,2.,1.);return; }
   float t=position.y;
+  vec3 kind=tuftKind(root);
+  sheet=tuftUV(uv,kind.x);
   float gust=sin(dot(root.xz,vec2(.84,.35))-clock*3.71);
   vec3 lean=clamp(vec3(breeze.x,0.,breeze.y),vec3(-10.),vec3(10.))*t*t*(.038+.021*gust);
-  world=root+grow*(mat3(instanceMatrix)*position+lean*instanceMatrix[1].y);
+  world=root+grow*(mat3(instanceMatrix)*(position*kind.zyz)+lean*instanceMatrix[1].y);
   vec3 offset=world-rotorFlow.xyz;
  offset.xz-=clamp(breeze,vec2(-8.),vec2(8.))*clamp(-offset.y,0.,3.)*.06;
  float spread=.35+.3*max(0.,-offset.y);
@@ -57,23 +41,24 @@ uniform vec4 rotorFlow;
   // visible edge where the clumps stop. Tips are lighter and a little drier.
   vec3 soil=textureLod(gravel,root.xz/18.,3.).rgb*(biome==1?vec3(1.42,1.42,1.37):vec3(.65,.87,.85));
   if(extent>0.)soil=mix(soil,pow(textureLod(aerial,vec2(root.x/extent+.5,.5-root.z/extent),1.).rgb,vec3(.84)),.42);
-  float light=dot(instanceColor,vec3(.3,.59,.11));
-  vec3 own=instanceColor/max(.02,light)*dot(soil,vec3(.3,.59,.11));
-  albedo=mix(soil,own,.42)*(.55+1.05*t)*(.62+1.05*light);
+  float light=dot(instanceColor,vec3(.3,.59,.11)),level=dot(soil,vec3(.3,.59,.11));
+  // Divide by the mean leaf colour: the photograph gives the blades, the
+  // ground gives the brightness and most of the hue.
+  albedo=mix(vec3(level/.43),soil/vec3(.44,.47,.27),biome==1?.4:.7)*(1.3+.55*t)*(.86+.4*light);
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
  }`,
     fragmentShader:
       lightingGLSL +
       `
- varying vec3 world,albedo;
- void main(){gl_FragColor=vec4(air(albedo*(ambientC+.56*sunlight(world+vec3(0.,1.,0.))*directC),world),1.);}
+ varying vec3 world,albedo;varying vec2 sheet;uniform sampler2D plantSheet;
+ void main(){vec4 leaf=texture2D(plantSheet,sheet,-.6);if(leaf.a<.36)discard;gl_FragColor=vec4(air(leaf.rgb*albedo*(ambientC+.74*sunlight(world+vec3(0.,1.,0.))*directC),world),1.);}
  `,
   });
   // Persistent slots for an odd square of world tiles. Steady movement
   // only samples the entering strip, never the entire disc. Tile collisions
   // are impossible inside a window whose diameter equals the modulo.
   // High and Ultra plant closer together. The tile keeps its size in metres.
-  const side = [8, 11, 14][quality],
+  const side = [9, 16, 18][quality],
     step = 6.32 / side,
     span = step * side,
     radius = Math.ceil(range / span),
@@ -87,7 +72,7 @@ uniform vec4 rotorFlow;
   mesh.count = 0;
   const cacheMatrices = new Float32Array(slots * size * 16);
   const cacheColors = new Float32Array(slots * size * 3);
-  const counts = new Uint8Array(slots);
+  const counts = new Uint16Array(slots);
   mesh.instanceColor.setUsage(T.DynamicDrawUsage);
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   mesh.frustumCulled = false;
@@ -101,6 +86,14 @@ uniform vec4 rotorFlow;
     ids[slot] = key;
     const start = slot * size;
     let count = start;
+    // Four neighbours share one slope reading, so denser turf stays cheap.
+    const slopes = new Map();
+    const steep = (i, k, x, z, y) => {
+      const at = (i >> 1) * 100000 + (k >> 1);
+      if (!slopes.has(at))
+        slopes.set(at, Math.abs(ground(x + 1, z) - y) > 1.24 || Math.abs(ground(x, z + 1) - y) > 1.24);
+      return slopes.get(at);
+    };
     for (let i = tx * side; i < (tx + 1) * side; i++)
       for (let k = tz * side; k < (tz + 1) * side; k++) {
         const rand = rng(Math.imul(i, 73244475) ^ Math.imul(k, 192809789));
@@ -110,18 +103,17 @@ uniform vec4 rotorFlow;
         if (
           y < 1.4 ||
           y > 560 ||
-          Math.abs(ground(x + 1, z) - y) > 1.24 ||
-          Math.abs(ground(x, z + 1) - y) > 1.24 ||
+          steep(i, k, x, z, y) ||
           rand() > plantCover(x, z)
         )
           continue;
         const golden = id === 1 || rand() < 0.17;
         const h =
-          (0.092 + rand() * 0.34) *
+          (0.17 + rand() * 0.24) *
           (0.82 + 0.32 * Math.sin(x * 0.55 + z * 0.36));
         tmp.position.set(x, y - 0.048, z);
         tmp.rotation.y = rand() * 6.283;
-        tmp.scale.setScalar(h);
+        tmp.scale.set(h * 2.2, h * 1.12, h * 2.2);
         tmp.updateMatrix();
         tmp.matrix.toArray(cacheMatrices, 16 * count);
         color
@@ -188,7 +180,7 @@ uniform vec4 rotorFlow;
     lastX = x;
     lastZ = z;
     complete = true;
-    let remaining = mesh.visible ? 24 : 10;
+    let remaining = mesh.visible ? [24, 7, 6][quality] : [10, 5, 3][quality];
     let count = 0;
     for (const off of offsets) {
       if (off.distance > drawRadius) break;
@@ -206,7 +198,7 @@ uniform vec4 rotorFlow;
       const n = counts[slot];
       if (!n) continue;
       const start=slot*size;
-      // The shader shrinks a blade to zero at drawRadius. Skip its 48
+      // The shader shrinks a blade to zero at drawRadius. Skip its 12
       // triangles in that case and outside the swept eye frustum, preserving
       // the one metre and 5.2 degree reuse margins between buffer updates.
       rootBound.radius=2.6+.092*(drawRadius+1);

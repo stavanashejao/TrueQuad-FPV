@@ -207,7 +207,7 @@ export async function enterGame({
   let filter = training || compact ? grade(o.color) : "";
   let oldCamera = -1, oldAnalog = false;
   function color() {
-    const analog = !camMode && !o.video && (sim.hw?.p.vtx.type ?? "Analog") === "Analog";
+    const analog = !camMode && !o.footage && (sim.hw?.p.vtx.type ?? "Analog") === "Analog";
     if (oldCamera === camMode && oldAnalog === analog) return;
     oldAnalog = analog;
     oldCamera = camMode;
@@ -1464,17 +1464,17 @@ export async function enterGame({
     if (play.dataset.videoView !== videoView)
       play.dataset.videoView = videoView;
     // Receiver breakup is a video effect only. Never skip physics or HUD updates.
-    const mismatch = sim.hw?.build.videoOK === false;
+    const mismatch = sim.hw?.build.videoOK === false && !o.signalFree;
     const lost = !camMode && (mismatch || !signalPct);
-    const snow = !digital && !mismatch && tx?.mw!==0 && !camMode;
+    const snow = !digital && !mismatch && (tx?.mw!==0 || o.signalFree) && !camMode;
     interference.classList.toggle("videoLost", lost && !snow);
     // Clean HD hides the normal analog grain. A failing link still shows.
-    const shown=o.video?Math.min(1,videoQuality*2.5):videoQuality;
+    const shown=o.footage?Math.min(1,videoQuality*2.5):videoQuality;
     if(snow){
       const fade=Math.max(0,1-shown*1.4);
       screen.style.setProperty("--fade",fade.toFixed(2));
     }else screen.style.removeProperty("--fade");
-    interference.style.opacity = lost ? 1 : snow ? Math.min(.98,(o.video?0:.09)+(1-shown)**1.6*.89+heatLoss*.32) : 0;
+    interference.style.opacity = lost ? 1 : snow ? Math.min(.98,(o.footage?0:.09)+(1-shown)**1.6*.89+heatLoss*.32) : 0;
     const warning = $("videoWarning");
     warning.hidden = !lost;
     warning.classList.toggle("hudOff", !mismatch && !visible(o,"videoWarning"));
@@ -1644,7 +1644,7 @@ export async function enterGame({
         target(),
       );
     lensWeather(sim,now,camMode||!signalPct||!tier.effects,light===3,sim.covered);
-    decode(mapDraw?backup:screen,camMode?"Analog":sim.hw?.p.vtx.type??"Analog",o.video?min(100,signalPct*2.5):signalPct,now);
+    decode(mapDraw?backup:screen,camMode?"Analog":sim.hw?.p.vtx.type??"Analog",o.footage?min(100,signalPct*2.5):signalPct,now);
   }
   let shakeLevel = 0;
   function renderWorld(now, film=null, shot=null) {
@@ -2030,7 +2030,7 @@ export async function enterGame({
         "meter",
         "radioHud",
         "hideSticks",
-        "steady", "lens", "picture", "video",
+        "steady", "lens", "picture", "footage",
       ]) {
         const value = changes[key];
         if (
@@ -2039,7 +2039,7 @@ export async function enterGame({
           value <=
             (["quality","refresh","shadows","foliage","reflections"].includes(key)?3:key === "hideSticks" ||
             key === "meter" ||
-            key === "radioHud" || key === "steady" || key === "lens" || key === "video" ||
+            key === "radioHud" || key === "steady" || key === "lens" || key === "footage" ||
             key === "bloom" || key === "contact" || key === "effects"
               ? 1
               : 2)
@@ -2075,6 +2075,10 @@ export async function enterGame({
       world.display?.(o.quality, o.color,tier);
       uiTime = 0;
       draw();
+    },
+    setSignalFree(on) {
+      o.signalFree = sim.o.signalFree = on === 1 ? 1 : 0;
+      uiTime = 0;
     },
     setClimbLimit(on) {
       o.climbLimit = on === 1 ? 1 : 0;

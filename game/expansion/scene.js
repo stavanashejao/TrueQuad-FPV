@@ -123,12 +123,12 @@ export function construct(model) {
       if (organic) {
         for (let j = 0; j < 4; j++)
           box(
-            x + side * (a + t * 1.2),
-            base + ((top - base) * (j + 0.5)) / 4,
-            z,
-            t * 2.1,
-            (top - base) * 0.34,
-            d * 2,
+            x + side * (a + t * (1.9 - 0.25 * j)),
+            base + ((top - base) * (j + 0.45)) / 4,
+            z + (j % 2 ? 0.2 : -0.2) * d,
+            t * (3.6 - 0.5 * j),
+            (top - base) * 0.4,
+            d * (3.1 - 0.3 * j),
             design(n).a,
             false,
             "stone",
@@ -173,11 +173,11 @@ export function construct(model) {
       for (let k = -2; k <= 2; k++)
         box(
           x + k * a * 0.4,
-          top + t + a * 0.27,
+          top + t + a * 0.07,
           z,
-          a * 0.5,
-          a * (0.5 + rand() * 0.48),
-          d * 2.3,
+          a * 0.62,
+          a * (0.3 + rand() * 0.16),
+          d * 2.6,
           n === 19 ? 0xd7eff8 : rock,
           true,
           "stone",
@@ -440,14 +440,16 @@ export function construct(model) {
           Y = g(xx, zz);
         if (Y < 0) continue;
         if ([19, 23, 24].includes(n)) {
-          const r = 6 + rand() * 16;
+          const r = 5 + rand() * 10,
+            low = Math.min(g(xx - r * 0.4, zz), g(xx + r * 0.4, zz), g(xx, zz - r * 0.4), g(xx, zz + r * 0.4));
+          if (Y - low > r * 0.25) continue;
           box(
             xx,
-            Y + r * 0.42,
+            low + r * 0.12,
             zz,
-            r * 0.54,
             r,
             r * 0.52,
+            r * 0.84,
             n === 19 ? 0xd6eefc : rock,
             true,
             "stone",

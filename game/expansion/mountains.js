@@ -24,18 +24,72 @@ function noise(x, y, z) {
 // crests, so slopes break up while the valley floors stay smooth.
 export function ridged(x, y, z) {
   let sum = 0,
-    amp = 0.55,
+    amp = 0.5,
     gate = 1,
     f = 1;
   for (let i = 0; i < 5; i++) {
-    const c = 1 - Math.abs(2 * noise(x * f, y * f, z * f) - 1);
-    const crest = c * c * gate;
+    // The small root rounds each crest, so a summit is a shoulder and not a spike.
+    const t = 2 * noise(x * f, y * f, z * f) - 1,
+      c = 1.06 - Math.sqrt(t * t + 0.0036);
+    const crest = c * (0.45 + 0.55 * c) * gate;
     sum += crest * amp;
-    gate = Math.min(1, crest * 1.9);
-    amp *= 0.43;
+    gate = Math.min(1, 0.25 + crest * 1.1);
+    amp *= 0.42;
     f *= 2.07;
   }
   return sum;
+}
+// Carve the range the way water and frost do. Runoff follows the steepest way
+// down, cuts valleys and drops its load on the gentler foot. Loose rock then
+// slides until no flank is steeper than it can stand.
+function carve(h, N, K, across, down, slope, drops, seed) {
+  let a = Math.imul(seed + 3, 1664525) + 1013904223;
+  const random = () => (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const at = (i, j) => j * (N + 1) + (((i % N) + N) % N);
+  for (let d = 0; d < drops; d++) {
+    let i = Math.floor(random() * N),
+      j = 2 + Math.floor(random() * (K - 2)),
+      load = 0;
+    for (let step = 0; step < 34; step++) {
+      const k = at(i, j);
+      let best = 0, bi = i, bj = j;
+      for (let v = -1; v <= 1; v++)
+        for (let u = -1; u <= 1; u++) {
+          if ((!u && !v) || j + v < 1 || j + v > K) continue;
+          const fall = (h[k] - h[at(i + u, j + v)]) / Math.hypot(u * across, v * down);
+          if (fall > best) { best = fall; bi = i + u; bj = j + v; }
+        }
+      if (!best) { h[k] += load; break; }
+      const room = Math.min(0.55, best) * 0.055 * across;
+      if (load > room) { const back = (load - room) * 0.4; h[k] += back; load -= back; }
+      else {
+        const cut = Math.min((room - load) * 0.35, best * across * 0.3);
+        h[k] -= cut; load += cut;
+        h[at(i - 1, j)] -= cut * 0.35; h[at(i + 1, j)] -= cut * 0.35;
+      }
+      i = bi; j = bj;
+    }
+  }
+  for (let pass = 0; pass < 14; pass++)
+    for (let j = 1; j < K; j++)
+      for (let i = 0; i < N; i++) {
+        const k = at(i, j);
+        for (const [n, run] of [[at(i - 1, j), across], [at(i + 1, j), across], [at(i, j - 1), down], [at(i, j + 1), down]]) {
+          const over = h[k] - h[n] - slope * run;
+          if (over > 0) { h[k] -= over * 0.22; h[n] += over * 0.22; }
+        }
+      }
+  // Wear down lone spikes that stand above everything around them.
+  for (let pass = 0; pass < 10; pass++)
+    for (let j = 1; j <= K; j++)
+      for (let i = 0; i < N; i++) {
+        const k = at(i, j),
+          below = h[at(i, Math.max(0, j - 1))],
+          above = j < K ? h[at(i, j + 1)] : below,
+          proud = h[k] - (h[at(i - 1, j)] + h[at(i + 1, j)] + below + above) / 4 - 0.07 * across;
+        if (proud > 0) h[k] -= proud * 0.45;
+      }
+  for (let j = 0; j <= K; j++) h[j * (N + 1) + N] = h[j * (N + 1)];
 }
 
 // A closed visual range beyond the flying area. Sampling noise on a cylinder
@@ -46,7 +100,8 @@ export function mountains(scene, H, n, kind, quality, photo, apron) {
   const N = [256, 320, 512, 512][quality],
     K = [16, 28, 56, 72][quality];
   const v = [],
-    idx = [];
+    idx = [],
+    raw = new Float32Array((N + 1) * (K + 1));
   const high = H * (kind === "snow" ? 1.12 : kind === "dunes" ? 0.42 : 0.62);
   const around = kind === "dunes" ? 1.3 : 1.7;
   for (let j = 0; j <= K; j++)
@@ -68,10 +123,14 @@ export function mountains(scene, H, n, kind, quality, photo, apron) {
       // Foothills first, then the main range. A cliff never starts at the edge.
       const rise = T.MathUtils.smoothstep(u, -0.12, 0.86);
       const y = high * rise * (0.12 + 0.95 * body) - (1 - u) ** 3 * H * 0.14;
+      raw[j * (N + 1) + i] = y;
       v.push(H * depth * x, y, H * depth * z);
       const k = j * (N + 1) + i;
       if (i && j) idx.push(k, k - 1, k - N - 2, k, k - N - 2, k - N - 1);
     }
+  // Real flanks lie near 35 degrees, steeper only in bare high rock.
+  carve(raw, N, K, (H * 2.17 * 6.283) / N, (H * 1.5) / K, { snow: 0.84, dunes: 0.5, hills: 0.68 }[kind], kind === "dunes" ? 0 : N * 26, n);
+  raw.forEach((y, k) => (v[k * 3 + 1] = y));
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(v, 3));
   geo.setIndex(idx);
@@ -115,7 +174,7 @@ export function mountains(scene, H, n, kind, quality, photo, apron) {
       // ground does and keep their shape against the sky.
       .replace(
         "#include <fog_vertex>",
-        "#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth*=.4;\n#endif",
+        "#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth*=.27;\n#endif",
       );
     sh.fragmentShader =
       "varying vec3 crest,slopeN;uniform float cragReady;\n" +

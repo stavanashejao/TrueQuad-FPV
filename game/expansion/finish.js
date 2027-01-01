@@ -6,11 +6,12 @@ import {
   radianceGLSL,
 } from "../parks/materials.js";
 import { canvasFabric, shelter, frond } from "./forms.js";
-import { boulder, crag, pillar, bevel, horizonApron } from "../parks/organic.js";
+import { boulder, crag, bevel, horizonApron } from "../parks/organic.js";
 import { skyMirror } from "../parks/sky-mirror.js";
 import { masonry } from "./masonry.js";
 import { mountains } from "./mountains.js";
-import { grove, crown } from "./canopy.js";
+import { crown, planting } from "./canopy.js";
+import { stand, leafMaterial } from "../parks/flora.js";
 import { geology } from "./geology.js";
 import * as T from "three";
 import { design } from "./places.js";
@@ -123,7 +124,17 @@ export function finish(
     airMotion: { value: new T.Vector3() },
     detailRange: { value: 0 },
   };
-  const branches = grove(scene, draw, wind, photo);
+  const { plants, rest } = planting(draw, s, p, ground);
+  draw = rest;
+  const leafy = leafMaterial(wind, { 19: 0.85, 20: 0.4 }[n] ?? 0, options.quality >= 2);
+  const forest = plants.length ? stand(scene, plants, leafy, { shadow: true }) : null;
+  const plantPhoto = (apply) => photo("plants", apply);
+  plantPhoto((t) => {
+    t.anisotropy = [1, 2, 4, 6][options.quality ?? 2];
+    leafy.map = t;
+    leafy.visible = true;
+    leafy.needsUpdate = true;
+  });
   const weather = { rainfall: { value: 0 }, dusk: { value: night ? 1 : 0 },
     mirrorDay: { value: 0 },
   };
@@ -181,9 +192,6 @@ export function finish(
   const stone = low
     ? boulder(0.57, 2, n)
     : crag(0.57, options.quality >= 2 ? 5 : 3, n, [14, 15, 23].includes(n));
-  // Tall rocks stand as pillars. Squat ones stay boulders.
-  const bedded = [14, 15, 23].includes(n),
-    standing = pillar(low ? 3 : options.quality >= 2 ? 11 : 6, n, bedded);
   const rough = new T.MeshStandardMaterial({ roughness: 0.78 });
   const steel = new T.MeshStandardMaterial({ roughness: 0.5 });
   const foliage = new T.MeshLambertMaterial();
@@ -294,7 +302,6 @@ export function finish(
       leaf: crown(false, true),
       fir: crown(true, true),
       stone: boulder(0.57, 1, n),
-      pillar: pillar(3, n, bedded),
     },
     lod = [],
     // Round thatch for the mountain huts, hipped roofs everywhere else.
@@ -453,7 +460,6 @@ export function finish(
     "canopy",
     "box",
     "stone",
-    "pillar",
     "facade",
     "cargo",
     "roof",
@@ -470,14 +476,7 @@ export function finish(
   // Partition dense natural features more tightly than architecture so that
   // an entire valley never switches to close detail with one nearby tree.
   for (const item of draw) {
-    const [x, y, z, a, b, c, , form] = item;
-    const kind =
-      form === "stone" &&
-      b > 1.35 * Math.max(a, c) &&
-      Math.min(a, c) > 1 &&
-      y - b * 0.5 < ground(x, z)
-        ? "pillar"
-        : form;
+    const [x, y, z, a, b, c, , kind] = item;
     if (
       solids.has(kind) &&
       b > 0.6 &&
@@ -511,7 +510,6 @@ export function finish(
         fir: spire,
         roof,
         stone,
-        pillar: standing,
         tank,
         trunk,
         gem: leaf,
@@ -522,7 +520,7 @@ export function finish(
         ? fabric
         : k === "palm"
           ? palmSkin
-          : k === "stone" || k === "pillar"
+          : k === "stone"
             ? mineral
             : k === "trunk"
               ? bark
@@ -542,7 +540,7 @@ export function finish(
     items.forEach(([x, y, z, a, b, c, color, , yaw], i) => {
       matrix.makeScale(a, b, c);
       if (k === "palm") matrix.premultiply(rotation.makeRotationY(yaw));
-      if (green || k === "stone" || k === "pillar")
+      if (green || k === "stone")
         matrix.premultiply(rotation.makeRotationY(x * 2.4 + z));
       batch.setMatrixAt(i, matrix.setPosition(x, y, z));
       batch.setColorAt(i, new T.Color(color));
@@ -602,6 +600,7 @@ export function finish(
     weather,
     mirror,
     turn,
+    plantPhoto,
     ready: Promise.all(jobs),
     tick(t, state, cam, tier) {
       useRadiance.value = radiance.value && tier.post ? 1 : 0;
@@ -628,10 +627,12 @@ export function finish(
             ? geo
             : far;
       }
-      branches(cam, tier);
+      forest?.update(cam, tier.vegetation);
     },
     dispose() {
       depth.dispose();
+      forest?.dispose();
+      leafy.dispose();
       cube.dispose();
       softened.dispose();
       trunk.dispose();
@@ -644,7 +645,6 @@ export function finish(
       Object.values(distant).forEach((g) => g.dispose());
       leaf.dispose();
       stone.dispose();
-      standing.dispose();
       tank.dispose();
       roof.dispose();
       textures.forEach((t) => t.dispose());
