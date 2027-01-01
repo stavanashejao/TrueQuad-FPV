@@ -74,6 +74,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
                         bool(os.getenv("FALLBACK")),
                         bool(os.getenv("CHECK_LENS")),
                         int(os.getenv("BLOOM", "1")),
+                        json.loads(os.getenv("SHOT", "{}")),
                     ],
                 )
             except Exception:

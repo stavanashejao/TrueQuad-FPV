@@ -1,6 +1,20 @@
 import * as T from "three";
 import { design } from "../expansion/places.js";
 
+// The print curve, shared by the High and Ultra lens and by every built-in
+// material that Low and Medium draw straight to the screen. Part linear, part
+// ACES in the body, full ACES on the shoulder so that skies and lamps roll off.
+T.ShaderChunk.tonemapping_pars_fragment =
+  T.ShaderChunk.tonemapping_pars_fragment.replace(
+    "vec3 CustomToneMapping( vec3 color ) { return color; }",
+    `vec3 CustomToneMapping( vec3 color ) {
+	float y = dot( color, vec3( .2126, .7152, .0722 ) );
+	float peak = max( color.r, max( color.g, color.b ) );
+	float shoulder = mix( .5 * smoothstep( .01, .24, y ), 1., smoothstep( .66, 1.45, peak ) );
+	return mix( color, ACESFilmicToneMapping( color ), shoulder );
+}`,
+  );
+
 // Preserve the park's authored palette. Bias the print slightly toward
 // the native soil and facade, keeping whites close to neutral.
 export function cameraProfile(id) {
@@ -72,11 +86,12 @@ export function highlights(source, hdr) {
           vec2 ray=solar.xy-v;
           float falloff=1.-smoothstep(.02,.55,length(ray*vec2(solar.w,1.)));
           float openSky=0.;
-          for(int i=0;i<5;i++){
-            float z=texture2D(depthMap,v+ray*(.025+.136*float(i))).r;
+          float speck=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+          for(int i=0;i<8;i++){
+            float z=texture2D(depthMap,v+ray*(.02+.095*(float(i)+speck))).r;
             openSky+=smoothstep(.99977,.999985,z);
           }
-          glow+=vec3(1.,.79,.51)*(.068*solar.z*openSky*falloff);
+          glow+=vec3(1.,.79,.51)*(.0455*solar.z*openSky*falloff);
         }
         gl_FragColor=vec4(glow,1.);
       }

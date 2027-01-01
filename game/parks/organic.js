@@ -141,3 +141,53 @@ export function horizonApron(land, half, span, sea) {
   edge.forEach((i, j) => g.attributes.normal.copyAt(j, n, i));
   return g;
 }
+
+// Broken rock for close range. Planar cuts give the flat faces and hard
+// edges of fractured stone, then finer noise weathers them. The form stays
+// star-shaped about its centre and inside the radius of the plain boulder.
+export function crag(radius, detail, seed = 0, layered = false) {
+  const source = new T.IcosahedronGeometry(radius, detail);
+  source.deleteAttribute("normal");
+  source.deleteAttribute("uv");
+  const g = mergeVertices(source, 1e-5),
+    p = g.attributes.position,
+    v = new T.Vector3();
+  const cuts = [];
+  let state = Math.imul(seed + 7, 1664525) + 1013904223;
+  const random = () =>
+    ((state = Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 15; i++) {
+    const z = random() * 2 - 1,
+      a = random() * Math.PI * 2,
+      q = Math.sqrt(1 - z * z);
+    cuts.push([
+      new T.Vector3(q * Math.cos(a), z * 0.8, q * Math.sin(a)).normalize(),
+      0.8 + random() * 0.17,
+    ]);
+  }
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    const { x, y, z } = v;
+    let r =
+      1.015 +
+      0.05 * Math.sin(4 * x + 2 * y + seed) * Math.cos(5 * z - y) +
+      0.02 * Math.cos(11 * y + 3 * x);
+    for (const [n, d] of cuts) {
+      const along = v.dot(n);
+      if (along > 0.05) r = Math.min(r, d / along);
+    }
+    // Ledges of harder and softer beds in the sandstone parks.
+    if (layered) {
+      const bed = y * 7.5 + 0.35 * Math.sin(3 * x + 2 * z + seed);
+      const f = bed - Math.floor(bed);
+      r *= 0.955 + 0.05 * T.MathUtils.smoothstep(f, 0.1, 0.45) * (1 - T.MathUtils.smoothstep(f, 0.8, 1));
+    }
+    r *=
+      1 +
+      0.014 * Math.sin(17 * x + 9 * z + seed) * Math.sin(15 * y - 8 * z) +
+      0.007 * Math.sin(37 * x - 21 * y) * Math.cos(33 * z + 11 * x);
+    p.setXYZ(i, x * r * radius, y * r * radius, z * r * radius);
+  }
+  g.computeVertexNormals();
+  return g;
+}

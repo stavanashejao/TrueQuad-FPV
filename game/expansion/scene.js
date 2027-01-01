@@ -1396,6 +1396,7 @@ export function scenery(scene, model, light, options = {}) {
     options.traffic !== false,
     details.weather,
   );
+  climate.adopt(scene);
   return {
     events,
     life,

@@ -69,6 +69,8 @@ export function materialLoader(renderer, quality) {
 // Continuous value noise. Sample straight from world metres, with no UV or
 // cell-dependent seeds. Derivatives of the cubic interpolation vanish at edges.
 export const patchGLSL = `
+#ifndef GROUND_PATCH
+#define GROUND_PATCH
  float patchKey(vec2 cell) {
    vec3 h=fract(cell.xyx*vec3(.1031,.11369,.13787));
    h+=dot(h,h.yzx+19.19);
@@ -80,6 +82,7 @@ export const patchGLSL = `
    return mix(mix(patchKey(i),patchKey(i+vec2(1,0)),t.x),
               mix(patchKey(i+vec2(0,1)),patchKey(i+vec2(1)),t.x),t.y);
  }
+#endif
 `;
 
 // Thin foliage approximation for Lambert leaves. Use the same direct

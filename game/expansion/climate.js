@@ -9,6 +9,8 @@ import {
   skyProbe,
 } from "../parks/graphics.js";
 import { airDetails, groundDetails } from "../parks/atmosphere.js";
+import { reflectSky } from "../parks/sky-mirror.js";
+import { mood } from "./moods.js";
 export function climateSystem(
   scene,
   s,
@@ -24,7 +26,12 @@ export function climateSystem(
   launches,
 ) {
   const direction = dome.material.uniforms.solar.value;
-  const haze = !s.room && valleyAtmosphere(scene, direction);
+  const look = mood(s.n + 2);
+  const haze = valleyAtmosphere(scene, direction, details.mirror, s.room);
+  const gloss = (scene.userData.gloss = new T.Vector2(
+    0,
+    { tile: 0.62, wood: 0.24 }[theme.floor] ?? 0,
+  ));
   const water = s.water ? lagoon(scene, s, g, sky, direction) : null;
   const contact = contactDisc(scene, g),
     probe = skyProbe(scene, light);
@@ -42,7 +49,7 @@ export function climateSystem(
     : airDetails(scene, s.biome, g, climate, s, theme.floor, launches);
   const understory =
     !s.room && ["grass", "soil", "sand", "stone"].includes(theme.floor)
-      ? groundDetails(scene, theme.floor === "grass" ? 0 : 1, g, s)
+      ? groundDetails(scene, theme.floor === "grass" ? 0 : 1, g, s, litter(s, theme))
       : null;
   let select = adaptiveDetail(
       options.tier ?? graphics({ quality: options.quality ?? 2 }),
@@ -85,7 +92,11 @@ export function climateSystem(
   });
   shadowCam.updateProjectionMatrix();
   sun.shadow.mapSize.setScalar((options.quality ?? 2) >= 2 ? 1024 : 512);
-  const lastEye = new T.Vector3(Infinity, 0, 0);
+  const lastEye = new T.Vector3(Infinity, 0, 0),
+    east = new T.Vector3(),
+    north = new T.Vector3(),
+    upright = new T.Vector3(0, 1, 0);
+  let reach = 95;
   function lighting(renderer, cam, t, state, tier) {
     const d = state.director;
     const sunHeight =
@@ -108,11 +119,13 @@ export function climateSystem(
         .lerp(noon, T.MathUtils.smoothstep(sunHeight, 0.02, 0.77));
       zenith.copy(nightTint).lerp(upper, daylight);
     }
+    sky.lerp(look.colour, (light === 3 ? 0.3 : 0.34) * (1 - cloud) * (d ? 0.35 + 0.65 * daylight : 1));
     sky.lerp(storm, cloud * daylight);
     zenith.lerp(storm, cloud * daylight);
     scene.fog.color.copy(sky);
     scene.fog.density =
-      (0.67 + cloud * 0.9 + 2.6 * (d?.mist || 0)) / Math.max(110, s.half);
+      (0.67 * look.haze + cloud * 0.9 + 2.6 * (d?.mist || 0)) /
+      Math.max(110, s.half);
     dome.material.uniforms.cover.value = cloud;
     dome.material.uniforms.day.value = daylight;
     dome.material.uniforms.drift.value = (d?.windX ?? 0) * 0.00008;
@@ -132,16 +145,63 @@ export function climateSystem(
     scene.userData.solarPower = s.room
       ? 0
       : T.MathUtils.smoothstep(sunHeight, 0, 0.18) * (1 - cloud);
-    sun.intensity = (0.64 + 1.76 * daylight) * (1 - cloud * 0.72);
-    ambient.intensity = 0.87 + 0.54 * daylight;
-    if (haze) haze(d, tier, t, daylight, cloud);
+    // Clear daylight is one strong lamp and a weak blue dome, roughly five to
+    // one. Cloud moves that light out of the sun and into the sky.
+    sun.intensity = s.room
+      ? 1.5 + 1.1 * daylight
+      : (0.64 + 3.05 * daylight) * (1 - cloud * 0.84);
+    ambient.intensity = s.room
+      ? 1.15
+      : 0.87 + daylight * (-0.02 + 0.55 * cloud);
+    const reflected = details.mirror;
+    reflected.mirrorLow.value.copy(sky);
+    reflected.mirrorHigh.value.copy(zenith);
+    reflected.mirrorFloor.value
+      .copy(ambient.groundColor)
+      .multiplyScalar(s.room ? 0.24 : 0.05 + 0.13 * daylight);
+    if (s.room) {
+      // Indoors the surroundings are lit walls, not open sky.
+      reflected.mirrorLow.value.set(0.34, 0.3, 0.25);
+      reflected.mirrorHigh.value.set(0.55, 0.5, 0.42);
+      if (light === 3) {
+        reflected.mirrorLow.value.set(0.15, 0.09, 0.2);
+        reflected.mirrorHigh.value.set(0.22, 0.15, 0.3);
+      }
+    }
+    reflected.mirrorState.value.set(
+      reflected.mirrorPhoto.value && tier.quality > 0 && !s.room ? 1 : 0,
+      daylight,
+      cloud,
+      details.turn + dome.material.uniforms.drift.value,
+    );
+    details.weather.mirrorDay.value = daylight * (1 - cloud);
+    gloss.x = tier.effects && !s.room ? details.weather.rainfall.value : 0;
+    haze(d, tier, t, daylight, cloud);
     probe(d);
     const shadow = tier.shadow > 0 && renderer?.shadowMap && !s.room;
     if (renderer?.shadowMap) {
       renderer.shadowMap.enabled = !!shadow;
       owner = renderer;
     }
-    const shadowSize = tier.shadow === 2 ? 1024 : 512;
+    const shadowSize =
+      tier.shadow === 2 ? (tier.quality === 3 ? 2048 : 1024) : 512;
+    // Widen the lit area with height, in steps, so that a climbing pilot keeps
+    // the shadows of the whole block. Hysteresis stops a hover at the limit
+    // from switching back and forth.
+    const height = cam.position.y - Math.max(0, g(cam.position.x, cam.position.z));
+    const wide =
+      tier.shadow === 2 ? (height > 75 ? 210 : height > 34 ? 145 : 95) : 95;
+    if (wide > reach || wide < reach * (height < reach * 0.3 ? 1 : 0.66)) {
+      reach = wide;
+      Object.assign(shadowCam, {
+        left: -reach,
+        right: reach,
+        top: reach,
+        bottom: -reach,
+      });
+      shadowCam.updateProjectionMatrix();
+      previousShadow = false;
+    }
     if (shadow && sun.shadow.mapSize.x !== shadowSize) {
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
@@ -149,7 +209,9 @@ export function climateSystem(
       previousShadow = false;
     }
     sun.castShadow = !!shadow;
-    sun.shadow.intensity = 0.55 * (1 - cloud * 0.75);
+    sun.shadow.intensity = (0.62 + 0.33 * daylight) * (1 - cloud * 0.55);
+    // Penumbra of about half a degree, wider under thin cloud.
+    sun.shadow.radius = (1.15 + 2.6 * cloud) * (shadowSize / 1024) * (95 / reach);
     if (
       shadow &&
       (!previousShadow ||
@@ -159,7 +221,19 @@ export function climateSystem(
     ) {
       lastBake = t;
       lastEye.copy(cam.position);
-      sun.target.position.copy(cam.position);
+      // Move the shadow camera in whole texels. Edges then stay put on the
+      // ground while the aircraft drifts over them.
+      const grid = (2 * reach) / shadowSize;
+      east.crossVectors(upright, direction).normalize();
+      north.crossVectors(direction, east);
+      const u = Math.round(cam.position.dot(east) / grid) * grid,
+        v = Math.round(cam.position.dot(north) / grid) * grid,
+        w = cam.position.dot(direction);
+      sun.target.position
+        .copy(direction)
+        .multiplyScalar(w)
+        .addScaledVector(east, u)
+        .addScaledVector(north, v);
       sun.shadow.needsUpdate = true;
     }
     previousShadow = shadow;
@@ -167,6 +241,8 @@ export function climateSystem(
     contact(state);
   }
   return {
+    // Actors join the scene after the climate. Give them the same air.
+    adopt: haze.adopt,
     display(q, c, tier) {
       select = adaptiveDetail(tier ?? graphics({ quality: q }));
     },
@@ -197,12 +273,39 @@ export function climateSystem(
   };
 }
 
+// Fade the shadow near the border of its map. Without this the lit area ends
+// in a straight line across the ground.
+const softEdge = (() => {
+  let text = T.ShaderChunk.shadowmap_pars_fragment;
+  const hard = "return mix( 1.0, shadow, shadowIntensity );";
+  const parts = text.split("float getShadow(");
+  for (let i = 1; i < parts.length; i++)
+    parts[i] = parts[i].replace(
+      hard,
+      `vec2 shadowRim = abs( shadowCoord.xy - .5 );
+			return mix( 1.0, shadow, shadowIntensity * ( 1. - smoothstep( .41, .495, max( shadowRim.x, shadowRim.y ) ) ) );`,
+    );
+  return parts.join("float getShadow(");
+})();
+
+// Loose stones and leaves take the colour of the local ground.
+function litter(s, theme) {
+  if (theme.floor === "grass") return null;
+  if (s.n === 19) return [0x6d7178, 0x53565c, 0x8d9096];
+  if (s.n === 20 || s.n === 31) return [0x8c867c, 0x6f6a62, 0xa39b8e];
+  if (s.n === 24) return [0x2b2c30, 0x3b3a3b, 0x1f2024];
+  const base = new T.Color(theme.c).lerp(new T.Color(0x8a8378), 0.35);
+  return [0.62, 0.84, 1.05].map((k) =>
+    base.clone().multiplyScalar(k).getHex(),
+  );
+}
+
 // Two samples of a drifting, height-dependent haze layer. Use the same
 // world-space projection across the ground, cliff and canopy materials.
-function valleyAtmosphere(scene, solar) {
+function valleyAtmosphere(scene, solar, mirror, room) {
   const layer = { value: new T.Vector4() };
   const materials = new Set();
-  scene.traverse((o) => {
+  const adopt = (root) => root.traverse((o) => {
     const mat = o.material;
     if (
       !mat ||
@@ -215,9 +318,15 @@ function valleyAtmosphere(scene, solar) {
     materials.add(mat);
     const prior = mat.onBeforeCompile,
       priorKey = mat.customProgramCacheKey();
-    mat.customProgramCacheKey = () => priorKey + ":valley";
+    mat.customProgramCacheKey = () => priorKey + ":valley" + !!room;
     mat.onBeforeCompile = function (sh, renderer) {
       prior.call(this, sh, renderer);
+      if (mat.isMeshStandardMaterial) reflectSky(sh, mirror);
+      sh.fragmentShader = sh.fragmentShader.replace(
+        "#include <shadowmap_pars_fragment>",
+        softEdge,
+      );
+      if (room) return;
       Object.assign(sh.uniforms, { layer, solarDirection: { value: solar } });
       sh.vertexShader =
         "varying vec3 hazePos;\n" +
@@ -256,7 +365,8 @@ function valleyAtmosphere(scene, solar) {
         );
     };
   });
-  return (d, tier, t, day, cloud) => {
+  adopt(scene);
+  const update = (d, tier, t, day, cloud) => {
     const active = tier.effects && tier.quality >= 2;
     layer.value.set(
       -0.014 * (d?.windX ?? t),
@@ -265,4 +375,6 @@ function valleyAtmosphere(scene, solar) {
       active ? day * (1 - cloud) : 0,
     );
   };
+  update.adopt = adopt;
+  return update;
 }

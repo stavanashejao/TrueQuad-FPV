@@ -273,7 +273,9 @@ export function streets(model, box, random) {
                 [b, 0x1cbaff, 0xffcd17][j % 3],
               );
               trim(X - 3 * v, 2, t, 1, 1, 1, b);
-            } else part(X - 2.6 * v, 2, t, 1.2, 1.6, 3, b, "roof");
+            } else if (part(X - 2.6 * v, 2, t, 1.2, 1.6, 3, b, "roof"))
+              // A pole for each market parasol. Relief only, no collider.
+              part(X - 2.6 * v, 0.75, t, 0.06, 1.5, 0.06, iron, "box", false);
           }
           break;
         case "brownstone":

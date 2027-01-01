@@ -198,7 +198,7 @@ export function airDetails(scene, id, ground, shared, park=parks[id], floor, lau
 
 // Detail meshes are streamed in a bounded window. No colliders depend on
 // these disposable props. Never change the density of the obstacle forest.
-export function groundDetails(scene, id, ground, park = parks[id]) {
+export function groundDetails(scene, id, ground, park = parks[id], stones = null) {
   const root = new T.Group();
   root.name = "Understory";
   scene.add(root);
@@ -259,7 +259,15 @@ export function groundDetails(scene, id, ground, park = parks[id]) {
       const r = rand();
       if (id === 1 || r < 0.28) {
         const a = 0.05 + rand() ** 3 * 0.23;
-        put(px, y, pz, a, a * 0.45, a * 0.67, id === 1 ? 0xb77040 : 0x656650);
+        put(
+          px,
+          y,
+          pz,
+          a,
+          a * 0.45,
+          a * 0.67,
+          stones ? stones[j % stones.length] : id === 1 ? 0xb77040 : 0x656650,
+        );
       } else if (r < 0.76) {
         const h = 0.08 + rand() * 0.26;
         put(px, y + h * 0.38, pz, 0.025, h * 0.68, 0.022, 0x719038);

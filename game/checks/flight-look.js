@@ -6,6 +6,7 @@ import { makeLand, course, worlds } from "../world.js";
 import { landscape } from "../landscape.js";
 import { landmarks } from "../landmarks.js";
 import { catalog, compile } from "../expansion/plan.js";
+import { mood } from "../expansion/moods.js";
 import { scenery } from "../expansion/scene.js";
 import { graphics, finishPass } from "../parks/graphics.js";
 import { Flight, factory } from "../physics.js";
@@ -41,11 +42,16 @@ window.sample = async (
   fallback = false,
   check = false,
   bloom = 1,
+  shot = {},
 ) => {
+  // Review framing only: larger stills, another hour or rain, a raised eye.
+  const [wide, tall] = shot.size ?? [448, 252];
+  renderer.setSize(wide, tall);
   const scene = new T.Scene(),
     eye = new T.PerspectiveCamera(77, 16 / 9, 0.038, 9900);
-  const lens = finishPass(renderer, cameraProfile(id));
-  const tier = graphics({ quality, color: 1, bloom });
+  const lens = finishPass(renderer, cameraProfile(id), mood(id));
+  renderer.toneMapping = id > 2 ? T.CustomToneMapping : T.NoToneMapping;
+  const tier = graphics({ quality, color: 1, bloom, ...shot.options });
   const meta = catalog[id - 3],
     light = meta?.light ?? id;
   const options = { quality, tier, renderer: fallback ? undefined : renderer };
@@ -60,6 +66,13 @@ window.sample = async (
     eye.position.copy(launch.p);
     eye.position.y += model.spec.small ? 1 : 1.6;
     eye.lookAt(launch.aim);
+    if (shot.up || shot.ahead || shot.turn || shot.tilt) {
+      eye.translateZ(-(shot.ahead ?? 0));
+      eye.position.y = Math.max(eye.position.y, launch.p.y) + (shot.up ?? 0);
+      eye.rotation.reorder("YXZ");
+      eye.rotation.y += shot.turn ?? 0;
+      eye.rotation.x = shot.tilt ?? eye.rotation.x;
+    }
     await world.ready;
   } else {
     const land = makeLand(id),
@@ -85,12 +98,13 @@ window.sample = async (
   s.wind.set(3, 0, 1);
   s.v.set(3, 0, -12);
   s.phase = 0;
-  const hour = [8, 17, 13, 23][light];
+  const hour = shot.hour ?? [8, 17, 13, 23][light];
   s.director = scenario(
     { mode: "fixed", hour, start: "breeze", seed: 411 },
     meta?.biome ?? id,
     false,
   );
+  if (shot.rain) Object.assign(s.director, { rain: shot.rain, now: 4 });
   let compressed = 0;
   const textures = new Set();
   scene.traverse((o) => {

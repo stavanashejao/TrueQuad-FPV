@@ -241,7 +241,7 @@ export function meadow(scene, ground, seed, climate, launches = []) {
  transformed*=1.-smoothstep(radiusGrass*.62,radiusGrass,distance(cameraPosition,origin));`,
       );
   };
-  const field = new T.InstancedMesh(geo, mat, 121 * 9);
+  const field = new T.InstancedMesh(geo, mat, 225 * 13);
   field.instanceMatrix.setUsage(T.DynamicDrawUsage);
   field.name = "Wind grass";
   field.frustumCulled = false;
@@ -252,7 +252,10 @@ export function meadow(scene, ground, seed, climate, launches = []) {
   let lastX, lastZ, lastR;
   return (cam, tier) => {
     const p = cam.position,
-      r = [0, 6, 10][tier.vegetation];
+      r =
+        [0, 6, 10][tier.vegetation] +
+        (tier.quality === 3 && tier.vegetation === 2 ? 4 : 0),
+      each = r > 10 ? 13 : 9;
     field.visible = r > 0 && p.y - ground(p.x, p.z) < r;
     if (!field.visible) return;
     const x = Math.floor(p.x / 2),
@@ -268,11 +271,11 @@ export function meadow(scene, ground, seed, climate, launches = []) {
         let a = (Math.imul(i, 37159) ^ Math.imul(j, 97193) ^ seed) >>> 0;
         const rand = () =>
           (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296;
-        tufts: for (let k = 0; k < 9; k++) {
+        tufts: for (let k = 0; k < each; k++) {
           const px = i * 2 + rand() * 2,
             pz = j * 2 + rand() * 2;
           const y = ground(px, pz),
-            h = 0.086 + rand() ** 2 * 0.23;
+            h = 0.075 + rand() ** 2 * 0.2;
           if (y < 0.45 || Math.abs(ground(px + 0.25, pz) - y) > 0.125) continue;
           for (const { p } of launches)
             if (Math.max(Math.abs(px - p.x), Math.abs(pz - p.z)) < 2)
@@ -282,8 +285,8 @@ export function meadow(scene, ground, seed, climate, launches = []) {
           field.setColorAt(
             field.count++,
             tint
-              .setHex(rand() < 0.3 ? 0x98ad35 : 0x619425)
-              .multiplyScalar(0.72 + rand() * 0.48),
+              .setHex(rand() < 0.24 ? 0x9a9c52 : 0x5f8038)
+              .multiplyScalar(0.66 + rand() * 0.5),
           );
         }
       }

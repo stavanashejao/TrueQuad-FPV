@@ -47,6 +47,7 @@ import { landscape } from "./landscape.js";
 import { landmarks, collisionGrid } from "./landmarks.js";
 import {FrameLog, GPUClock} from "./parks/metrics.js";
 import {graphics,finishPass,adaptiveDetail} from "./parks/graphics.js";
+import {mood} from "./expansion/moods.js";
 import {WaterField} from "./parks/water.js";
 import {traffic,deckDwell} from "./parks/traffic.js";
 import {raceLine,crossed,gateNormal} from "./parks/race.js";
@@ -161,7 +162,10 @@ export async function enterGame({
   const { sites, pad, markers } = path;
   let tier=graphics(o);
   let lensDetail=adaptiveDetail(tier);
-  const lens=renderer?finishPass(renderer,venue?null:cameraProfile(id)):null;
+  const lens=renderer?finishPass(renderer,venue?null:cameraProfile(id),venue?null:mood(id)):null;
+  // Low and Medium draw straight to the screen. Give their materials the same
+  // film curve as the lens. Render targets ignore this setting.
+  if(renderer)renderer.toneMapping=compact?T.CustomToneMapping:T.NoToneMapping;
   let photographing=false;
   const world =
     local?.world || training?.world ||

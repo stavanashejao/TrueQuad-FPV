@@ -1,15 +1,20 @@
 import {
+  patchGLSL,
   materialLoader,
   loadRadiance,
   leafLight,
   radianceGLSL,
 } from "../parks/materials.js";
 import { canvasFabric, shelter, frond } from "./forms.js";
-import { boulder, bevel, stitch, horizonApron } from "../parks/organic.js";
+import { boulder, crag, bevel, horizonApron } from "../parks/organic.js";
+import { skyMirror } from "../parks/sky-mirror.js";
+import { masonry } from "./masonry.js";
+import { mountains } from "./mountains.js";
 import { grove, crown } from "./canopy.js";
 import { geology } from "./geology.js";
 import * as T from "three";
 import { design } from "./places.js";
+import { mood } from "./moods.js";
 
 // Retain metre-based grain under non-uniform instance scaling.
 export function finish(
@@ -82,7 +87,10 @@ export function finish(
         }
       }),
     );
+  const mirror = skyMirror();
+  const turn = (n * 0.381) % 1;
   photo(panorama, (tex) => {
+    mirror.mirrorPhoto.value = tex;
     const m = dome.material;
     m.uniforms.clouds = { value: tex };
     m.uniforms.skyRadiance = radiance;
@@ -93,7 +101,7 @@ export function finish(
       m.fragmentShader.replace(
         "gl_FragColor=vec4(col,1.);",
         `
- vec2 st=vec2(atan(d.z,d.x)*.159155+${((n * 0.381) % 1).toFixed(4)},.5+asin(clamp(d.y,-1.,1.))*.31831);
+ vec2 st=vec2(atan(d.z,d.x)*.159155+${turn.toFixed(4)},.5+asin(clamp(d.y,-1.,1.))*.31831);
  st.x+=drift;
  vec2 dx=dFdx(st),dy=dFdy(st);
  dx.x-=round(dx.x);dy.x-=round(dy.x);
@@ -116,7 +124,10 @@ export function finish(
     detailRange: { value: 0 },
   };
   const branches = grove(scene, draw, wind, photo);
-  const weather = { rainfall: { value: 0 }, dusk: { value: night ? 1 : 0 } };
+  const weather = { rainfall: { value: 0 }, dusk: { value: night ? 1 : 0 },
+    mirrorDay: { value: 0 },
+  };
+  const damp = mood(n + 2).damp;
   if (
     !low &&
     ![14, 15, 29].includes(n) &&
@@ -167,8 +178,11 @@ export function finish(
     ? "weathered_brown_planks"
     : "concrete_floor_02";
   const { floor: mat, mineral } = geology(photo, s, p, low, weather, file);
-  const stone = boulder(0.57, 2, n);
+  const stone = low
+    ? boulder(0.57, 2, n)
+    : crag(0.57, options.quality >= 2 ? 6 : 4, n, [14, 15, 23].includes(n));
   const rough = new T.MeshStandardMaterial({ roughness: 0.78 });
+  const steel = new T.MeshStandardMaterial({ roughness: 0.5 });
   const foliage = new T.MeshLambertMaterial();
 
   photo(file, (tex) => {
@@ -241,90 +255,7 @@ export function finish(
     scene.add(apron);
     const terrain = ["hills", "snow", "dunes"].includes(p.sky);
     if (terrain) {
-      const slate = new T.Color(0x687893),
-        ice = new T.Color(0xdfedff);
-      const v = [],
-        c = [],
-        idx = [],
-        N = low ? 256 : 512,
-        K = low ? 14 : 20;
-      for (let j = 0; j <= K; j++)
-        for (let i = 0; i <= N; i++) {
-          const a = (i / N) * Math.PI * 2,
-            u = j / K,
-            r = H * (1.42 + u * 0.67);
-          const ridge =
-            0.5 +
-            0.18 * Math.sin(7 * a + n) +
-            0.105 * Math.cos(16 * a) +
-            0.045 * Math.sin(31 * a + n) +
-            0.019 * Math.cos(72 * a) +
-            0.009 * Math.sin(109 * a);
-          const high =
-            H * (p.sky === "snow" ? 1.8 : p.sky === "dunes" ? 0.55 : 0.97);
-          const y =
-            high *
-              (ridge * Math.sin(u * 1.61) +
-                0.016 * Math.sin(70 * a + u * 8 + n) +
-                0.022 * Math.sin(31 * a - u * 11)) -
-            (1 - u) * H * 0.14;
-          v.push(r * Math.sin(a), y, r * Math.cos(a));
-          const color = new T.Color(
-            p.sky === "snow"
-              ? y / high > 0.39
-                ? 0xdcebfa
-                : 0x758697
-              : p.sky === "dunes"
-                ? n === 23
-                  ? 0xbe622d
-                  : 0xe1ae6e
-                : 0x477253,
-          ).multiplyScalar(0.7 + 0.35 * u + 0.12 * Math.cos(47 * a));
-          if (p.sky === "snow")
-            color
-              .copy(slate)
-              .lerp(
-                ice,
-                T.MathUtils.smoothstep(
-                  y / high + 0.046 * Math.sin(34 * a),
-                  0.2,
-                  0.46,
-                ),
-              )
-              .multiplyScalar(0.84 + 0.13 * Math.cos(47 * a));
-          c.push(...color.toArray());
-          const k = j * (N + 1) + i;
-          if (i && j) idx.push(k, k - 1, k - N - 2, k, k - N - 2, k - N - 1);
-        }
-      const geo = new T.BufferGeometry();
-      geo.setAttribute("position", new T.Float32BufferAttribute(v, 3));
-      geo.setAttribute("color", new T.Float32BufferAttribute(c, 3));
-      geo.setIndex(idx);
-      stitch(geo, N, K + 1);
-      const cliffs = new T.MeshLambertMaterial({
-        vertexColors: true,
-        side: T.DoubleSide,
-      });
-      if (!low) {
-        const uv = [];
-        for (let j = 0; j <= K; j++)
-          for (let i = 0; i <= N; i++) uv.push((i / N) * 83, (j / K) * 12);
-        geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-        photo("cliff_side", (tex) => {
-          cliffs.map = tex;
-          cliffs.needsUpdate = true;
-        });
-        cliffs.onBeforeCompile = (sh) => {
-          sh.fragmentShader = sh.fragmentShader.replace(
-            "#include <map_fragment>",
-            `
- #ifdef USE_MAP
- diffuseColor.rgb*=.45+min(1.,texture2D(map,vMapUv).g*4.);
- #endif`,
-          );
-        };
-      }
-      scene.add(new T.Mesh(geo, cliffs));
+      mountains(scene, H, n, p.sky, low, photo, apron);
     } else if (p.sky !== "ocean") {
       for (let i = 0; i < 138; i++) {
         const a = i * 2.39996,
@@ -362,7 +293,11 @@ export function finish(
       stone: boulder(0.57, 1, n),
     },
     lod = [],
-    roof = new T.ConeGeometry(0.71, 1, 4).rotateY(Math.PI / 4),
+    // Round thatch for the mountain huts, hipped roofs everywhere else.
+    roof =
+      n === 20
+        ? new T.ConeGeometry(0.76, 1, 24)
+        : new T.ConeGeometry(0.71, 1, 4).rotateY(Math.PI / 4),
     tank = new T.CylinderGeometry(0.5, 0.5, 1, 18);
   if (draw.some((v) => v[7] === "trunk"))
     photo("fir_tree_01_bark_diff", (tex) => {
@@ -407,13 +342,41 @@ export function finish(
     diffuseColor.rgb*=1.+1.4*dusk;`,
       );
   };
-  const surfaces = new T.MeshStandardMaterial({
-    roughness: 0.62,
-    metalness: 0.09,
-  });
+  const surfaces = new T.MeshStandardMaterial({ roughness: 0.62 });
   // Shared facade programme with windows, panel seams, sill shading and warm room variation.
 
+  const chill = { 19: 1, 20: 0.5 }[n] ?? 0;
+  foliage.customProgramCacheKey = () => "crown" + chill + low;
   foliage.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec3 crownP,crownN;\n" +
+      shader.vertexShader.replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+ crownP=position;crownN=normal;`,
+      );
+    shader.fragmentShader =
+      patchGLSL +
+      "varying vec3 crownP,crownN;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+ ${
+   low
+     ? ""
+     : `// Clumps of leaves with deep gaps between them. Light reaches the outer
+ // and upper leaves first, so the crown is darkest underneath.
+ vec3 face3=abs(crownN);face3/=dot(face3,vec3(1.));
+ float clump=groundPatch(crownP.zy*9.+3.)*face3.x+groundPatch(crownP.xz*9.)*face3.y+groundPatch(crownP.xy*9.+7.)*face3.z;
+ float tuft=groundPatch(crownP.zy*31.)*face3.x+groundPatch(crownP.xz*31.+5.)*face3.y+groundPatch(crownP.xy*31.+9.)*face3.z;
+ clump=.62*clump+.38*tuft;
+ float gaps=smoothstep(.26,.64,clump);
+ float rows=.5+.5*sin(crownP.y*26.+clump*11.);
+ diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.8);
+ diffuseColor.rgb*=(.46+.72*gaps)*(.9+.14*rows)*mix(.5,1.16,smoothstep(-.5,.42,crownP.y));`
+ }
+ ${chill ? `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.85,.92),${chill.toFixed(1)}*smoothstep(.4,.68,${low ? ".5" : "rows*.2+clump*.75"}+.3*(crownN.y-.25)));` : ""}`,
+      );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <map_fragment>",
       `
@@ -449,111 +412,35 @@ export function finish(
     transformed.z+=.016*airMotion.z*flutter*(position.x+.5);`,
       );
   };
-  for (const [m, isBuilding] of [
-    [rough, false],
-    [surfaces, true],
+  for (const [m, kind, skin] of [
+    [rough, "box", propFile],
+    [surfaces, "facade", wallFile],
+    [steel, "cargo", "concrete_wall_004"],
   ]) {
-    const skin = isBuilding ? wallFile : propFile;
+    if (kind === "cargo" && !draw.some((a) => a[7] === "cargo")) continue;
     const surfaceNormal = { value: null };
-    if (!low) {
-      photo(skin, (tex) => {
-        m.map = tex;
-        m.needsUpdate = true;
-      });
+    photo(skin, (tex) => {
+      if (low && kind !== "box") return;
+      m.map = tex;
+      m.needsUpdate = true;
+    });
+    if (!low)
       photo(skin + "-n", (tex) => {
         tex.colorSpace = T.NoColorSpace;
         surfaceNormal.value = tex;
       });
-    }
-    m.customProgramCacheKey = () =>
-      (isBuilding ? "building" : "masonry") + skin;
-    m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, weather, { surfaceNormal });
-      shader.vertexShader =
-        "varying vec3 localP;varying vec3 axis;varying vec2 face;\n" +
-        shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
- vec3 dims=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
- localP=(instanceMatrix*vec4(position,1.)).xyz;
- axis=abs(normal); face=vec2(axis.x>.6?position.z:position.x,position.y)*vec2(axis.x>.6?dims.z:dims.x,dims.y);`,
-        );
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <map_fragment>",
-        `
- #ifdef USE_MAP
- vec2 uvFace=axis.y>.65?localP.xz:axis.x>.65?localP.zy:localP.xy;
- vec2 faceUv=uvFace*${skin === "brick_wall_005" ? ".58" : skin === "weathered_brown_planks" ? ".36" : ".21"};
- vec3 grain=texture2D(map,faceUv).rgb;
- float textureLuma=dot(grain,vec3(.3,.59,.11));
- vec3 stain=grain/(textureLuma+.035);
- diffuseColor.rgb*=mix(vec3(1.),stain,.35)*clamp(.34+textureLuma*${skin === "concrete_wall_004" ? "2.55" : "5.4"},.35,1.68);
- float damage=texture2D(map,faceUv*.24+vec2(.22,.69)).r;
- diffuseColor.rgb*=.84+.21*smoothstep(.03,.36,damage);
- float nearWall=1.-smoothstep(8.,44.,length(localP-cameraPosition));
- vec3 surface=texture2D(surfaceNormal,faceUv).rgb;
- vec2 groove=surface.rg-.5;
- vec3 relief=axis.y>.65?vec3(groove.x,0.,groove.y):axis.x>.65?vec3(0.,groove.y,groove.x):vec3(groove,0.);
- #endif`,
-      );
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <normal_fragment_maps>",
-        `#include <normal_fragment_maps>
- #ifdef USE_MAP
- normal=normalize(normal+mat3(viewMatrix)*relief*nearWall*.84);
- #endif`,
-      );
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <roughnessmap_fragment>",
-        `#include <roughnessmap_fragment>\n
- #ifdef USE_MAP
- roughnessFactor=mix(roughnessFactor,clamp(surface.b,.18,.97),nearWall);
- #endif
- roughnessFactor=mix(roughnessFactor,.17,rainfall*(.45+.35*sin(localP.x*.82+sin(localP.z))));`,
-      );
-      if (isBuilding)
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "#include <emissivemap_fragment>",
-          "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.7,.93,.34)*windowLight;",
-        );
-      shader.fragmentShader =
-        "uniform sampler2D surfaceNormal;uniform float rainfall,dusk;varying vec3 localP;varying vec3 axis;varying vec2 face;\n" +
-        shader.fragmentShader.replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
- float windowLight=0.;
- vec2 coords=axis.y>.65?localP.xz:face;
- vec2 cell=coords/vec2(2.2,3.15);
- vec2 f=fract(cell);
- float lines=smoothstep(.0,max(.045,fwidth(cell.x)),min(f.x,f.y));
- diffuseColor.rgb*=.88+.12*lines;
- ${
-   isBuilding
-     ? `
- if(axis.y<.5){
- vec2 blur=min(vec2(.45),.5*fwidth(cell)+.009);
- vec2 lit=smoothstep(vec2(.12,.22)-blur,vec2(.12,.22)+blur,f)*(1.-smoothstep(vec2(.91,.84)-blur,vec2(.91,.84)+blur,f));
- float h=fract(sin(dot(floor(cell),vec2(17.6,33.71)))*132.795);
- windowLight=dusk*step(.65,h)*lit.x*lit.y;
- vec3 sight=normalize(localP-cameraPosition);
- vec3 reflection=reflect(sight,normalize(axis));
- vec3 win=mix(vec3(.015,.027,.044),vec3(.33,.62,.91),smoothstep(-.29,.49,reflection.y)*(.61+.39*h));
- float recess=smoothstep(.2,.3,f.y)*(1.-smoothstep(.69,.86,f.y));
- float blind=.5+.5*sin(f.y*132.);
- win*=.67+.33*recess;
- win+=vec3(.09,.073,.055)*step(.67,h)*blind*(1.-smoothstep(.01,.029,blur.y));
- win=mix(win,h>.65?vec3(1.5,1.,.46):win*.25,dusk);
- win*=.54+.46*smoothstep(0.,max(.015,blur.x),abs(f.x-.515));
- float sill=(1.-smoothstep(.004,.032+blur.y,abs(f.y-.20)))*lit.x;
- diffuseColor.rgb=mix(diffuseColor.rgb*(1.+sill*.55),win,lit.x*lit.y);
- #ifdef USE_MAP
- nearWall*=1.-lit.x*lit.y;
- #endif
- }`
-     : `diffuseColor.rgb*=.955+.045*cos(coords.x*122.+coords.y*137.)*(1.-smoothstep(3.,18.,length(localP-cameraPosition)));`
- }`,
-        );
-    };
+    masonry(m, {
+      skin,
+      kind,
+      low,
+      uniforms: {
+        ...weather,
+        ...mirror,
+        surfaceNormal,
+        // Rooms use painted joinery. Outdoors the same colours are steel.
+        finish: { value: s.room ? 0.35 : 1 },
+      },
+    });
   }
   const batches = new Map();
   const solids = new Set([
@@ -591,7 +478,7 @@ export function finish(
       ? Math.min(low ? 260 : 145, H * 0.52)
       : Math.max(200, H * 1.01);
     const key =
-      (kind === "cargo" ? "box" : kind) +
+      kind +
       (s.room || ["gem", "glass", "roof", "tank"].includes(kind)
         ? ""
         : ":" + Math.floor(x / cell) + ":" + Math.floor(z / cell));
@@ -633,7 +520,9 @@ export function finish(
                     ? glow
                     : k === "facade"
                       ? surfaces
-                      : rough,
+                      : k === "cargo"
+                        ? steel
+                        : rough,
       items.length,
     );
     items.forEach(([x, y, z, a, b, c, color, , yaw], i) => {
@@ -665,7 +554,7 @@ export function finish(
     const shade = new T.MeshBasicMaterial({
       color: 0x160f0a,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.3,
       depthWrite: false,
     });
     shade.onBeforeCompile = (sh) => {
@@ -697,10 +586,13 @@ export function finish(
     leaf,
     matrix,
     weather,
+    mirror,
+    turn,
     ready: Promise.all(jobs),
     tick(t, state, cam, tier) {
       useRadiance.value = radiance.value && tier.post ? 1 : 0;
-      weather.rainfall.value = state.director?.rain ?? 0;
+      // Some parks are damp on a dry day: drains, sprinklers, forest floor.
+      weather.rainfall.value = Math.max(state.director?.rain ?? 0, damp);
       if (state.director)
         weather.dusk.value =
           1 - T.MathUtils.smoothstep(state.director.sun, -0.12, 0.19);

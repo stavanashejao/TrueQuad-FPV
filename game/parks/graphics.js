@@ -1,4 +1,5 @@
 import { fullScreen, highlights, motionStrength } from "./film-light.js";
+import { groundContact, packedDepth } from "./occlusion.js";
 import * as T from "three";
 import probes from "./probes.json" with { type: "json" };
 
@@ -25,6 +26,13 @@ export function graphics(o) {
     effects: o.effects !== 0,
     bloom: q >= 2 && o.effects !== 0 && o.bloom !== 0,
     post: q >= 2 && o.effects !== 0,
+    // Contact shading reads the lens depth. Wet-ground mirrors also follow
+    // the reflection setting, so Sky or Low switches them off on their own.
+    contact: q >= 2 && o.effects !== 0 && o.contact !== 0 ? (q === 3 ? 9 : 6) : 0,
+    mirror:
+      q >= 2 &&
+      o.effects !== 0 &&
+      (o.reflections === 3 || ((o.reflections ?? 1) === 1 && q === 3)),
   };
 }
 
@@ -139,8 +147,8 @@ export function contactDisc(scene, ground) {
 
 // A profiled park also gets a downsampled bloom pass. A depth texture
 // enables aperture blur for stills only. No history or motion vectors.
-export function finishPass(renderer, profile = null) {
-  let target, scene, cam, quad, glow;
+export function finishPass(renderer, profile = null, mood = null) {
+  let target, scene, cam, quad, glow, contact;
   const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
   const velocity = new T.Vector3();
   const dimensions = new T.Vector2();
@@ -148,7 +156,8 @@ export function finishPass(renderer, profile = null) {
     if (!target) return;
     target.dispose();
     glow?.dispose();
-    glow = null;
+    contact?.dispose();
+    glow = contact = null;
     quad.material.dispose();
     quad.geometry.dispose();
     target = null;
@@ -163,9 +172,12 @@ export function finishPass(renderer, profile = null) {
       (renderer.extensions?.has?.("EXT_color_buffer_float") ||
         renderer.extensions?.has?.("EXT_color_buffer_half_float"));
     const emit = !!profile && tier?.bloom !== false;
+    const taps = profile ? (tier?.contact ?? 0) : 0;
     if (
       target &&
-      (!!hdr !== (target.texture.type === T.HalfFloatType) || !!glow !== emit)
+      (!!hdr !== (target.texture.type === T.HalfFloatType) ||
+        !!glow !== emit ||
+        (contact?.material.defines.TAPS ?? 0) !== taps)
     )
       dispose();
     if (!target) {
@@ -177,16 +189,25 @@ export function finishPass(renderer, profile = null) {
         ? T.LinearSRGBColorSpace
         : T.SRGBColorSpace;
       if (emit) glow = highlights(target, hdr);
+      if (taps) contact = groundContact(target, taps);
       scene = new T.Scene();
       cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       quad = new T.Mesh(
         new T.PlaneGeometry(2, 2),
         new T.ShaderMaterial({
           toneMapped: false,
-          defines: profile ? { PARK_FILM: 1, EMISSIVE_GLOW: emit ? 1 : 0 } : {},
+          defines: profile
+            ? { PARK_FILM: 1, EMISSIVE_GLOW: emit ? 1 : 0, CONTACT: taps ? 1 : 0 }
+            : {},
           uniforms: {
             halation: { value: glow?.target.texture ?? null },
             balance: { value: profile },
+            occlusion: { value: contact?.target.texture ?? null },
+            puddles: { value: null },
+            wetGround: { value: 0 },
+            shadeTint: { value: mood?.shade ?? new T.Vector3(1, 1, 1) },
+            glowTint: { value: mood?.glow ?? new T.Vector3(1, 1, 1) },
+            contrast: { value: mood?.contrast ?? 1 },
             toneMappingExposure: { value: 1 },
             motion: { value: new T.Vector4() },
             skew: { value: new T.Vector2() },
@@ -202,6 +223,10 @@ export function finishPass(renderer, profile = null) {
           #include <tonemapping_pars_fragment>
           uniform sampler2D halation;
           uniform vec4 balance,motion;
+          uniform sampler2D occlusion,puddles;
+          uniform vec3 shadeTint,glowTint;
+          uniform float contrast,wetGround;
+          ${packedDepth}
           #endif
           varying vec2 v;uniform sampler2D photo,depthMap; uniform vec2 pixel; uniform vec3 lens; uniform vec4 scan; uniform vec2 skew;
           float luma(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}
@@ -228,13 +253,40 @@ export function finishPass(renderer, profile = null) {
             vec4 c=mix(src,pair,.28*smoothstep(.07,.4,max(edge.x,edge.y)));
             c=mix(c,mean,.76*smoothstep(1.,2.,r));
             #ifdef PARK_FILM
+            #if CONTACT
+            {
+              // Average the four spiral phases, rejecting any that belong to
+              // another surface. Bright sunlit pixels keep more of their light.
+              float own=texture2D(depthMap,uv).r;
+              own=logDepth(lens.x*lens.y/(lens.y-own*(lens.y-lens.x)));
+              vec2 cell=2.*pixel,base=(floor(uv/cell-.5)+.5)*cell;
+              vec2 f=clamp((uv-base)/cell,0.,1.);
+              float shade=0.,total=0.;
+              for(int i=0;i<4;i++){
+                vec2 o=vec2(float(i&1),float(i>>1));
+                vec3 t=textureLod(occlusion,base+o*cell,0.).rgb;
+                vec2 b=mix(1.-f,f,o)*.5+.25;
+                float w=b.x*b.y/(.0012+abs(t.g+t.b/255.-own));
+                shade+=t.r*w;total+=w;
+              }
+              shade/=total;
+              c.rgb*=mix(shade,1.,.3*smoothstep(.25,1.1,luma(c.rgb)));
+            }
+            if(wetGround>0.){
+              vec4 wet=textureLod(puddles,uv,0.);
+              c.rgb=mix(c.rgb,4.*wet.rgb*wet.rgb,wet.a);
+            }
+            #endif
             if(motion.w>0. && dot(v-.5,v-.5)>.0256){
+              // Four taps along the optic flow. The centre of the view and the
+              // horizon line ahead stay sharp at any speed.
               vec2 p=2.*uv-1.;
               vec2 direction=motion.xy+p*motion.z;
               float smear=smoothstep(.32,1.08,length(2.*v-1.))*motion.w;
-              vec2 trail=direction*pixel*smear;
-              vec3 streak=textureLod(photo,uv-trail,0.).rgb+textureLod(photo,uv+trail,0.).rgb;
-              c.rgb=mix(c.rgb,.5*streak,.42*smoothstep(0.,.6,smear));
+              vec2 trail=direction*pixel*smear*max(1.,.0022/pixel.y);
+              vec3 streak=textureLod(photo,uv-trail,0.).rgb+textureLod(photo,uv+trail,0.).rgb
+                +textureLod(photo,uv-.5*trail,0.).rgb+textureLod(photo,uv+.5*trail,0.).rgb;
+              c.rgb=mix(c.rgb,.25*streak,.62*smoothstep(0.,.6,smear));
             }
             #if EMISSIVE_GLOW
             c.rgb+=.22*textureLod(halation,uv,0.).rgb+.13*textureLod(halation,uv,1.9).rgb;
@@ -242,9 +294,10 @@ export function finishPass(renderer, profile = null) {
             vec3 printColor=max(vec3(0.),c.rgb*balance.rgb);
             float luminance=luma(printColor);
             printColor=max(vec3(0.),mix(vec3(luminance),printColor,balance.w));
-            float peak=max(printColor.r,max(printColor.g,printColor.b));
-            float shoulder=mix(.44*smoothstep(.01,.24,luminance),1.,smoothstep(.72,1.52,peak));
-            c.rgb=mix(printColor,ACESFilmicToneMapping(printColor),shoulder);
+            c.rgb=CustomToneMapping(printColor);
+            luminance=luma(c.rgb);
+            c.rgb*=mix(shadeTint,glowTint,smoothstep(.015,.42,luminance));
+            c.rgb*=pow(max(luminance,.0004)/.18,contrast-1.);
             #else
             c.rgb+=max(vec3(0.),mean.rgb-.66)*.105;
             c.rgb*=1.015/(1.+.037*c.rgb);
@@ -263,6 +316,7 @@ export function finishPass(renderer, profile = null) {
     target.setSize(x, y);
     quad.material.uniforms.pixel.value.set(1 / x, 1 / y);
     quad.material.uniforms.lens.value.set(eye.near, eye.far, focus);
+    quad.material.uniforms.wetGround.value = 0;
     const scan = quad.material.uniforms.scan.value;
     const skew = quad.material.uniforms.skew.value.set(0, 0);
     if (flight) {
@@ -304,6 +358,22 @@ export function finishPass(renderer, profile = null) {
         renderer.setRenderTarget(glow.target);
         renderer.render(scene, cam);
       }
+      if (contact) {
+        contact.update(eye, x, y, target.depthTexture);
+        quad.material = contact.material;
+        renderer.setRenderTarget(contact.target);
+        renderer.render(scene, cam);
+        const mirror = tier.mirror
+          ? contact.wet(eye, x, y, world.userData.gloss)
+          : null;
+        if (mirror) {
+          quad.material = mirror;
+          renderer.setRenderTarget(contact.image);
+          renderer.render(scene, cam);
+          finish.uniforms.puddles.value = contact.image.texture;
+          finish.uniforms.wetGround.value = 1;
+        }
+      }
     } finally {
       quad.material = finish;
       renderer.setRenderTarget(destination);
@@ -323,6 +393,8 @@ export function adaptiveDetail(tier) {
     vegetation: tier.autoTrees ? 0 : tier.vegetation,
     bloom: false,
     post: false,
+    contact: 0,
+    mirror: false,
   };
   let reduced = false;
   return (scale, still = false) => {
