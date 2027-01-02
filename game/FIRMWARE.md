@@ -29,6 +29,14 @@ The original 375 entries each have a positive [solver probe](docs/firmware-audit
 - Low and critical voltage timers and capacity thresholds feed the warning display. The monitor integrates current from the start of the virtual flight. A configured capacity that differs from the actual fitted pack can mislead the pilot. This is a simulated meter. The physical energy model still determines depletion.
 - See [attitude control](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AC_AttitudeControl/AC_AttitudeControl.cpp), [motors](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AP_Motors/AP_MotorsMulticopter.cpp), [battery monitor](https://github.com/ArduPilot/ardupilot/blob/Copter-4.6.3/libraries/AP_BattMonitor/AP_BattMonitor_Backend.cpp) and the [parameter catalog](WORKSHOP.md#firmware-references-and-limits).
 
+## Holds, failsafe and fences
+
+- Radio loss runs the failsafe set in Virtual systems: drop, land or return home.
+- Altitude hold, Position hold, distance and height fences, and return settings work in all three families. ArduPilot adds Loiter, Brake, Circle, Land and Flip.
+- Position modes need GPS, or an optical flow sensor near the ground in daylight.
+- After a Betaflight crash flip the motors stay off until you arm again, unless `crashflip_auto_rearm` is on.
+- `test-modes*.js` checks that every one of these settings changes a flight.
+
 ## Remaining limits
 
 All three families use the same 480 Hz physics model. Betaflight and INAV run their gyro filters and PID loops up to four times per physics step, about 1.9 kHz. `pid_process_denom` divides an 8 kHz clock and slows the Betaflight loop below that. Copter filters the gyro as fast and updates its rate loop once per step, close to its 400 Hz. Forces still change at 480 Hz, which limits high-frequency behavior. Motor telemetry, sampling clocks, voltage sensing, adaptive filters, controller safeguards, Level assistance and mode transitions are reduced models. Copter reference settings still produce unstable results on some virtual frames. See the [response study](RESPONSE.md) before comparing setups.

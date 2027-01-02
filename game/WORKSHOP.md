@@ -31,6 +31,14 @@ Development credits are unlimited for new and returning players. The shop shows 
 
 Crash damage is stored locally per prop and motor position plus frame and duct wear. A replacement costs a fraction of the set price based on mean rotor loss or peak structural loss, rounded up. Hard impacts can also increase battery resistance and gyro noise, reduce ESC power, amplify FPV camera vibration and degrade video signal. The shared impact threshold and component sensitivities are synthetic. Quotes for individual components depend on wear. The menu uses stored wear to show broken or stopped rotors, missing guard sections and other illustrative damage. Individual fractures are visual approximations. Accessories, cosmetic damage, internal shorts and detailed fracture modes are outside this model. A practice fault never enters the shop ledger. A temporary in-flight repair does not clear collision wear from inventory. Force-closing the app can lose an uncommitted session.
 
+## Add-ons and the catalog
+
+- New sections: protection (bumpers, skids, prop guards, canopy), capacitor, video antenna, goggles, action camera, and optical flow or lidar. Each one changes weight, drag, balance, crash damage, gyro noise, video range or the available flight modes. `test-extras.js` checks this.
+- LiHV packs charge to 4.35 V per cell. 4S motors and packs go together on a 5-inch frame.
+- Cards show the main numbers as bars, compared with the parts that fit. Sort by weight, strength or price, or show only what fits.
+- The review step compares thrust to weight, hover time and wind push with your current build. These are estimates from the bench model.
+- If fitted parts do not belong together, the review step asks you to check their specifications before you confirm. You can still continue.
+
 ## Controller and performance
 
 - Pair a gamepad with Android, then use **Settings → Controls → Gamepad**. Center, sweep and map it. The transmitter shows normalized inputs after calibration, assignment, inversion and deadband. Switch lights track buttons 0 through 7. Neutral gating protects the first flight input.

@@ -1125,7 +1125,7 @@ dialog.workshop:has(#shop) {width:min(1136px,96vw);border:1px solid #405267;back
 #shop .effects em {font:600 11.5px system-ui;color:#9aa}
 #shop .effects em.up {color:#7bf3b0}
 #shop .effects em.down {color:#ff9c8a}
-@media (max-height:540px) and (orientation:landscape) {
+@media (max-height:620px) and (orientation:landscape) {
   #shop .shopHeader {display:none}
   #shop .shopBody {padding-top:6px;gap:6px}
   #shop .shopTabs button {padding:6px 9px}
@@ -1149,7 +1149,7 @@ dialog.workshop:has(#shop) {width:min(1136px,96vw);border:1px solid #405267;back
 #shop .shopRow {display:grid;gap:8px;margin:10px 0}
 #shop .shopRow .shopSub {margin:0;padding:0}
 #shop .skuGrid .sku b {color:inherit}
-@media (max-height:540px) and (orientation:landscape) {
+@media (max-height:620px) and (orientation:landscape) {
   #shop .shopRow {display:flex;align-items:center;gap:8px;margin:5px 0 7px}
   #shop .shopRow .shopSub {flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   #shop .shopRow .shopSub button {flex:none}
@@ -1163,8 +1163,8 @@ dialog.workshop:has(#shop) {width:min(1136px,96vw);border:1px solid #405267;back
 #shop .fitWarning {display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;padding:8px 18px;background:#3a2a12;border-top:1px solid #a8772c;color:#ffe2ad;font-size:13px;line-height:1.35}
 #shop .fitWarning b {font-weight:650}
 #shop .fitWarning span {color:#e3c48c;font-size:12px}
-@media (max-height:540px) {#shop .fitWarning {padding:4px 12px;font-size:12px}}
-@media (max-height:540px) and (orientation:landscape) {
+@media (max-height:620px) {#shop .fitWarning {padding:4px 12px;font-size:12px}}
+@media (max-height:620px) and (orientation:landscape) {
   #shop > output {right:300px;background:none}
   #shop .effects + .shopStats {display:none}
   #shop .effects {flex:2;margin-bottom:0}

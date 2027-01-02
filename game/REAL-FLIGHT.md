@@ -72,7 +72,13 @@ The sun rises in the east and sets in the west. Its path follows the latitude of
 - At the ground it turns into a sheet running outward that slows with radius.
 - Each surface has its own starting speed: snow 2.6 m/s, dirt 4, sand 4.5, water spray 8. Rain holds dust down.
 - Loose leaves are simulated one by one (`parks/leaves.js`). Plants ring down in about a second.
-- Only the player's own quad makes wash. Rival quads do not yet.
+- Only the player's own quad makes wash. The game has no rival quads.
+
+## Sticks
+
+- New pilots, and saves still on the old defaults, use radio-style sticks: the throttle stays where you leave it and runs from 0% at the bottom to 100% at the top. Change it under Controls.
+- The stick starts where your thumb lands, so a tap does not move the throttle. Full roll and full pitch fit together.
+- Centering the sticks puts a radio-style throttle at the bottom on the ground and at hover in flight.
 
 ## Still open
 
