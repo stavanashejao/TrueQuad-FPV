@@ -9,6 +9,7 @@ import {
   pack,
   value,
 } from "./registry.js";
+import { wording } from "../tuning/visuals.js";
 const titles = {
   overlay: "Show firmware OSD",
   video: "Use virtual VTX table",
@@ -132,9 +133,9 @@ export function panelFor(f, config) {
         "</div>";
     }
     return (
-      '<div class="extField"><label><span>' +
-      (titles[k] ?? k) +
-      (unit ? " · " + unit : "") +
+      '<div class="extField"><label title="' + k + '"><span>' +
+      (titles[k] ?? (f === "ap" ? k : wording(k))) +
+      (unit ? " <small>" + unit + "</small>" : "") +
       "</span>" +
       control +
       "</label>" +
@@ -168,16 +169,16 @@ export function panelFor(f, config) {
     const sections = groups.filter(show);
     if (!sections.length && !switches.length) return "";
     return (
-      '<section class="extPanel"><p>Virtual systems · educational models · game presets and limits</p>' +
+      '<section class="extPanel">' +
       (switches.length
-        ? "<details open><summary>Simulator switches</summary>" +
+        ? "<details open><summary>Switches</summary>" +
           switches.map((k) => field(k, c)).join("") +
           "</details>"
         : "") +
       sections
         .map(
           (g) =>
-            "<details><summary>" +
+            "<details " + (Array.isArray(which) && sections.length < 5 ? "open" : "") + "><summary>" +
             g +
             "</summary><p>" +
             (tips[g] ??

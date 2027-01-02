@@ -1,0 +1,241 @@
+/* Shared pictures ------------------------------------------------------- */
+.vizGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
+.vizCard { margin: 0; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--edge); background: var(--card); overflow: hidden; border-radius: var(--round, 3px); }
+.vizCard.wide { grid-column: 1 / -1; }
+.vizCard.tall { grid-row: span 2; }
+.vizCard figcaption { padding: 5px 10px; font-weight: 600; font-size: 12px; background: var(--cap); border-bottom: 1px solid var(--edge); }
+.viz svg { display: block; width: 100%; height: auto; max-height: 46dvh; }
+canvas.viz { display: block; width: 100%; height: 130px; touch-action: none; }
+.vizCard.tall canvas.viz-model { flex: 1; min-height: 150px; height: 150px; }
+.vizGrid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.vizCard.tall canvas.viz-channels { flex: 1; min-height: 190px; margin: 8px 4px; width: auto; }
+canvas.viz-motors { height: 190px; }
+canvas.viz-gyro { height: 190px; }
+canvas.viz-hud { height: 100%; min-height: 260px; }
+.vizPair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; }
+.vizPair canvas.viz { height: 108px; }
+.vizPads { display: flex; justify-content: space-evenly; align-items: center; gap: 12px; padding: 8px; flex: 1; }
+.vizPad { width: 76px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 22%; border: 1px solid var(--edge); touch-action: none; cursor: grab;
+  background: linear-gradient(var(--edge), var(--edge)) center/1px 86% no-repeat, linear-gradient(var(--edge), var(--edge)) center/86% 1px no-repeat, var(--well); }
+.vizPad i { width: 30%; aspect-ratio: 1; border-radius: 50%; background: var(--accent); pointer-events: none; }
+.vizCard.tall .vizPads { flex: none; }
+.vizInfo { display: grid; grid-template-columns: auto 1fr; gap: 0; margin: 0; padding: 4px 10px; font-size: 12px; }
+.vizInfo dt, .vizInfo dd { margin: 0; padding: 4px 0; border-bottom: 1px solid var(--edge); }
+.vizInfo dd { text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.vizInfo > :nth-last-child(-n + 2) { border: 0; }
+.vizChoice { display: flex; gap: 8px; padding: 10px; flex: 1; align-items: stretch; }
+#popup .vizChoice button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; border: 1px solid var(--edge); background: var(--well); color: inherit; border-radius: 5px; padding: 8px 4px; min-height: 84px; }
+#popup .vizChoice svg { width: 30px; height: 46px; }
+#popup .vizChoice button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.motorSliders { display: flex; justify-content: space-around; padding: 10px; }
+.motorSliders label { display: grid; justify-items: center; gap: 4px; font-size: 12px; margin: 0; padding: 0; border: 0; width: 52px; }
+.motorSliders u { position: relative; width: 44px; height: 74px; background: var(--well); border: 1px solid var(--edge); display: grid; place-items: center; text-decoration: none; overflow: hidden; }
+.motorSliders s { position: absolute; inset: auto 0 0; height: 0; background: var(--accent); opacity: 0.75; }
+.motorSliders b { position: relative; font-size: 12px; }
+#popup .motorSliders input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 26px; min-width: 0; height: 96px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--accent); flex: none; touch-action: none; }
+.vtxGrid { width: 100%; border-collapse: separate; border-spacing: 3px; padding: 6px; }
+#popup .vtxGrid button { width: 100%; min-height: 30px; padding: 2px; border: 1px solid var(--edge); border-radius: 3px; font-size: 12px; background: var(--well); color: inherit; font-weight: 500; }
+#popup .vtxGrid button[aria-pressed="true"] { background: var(--accent); color: var(--on); font-weight: 800; }
+.viz-modes { display: grid; gap: 5px; margin-bottom: 12px; }
+#popup .modeRow { display: grid; grid-template-columns: 116px 60px 1fr; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 0 12px 0 0; border: 1px solid var(--edge); border-radius: 3px; background: var(--card); color: inherit; text-align: left; opacity: 1; }
+.modeRow b { align-self: stretch; display: grid; place-items: center; background: var(--mode); color: white; font-size: 11px; text-align: center; }
+.modeRow i { font-style: normal; font-size: 11px; white-space: nowrap; }
+.modeRow span { position: relative; height: 10px; background: var(--well); border: 1px solid var(--edge); border-radius: 5px; }
+.modeRow u { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 5px; }
+.modeRow em { position: absolute; top: -5px; width: 5px; height: 18px; margin-left: -2px; background: #e5352b; border-radius: 3px; }
+#popup .modeRow[aria-pressed="true"] b { background: var(--accent); color: var(--on); }
+.viz-osd { display: grid; grid-template-columns: 178px minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
+.osdList { height: min(56dvh, 300px); overflow: auto; border: 1px solid var(--edge); background: var(--card); padding: 4px 6px; }
+#popup .osdList label { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 7px; margin: 0; padding: 4px 0; min-height: 30px; font-size: 12px; border-bottom: 1px solid var(--edge); flex-wrap: nowrap; }
+#popup .osdScreen { position: relative; display: block; min-height: 0; padding: 0; width: 100%; aspect-ratio: 16/9; max-height: min(56dvh, 300px); overflow: hidden; border: 1px solid var(--edge); border-radius: 0; background: linear-gradient(#0002, #0002), url("/art/compact/20.jpg") center/cover; }
+.osdScreen span { position: absolute; white-space: nowrap; font: 700 11px/1 monospace; letter-spacing: 0.04em; color: white; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+.osdScreen.off span { opacity: 0.45; }
+/* Numbers show their place in the range; on / off lists are switches. */
+#popup :is(#tuneEditor, #altSettings) main input[type="number"],
+#popup #tuneEditor input[type="number"] { background-image: linear-gradient(90deg, var(--accent) var(--level, 0%), var(--edge) var(--level, 0%)); background-size: 100% 3px; background-repeat: no-repeat; background-position: bottom; }
+#popup select.flipped { position: absolute; width: 1px !important; height: 1px; min-height: 0 !important; padding: 0 !important; border: 0; opacity: 0; pointer-events: none; }
+#popup button.flip { position: relative; width: 38px; height: 20px; min-height: 20px; min-width: 38px; flex: none; padding: 0; border: 0; border-radius: 20px; background: var(--off); }
+#popup button.flip::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: white; transition: transform 0.15s; }
+#popup button.flip[aria-checked="true"] { background: var(--accent); }
+#popup button.flip[aria-checked="true"]::after { transform: translateX(18px); background: var(--on); }
+.extField, .bfRow { position: relative; }
+.extField label > span { flex: 1; }
+.extPanel p, .bfNote { display: none; }
+.help .extPanel p, .help .bfNote { display: block; }
+#popup .hudOptions { background: var(--card); color: inherit; border: 1px solid var(--edge); border-radius: 3px; margin: 10px 0; }
+#popup .hudOptions .hudGrid label { background: var(--well); color: inherit; margin: 0; border: 1px solid var(--edge); }
+#popup .hudOptions .hudGrid input { accent-color: var(--accent); width: 18px; height: 18px; min-height: 0; flex: none; }
+#popup .hudOptions h4 { color: inherit; }
+#popup .hudOptions .hudActions button { background: var(--well); color: inherit; border: 1px solid var(--edge); }
+
+/* Full-screen application windows --------------------------------------- */
+dialog.fwPanel, dialog.large.tunePanel { width: 100vw; height: 100dvh; max-width: 100vw; max-height: 100dvh; border: 0; border-radius: 0; margin: 0; padding: 0; overflow: hidden; }
+dialog.fwPanel .panelHead { display: none; }
+dialog.fwPanel .body { padding: 0; height: 100%; max-height: none; overflow: hidden; }
+#altSettings { display: flex; flex-direction: column; height: 100%; font: 13px/1.35 "Open Sans Variable", sans-serif; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#altSettings .fwBody { display: flex; flex: 1; min-height: 0; }
+#altSettings nav svg { display: block; flex: none; margin: 0; width: 15px; height: 15px; }
+#altSettings nav.side button { justify-content: flex-start; flex-direction: row; letter-spacing: 0; }
+#altSettings nav button { height: auto; flex: none; text-shadow: none; opacity: 1; }
+#altSettings nav button::after { content: none; }
+#altSettings nav.side { width: 148px; flex: none; overflow: auto; scrollbar-width: none; }
+#altSettings .extPanel { margin: 0; padding: 0; border: 0; }
+#altSettings nav { height: auto; position: static; inset: auto; transform: none; display: block; margin: 0; gap: 0; padding: 0; border: 0; backdrop-filter: none; box-shadow: none; border-radius: 0; text-shadow: none; }
+#altSettings main { flex: 1; min-width: 0; overflow: auto; padding: 8px 14px 16px; overscroll-behavior: contain; }
+#altSettings button { font: inherit; }
+#altSettings .fwTitle { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#altSettings .fwTitle h3 { margin: 0; font-family: inherit; text-transform: none; letter-spacing: 0; }
+#altSettings .fwGroups { columns: 2; column-gap: 10px; }
+#altSettings .fwGroups > fieldset { break-inside: avoid; }
+#altSettings :is(fieldset, .extPanel details) { margin: 0 0 10px; padding: 0; border: 1px solid var(--edge); background: var(--card); min-width: 0; }
+#altSettings :is(legend, .extPanel summary) { float: left; width: 100%; box-sizing: border-box; padding: 6px 10px; font-weight: 600; font-size: 12px; background: var(--cap); border-bottom: 1px solid var(--edge); color: inherit; }
+#altSettings .extPanel summary { float: none; display: block; cursor: pointer; }
+#altSettings fieldset::after { content: ""; display: block; clear: both; }
+#altSettings legend ~ * { clear: both; }
+#altSettings .extPanel { columns: 2; column-gap: 10px; }
+#altSettings .extPanel details { break-inside: avoid-column; }
+#altSettings :is(fieldset > label, .extField label) { display: flex; align-items: center; gap: 8px; margin: 0; padding: 3px 10px; min-height: 34px; font-size: 12px; border: 0; }
+#altSettings .extField { padding: 0; border-bottom: 1px solid var(--edge); }
+#altSettings fieldset > label { border-bottom: 1px solid var(--edge); }
+#altSettings :is(fieldset > label, .extField label) > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#altSettings :is(input:not([type="checkbox"], [type="range"]), select) { width: 84px; min-height: 27px; height: 27px; padding: 2px 5px; margin: 0; font: inherit; font-size: 12px; border-radius: 3px; border: 1px solid var(--edge); background-color: var(--well); color: inherit; }
+#altSettings select { width: 112px; }
+#altSettings small { font-size: 11px; opacity: 0.75; min-width: 26px; display: inline; color: inherit; }
+#altSettings .osdCoords { display: flex; gap: 6px; padding: 0 10px 5px; flex-wrap: wrap; }
+#altSettings .osdCoords label { padding: 0; min-height: 0; }
+#altSettings .osdCoords input[type="number"] { width: 48px; }
+#altSettings footer { display: flex; align-items: center; gap: 8px; flex: none; padding: 4px 12px; }
+#altSettings footer output { flex: 1; font-size: 11px; }
+#altSettings #presetState { font-size: 11px; white-space: nowrap; }
+#altSettings .featureTools { margin: 6px 0; }
+#altSettings .inavGains table { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 12px; text-align: center; }
+#altSettings .inavGains td input { width: 100%; text-align: center; }
+#altSettings .fwFind { display: flex; gap: 14px; align-items: center; margin: 8px 0; }
+#altSettings .fwFind input[type="search"] { width: 240px; height: 32px; }
+#altSettings .fwFind label { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+#altSettings .fwTable :is(.fwHead, label) { display: grid; grid-template-columns: minmax(0, 1fr) 130px 70px; gap: 8px; align-items: center; margin: 0; padding: 3px 10px; min-height: 32px; font-size: 12px; border-bottom: 1px solid var(--edge); }
+#altSettings .fwTable .fwHead { background: var(--cap); position: sticky; top: -8px; z-index: 1; }
+#altSettings .fwTable .extField { border: 0; }
+#altSettings .fwTable :is(input, select) { width: 100%; }
+#altSettings .fwRef { padding: 7px 10px; opacity: 0.55; font-size: 12px; border-bottom: 1px solid var(--edge); }
+#altSettings input[type="checkbox"][role="switch"], .osdList input { appearance: none; width: 34px; height: 18px; flex: none; margin: 0; border-radius: 18px; border: 0; padding: 2px; background: var(--off); min-height: 0; }
+:is(#altSettings, .osdList) input[role="switch"]::before { content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; background: white; transition: transform 0.15s; }
+:is(#altSettings, .osdList) input[role="switch"]:checked { background: var(--accent); }
+:is(#altSettings, .osdList) input[role="switch"]:checked::before { transform: translateX(16px); }
+#popup .osdList input[role="switch"] { width: 34px; height: 18px; padding: 2px; min-height: 0; }
+#popup .osdList input[role="switch"]::before { margin: 0; background: white; width: 14px; height: 14px; }
+#altSettings .flightCoach { margin: 0 0 8px; }
+
+/* INAV Configurator ------------------------------------------------------ */
+#altSettings.inav { --accent: #37a8db; --on: #fff; --edge: #d9d9d9; --card: #fbfbfb; --cap: #e6e6e6; --well: #fff; --off: #c4c4c4; --mode: #828885; background: #fff; color: #444; }
+.inav > header { display: flex; align-items: center; gap: 12px; height: 46px; flex: none; padding: 0 10px 0 14px; color: #ddd; background: linear-gradient(#3f4241, #2b2d2c); }
+.inav .fwName { font-size: 21px; font-weight: 300; letter-spacing: 0.06em; line-height: 1; }
+#altSettings.inav .fwName small { display: block; font-size: 8px; letter-spacing: 0.05em; margin-top: 3px; color: #37a8db; opacity: 1; }
+.inavSensors { display: flex; margin: 0 auto; border: 1px solid #222; border-radius: 4px; background: linear-gradient(#383a39, #2a2c2b); }
+.inavSensors span { display: grid; justify-items: center; font-size: 9px; gap: 1px; padding: 3px 9px; color: #666; border-right: 1px solid #222; }
+.inavSensors span:last-child { border: 0; }
+.inavSensors .on { color: #a9b4ba; }
+.inavSensors .on svg { color: #37a8db; }
+#altSettings.inav .firmwareChoice { display: flex; align-items: center; margin: 0; font-size: 0; }
+#altSettings.inav .firmwareChoice select { width: 130px; background: #3b3d3c; color: #ddd; border-color: #222; }
+.inav .fwLeave { display: grid; justify-items: center; gap: 1px; color: #ddd; }
+.inav .fwLeave svg { box-sizing: content-box; padding: 5px; border-radius: 50%; background: #d9322b; color: white; }
+.inav .fwLeave span { font-size: 9px; }
+#altSettings.inav nav.side { background: #2e2e2e; border-right: 3px solid #37a8db; }
+#altSettings.inav nav.side button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 5px 10px; font-size: 12px; font-weight: 400; text-align: left; color: #aaa; background: none; border: 0; border-bottom: 1px solid #262626; border-top: 1px solid #383838; border-radius: 0; }
+#altSettings.inav nav.side button[aria-pressed="true"] { background: #37a8db; color: white; text-shadow: 0 1px 1px #0005; }
+.inav .fwTitle { border-bottom: 1px solid #37a8db; padding-bottom: 5px; margin-bottom: 10px; }
+.inav .fwTitle h3 { font-size: 18px; font-weight: 300; color: #444; }
+#altSettings.inav .fwHelp, #altSettings.inav .buy { background: #37a8db; color: white; border: 1px solid #2e92c0; border-radius: 3px; font-size: 10px; font-weight: 700; padding: 5px 10px; }
+#altSettings.inav nav.sub { display: flex; gap: 2px; margin-bottom: 10px; }
+#altSettings.inav nav.sub button { flex: 1; min-height: 30px; padding: 3px 8px; font-size: 13px; font-weight: 400; color: #666; background: #eee; border: 0; border-bottom: 2px solid #ddd; border-radius: 0; }
+#altSettings.inav nav.sub button[aria-pressed="true"] { background: #d4d4d4; color: #222; border-color: #37a8db; }
+.inav .inavGains th { background: #828885; color: white; font-weight: 600; padding: 5px; }
+.inav .inavGains tbody tr:nth-child(1) th { background: #e24761; }
+.inav .inavGains tbody tr:nth-child(2) th { background: #49c747; }
+.inav .inavGains tbody tr:nth-child(3) th { background: #477ac7; }
+.inav .inavGains td input { background-color: #d5ebf7 !important; }
+.inav > footer { background: #e3e3e3; border-top: 1px solid #ccc; color: #555; }
+#altSettings.inav footer button, #altSettings.inav .featureTools button { min-height: 28px; padding: 4px 14px; font-size: 12px; font-weight: 600; border-radius: 3px; border: 1px solid #37a8db; background: white; color: #2a8fbd; }
+#altSettings.inav footer .buy, #altSettings.inav .featureTools button { background: #37a8db; color: white; }
+
+/* Mission Planner -------------------------------------------------------- */
+#altSettings.ap { --accent: #94c11f; --on: #1d2a00; --edge: #4b4d4e; --card: #323435; --cap: #434445; --well: #434445; --off: #5c5e5f; --mode: #434445; background: #262728; color: #f2f2f2; }
+.ap > header { display: flex; align-items: stretch; gap: 10px; height: 48px; flex: none; padding: 0 10px 0 4px; background: linear-gradient(#4a4b4c, #1d1e1f 55%, #111); border-bottom: 1px solid #000; }
+.apTop { display: flex; margin-right: auto; }
+#altSettings.ap .apTop button { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 70px; min-height: 0; padding: 0 8px; font-size: 9px; font-weight: 700; letter-spacing: 0.03em; color: #eee; background: none; border: 0; border-radius: 0; }
+#altSettings.ap .apTop svg { color: #a6d32c; }
+#altSettings.ap .apTop button[aria-pressed="true"] { background: linear-gradient(#6d6f70, #353738); }
+#altSettings.ap .firmwareChoice { display: flex; align-items: center; margin: 0; font-size: 0; }
+#altSettings.ap .firmwareChoice select { width: 140px; }
+#altSettings.ap .fwLeave { display: grid; justify-items: center; align-content: center; font-size: 8px; font-weight: 700; color: #eee; }
+.ap .fwLeave svg { color: #a6d32c; }
+#altSettings.ap nav.side { background: #1b1c1d; padding: 4px 0; }
+#altSettings.ap nav.side button { position: relative; display: block; width: 100%; min-height: 31px; padding: 5px 10px 5px 14px; font-size: 12px; font-weight: 400; text-align: left; color: white; background: none; border: 0; border-radius: 0; }
+#altSettings.ap nav.side button[aria-pressed="true"] { color: #1d2a00; font-weight: 700; background: linear-gradient(#cde296, #94c11f); clip-path: polygon(0 0, 100% 0, 100% 28%, calc(100% - 8px) 50%, 100% 72%, 100% 100%, 0 100%); }
+#altSettings.ap[class] nav.side:has(button:only-child) { display: none; }
+.ap .fwTitle { margin-bottom: 8px; }
+.ap .fwTitle h3 { font-size: 15px; font-weight: 700; color: white; }
+#altSettings.ap .fwHelp, #altSettings.ap footer button, #altSettings.ap .featureTools button, .ap .apSlide output { min-height: 27px; padding: 3px 14px; font-size: 12px; font-weight: 600; border-radius: 2px; border: 1px solid #a9d23a; color: #1f2c00; background: linear-gradient(#cde296, #94c11f); }
+.ap > footer { background: #1b1c1d; border-top: 1px solid #000; }
+#altSettings.ap .fwGroups { columns: 3; }
+#altSettings.ap :is(fieldset > label, .extField label, .fwTable label) > span { font-size: 11px; font-family: ui-monospace, monospace; }
+.ap .fwTable :is(label, .fwHead):nth-child(even) { background: #2c2e2f; }
+.apSliders { display: grid; gap: 10px; }
+.apSlide { background: #323435; border: 1px solid #4b4d4e; padding: 8px 14px; }
+.apSlide b { font-size: 14px; }
+#altSettings .apSlide small { display: block; font: 10px ui-monospace, monospace; }
+.apSlide > div { display: flex; align-items: center; gap: 12px; }
+.apSlide input[type="range"] { flex: 1; min-width: 0; height: 34px; accent-color: #94c11f; margin: 0; background: repeating-linear-gradient(90deg, #777 0 1px, transparent 1px 5%) bottom/100% 7px no-repeat; }
+.ap .apSlide output { min-width: 58px; text-align: center; padding: 4px 6px; }
+.apSlide i { display: flex; justify-content: space-between; font: 11px sans-serif; opacity: 0.75; margin-right: 70px; }
+
+/* Betaflight App --------------------------------------------------------- */
+#tuneEditor { --accent: #fb0; --on: #171717; --edge: #3c3c41; --card: #1d1d20; --cap: #29292d; --well: #27272b; --off: #52525b; --mode: #46464c; --round: 8px; }
+.tunePanel .panelHead { min-height: 30px; padding: 0 12px; background: #141415; }
+.tunePanel .panelHead button { width: 28px; height: 28px; min-height: 0; padding: 3px; }
+#tuneEditor .bfShell { flex-direction: row; }
+#tuneEditor aside { width: 150px; flex-direction: column; padding: 6px 4px; gap: 1px; scrollbar-width: none; background: #1d1d20; }
+#tuneEditor aside button { min-height: 31px; padding: 4px 9px; font-size: 12px; gap: 9px; border-radius: 6px; background: none; flex: none; }
+#tuneEditor aside button svg { color: #fb0; }
+#tuneEditor aside button[aria-pressed="true"] svg { color: #171717; }
+#tuneEditor aside button[data-page="controller"] { margin-top: 9px; }
+#bfBody { padding: 6px 14px 20px; background: #161618; }
+#tuneEditor .bfTitle { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 300; margin-bottom: 12px; padding-bottom: 4px; }
+#tuneEditor .bfTitle .bfLine { margin: 0 0 0 auto; font-size: 12px; gap: 7px; flex-wrap: nowrap; }
+#tuneEditor .bfTitle :is(button, select) { min-height: 28px; padding: 2px 9px; font-size: 12px; white-space: nowrap; }
+#tuneEditor .bfTitle .bfQ { width: 28px; padding: 0; border-radius: 50%; }
+#tuneEditor .bfTitle .bfQ[aria-pressed="true"] { background: #fb0; color: #171717; }
+#tuneEditor .firmwareChoice { font-size: 0; gap: 0; margin: 0; }
+#tuneEditor .firmwareChoice select { max-width: 150px; }
+#tuneEditor .vizCard figcaption { background: none; border: 0; padding: 7px 12px 2px; color: #fb0; }
+#tuneEditor .bfBox > summary { background: #fb0; color: #171717; font-weight: 600; font-size: 12px; padding: 3px 12px; }
+#tuneEditor .bfBox { border-color: #3c3c41; background: #1a1a1c; }
+#tuneEditor .bfColumns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#tuneEditor fieldset { padding: 4px 0; }
+#tuneEditor .extPanel { columns: 2; column-gap: 12px; padding-top: 10px; }
+#tuneEditor .extPanel details { break-inside: avoid; border: 2px solid #3c3c41; border-radius: 9px; background: #1a1a1c; margin: 14px 0 12px; display: block; }
+#tuneEditor .extPanel summary { width: fit-content; margin: -13px 0 0 14px; padding: 3px 12px; border-radius: 28px; background: #fb0; color: #171717; font-weight: 600; font-size: 12px; cursor: pointer; display: block; }
+#tuneEditor .extField { border-color: #2c2c30; }
+#tuneEditor .extField label { flex-wrap: nowrap; font-size: 12px; min-height: 32px; }
+#tuneEditor .extField :is(input, select) { width: 100px; min-height: 28px; font-size: 12px; }
+#tuneEditor .extField small { color: #96969e; }
+#tuneEditor .featureTools button { background: #ffbb001a; color: #fb0; border: 1px solid #fb0; border-radius: 6px; min-height: 32px; font-size: 12px; }
+#tuneEditor .bfFoot { padding: 4px 12px; background: #1d1d20; }
+#tuneEditor :is(#bfSave, #bfRefresh) { min-height: 30px; padding: 3px 20px; }
+#tuneEditor .bfSub { margin-bottom: 8px; }
+#tuneEditor .bfSub button { padding: 7px 16px; font-size: 13px; }
+@media (max-width: 700px) {
+  #altSettings nav.side, #tuneEditor aside { width: 126px; }
+  #altSettings .fwGroups, #altSettings .extPanel, #tuneEditor .extPanel, #altSettings.ap .fwGroups { columns: 1; }
+  .inavSensors span { padding: 3px 5px; }
+  .viz-osd { grid-template-columns: 146px minmax(0, 1fr); }
+  #tuneEditor .bfColumns { grid-template-columns: minmax(0, 1fr); }
+  #tuneEditor #presetState { display: none; }
+}
+@media (min-width: 701px) and (max-width: 1000px) { #altSettings.ap .fwGroups { columns: 2; } }
+@media (min-width: 1100px) {
+  #altSettings nav.side, #tuneEditor aside { width: 200px; }
+  .vizGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  canvas.viz { height: 190px; }
+}

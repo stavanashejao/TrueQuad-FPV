@@ -91,9 +91,6 @@ def capture(browser, dest):
         if not i:
             click('#pause')
             shot('flight-pause.jpg','.pauseHub')
-            page.set_viewport_size(dict(width=390,height=844))
-            shot('flight-pause-portrait.jpg','.pauseHub')
-            page.set_viewport_size(dict(width=1024,height=540))
     if errors: raise RuntimeError(errors)
     page.close()
 

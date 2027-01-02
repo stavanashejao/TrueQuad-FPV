@@ -2,7 +2,6 @@ import {effect} from "../sound.js";
 import { cleanBuild, construction } from "./construction.js";
 import { report, mismatches, staticBench, endurance } from "./bench.js";
 import { facts, orders, arrange } from "./facts.js";
-import { bindHud } from "../firmware/hud.js";
 import {
   sections,
   catalog,
@@ -21,24 +20,15 @@ import {
   installedWear,
   unlimited,
 } from "./store.js";
-import { bindCoach, coachMarkup } from "../intelligence/flight-coach.js";
-import { motorEditor } from "./rotors.js";
-import { gpsEditor } from "../navigation.js";
-import { editOSD } from "../firmware/layout.js";
-import { firmwareMenu, featureTools } from "../tuning/chooser.js";
 import {
   controller,
   restoreTune,
-  tuneLabel,
-  tuneKey,
-  tuningExtension,
 } from "../tuning/presets.js";
-import { firmware, alternate, specs } from "./firmware.js";
+import { firmware, specs } from "./firmware.js";
 import { flightMode, modeSettings, flightModes, modeHints } from "../flight-controls.js";
 import { frames } from "../physics.js";
 import { turntable } from "./preview.js";
 
-import names from "./names.json" with { type: "json" };
 
 const button = (key, text, selected = false, cls = "") =>
   `<button type="button" class="${cls}" data-step="${key}" aria-pressed="${selected}">${text}</button>`;
@@ -80,7 +70,7 @@ const notes = {
 };
 // What the build does, next to the one you fly now.
 const ability = new Map();
-function measure(hw) {
+export function measure(hw) {
   const key = Object.values(hw.p).map((x) => x.id).join() + JSON.stringify(hw.build.cfg);
   if (!ability.has(key)) {
     const bench = staticBench(hw), hover = endurance(hw);
@@ -652,224 +642,6 @@ export function garage({
         (act === "next" && phase === 2 && flashed)
       )
         document.querySelector("#shop .shopBody").scrollTop = scroll;
-    };
-  }
-  draw();
-}
-function numeric(k, v, { min, max, step, unit = "", options }) {
-  if (options)
-    return `<label>${k}<select aria-label="${k}" data-gain="${k}">${options.map((label, i) => `<option value="${i}" ${i === v ? "selected" : ""}>${label}</option>`).join("")}</select></label>`;
-  return `<label>${k}<input type="number" required value="${v}" min="${min}" max="${max}" step="${step}" data-gain="${k}"><small>${unit}</small></label>`;
-}
-import { panelFor } from "../firmware/panel.js";
-export function tuneAlternate({
-  config,
-  panel,
-  back,
-  save,
-  changeFirmware,
-  issue,
-  onboarding = false,
-}) {
-  const { family, values } = alternate(
-    config.altTune.family,
-    config.altTune.values,
-  );
-  let draft = { ...config };
-  let ext = panelFor(family, draft);
-  function manual() {
-    draft = { ...draft, presetMode: "custom" };
-    document.getElementById("presetState").textContent = tuneLabel(draft);
-  }
-  const ap = family === "ap",
-    registry = specs[family];
-  let group = ap ? "Extended Tuning" : "PID gains",
-    query = "",
-    editableOnly = true;
-  let selectedMode = flightMode(config);
-  const pages = ap
-    ? ["Extended Tuning", "Acro", "Filters", "Full Parameter List"]
-    : ["PID gains", "Rates & Expo", "Filters", "Settings"];
-  pages.splice(3, 0, "GPS", "OSD");
-  pages.push("Motors","Virtual systems");
-  function matrix() {
-    const axes = ["Roll", "Pitch", "Yaw"];
-    const headers = ["P", "I", "D", "CD"];
-    return `<fieldset class="inavGains"><legend>Multirotor PID gains</legend><table><thead><tr><th>Axis</th>${headers.map((k) => `<th>${k}</th>`).join("")}</tr></thead><tbody>${axes
-      .map(
-        (axis) =>
-          `<tr><th>${axis}</th>${headers
-            .map((h) => {
-              const k = "mc_" + h.toLowerCase() + "_" + axis.toLowerCase(),
-                x = registry[k];
-              return `<td><input type="number" required title="${k}" aria-label="${k}" data-gain="${k}" value="${values[k]}" min="${x.min}" max="${x.max}" step="${x.step}"></td>`;
-            })
-            .join("")}</tr>`,
-      )
-      .join(
-        "",
-      )}</tbody></table><small>P corrects error, I accumulates it, D damps motion and CD responds to changes in the command.</small></fieldset>`;
-  }
-  function draw() {
-    const search = group === pages[5];
-    const items = Object.values(registry).filter((x) =>
-      group === pages[0] ? !pages.includes(x.group) : x.group === group,
-    );
-    const groups = [...new Set(items.map((x) => x.group))];
-    panel(
-      (byId.get(config.parts?.frame)?.name ?? frames[config.frame].name) +
-        " · " +
-        firmware[family],
-      `<section id="altSettings" class="${family}"><header>${firmwareMenu(family)}</header>${coachMarkup(draft, issue)}<nav class="shopTabs" aria-label="Firmware settings">${pages.map((k) => button(k, k, group === k)).join("")}</nav><main>${
-        group === "GPS" || group === "OSD"
-          ? featureTools(group, draft) + ext.markup([group])
-          : group === "Virtual systems"
-            ? ext.markup("other")
-            : search
-              ? '<input id="firmwareSearch" type="search" placeholder="Find parameter" aria-label="Find parameter"><label>Simulated settings only<input id="editableOnly" type="checkbox"></label><div id="indexResults"></div>'
-              : (group === "Motors" ? featureTools(group, draft) + ext.markup([group]) : "") +
-                (!ap && group === pages[0]
-                  ? matrix() +
-                    `<label>Flight mode<select id="inavMode">${flightModes.map((name, i) => `<option value="${i}" ${selectedMode === i ? "selected" : ""}>${name}</option>`).join("")}</select></label>`
-                  : "") +
-                groups
-                  .filter((g) => ap || !["Roll", "Pitch", "Yaw"].includes(g))
-                  .map(
-                    (g) =>
-                      `<fieldset><legend>${g}</legend>${items
-                        .filter((x) => x.group === g)
-                        .map((x) => numeric(x.k, values[x.k], x))
-                        .join("")}</fieldset>`,
-                  )
-                  .join("")
-      }</main><footer><span id="presetState">${tuneLabel(draft)}</span>${button("restoreTune", "Reset tune")}${button("save", onboarding ? "Save & equip" : ap ? "Write Params" : "Save and Reboot", false, "buy")}</footer><output role="status">Virtual tune · ${Object.keys(registry).length + Object.keys(ext.fields).length - Number(ap)} approximated controls</output></section>`,
-      back,
-      true,
-    );
-    const root = document.getElementById("altSettings");
-    const activeTab = root.querySelector("nav [aria-pressed=true]");
-    activeTab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-    root.closest("dialog").classList.add("workshop");
-    bindHud(root, draft);
-    bindCoach(root, draft, issue);
-    root.querySelector("#modelTune").onchange = (e) =>
-      changeFirmware(e.target.value === "0" ? "basic" : e.target.value, {
-        ...draft,
-        ...modeSettings(selectedMode),
-        altTune: alternate(family, values),
-        extensions: ext.draft,
-      });
-    if (group === "Motors") root.querySelector("#rotorSetup").onclick = () =>
-      motorEditor({...draft, altTune:alternate(family, values)}, navigation => (draft.navigation = navigation));
-    if (group === "GPS")
-      root.querySelector("#gpsSetup").onclick = () =>
-        gpsEditor(draft, (navigation) => Object.assign(draft, { navigation }));
-    if (group === "OSD")
-      root.querySelector("#editOSD").onclick = () =>
-        editOSD({ ...draft, extensions: ext.draft }, (osd, extensions) => {
-          draft = { ...draft, osd, extensions };
-          ext = panelFor(family, draft);
-          draw();
-        });
-    function filter() {
-      const entries = editableOnly
-        ? [
-            ...Object.keys(registry),
-            ...Object.keys(ext.fields).filter((k) => k !== "VTX_FREQ"),
-          ]
-        : [...new Set([...Object.keys(registry), ...names[family]])];
-      const term = query.trim().toLowerCase();
-      const rows = entries.filter((k) => k.toLowerCase().includes(term));
-      root.querySelector("#indexResults").innerHTML =
-        `<p>${rows.length} matches · showing up to 60</p>` +
-        rows
-          .slice(0, 60)
-          .map((k) =>
-            registry[k]
-              ? numeric(k, values[k], registry[k])
-              : ext.fields[k]
-                ? ext.field(k)
-                : `<div>${k}<small>Reference only</small></div>`,
-          )
-          .join("");
-    }
-    if (search) {
-      root.querySelector("#firmwareSearch").value = query;
-      root.querySelector("#editableOnly").checked = editableOnly;
-      filter();
-    }
-    root.oninput = (e) => {
-      const el = e.target;
-      if (ext.change(el)) {
-        if (tuningExtension(el.dataset.option)) manual();
-        return;
-      }
-      if (el.id === "firmwareSearch") {
-        query = el.value;
-        filter();
-        return;
-      }
-      if (el.id === "editableOnly") {
-        editableOnly = el.checked;
-        filter();
-        return;
-      }
-      if (el.id === "inavMode") {
-        selectedMode = +el.value;
-        return;
-      }
-      const k = el.dataset.gain;
-      if (Object.hasOwn(registry, k) && el.validity.valid) {
-        if (values[k] !== +el.value && tuneKey(family, k)) manual();
-        values[k] = +el.value;
-      }
-    };
-    root.onclick = (e) => {
-      const key = e.target.closest("[data-step]")?.dataset.step;
-      if (!key) return;
-      if (key === "restoreTune") {
-        draft = restoreTune({
-          ...draft,
-          altTune: { family, values },
-          extensions: ext.draft,
-        });
-        Object.assign(values, draft.altTune.values);
-        ext = panelFor(family, draft);
-        draw();
-        return;
-      }
-      for (const n of root.querySelectorAll("input"))
-        if (!n.reportValidity()) return;
-      if (key === "save") {
-        try {
-          if (ap)
-            for (const n of [1, 2, 3, 4]) {
-              const pre = "RC" + n + "_",
-                min = values[pre + "MIN"],
-                max = values[pre + "MAX"],
-                dz = values[pre + "DZ"],
-                trim = n === 3 ? (min + max) / 2 : values[pre + "TRIM"];
-              if (trim - dz <= min || trim + dz >= max)
-                throw Error(
-                  "RC" +
-                    n +
-                    " needs room between the endpoints for trim and dead zone.",
-                );
-            }
-          save({
-            ...draft,
-            ...modeSettings(selectedMode),
-            extensions: ext.draft,
-            bf: null,
-            altTune: alternate(family, values),
-          });
-        } catch (e) {
-          root.querySelector("output").textContent = e.message;
-        }
-        return;
-      }
-      group = key;
-      draw();
     };
   }
   draw();

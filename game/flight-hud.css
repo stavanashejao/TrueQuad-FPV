@@ -479,3 +479,105 @@
     font-size: 11px;
   }
 }
+
+/* A clear view: options stay behind one corner button until they are wanted. */
+#play #gauges { display: block; height: 20px; filter: drop-shadow(0 1px 2px #000b); }
+#play #gauges svg { display: block; height: 20px; width: auto; }
+#play.tray #gauges { display: none; }
+#play .bar #hudMenu[aria-expanded="true"] { border-color: var(--hot); }
+#play:not(.tray) .bar { display: contents; }
+#play:not(.tray) .bar > * { display: none; }
+#play:not(.tray) .bar > .readings:not(.hudOff),
+#play:not(.tray) .bar > #hudMenu,
+#play:not(.tray) .bar > #motorSwitch:not(.hudOff),
+#play:not(.tray)[data-photo="on"] .bar > #snap:not(.hudOff),
+#play:not(.tray)[data-task="on"] .bar > .target:not(.hudOff) {
+  position: absolute;
+  top: var(--top);
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+}
+#play:not(.tray) .bar > #hudMenu,
+#play:not(.tray) .bar > #motorSwitch {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid #ffffff40;
+  background: #07152252;
+  color: white;
+}
+#play:not(.tray) .bar > #hudMenu { right: var(--side); opacity: 0.75; }
+#play:not(.tray) .bar > #motorSwitch { left: var(--side); }
+#play:not(.tray) .bar > #motorSwitch[data-armed="false"]:not(:disabled) {
+  width: 74px;
+  border-radius: 22px;
+  background: #5fe6acdd;
+  color: #06251f;
+}
+/* In flight the arm switch is a small red power symbol. */
+#play:not(.tray) .bar > #motorSwitch[data-armed="true"] { display: flex; align-items: center; justify-content: center; font-size: 0; padding: 0; background: #7a1d1570; opacity: 0.75; }
+#play:not(.tray) .bar > #motorSwitch[data-armed="true"]::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  background: #ffd9d2;
+  clip-path: path("M7 0h3v8H7zM4.4 2.6 5.6 5A5 5 0 1 0 11.4 5l1.2-2.4a7.6 7.6 0 1 1-8.2 0z");
+}
+#play:not(.tray) .bar > .readings:not(.hudOff) { right: calc(var(--side) + 50px); height: 42px; padding: 0; max-width: none; pointer-events: none; }
+#play:not(.tray) .bar > .readings > span { display: none; }
+#play:not(.tray)[data-task="on"] .bar > .target:not(.hudOff) {
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  text-align: center;
+  text-shadow: 0 1px 3px #000c;
+  pointer-events: none;
+}
+#play:not(.tray)[data-photo="on"] .bar > #snap:not([hidden], .hudOff) { right: var(--side); top: 44%; width: 52px; height: 52px; border-radius: 50%; }
+#play:not(.tray) .bar > [hidden] { display: none !important; }
+#play:not(.tray):not([data-homing="on"]) .hud #returnHome { display: none; }
+#play:not(.tray) .hud #returnHome { top: var(--top); left: calc(var(--side) + 52px); }
+#play:not(.tray) #stats {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  bottom: max(6px, env(safe-area-inset-bottom));
+  font-size: 10px;
+  text-shadow: 0 1px 3px #000d;
+}
+#play:not(.tray) #stats strong { font-size: 19px; }
+#play:not(.tray) #stats .minor { display: none; }
+#play:not(.tray) #firmwareOSD:not(:empty) ~ .hud #stats { display: none; }
+#play:not(.tray) #firmwareOSD span:not(.frame) { background: none; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+#play .stick { transition: opacity 0.25s; }
+#play .stick span { display: none; }
+#play .stick { opacity: 0.55; box-shadow: none; }
+#play[data-flying="on"] .stick { opacity: 0.13; }
+#play[data-flying="on"] .stick.held { opacity: 0.3; }
+#play.tray .stick { opacity: 0.55; }
+
+/* The game is played sideways. */
+#turnPhone { display: none; }
+@media (orientation: portrait) and (pointer: coarse) {
+  #turnPhone {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: #0a131d;
+    color: #ffb27d;
+    font: 700 17px/1.3 system-ui, sans-serif;
+  }
+  #turnPhone .turning { transform-origin: 60px 55px; animation: turnPhone 2.4s ease-in-out infinite; }
+  dialog, body > :not(#turnPhone) { visibility: hidden !important; }
+}
+@keyframes turnPhone { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { #turnPhone .turning { animation: none; transform: rotate(-90deg); } }
+#play #marker { opacity: 0.8; transform-origin: bottom; }
+#play:not(.tray) #marker { background: none; border: 0; text-shadow: 0 1px 3px #000; font-size: 11px; }

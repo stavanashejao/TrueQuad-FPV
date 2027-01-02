@@ -74,12 +74,13 @@
             <button id="holdButton" data-fly-mode="3" title="Angle, Altitude hold, Position hold · Tap again for the next (4, 5, 6)">Angle</button>
           </div>
           <div class="readings">
-            <span id="link"></span><span id="bat"></span>
+            <span id="link"></span><span id="bat"></span><i id="gauges" aria-hidden="true"></i>
           </div>
           <button id="scope" aria-label="Toggle live plot" title="Live plot"></button>
           <button id="cam" aria-label="Switch camera"></button
           ><button id="restart" aria-label="Restart"></button>
           <button id="snap" aria-label="Shutter" hidden></button>
+          <button id="hudMenu" type="button" aria-label="Flight options" aria-expanded="false"></button>
         </div>
         <button id="returnHome" aria-label="Toggle Return to Home" hidden><span id="homeStatus"></span><strong id="homeAction">RTH</strong></button>
         <div id="plotPanel">
@@ -113,6 +114,7 @@
         <div id="hint"></div>
       </div>
     </div>
+    <div id="turnPhone" role="status"><svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect class="turning" x="42" y="22" width="36" height="66" rx="7"/><path d="M96 46a42 42 0 0 1-22 54M74 100l12 2M74 100l4-11"/></g></svg><span>Turn your phone sideways</span></div>
     <dialog id="popup"></dialog>
     <script type="module" src="/main.js"></script>
   </body>

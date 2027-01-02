@@ -53,7 +53,9 @@ import "@fontsource-variable/inter";
 import "./style.css";
 import "./garage/style.css";
 import "./flight-hud.css";
-import { garage, tuneAlternate } from "./garage/ui.js";
+import { garage, measure } from "./garage/ui.js";
+import { cameraArt, dial, frameArt, optionArt } from "./option-art.js";
+import { tuneAlternate } from "./tuning/alternate.js";
 import { alternate, firmware } from "./garage/firmware.js";
 import { hardware } from "./garage/parts.js";
 import { migrateSpin } from "./garage/rotors.js";
@@ -584,6 +586,7 @@ $("tabs").innerHTML = nav
 $("fly").innerHTML = icon(Play, 23) + "Start Flight" + icon(ChevronsRight, 26);
 $("gear").innerHTML = icon(Settings, 22);
 $("pause").innerHTML = icon(Pause);
+$("hudMenu").innerHTML = icon(SlidersHorizontal, 18);
 $("scope").innerHTML = icon(Activity);
 $("updateGlyph").innerHTML = icon(Download);
 for (const el of document.querySelectorAll(".tools button, .bar > button"))
@@ -769,13 +772,15 @@ function choices(title, key, arr, action = key, selected = +o[key]) {
     title +
     '</h4><div class="choices">' +
     arr
-      .map(([s, t], i) =>
-        btn(
-          s + (t ? "<small>" + t + "</small>" : ""),
+      .map(([s, t, drawn], i) => {
+        // A drawing replaces the small print. Screen readers still get it.
+        const art = drawn || optionArt(key, i);
+        return btn(
+          art + s + (t ? "<small" + (art && !drawn ? ' class="said"' : "") + ">" + t + "</small>" : ""),
           action + ":" + i,
-          "choice " + (selected === i ? "live" : ""),
-        ),
-      )
+          "choice " + (art ? "drawn " : "") + (selected === i ? "live" : ""),
+        );
+      })
       .join("") +
     "</div>"
   );
@@ -957,9 +962,7 @@ function slider([key, name, unit, min, max, help]) {
     max +
     '" value="' +
     o[key] +
-    '"><small>' +
-    help +
-    "</small></label>"
+    '">' + (help ? "<small>" + help + "</small>" : "") + "</label>"
   );
 }
 function experiment(index) {
@@ -997,9 +1000,9 @@ function stickOptions() {
     allowed
       .map((i) =>
         btn(
-          layouts[i][0] + "<small>" + layouts[i][1] + "</small>",
+          optionArt("setSticks", i) + layouts[i][0] + '<small class="said">' + layouts[i][1] + "</small>",
           "setSticks:" + i,
-          "choice " + (stickLayout(o) === i ? "live" : ""),
+          "choice drawn " + (stickLayout(o) === i ? "live" : ""),
         ),
       )
       .join("") +
@@ -1155,7 +1158,7 @@ const viewChoices = () =>
     flying ? game.info().view : o.view,
   );
 const tiltSlider = () =>
-  slider(["tilt", "FPV camera tilt", "°", -30, 65, "More tilt suits faster forward flight."]);
+  slider(["tilt", "FPV camera tilt", "°", -30, 65, ""]);
 const qualityChoices = () =>
   choices("Graphics", "quality", [
     ["Low", "Eco"],
@@ -1214,12 +1217,10 @@ const optionPanes = {
   controls() {
     return (
       modeChoices("controlMode") +
-      '<p class="modeHint">' +
+      '<p class="modeHint said">' +
       modeHints[flightMode(o)] +
-      (flightMode(o) === 2 && o.altTune?.family === "ap" ? " Simulator assist on ArduPilot." : "") +
       "</p>" +
       responseChoices() +
-      '<p class="modeHint">Soft and Balanced ease small inputs and slow fast yaw turns in the self-leveling modes. Direct uses your original rates.</p>' +
       grid(
         shortcut(Gamepad2, "Gamepad", "controller", "Set up"),
         shortcut(Vibrate, "Vibration", "flightFeedback"),
@@ -1235,23 +1236,17 @@ const optionPanes = {
     const shape = pictures[o.picture] || window.innerWidth / window.innerHeight;
     return (
       viewChoices() +
-      choices("Field of view", "autoFov", [["Manual"], ["By size · " + preset + "°"]]) +
-      slider([
-        "fov",
-        "Vertical field of view",
-        "°",
-        25,
-        120,
-        "Lower for a tighter view, higher for a wider one.",
-      ]) +
-      "<p>Diagonal view " + Math.round(diagonal(o.fov, shape, o.lens === 1 ? 0 : curveFor(o.fov, shape))) + "°</p>" +
+      '<div id="cameraArt">' + cameraArt(o.tilt, o.fov) + "</div>" +
       tiltSlider() +
+      slider(["fov", "Field of view", "°", 25, 120, ""]) +
+      choices("Field of view · " + Math.round(diagonal(o.fov, shape, o.lens === 1 ? 0 : curveFor(o.fov, shape))) + "° corner to corner",
+        "autoFov", [["Manual"], ["By size · " + preset + "°"]]) +
       choices("Lens", "lens", [["Real FPV lens", "Curved edges"], ["Flat", "Straight edges"]]) +
       choices("Picture shape", "picture", pictureNames) +
       choices("View in Level modes", "steady", [["Fixed to the quad", "Real"], ["Steady horizon", "Easier"]]) +
       (flying
         ? btn("Lens presets, video delay & vibration", "flightLens")
-        : "<p>Lens presets, video delay and camera vibration are under Pause → Camera during a flight.</p>")
+        : "")
     );
   },
   graphics() {
@@ -1288,7 +1283,7 @@ const optionPanes = {
           choices("Particles & camera effects", "effects", [["Off"], ["On"]]) +
           choices("Emissive bloom · High / Ultra", "bloom", [["Off"], ["On"]]) +
           choices("Contact shading · High / Ultra", "contact", [["Off"], ["On"]]) +
-          "<p>Auto detail follows the graphics preset. Low uses sky reflections.</p>",
+          "",
       ) +
       (perf ? fold("Frame report", frameReport(perf)) : "")
     );
@@ -1329,7 +1324,7 @@ const optionPanes = {
             "</small></button>",
         )
         .join("") +
-      '</div><p>Auto chooses an opening track for the map or challenge, then cycles through the score. Pick a track to repeat it. Music softens during flight.</p><button class="btn" id="mixRestore">Reset mix</button>'
+      '</div><button class="btn" id="mixRestore">Reset mix</button>'
     );
   },
   quad() {
@@ -1350,9 +1345,7 @@ const optionPanes = {
         ["Off", "Real"],
         ["On", envelope(fittedFrame(), custom).climb + " m for this quad"],
       ]) +
-      (flying
-        ? "<p>Save a tune or apply weather, then resume the same flight.</p>"
-        : "<p>Change the quad itself in the Hangar or Parts shop.</p>")
+      ""
     );
   },
   more() {
@@ -1562,6 +1555,24 @@ function paintHangar() {
     el.setAttribute("aria-current", String(el.dataset.act === "hangarTab:" + hangarTab));
   dialog.scrollTop = 0;
 }
+// The fitted quad at a glance: drawing, then what it can do.
+function quadCard(f) {
+  const grams = Math.round((f.mass * o.weight) / 100);
+  const able = custom && measure(custom);
+  const volts = f.cells + "S";
+  return (
+    '<div class="quadCard"><figure>' + frameArt(f) + "<figcaption>" + f.name +
+    "<small>" + tuneName() + "</small></figcaption></figure><div class=\"dials\">" +
+    (able
+      ? dial("Thrust to weight", able[0].toFixed(1), "×", able[0] / 12, able[0] < 2 ? "#ff6b5e" : "#5fd0a2") +
+        dial("Hover time", able[1].toFixed(1), "min", able[1] / 20, "#58b7e8") +
+        dial("Wind push", able[2].toFixed(0), "% at 12 m/s", able[2] / 120, able[2] > 90 ? "#ff6b5e" : "#ffb547")
+      : "") +
+    '</div><div class="numbers"><div><small>Mass</small><b id="mass">' + grams +
+    " g</b></div><div><small>Prop</small><b>" + f.diam + "″ " + (f.duct ? "ducted" : "open") +
+    "</b></div><div><small>Battery</small><b>" + volts + " · " + f.capacity + " mAh</b></div></div></div>"
+  );
+}
 function hangar() {
   const f = fittedFrame();
   const section = (name, body) =>
@@ -1579,6 +1590,7 @@ function hangar() {
       "</div>" +
       section(
         "quad",
+        quadCard(f) +
         btn(
           unlimited
             ? "Parts shop · ∞ credits"
@@ -1587,37 +1599,6 @@ function hangar() {
           "primary",
         ) +
           (parkedBuild() ? btn("Return to my quad & tune", "restoreBuild") : "") +
-          (custom
-            ? "<p>Equipped · " +
-              f.name +
-              " · " +
-              custom.p.motor.name +
-              " · " +
-              custom.p.vtx.name +
-              " · " +
-              (o.altTune
-                ? firmware[o.altTune.family]
-                : o.bf
-                  ? "Betaflight " + o.bf.v
-                  : "TrueQuad") +
-              "</p>"
-            : "") +
-          '<div class="numbers"><div><small>Mass</small><b id="mass">' +
-          Math.round((f.mass * o.weight) / 100) +
-          " g</b></div><div><small>Prop</small><b>" +
-          f.diam +
-          "″ " +
-          (f.duct ? "ducted" : "open") +
-          "</b></div><div><small>Battery</small><b>" +
-          f.cells +
-          "S · " +
-          f.capacity +
-          " mAh</b></div></div>" +
-          "<p>FPV " +
-          o.fov +
-          "° · Climb limit " +
-          (o.climbLimit === 1 ? envelope(f, custom).climb + " m above launch" : "off") +
-          "</p>" +
           grid(
             shortcut(SlidersHorizontal, "Tune", "nav:5", tuneName()),
             shortcut(Joystick, "Flight mode & sticks", "openTab:controls", flightModes[flightMode(o)]),
@@ -1626,10 +1607,7 @@ function hangar() {
           choices(
             "Free loaners · picking one parks your build",
             "frame",
-            frames.map((f) => [
-              f.name,
-              f.class + " · " + envelope(f).fov + "°",
-            ]),
+            frames.map((f) => [f.name, f.class, frameArt(f)]),
           ),
       ) +
       section(
@@ -1652,8 +1630,7 @@ function hangar() {
       ) +
       section(
         "physics",
-        "<p>Illustrative models. Sliders use game values only. No aircraft connection or real tuning profiles.</p>" +
-          groups
+        groups
             .map(
               ([heading, fields], i) =>
                 "<details><summary>" +
@@ -1957,6 +1934,7 @@ import {
   saveRecords,
   downloadRecord,
 } from "./firmware/records.js";
+import "./tuning/apps.css";
 function save(s) {
   if(s.mission?.practice||s.testLine)return;
   if(s.mission){
@@ -2415,6 +2393,7 @@ document.addEventListener("input", (e) => {
   }
   if (game && k === "blur") game.setDisplay({ blur: o.blur });
   if (flying && (k === "fov" || k === "tilt")) previewLens();
+  if ((k === "fov" || k === "tilt") && $("cameraArt")) $("cameraArt").innerHTML = cameraArt(o.tilt, o.fov);
   let out = e.target.previousElementSibling;
   out.textContent = out.textContent.replace(/-?\d+/, o[k]);
   if (k === "weight")
@@ -2812,7 +2791,10 @@ document.addEventListener("click", async (e) => {
       if (flying)
         Object.assign(
           o,
-          game.setCamera(action === "view" ? { view: n } : { autoFov: !!n }),
+          // Send the sliders too. A move still waiting for its frame must not be undone.
+          game.setCamera(action === "view"
+            ? { view: n, tilt: o.tilt, fov: o.fov, autoFov: o.autoFov }
+            : { autoFov: !!n, tilt: o.tilt }),
         );
       else if (action === "autoFov") o.autoFov = !!n;
       else o.view = n;

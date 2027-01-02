@@ -39,6 +39,11 @@ def check(browser, fw, key, value):
     def build():
         return page.evaluate("JSON.parse(localStorage['apex.build'])")
 
+    def pause():
+        if page.locator("#pause").is_hidden():
+            page.locator("#hudMenu").tap()
+        page.locator("#pause").tap()
+
     for step in ["pick-frame-1", "next", "next", "fw-" + fw, "next", "next"]:
         click(f'[data-step="{step}"]')
     page.locator("#popup").wait_for(state="hidden")
@@ -46,6 +51,10 @@ def check(browser, fw, key, value):
     action("practice:2")
     page.locator("#play").wait_for()
     page.locator("#popup").wait_for(state="hidden")
+    # The view stays clear. One button brings the options in.
+    assert page.locator('[data-fly-mode="0"]').is_hidden() and page.locator("#pause").is_hidden()
+    assert page.locator("#motorSwitch").is_visible()
+    page.locator("#hudMenu").tap()
     for index in (0, 2, 1):
         page.locator(f'[data-fly-mode="{index}"]').tap()
         assert page.locator('[data-fly-mode][aria-pressed=true]').get_attribute("data-fly-mode") == str(index)
@@ -54,11 +63,11 @@ def check(browser, fw, key, value):
     page.keyboard.down("e")
     page.wait_for_function("!/0\\.0 s$/.test(document.querySelector('#objective').textContent)")
     page.keyboard.up("e")
-    page.locator("#pause").tap()
+    pause()
     line = page.locator(".pauseHub .flightLine")
     paused = line.inner_text()
     assert "Level" in paused and "0.0 s" not in paused
-    for width, height in [(360, 770), (568, 320), (800, 360)]:
+    for width, height in [(640, 360), (568, 320), (800, 360)]:
         page.set_viewport_size({"width": width, "height": height})
         # Each tab fits sideways. Resume and every tab stay on screen.
         for tab in ("controls", "camera", "graphics", "sound", "quad", "more", "quick"):
@@ -83,7 +92,7 @@ def check(browser, fw, key, value):
             }}
         }""")
         page.wait_for_function("!document.querySelector('#padRumble').disabled")
-        for width, height in [(360, 770), (568, 320), (800, 360)]:
+        for width, height in [(640, 360), (568, 320), (800, 360)]:
             page.set_viewport_size({"width": width, "height": height})
             assert page.locator("#popup").evaluate("e => e.scrollWidth <= e.clientWidth+1")
         page.locator("#motionIntensity").fill("50")
@@ -175,7 +184,7 @@ def check(browser, fw, key, value):
     clock = page.locator("#objective").text_content()
     page.locator(".resumeFlight").tap()
     page.wait_for_function("s => document.querySelector('#objective').textContent !== s", arg=clock)
-    page.locator("#pause").tap()
+    pause()
     assert float(line.inner_text().split()[-2]) > float(paused.split()[-2])
     # Resume straight from a detail panel. A new pause starts on Quick.
     action("tab:more")
@@ -183,7 +192,7 @@ def check(browser, fw, key, value):
     clock = page.locator("#objective").text_content()
     page.locator(".quickResume").tap()
     page.wait_for_function("s => document.querySelector('#objective').textContent !== s", arg=clock)
-    page.locator("#pause").tap()
+    pause()
     assert page.locator('.optTab[aria-current="true"]').get_attribute("data-act") == "tab:quick"
     assert not errors, errors
     print(f"{fw} passed · saved {key}, discarded second draft and resumed in Horizon", flush=True)

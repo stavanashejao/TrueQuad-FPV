@@ -220,6 +220,16 @@ The four props use the selected blade count and spin in opposing pairs at a deli
 
 [See the Halo 3.5″ menu](docs/views/alpine-valley.jpg)
 
+## Ready for the next release
+
+Not released yet.
+
+- **Firmware screens in their own style.** Betaflight, the INAV Configurator and Mission Planner each keep their own colors, menus and layout. Live 3D quad, instruments, receiver bars, motor test, rate and filter curves, mode ranges, battery, failsafe and fence pictures follow the values you edit.
+- **Clear view in flight.** The screen shows the power button, battery and signal gauges, speed and height. One button opens every other control, which hides again by itself.
+- **Pictures in the menus.** Flight modes, stick response, camera, lens, graphics and hangar use drawings and dials in place of small print.
+- **Landscape only.** A phone held upright asks you to turn it.
+- **Fixed:** changing the view straight after moving the camera tilt could undo the tilt.
+
 ## What changed in Android 1.20
 
 **Better parts, steadier sticks, a living landscape.**

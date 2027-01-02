@@ -63,9 +63,8 @@ export function visible(o, k) {
   return o.osd?.hud?.[k] ?? k !== "plotPanel";
 }
 export function hudOptions(o) {
-  return `<details class="hudOptions"><summary>Flight HUD</summary>
+  return `<details class="hudOptions"><summary>Flight screen</summary>
  <div class="hudActions"><button type="button" data-preset-hud="off">Hide all</button><button type="button" data-preset-hud="on">Show all</button><button type="button" data-preset-hud="reset">Defaults</button></div>
- <p>Double-tap open sky to pause with the button hidden. Firmware instruments have separate switches.</p>
  ${Object.entries(groups)
    .map(
      ([name, group]) =>
@@ -152,7 +151,7 @@ export function applyHud(play, o) {
   bar.classList.toggle(
     "hudOff",
     Array.from(bar.children).every(
-      (n) => n.hidden || n.classList.contains("hudOff"),
+      (n) => n.hidden || n.id === "hudMenu" || n.classList.contains("hudOff"),
     ),
   );
 }

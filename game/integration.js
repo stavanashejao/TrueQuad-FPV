@@ -155,11 +155,20 @@ function editSystem(key,x){
 const inavGain = document.querySelector('[data-gain="mc_p_roll"]');
 inavGain.value = "67";
 inavGain.dispatchEvent(new window.Event("input", { bubbles: true }));
+// Mission Planner keeps its pages under DATA, SETUP, CONFIG and SIMULATION.
+function openPage(name){
+ const q='#altSettings [data-step="'+name+'"]';
+ for(const top of ["SETUP","CONFIG","SIMULATION"]){
+  if(document.querySelector(q)) break;
+  click('#altSettings [data-top="'+top+'"]');
+ }
+ click(q);
+}
 function checkFeatureTabs(){
  assert(!document.querySelector("#gpsSetup,#editOSD"));
- click('[data-step="GPS"]');
+ openPage("GPS");
  assert(document.querySelector("#gpsSetup")&&!document.querySelector("#editOSD"));
- click('[data-step="OSD"]');
+ openPage("OSD");
  assert(document.querySelector("#editOSD")&&!document.querySelector("#gpsSetup"));
 }
 checkFeatureTabs();
@@ -205,11 +214,24 @@ function selectFirmware(family) {
 selectFirmware("ap");
 assert(document.querySelector("#altSettings.ap"));
 checkFeatureTabs();
-for (const tab of ["Acro", "Filters", "Extended Tuning"])
-  click(`#altSettings nav [data-step="${tab}"]`);
-click('[data-step="Virtual systems"]');editSystem("VTX_BAND",4);editSystem("VTX_CHANNEL",7);
+for (const tab of ["DATA", "Radio", "Battery", "Motors", "FailSafe", "Video", "Logging", "Flight Modes", "GeoFence", "Basic Tuning", "Loiter", "Acro", "Filters", "Extended Tuning"]) {
+  openPage(tab);
+  assert(document.querySelector('#altSettings [data-step="' + tab + '"][aria-pressed="true"]'), tab);
+}
+// The FailSafe pictures press the real parameter.
+openPage("FailSafe");
+click('#altSettings [data-pick="FS_THR_ENABLE:3"]');
+assert.equal(document.querySelector('[data-option="FS_THR_ENABLE"]').value, "3");
+openPage("Basic Tuning");
+const basicSlider = document.querySelector('[data-basic="0"]');
+basicSlider.value = "0.15";
+basicSlider.dispatchEvent(new window.Event("input", { bubbles: true }));
+openPage("Extended Tuning");
+for (const k of ["RLL_P", "RLL_I", "PIT_P", "PIT_I"])
+  assert.equal(document.querySelector('[data-gain="ATC_RAT_' + k + '"]').value, "0.15");
+openPage("Virtual systems");editSystem("VTX_BAND",4);editSystem("VTX_CHANNEL",7);
 assert.match(document.querySelector("[data-freq]").textContent,/5917/);
-click('[data-step="Full Parameter List"]');
+openPage("Full Parameter List");
 const apSearch = document.querySelector("#firmwareSearch");
 apSearch.value = "ATC_RAT_RLL_P";
 apSearch.dispatchEvent(new window.Event("input", { bubbles: true }));
@@ -246,7 +268,15 @@ for (const { dataset: { page } } of document.querySelectorAll(".bfShell aside [d
   assert(document.querySelector(`.bfShell aside [data-page="${page === "cli" ? "catalog" : page}"][aria-pressed="true"]`), page);
 }
 click('[data-page="osd"]');editSystem("overlay",1);editSystem("osd_crosshairs_pos",3111);
+// The switch beside an on / off list and the element list both write the draft.
+const overlayFlip = document.querySelector('[data-option="overlay"]').nextElementSibling;
+assert(overlayFlip.matches('[role="switch"][aria-checked="true"]'));
+click('[data-page="vtx"]');
+click('.vtxGrid [aria-pressed="false"]');
+const chosenChannel = [document.querySelector('[data-option="vtx_band"]').value, document.querySelector('[data-option="vtx_channel"]').value];
+assert.deepEqual(chosenChannel, ["1", "1"]);
 click("#bfSave");
+assert.equal(JSON.parse(localStorage.getItem("apex.build")).extensions.bf.vtx_band,1);
 assert.equal(JSON.parse(localStorage.getItem("apex.build")).extensions.bf.osd_crosshairs_pos,3111);
 assert.equal(JSON.parse(localStorage.getItem("apex.build")).osd.bf.gpsFix[0],1);
 click('[data-act="nav:4"]');
@@ -261,7 +291,7 @@ assert.equal(
 );
 click('[data-act="nav:5"]');
 assert(document.querySelector("#altSettings.inav"));
-for (const tab of ["Rates & Expo", "Filters", "Settings", "PID gains"])
+for (const tab of ["Setup", "Sensors", "Motors", "Configuration", "Failsafe", "Advanced", "Receiver", "Modes", "Video", "Blackbox", "PID gains", "Rates & Expo", "Filters", "Mechanics", "Settings", "PID gains"])
   click(`#altSettings nav [data-step="${tab}"]`);
 click('#altSettings [data-step="save"]');
 click('[data-act="nav:1"]');

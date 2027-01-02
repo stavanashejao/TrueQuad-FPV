@@ -74,7 +74,10 @@ export function arrange(root, rows) {
   };
   const used = [];
   for (const n of play.querySelectorAll(
-    "#flightModes,#returnHome,#stats,#centerSteer,.stick,#plotPanel,#crosshair",
+    // Free space on a clear view includes the faint, see-through stick pads.
+    play.classList.contains("tray") || !bar.width
+      ? "#motorSwitch,#hudMenu,.readings,.target,#snap,#flightModes,#returnHome,#stats,#centerSteer,#plotPanel,#crosshair"
+      : "#flightModes,#returnHome,#stats,#centerSteer,#plotPanel,#crosshair",
   )) {
     const box = n.getBoundingClientRect();
     if (box.width && box.height)

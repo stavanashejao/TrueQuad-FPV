@@ -67,8 +67,8 @@ with sync_playwright() as pw:
     assert saved()["autoFov"] is False and saved()["fov"]==45 and saved()["djiGoggles"]==1
     act("flightLens")
     click('[data-lens-mode="auto"]')
-    page.set_viewport_size({"width":360,"height":780})
-    capture("camera-portrait")
+    page.set_viewport_size({"width":640,"height":360})
+    capture("camera-small")
     click("#lensApply")
     assert saved()["fov"]==99 and saved()["autoFov"] is True
     act("tab:quad")
@@ -76,7 +76,7 @@ with sync_playwright() as pw:
     assert page.locator(".wxColumn tbody tr").count()==6
     assert "Climb limit off" in page.locator("#wxLoad").inner_text()
     page.locator(".wxColumn").evaluate('e=>e.scrollIntoView({block:"center"})')
-    capture("wind-portrait")
+    capture("wind-small")
     page.set_viewport_size({"width":800,"height":360})
     page.locator(".wxColumn").evaluate('e=>e.scrollIntoView({block:"center"})')
     capture("wind-landscape")

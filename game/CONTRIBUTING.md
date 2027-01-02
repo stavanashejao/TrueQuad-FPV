@@ -6,7 +6,7 @@ When adding tuning controls, put them in the matching firmware tab. Keep GPS set
 
 ## Good first contributions
 
-- Try the settings editor in portrait and landscape. Include the screen size and a screenshot if text, units or a control becomes hard to reach.
+- The game is landscape only. Try the settings editor at 640 × 360 and at a tablet size. Include the screen size and a screenshot if text, units or a control becomes hard to reach.
 - Compare one label, dependency or range with the [tagged upstream sources](tuning/README.md). Include the exact version and source link.
 - Reproduce a flight behavior on two frames, record the inputs and explain what changes. Distinguish simulator measurements from physical measurements.
 - Improve an exercise by adding a prediction, a controlled change and a way to check it on a graph.

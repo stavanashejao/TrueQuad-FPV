@@ -10,6 +10,7 @@ import { checkLine } from "./parks/lines.js";
 import { PaceLine } from "./parks/pace-line.js";
 import { Take } from "./parks/film.js";
 import {applyHud,visible} from "./firmware/hud.js";
+import {flightTray,flightGauges} from "./flight-tray.js";
 import { positionCue } from "./firmware/placement.js";
 import { backupView, blankFrame } from "./backup-view.js";
 import { PracticeCoach, FlightCoach, signature } from "./intelligence/flight-coach.js";
@@ -257,9 +258,11 @@ export async function enterGame({
     applyHud($("play"),o);
     fpsLabel.hidden=!o.meter;
   }
+  const tray = flightTray($("play"), $("hudMenu"), () => hud());
   let lastTap;
   function skyTap(e){
-    if (!running || visible(o,"pause") || e.target.closest("button,select,#sticks,.bar,#plotPanel")) return;
+    if (!running || e.target.closest("button,select,#sticks,.bar,#plotPanel")) return;
+    if (tray.open) { tray.set(false); return; }
     if(lastTap && e.timeStamp-lastTap.timeStamp<400 && Math.hypot(lastTap.clientX-e.clientX,lastTap.clientY-e.clientY)<48){
       lastTap=null;
       pauseOpen();
@@ -812,6 +815,7 @@ export async function enterGame({
     sticks.dispose();
     commit();
     $("play").removeEventListener("pointerup",skyTap);
+    tray.dispose();
     window.removeEventListener("resize", fit);
     window.removeEventListener("keyup", kbd);
     window.removeEventListener("keydown", kbd);
@@ -1555,6 +1559,16 @@ export async function enterGame({
       batteryText += " · " + hot.join(" + ") + " HOT";
     }
     if ($("bat").textContent !== batteryText) $("bat").textContent = batteryText;
+    play.dataset.task = mode || attempt || home.blocked ? "on" : "";
+    play.dataset.photo = mode === 3 ? "on" : "";
+    play.dataset.flying = sim.armed && active ? "on" : "";
+    play.dataset.homing = home.phase ? "on" : "";
+    flightGauges($("gauges"), {
+      pack: sim.meter.absent ? null : sim.meter.percent ?? sim.energy, stage: sim.meter.stage,
+      video: sim.hw ? signalPct/100 : null, radio: sim.rxQuality,
+      damage: sim.damage.map((x, i) => Math.max(x, sim.motorDamage[i])),
+      hot: sim.powertrain.thermalLimit,
+    });
     $("objective").textContent = attempt?task.name+" · "+Math.ceil(attempt.limit-t)+" s":tasks[mode][0] + "  /  " + t.toFixed(1) + " s";
     $("progress").textContent = active
       ? attempt?attempt.label:[

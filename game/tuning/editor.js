@@ -4,6 +4,8 @@ import {
   createElement,
   Gauge,
   Radio,
+  Lightbulb,
+  Wrench,
   Fan,
   Settings,
   Cpu,
@@ -14,10 +16,7 @@ import {
   ToggleRight,
   MapPin,
   Database,
-  ChartLine,
-  FileText,
   Search,
-  SlidersHorizontal,
   Terminal,
   Gamepad2,
   Drone,
@@ -80,12 +79,17 @@ const appTabs = {
   Options: "tabOptions",
   "Blackbox viewer": "tabBlackboxViewer",
 };
+import { visualize, slot, pieces, sticks } from "./visuals.js";
+import { resolve } from "../firmware/registry.js";
+import { flightModes, modeSettings } from "../flight-controls.js";
+import { firmware } from "../garage/firmware.js";
+import { byId } from "../garage/parts.js";
+import { frames } from "../physics.js";
 const catalogs = { [current]: modern };
 import { panelFor } from "../firmware/panel.js";
+// The order of the Betaflight App. The game's own pages follow below a line.
 const tabs = {
-  systems: "Virtual systems",
-  controller: "Controller settings",
-  quad: "Quad tuning",
+  setup: "Setup",
   sensors: t("tabSensorConfig"),
   configuration: t("tabConfiguration"),
   power: t("tabPower"),
@@ -97,13 +101,75 @@ const tabs = {
   motors: t("tabMotorTesting"),
   osd: t("tabOsd"),
   vtx: t("tabVtx"),
-  logging: t("tabLogging"),
+  led_strip: "LED Strip",
   onboard_logging: t("tabOnboardLogging"),
-  "Blackbox viewer": t("tabBlackboxViewer"),
   cli: t("tabCLI"),
-  Options: t("tabOptions"),
-  catalog: "Search settings",
+  controller: "Controller",
+  quad: "Quad",
+  systems: "All systems",
+  catalog: "Search",
 };
+// Firmware groups shown on each page.
+const sections = {
+  sensors: ["Sensors"],
+  configuration: ["Flight records", "Turtle mode"],
+  power: ["Power"],
+  failsafe: ["Failsafe"],
+  receiver: ["Receiver"],
+  auxiliary: ["Heading"],
+  gps: ["GPS", "Fence", "Position hold", "Altitude hold"],
+  motors: ["Flight"],
+  osd: ["OSD"],
+  vtx: ["Video"],
+  led_strip: ["LED strip"],
+  onboard_logging: ["Logging"],
+};
+// A picture leads every page. The numbers that shape it follow.
+function pictures(page, o) {
+  const cell = (title, html, cls = "") => '<figure class="vizCard ' + cls + '"><figcaption>' + title + "</figcaption>" + html + "</figure>";
+  const grid = (...cells) => '<div class="vizGrid">' + cells.join("") + "</div>";
+  const fitted = (k) => byId.get(o.parts?.[k])?.name ?? "—";
+  switch (page) {
+    case "setup":
+      return grid(
+        cell("", pieces.model + sticks, "tall"),
+        cell("Instruments", pieces.instruments),
+        cell("System info", '<dl class="vizInfo">' + [
+          ["Firmware", firmware.bf], ["Mode", flightModes[flightMode(o)]], ["Motors", fitted("motor")], ["Battery", fitted("pack")],
+          ["Frame", fitted("frame") === "—" ? frames[o.frame].name : fitted("frame")],
+        ].map(([k, v]) => "<dt>" + k + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl>"),
+      );
+    case "sensors":
+      return grid(cell("Gyroscope", pieces.gyro), cell("Attitude", pieces.instruments));
+    case "power":
+      return grid(cell("Battery", slot("battery")));
+    case "failsafe":
+      return grid(
+        cell("Stage 2", slot("failsafe")),
+        cell("Procedure", '<div class="vizChoice">' + [["Land", 0, "M8 4v14M3 13l5 6 5-6M1 23h14"], ["Drop", 1, "M8 2v9M8 11l-5 8M8 11l5 8M1 23h14"], ["GPS Rescue", 2, "M1 12 8 4l7 8M4 10v11h8V10"]]
+          .map(([name, v, d]) => '<button type="button" data-set=\'{"failsafe_procedure":' + v + '}\' data-pick="failsafe_procedure:' + v + '"><svg viewBox="0 0 16 25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>' + name + "</button>").join("") + "</div>"),
+      );
+    case "receiver":
+      return grid(cell("Channels", pieces.channels, "tall"), cell("Preview", pieces.model), cell("Move the sticks", sticks), cell("RC graph", pieces.trace, "wide"));
+    case "auxiliary":
+      return slot("modes");
+    case "gps":
+      return grid(cell("Satellites", slot("gps")), cell("Fence", slot("fence")));
+    case "motors":
+      return grid(cell("Quad X", pieces.motors), cell("Gyro", pieces.gyro), cell("Motors", pieces.sliders, "wide"));
+    case "osd":
+      return slot("osd");
+    case "vtx":
+      return grid(cell("VTX table · MHz", slot("vtx"), "wide"));
+    case "pid":
+      return grid(cell("Gains", slot("pid")), cell("Stick test", pieces.model + sticks));
+    case "rates":
+      return grid(cell("Rates preview", slot("rates")), cell("Rates model", pieces.model + sticks));
+    case "filter":
+      return grid(cell("Filter response", slot("filters"), "wide"));
+  }
+  return "";
+}
 const simulatedPanels = {
   sensors: [
     "acc_lpf_hz",
@@ -131,6 +197,8 @@ const simulatedPanels = {
   ],
 };
 const icons = {
+  setup: Wrench,
+  led_strip: Lightbulb,
   controller: Gamepad2,
   quad: Drone,
   systems: Settings,
@@ -145,11 +213,8 @@ const icons = {
   motors: Fan,
   osd: Monitor,
   vtx: RadioTower,
-  logging: FileText,
   onboard_logging: Database,
-  "Blackbox viewer": ChartLine,
   cli: Terminal,
-  Options: SlidersHorizontal,
   catalog: Search,
   rates: Gauge,
   filter: Funnel,
@@ -359,8 +424,9 @@ export function editor({
     kind = "All",
     ver = current,
     msg = "",
-    area = "";
-  let ext;
+    area = "",
+    showHelp = false;
+  let ext, pictured;
   function reset(source = config) {
     ext = panelFor("bf", source);
     o = { ...source, bf: profile(source.bf) };
@@ -535,50 +601,17 @@ export function editor({
     if (page === "controller") body = controller(o);
     if (page === "quad") body = quad(o);
     if (!bfPage && page !== "controller" && page !== "quad") {
-      const groups = new Map();
-      for (const [name, tab, , section, , key] of app) {
-        if (tab !== page) continue;
-        const label = section || tabs[page];
-        if (!groups.has(label)) groups.set(label, []);
-        groups
-          .get(label)
-          .push(
-            '<div class="bfEntry"><strong>' +
-              esc(name) +
-              "</strong><small>Reference only · " +
-              esc(key) +
-              "</small></div>",
-          );
-      }
       const supported = (simulatedPanels[page] ?? [])
         .filter((key) => o.bf && Object.hasOwn(versions[ver], key))
         .map((key) => field(c, key))
         .join("");
-      const section = {
-        osd: "OSD",
-        gps: "GPS",
-        logging: "Logging",
-        vtx: "Video",
-        sensors: "Sensors",
-        power: "Power",
-        motors: "Flight",
-        configuration: "Flight records",
-        auxiliary: "LED strip",
-        failsafe: "Receiver",
-      }[page];
-      body =
-        page === "systems"
-          ? o.bf
-            ? ext.markup("other")
-            : "Select Betaflight to edit these systems."
-          : (section && o.bf ? ext.markup([section]) : "") +
-            (supported ? box("Simulated settings", supported) : "") +
-            '<div class="bfNote">Betaflight App ' +
-            current +
-            " · Upstream reference entries below. Search settings for firmware names, source lines and availability.</div>" +
-            Array.from(groups, ([heading, entries]) =>
-              box(heading, entries.join("")),
-            ).join("");
+      body = !o.bf
+        ? '<div class="bfNotice">Choose Betaflight to use this page. <button id="activate">Use ' + ver + "</button></div>"
+        : page === "systems"
+          ? ext.markup("other")
+          : pictures(page, o) +
+            (supported ? box(tabs[page], supported) : "") +
+            (sections[page] ? ext.markup(sections[page]) : "");
     }
     if (page === "pid" && !o.bf && !o.altTune) {
       body =
@@ -631,6 +664,7 @@ export function editor({
                 : pid(c, expert, showAll);
       body =
         (pageName() === "pid" ? header() : "") +
+        (o.bf ? pictures(page, o) + (page === "receiver" ? ext.markup(sections.receiver) : "") : "") +
         (!o.bf
           ? '<div class="bfNotice">Preview · Select Betaflight in Controller to use these settings. <button id="activate">Use ' +
             ver +
@@ -649,39 +683,39 @@ export function editor({
       Object.entries(tabs)
         .map(([p, n]) => escButton(p, n, pageName() === p))
         .join("") +
-      '</aside><div id="bfBody"><div class="bfTitle">' +
+      '</aside><div id="bfBody"><div class="bfTitle"><span>' +
       sectionTitle() +
-      '</div><div class="bfLine">' +
+      '</span><div class="bfLine">' +
       (onboarding || start !== "pid" ? "" : model) +
       '<span id="presetState" role="status">' +
       tuneLabel(o) +
       "</span>" +
       '<button id="restoreTune">Reset tune</button>' +
       (page === "pid" && o.bf
-        ? '<label class="bfExpert"><input type="checkbox" id="bfExpert" ' +
+        ? '<label class="bfExpert"><input type="checkbox" role="switch" id="bfExpert" ' +
           (expert ? "checked" : "") +
           ">" +
           t("expertMode") +
           "</label>"
         : "") +
-      "</div>" +
+      '<button id="bfHelp" class="bfQ" aria-pressed="' + showHelp + '" aria-label="Show explanations">?</button>' +
+      "</div></div>" +
       coachMarkup(o, issue) +
-      featureTools(page,o) +
       body +
+      featureTools(page,o) +
       '</div></div><div class="bfFoot"><output id="bfStatus" role="status"></output><button id="bfRefresh">' +
       t("refresh") +
       '</button><button id="bfSave">' +
       (onboarding ? "Save & equip" : t("save")) +
       "</button></div>";
+    root.classList.toggle("help", showHelp);
     bindHud(root,o);
     bindCoach(root, o, issue);
     if (page === "catalog") search();
     for (const d of root.querySelectorAll("details"))
       if (closed.has(d.querySelector("summary").textContent)) d.open = false;
     get("bfStatus").textContent =
-      msg ||
-      "Virtual only · " +
-        (o.bf ? "Betaflight " + ver + " · Approximation" : "TrueQuad");
+      msg || (o.bf ? "Betaflight " + ver : "TrueQuad");
     const aside = root.querySelector("aside");
     aside.scrollLeft = navX;
     aside.scrollTop = navY;
@@ -703,6 +737,20 @@ export function editor({
       aside.scrollTop = active.offsetTop - 8;
     get("bfBody").scrollTop = scroll;
     previews(root, c);
+    pictured?.stop();
+    pictured = visualize(root, context, {
+      mode(i) {
+        Object.assign(o, modeSettings(i));
+      },
+      osd(osd, extensions) {
+        o.osd = osd;
+        ext = panelFor("bf", { extensions });
+      },
+    });
+  }
+  // What the pictures read: the live draft, before it is saved.
+  function context() {
+    return { family: "bf", c: { ...resolve("bf", ext.draft.bf), ...c }, o, draft: draft() };
   }
   function edit(k, value) {
     const next = profile(update(c, k, value));
@@ -851,6 +899,13 @@ export function editor({
         b = banks[ver],
         s = scope();
       msg = "";
+      if (id === "bfHelp") {
+        showHelp = !showHelp;
+        root.classList.toggle("help", showHelp);
+        el.setAttribute("aria-pressed", String(showHelp));
+        return;
+      }
+      if (["flip", "set", "press", "mode", "spin"].some((k) => k in el.dataset)) return;
       if (id === "showAll") showAll = !showAll;
       if (el.dataset.page) {
         page = el.dataset.page;
