@@ -1,6 +1,7 @@
 import { patchGLSL, radianceGLSL } from "./parks/materials.js";
 import { cragGLSL } from "./parks/crag.js";
 import {washGLSL} from "./parks/interaction.js";
+import {groundingGLSL} from "./parks/grounding.js";
 import learnedDetail from "./intelligence/detail.json" with { type: "json" };
 // Texture colors here are display-referred, including the aerial mosaics.
 // Keep the sky, reflected lighting, terrain and water in that same space.
@@ -10,6 +11,17 @@ uniform float mist, clock, rain, dynamicSky, detailLevel;
 uniform vec3 skyTint;
 uniform float nightSky;
 uniform vec2 cloudTravel;
+uniform float cloudShade,wetness,valleyMist;
+// Broken cumulus: soft-edged patches of shade that cross the land at the
+// speed of the wind. The sun between them stays at full strength.
+float cloudShadow(vec3 at){
+ if(cloudShade<=0.)return 1.;
+ vec2 p=at.xz+sun.xz*(540.-at.y)/max(.2,sun.y)-cloudTravel;
+ vec2 a=p*.0052;
+ a+=.35*vec2(sin(a.y*2.7+1.),sin(a.x*2.3));
+ float n=sin(a.x+sin(a.y*1.6))*.5+sin(a.y*2.3-a.x)*.27+sin(a.x*4.1+a.y*3.3)*.12+sin(a.y*7.9-a.x*5.7)*.05;
+ return 1.-cloudShade*smoothstep(.12,.42,n);
+}
 // Two broad wind-advected bands shared by sky and land. No additional
 // textures or per-frame cloud meshes. Same clock as the weather director.
 float cloudLayer(vec2 p){
@@ -57,7 +69,7 @@ float visibilityAt(vec3 world,bool simple){
  }
  return mix(visibility/9.,1.,smoothstep(.45,.495,edge));
 }
-float sunlight(vec3 world){return visibilityAt(world,fastShadow>.5);}
+float sunlight(vec3 world){return visibilityAt(world,fastShadow>.5)*cloudShadow(world);}
 vec3 air(vec3 color,vec3 pos){
  vec3 delta=pos-cameraPosition;
  float d=length(delta);
@@ -67,6 +79,14 @@ vec3 air(vec3 color,vec3 pos){
  // accounts for forward scattering around the solar direction.
  float bank=exp(-abs(pos.y-74.)*.009)*(.64+.28*sin(pos.x*.008+pos.z*.004-clock*.055));
  float haze=(.1+.9*mist)*bank*(1.-exp(-d*.0015));
+ // Morning mist settles in hollows and over water. Its density halves every
+ // few metres of height, integrated exactly along the line of sight.
+ if(valleyMist>.01){
+  float h=9.+2.5*sin(pos.x*.011+clock*.03)+2.*sin(pos.z*.014-clock*.021);
+  float up=max(-1.,cameraPosition.y)/h,down=max(-1.,pos.y)/h,dh=down-up;
+  float column=abs(dh)<.02?exp(-up):(exp(-up)-exp(-down))/dh;
+  haze+=valleyMist*1.9*(1.-exp(-d*.0052*max(0.,column)*(.8+.2*sin(pos.x*.031+pos.z*.023-clock*.05))));
+ }
  float thickness=.00023+.00018*low+.00015*glow+mist*(.0013+.0028*low);
  vec3 tint=mix(fogC,vec3(1.,.846,.645),.46*glow*(1.-mist)*mix(1.,directC.r,dynamicSky));
  float shafts=0.;
@@ -164,6 +184,7 @@ varying float shade;
 uniform sampler2D gravel,rock,sand,aerial,horizon,leafFloor;
 uniform sampler2D rockSurface,soilSurface,ambientMap;
  ${patchGLSL}
+ ${groundingGLSL}
  ${cragGLSL}
 uniform float extent,diameter;
 uniform vec3 skyLight;
@@ -374,7 +395,7 @@ void main(){
  float pore=nearMap*clamp(.34-dot(albedo,vec3(.21,.72,.07)),0.,.34);
  // Wind-sculpted sand relief fades before the grooves become subpixel.
  if((biome==1||shore>.02)&&d<27.){
- float mask=(biome==1?meadow:shore)*(1.-smoothstep(5.,26.,d));
+ float mask=(biome==1?meadow:shore*(biome==2?1.:.2))*(1.-smoothstep(5.,26.,d));
  float phase=dot(pos.xz,vec2(14.,24.))+bend*2.+patchiness*4.+.45*sin(pos.x*3.8+pos.z);
  float ridge=sin(phase)*mask;
  N=normalize(N+vec3(.052,0.,.081)*ridge);
@@ -382,17 +403,29 @@ void main(){
  }
 
  float pooling=smoothstep(.22,.8,.5+patchiness*2.8+soil.r-.5+grit)*smoothstep(.25,.99,N.y);
- float moisture=rain*(.34+.66*pooling);
+ float moisture=wetness*(.34+.66*pooling);
+ // Standing water settles in the lowest part of level ground.
+ float puddled=0.;
+ #if !defined(STONE_ONLY)
+ float level0=normalize(n).y;
+ if(wetness>.02&&d<160.&&level0>.94&&pos.y>.4){
+  float basin=.64*groundPatch(uv*.29)+.36*groundPatch(uv*.97+7.);
+  float level=.9-.3*wetness;
+  puddled=smoothstep(level-.02,level+.045,basin+.03*grit)*smoothstep(.97,.997,level0)*(biome==1?.5:.8);
+  N=normalize(mix(N,vec3(0.,1.,0.),puddled*.96));
+  moisture=max(moisture,puddled);
+ }
+ #endif
  rough=mix(rough,.15,moisture);
  float moss=(1.-meadow)*smoothstep(.22,.72,N.y)*smoothstep(mix(.42,.3,closeRock),mix(.66,.84,closeRock),field.g+patchiness+.09*rain);
  if(biome!=1 && pos.y<310.)albedo=mix(albedo,vec3(.19,.32,.135),moss*.74);
  float ao=(1.-pore*.31)*mix(1.,.5+.5*cracks,bare);
  #if !defined(STONE_ONLY)
  ao-=.34*texture2D(ambientMap,uv/diameter+.5).r;
+ ao*=1.-.62*grounded(pos.xz);
  #endif
  float lit=min(mix(shade,1.,dynamicSky),mix(1.,sunlight(pos+N*1.15),.68));
  float cliff=1.-smoothstep(.09,.47,N.y);
- if(dynamicSky>.5)lit*=1.-.24*cloudLayer(pos.xz+sun.xz*(540.-pos.y)/max(.09,sun.y));
  float direct=mix(max(dot(N,sun),0.),.27+.38*largeRock.r,.26*cliff)*lit;
  vec3 light=skyLight*.16+ambientC*(.94+.26*max(N.y,0.))+directC*(direct+.07);
  // Warm slopes, cool skylight and a rain-dependent specular lobe.
@@ -402,8 +435,23 @@ void main(){
  float grazing=pow(1.-clamp(dot(N,eye),0.,1.),4.);
  float shadow=mix(.93,1.,lit);
  float wet=mix(.61,1.,smoothstep(.2,1.52,pos.y+grit));
+ #if !defined(STONE_ONLY)
+ // The swash runs up the beach and drains. Sand just above it stays dark and
+ // shiny, and dries out over a ragged band higher up.
+ if(pos.y<1.9&&pos.y>-.6&&level0>.55){
+  float reach=(biome==2?.34:.09),ragged=.5*groundPatch(uv*.31+2.)+.3*groundPatch(uv*1.3)-.4;
+  float run=reach*(.5+.5*sin(clock*.62+uv.x*.07+uv.y*.05+ragged*3.));
+  float soaked=1.-smoothstep(reach*.9,reach*2.6+.28,pos.y+ragged*.5);
+  float film=1.-smoothstep(run-.02,run+.1,pos.y+ragged*.16);
+  wet=min(wet,mix(1.,.62,soaked));
+  moisture=max(moisture,max(soaked*.5,film*.95));
+  puddled=max(puddled,film*.6);
+  N=normalize(mix(N,normalize(n),max(soaked*.4,film*.85)));
+ }
+ #endif
  vec3 c=albedo*light*shadow*wet*ao*(1.-.25*moisture)*(1.+detail*.55)+directC*wetGlint*(.44-.35*rough);
  c=mix(c,skyTint*vec3(.44,.6,.76),moisture*grazing*.56);
+ c=mix(c,skyTint*mix(vec3(.58,.66,.74),vec3(.2,.31,.47),clamp(-normalize(pos-cameraPosition).y*1.6,0.,1.))*(.75-.25*rain),puddled*(.1+.8*grazing));
  if(extent==0.)c=mix(c,distant,coarseBlend);
  gl_FragColor=vec4(air(c,pos),1.);
  #else
@@ -539,7 +587,10 @@ void main(){
  slope+=trail.y*small*.22;
  // The breaker is tied to crest phase, with a wider aerated swash
  // across shallow ground and a narrow wet edge over exposed sand.
- float shore=1.-smoothstep(.03,.21+.36*surf,depth+.06*large.x);
+ // Small bars and ripples in the sand break up the waterline, which would
+ // otherwise follow the straight edges of the survey grid.
+ float skim=depth+.16*small.x+.1*capillary.y+.1*large.x;
+ float shore=(1.-smoothstep(.03,.21+.36*surf,skim))*(.62+.38*sin(clock*.62+skim*(surf>.5?9.:16.)+large.x*9.));
  float breaking=surface.z*smoothstep(-.07,.42,surface.w+large.x*.24);
  float whitecaps=smoothstep(.56,.92,wind)*smoothstep(.38,.75,surface.w)*smoothstep(.04,.16,length(slope));
  float froth=clamp(.31*shore+breaking*.87+whitecaps*.69,0.,1.);
@@ -554,6 +605,8 @@ void main(){
  if(reflecting>.5)env=mix(env,texture2D(mirrorMap,clamp(sampleUV,.002,.998)).rgb,coverage);
  float glint=max(dot(reflected,sun),0.);
  float fresnel=.02037+.97963*pow(clamp(1.-dot(normal,-ray),0.,1.),5.);
+ // A film a few centimetres deep shows the sand, not a mirror.
+ fresnel*=.3+.7*smoothstep(.02,.5,skim);
  float light=sunlight(pos);
  // Water IOR 1.333. Estimate the refracted bottom intercept against a
  // local horizontal bed. Two-way Beer-Lambert RGB transmittance.
@@ -573,5 +626,6 @@ void main(){
  float foam=(froth*(.18+lace*.94)+shore*lace*.24)*(1.-smoothstep(120.,710.,d));
  color*=1.-.36*trail.x;
  color=mix(color,skyTint*vec3(.92,.976,1.)*(.71+.27*light),min(1.,foam+agitation*.24+trail.y));
- gl_FragColor=vec4(air(color,pos),1.);
+ float cover=max(smoothstep(.0,.3,skim),min(1.,foam*1.3)*smoothstep(-.03,.04,skim));
+ gl_FragColor=vec4(air(color,pos),mix(1.,cover,1.-smoothstep(.5,.9,depth)));
 }`;

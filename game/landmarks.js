@@ -486,10 +486,55 @@ export function collisionGrid(boxes, landscape, land, pad) {
     const spread = (tree.width ?? 0.2) * h;
     put([x, y + h / 2, z, spread, h / 2, spread, tree]);
   });
+  // Crowns of the smaller parks. Their trunks are already solid boxes.
+  (landscape.crowns ?? []).forEach((tree) => {
+    const [x, y, z, h] = tree;
+    put([x, y + h / 2, z, tree.width * h, h / 2, tree.width * h, tree]);
+  });
   landscape.stones.forEach(([x, y, z, r]) =>
     put([x, y, z, r * 0.78, r * 0.52, r * 0.78]),
   );
-  return (p, r) => {
+  // Trees standing near a point, each once.
+  const near = new Set();
+  function treesAround(x, z) {
+    for (const entry of grid.get(key(Math.floor(x / size), Math.floor(z / size))) || [])
+      if (entry[6]) near.add(entry);
+  }
+  // Shelter behind trees, from 0 to 1. The crown lets part of the wind through,
+  // and the slow, broken air behind it recovers over some ten tree heights.
+  detect.lee = (p, cs, sn) => {
+    near.clear();
+    for (const back of [0, 0.5 * size, size, 1.6 * size]) treesAround(p.x - cs * back, p.z - sn * back);
+    let shade = 0;
+    for (const [bx, by, bz, w, h] of near) {
+      const dx = p.x - bx,
+        dz = p.z - bz,
+        along = dx * cs + dz * sn,
+        H = 2 * h;
+      if (along < -w * 0.5 || along > 10 * H) continue;
+      const side = Math.abs(dx * sn - dz * cs) / (w * 1.1 + 0.1 * Math.max(0, along));
+      if (side >= 1) continue;
+      const over = (p.y - by + h) / H,
+        level = over < 0.95 ? 1 : Math.max(0, 1 - (over - 0.95) / 0.45);
+      shade += 0.62 * (1 - side * side) * level * Math.exp(-Math.max(0, along) / (4.5 * H));
+    }
+    return Math.min(0.8, shade);
+  };
+  // How close the leaves of the nearest crown are, from 0 to 1.
+  detect.leaves = (p) => {
+    near.clear();
+    treesAround(p.x, p.z);
+    let most = 0;
+    for (const [bx, by, bz, w, h] of near) {
+      const gap = Math.max(0, Math.hypot(p.x - bx, p.z - bz) - w * 0.8),
+        above = Math.max(0, p.y - by - h),
+        below = Math.max(0, by - 0.4 * h - p.y);
+      most = Math.max(most, Math.exp(-gap / 1.3 - above / 3.5 - below / 2));
+    }
+    return most;
+  };
+  return detect;
+  function detect(p, r) {
     let { x, y, z } = p,
       floor = land.ground(x, z),
       ceiling = Infinity,
@@ -518,7 +563,7 @@ export function collisionGrid(boxes, landscape, land, pad) {
         const level = Math.max(0, Math.min(1, (dy + h) / (2 * h)));
         const distance = Math.hypot(x - bx, z - bz);
         const core = (0.032 - 0.028 * level) * h;
-        const overlap = r + core - distance;
+        const overlap = tree.soft ? -1 : r + core - distance;
         if (overlap > depth && level < 0.96) {
           depth = overlap;
           hit = trunk = true;
@@ -527,9 +572,12 @@ export function collisionGrid(boxes, landscape, land, pad) {
             : new T.Vector3(1, 0, 0);
         }
         // Porous boughs resist movement. Only solid wood blocks the airframe.
-        if (level > 0.095 && level < 1) {
-          const extent =
-            w * Math.pow(1 - level, 0.66) * Math.min(1, (level - 0.095) * 16);
+        const low = tree.base ?? 0.095;
+        if (level > low && level < 1) {
+          // Firs taper to a point. Broadleaf crowns are rounded.
+          const extent = tree.round
+            ? w * Math.sqrt(Math.max(0, 1 - ((2 * (level - low)) / (1 - low) - 1) ** 2))
+            : w * Math.pow(1 - level, 0.66) * Math.min(1, (level - low) * 16);
           const inside = (extent + r - distance) / Math.max(extent, r, 0.001);
           if (inside > density) {
             density = Math.min(1, inside);
@@ -577,5 +625,5 @@ export function collisionGrid(boxes, landscape, land, pad) {
       density,
       trunk,
     };
-  };
+  }
 }

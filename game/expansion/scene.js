@@ -1406,10 +1406,12 @@ export function scenery(scene, model, light, options = {}) {
     world: {
       items: [],
       stones: [],
+      crowns: details.crowns,
       ready: details.ready,
       dispose: climate.dispose,
       display: climate.display,
       reflect(renderer, cam, t, flag, state, scale) {
+        details.wash.passing(s.room ? null : life.actors, cam.position);
         weather.x = state.wind?.x || 0;
         weather.z = state.wind?.z || 0;
         climate.update(renderer, cam, t, flag, state, scale);

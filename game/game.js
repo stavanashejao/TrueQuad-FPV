@@ -50,6 +50,7 @@ import { pathSampler, evaluate, ReceiverLink } from "./rf.js";
 import { Flight, clamp, rad, dt } from "./physics.js";
 import { landscape } from "./landscape.js";
 import { landmarks, collisionGrid } from "./landmarks.js";
+import { shedLeaves } from "./parks/shed.js";
 import {FrameLog, GPUClock} from "./parks/metrics.js";
 import {graphics,finishPass,adaptiveDetail} from "./parks/graphics.js";
 import {mood} from "./expansion/moods.js";
@@ -299,7 +300,9 @@ export async function enterGame({
   const receiver = new ReceiverLink();
   const lensWeather=optics($("lensWeather"));
   if(!venue)sim.parkFlow=new ParkFlow(stuff.boxes);
-  sim.parkAir=!venue;sim.coast=id===2;sim.traffic=fleet?.actors;
+  sim.parkAir=!venue;sim.coast=id===2;sim.traffic=fleet?.actors??(compact&&!compact.spec.room?local?.life.actors:undefined);
+  sim.treesUpwind=venue?null:detectMap.lee;sim.leavesNear=venue?null:detectMap.leaves;
+  const shed=venue?null:shedLeaves(scene,land.ground);
   const decode = decoder($("breakup"));
   $("breakup").hidden = true;
   let nextSample = -1, rfPath;
@@ -1653,6 +1656,7 @@ export async function enterGame({
     fleet?.draw(state.t+phase,cam.position,tier.effects&&tier.quality>0,state.wind);
     life?.draw(state.t+phase,cam.position);
     paceLine?.draw(state.t,!!film);
+    shed?.(film?null:state,tier,state.t);
     flock?.(state.t + phase, state);
     for(const event of events)event.draw(state.t+phase,cam.position,state.director?.hour??(light===3?23:14));
     displaySea = sea;
@@ -1747,6 +1751,7 @@ export async function enterGame({
       while (acc >= dt && !closing) {
         try {
           sim.covered=info.ceiling-sim.p.y<16;
+          sim.wallGap=Math.max(0,info.wall);sim.roofGap=Math.max(0,info.ceiling-sim.p.y);
           const lastPhase = home.phase;
           sim.trafficClock=skyTime;
           sampleLinks();

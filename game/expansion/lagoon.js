@@ -4,7 +4,7 @@ import { WaterField } from "../parks/water.js";
 
 // A dense moving patch follows the eye. The outer ring covers the full park.
 // Sample the collision height grid directly, including its triangle diagonal.
-export function lagoon(scene, s, ground, sky, solar) {
+export function lagoon(scene, s, ground, sky, solar, resting = 0) {
   const field = new WaterField(s.biome, ground),
     H = s.half,
     N = ground.N;
@@ -33,6 +33,7 @@ export function lagoon(scene, s, ground, sky, solar) {
     solar: { value: solar },
     bedMap: { value: bed },
     rain: { value: 0 },
+    vapour: { value: 0 },
     wash: { value: new T.Vector4() },
     velocity: { value: new T.Vector2() },
     sunPower: { value: 1 },
@@ -71,7 +72,7 @@ export function lagoon(scene, s, ground, sky, solar) {
     fragmentShader:
       sample +
       `varying vec3 pt;varying vec2 slope;uniform float strength,clock,energy;
- uniform vec2 wind,velocity;uniform vec4 wash;uniform float rain,sunPower;
+ uniform vec2 wind,velocity;uniform vec4 wash;uniform float rain,sunPower,vapour;
  ${washGLSL}
  vec2 rainfall(vec2 x){
  vec2 cell=floor(x);
@@ -109,18 +110,25 @@ export function lagoon(scene, s, ground, sky, solar) {
  float valid=smoothstep(.0,.064,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
  reflected=mix(reflected,texture2D(image,uv).rgb,valid*strength*step(.001,q.w));
  }
- float f=.035+.92*pow(1.-clamp(dot(view,normal),0.,1.),5.);
+ float f=(.035+.92*pow(1.-clamp(dot(view,normal),0.,1.),5.))*(.25+.75*smoothstep(.02,.45,depth));
  vec3 base=mix(vec3(.01,.37,.32),vec3(.003,.055,.108),1.-exp(-depth*.42))*(.12+sky.b);
  float edge=.32+.12*macro+.11*cap.y+energy;
- float surf=1.-smoothstep(.03,edge+.13,depth);
+ // Ripple marks in the sand break up the waterline.
+ float skim=depth+.05*cap.y+.035*fine.x+.05*macro;
+ float surf=(1.-smoothstep(.02,edge+.13,skim))*(.66+.34*sin(clock*.7+skim*14.+macro*1.6));
  float foam=clamp(surf*(.58+.23*cap.x+.12*fine.y+.1*macro)+ring.z+smoothstep(.24,.47,length(grad))*gust*.34,0.,1.);
  base*=1.+.12*macro*exp(-depth*.46);
  base=mix(base,vec3(.025,.51,.42)*(.15+sky.b),.52*exp(-depth*.23));
  vec3 c=mix(base,reflected,f)+sunPower*pow(max(0.,dot(r,solar)),260.)*vec3(1.,.83,.53);
  c=mix(c,vec3(.81,.92,.96)*sky.b,foam);
  c=mix(c,sky,smoothstep(${(H * 0.8).toFixed(1)},${(2 * H).toFixed(1)},length(cameraPosition-pt))*.86);
+ if(vapour>.01&&cameraPosition.y>0.){
+  // The same morning mist that lies on the land. Water is where it forms.
+  float up=cameraPosition.y/4.4,column=up<.02?1.:(1.-exp(-up))/up;
+  c=mix(c,sky*1.05+.015,vapour*(1.-exp(-distanceToEye*.021*column)));
+ }
  if(cameraPosition.y<0.)c=mix(base*.68,vec3(.0,.15,.18),.63);
- gl_FragColor=vec4(c,clamp(.33+f+depth*.24+foam,0.,1.));
+ gl_FragColor=vec4(c,clamp(.33+f+depth*.24+foam,0.,1.)*mix(1.,max(smoothstep(0.,.26,skim),foam*smoothstep(-.03,.05,skim)),step(0.,cameraPosition.y)));
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`,
@@ -152,6 +160,7 @@ export function lagoon(scene, s, ground, sky, solar) {
       u.clock.value = t;
       u.wind.value.set(x, z);
       const d = state.director;
+      u.vapour.value = tier.effects ? 0.8 * (d ? (d.morning ?? 0) : resting) : 0;
       u.rain.value = tier.effects && tier.quality > 0 ? (d?.rain ?? 0) : 0;
       u.sunPower.value = d
         ? T.MathUtils.smoothstep(d.sun, -0.09, 0.32) * (1 - 0.82 * (d.rain ?? 0))

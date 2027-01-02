@@ -9,8 +9,9 @@ export const puddleGLSL = `
 #define PUDDLES
 float puddle(vec2 p,float amount){
  if(amount<=.001)return 0.;
- float n=.64*groundPatch(p*.17)+.36*groundPatch(p*.57+7.);
- float level=.79-.31*amount;
+ float n=.64*groundPatch(p*.29)+.36*groundPatch(p*.97+7.);
+ // A damp floor only darkens. Water stands after real rain.
+ float level=.9-.32*amount;
  return smoothstep(level-.035,level+.05,n);
 }
 #endif

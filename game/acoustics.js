@@ -29,7 +29,21 @@ export function flightSound(s, view) {
     : Math.exp(-height / (id === 2 ? 48 : 17)) *
       (wave ? clamp(.38 + .46 * Math.min(1,s.water.hs*5) + .14*Math.abs(wave.speed) + .35*wave.breaker)
         : floor < 0 ? 1 : Math.exp(-floor / 5) * 0.55);
+  // Early echoes: the sound goes to the wall, roof or ground and back.
+  const wallGap = s.wallGap ?? Infinity, roofGap = s.roofGap ?? Infinity;
+  const near = Math.exp(-wallGap / 7), under = Math.exp(-roofGap / 11);
+  const bounce = (gap) => clamp((2 * Math.min(gap, 40) + 0.4) / 343, 0.004, 0.24);
+  // Close to a hard surface the direct and reflected tones overlap a few
+  // milliseconds apart. That gives the hollow sweep heard on a low pass.
+  const hover = clamp(1 - height / 2.2);
+  const leaves = venue ? 0 : clamp(s.leavesNear?.(s.p) ?? 0);
   return {
+    echo: [
+      bounce(Math.min(wallGap, 24)),
+      bounce(Math.min(roofGap, Math.max(height, 0.5), 30)),
+    ],
+    hollow: { level: 0.55 * hover * motor, delay: clamp((2 * height + 0.05) / 343, 0.0006, 0.014) },
+    rustle: leaves * (0.75 * motor * motor + 0.16 * clamp(s.wind.length() / 9)),
     rain: venue === 1 ? 0 : (s.director?.rain ?? 0),
     blades: Math.round(s.o.blades),
     duct,
@@ -76,9 +90,9 @@ export function flightSound(s, view) {
     wind: (chase ? 0.74 : 1) * (0.28 * air + 0.27 * air * air),
     rushHz: 310 + 1760 * air,
     space:
-      s.covered ? .52 : venue === 1
+      s.covered ? .3 + .34 * under : venue === 1
         ? 0.65
-        : 0.045 + 0.19 * low + (id === 1 ? 0.13 : 0) + 0.2 * (s.fx?.wall || 0),
+        : 0.045 + 0.19 * low + (id === 1 ? 0.13 : 0) + 0.2 * (s.fx?.wall || 0) + 0.24 * near,
     bed:
       venue === 1
         ? 0
@@ -165,8 +179,13 @@ export class FlightVoices {
     this.space = room(c, this.dry);
     this.tone = filter(c, this.dry, "lowpass", 3400);
     this.tone.connect(this.space.send);
+    this.ground = c.createDelay(0.03);
+    this.ground.delayTime.value = 0.008;
+    this.hollow = gain(c, this.dry);
+    this.tone.connect(this.ground).connect(this.hollow);
     this.world = gain(c, bus.world, 1);
     this.rain = gain(c, this.world);
+    this.leaves = gain(c, this.world);
     this.traffic = gain(c, this.world);
     this.passPan = pan(c, this.traffic, 0);
     this.hum = c.createOscillator();
@@ -186,6 +205,7 @@ export class FlightVoices {
     this.rough = gain(c, this.tone);
     this.stoppable.push(
       loop(c, noise, filter(c, this.rain, "highpass", 1750), 0.62),
+      loop(c, noise, filter(c, this.leaves, "bandpass", 3900, 0.55), 2.05),
       loop(c, noise, this.rush, 1.1),
       loop(c, noise, this.buffet, 0.15),
       loop(c, noise, filter(c, this.rough, "lowpass", 225), 2.2),
@@ -265,6 +285,12 @@ export class FlightVoices {
     glide(this.rough.gain, m.ground * 0.2 + m.wash * m.motor * 0.72, t);
     glide(this.flutter.frequency, 14 + 38 * m.motor, t, 0.05);
     glide(this.mod.gain, m.turbulence * (0.09 + 0.61 * m.wash), t);
+    // A moving echo shifts pitch a little, as it does in life. Keep it slow.
+    m.echo?.forEach((d, i) => glide(this.space.taps[i].delayTime, d, t, 0.22));
+    glide(this.ground.delayTime, m.hollow?.delay, t, 0.07);
+    glide(this.hollow.gain, m.hollow?.level, t, 0.06);
+    // Leaves hiss in uneven bursts, never as steady noise.
+    glide(this.leaves.gain, (m.rustle ?? 0) * 0.11 * (0.7 + 0.3 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1)), t, 0.05);
     glide(this.rain.gain, m.rain * 0.083, t, 0.1);
     glide(this.wind.gain, m.wind, t, 0.068);
     glide(this.pan.pan, m.pan, t, 0.095);
@@ -304,6 +330,7 @@ export class FlightVoices {
       this.wind.disconnect();
       this.tone.disconnect();
       for (const delay of this.space.taps) delay.disconnect();
+      this.ground.disconnect();
     };
   }
 }

@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from "three";
 import { equipmentShock, strikeProfile } from "./impact-materials.js";
 import {strikeArm, impactEnergy} from "./fracture.js";
 import {releaseBlade,breakup} from "./fragments.js";
@@ -91,6 +92,29 @@ export function checkFault(s) {
 }
 // A brush with flexible foliage removes some translational energy. Register
 // wear once per pass. The separate rigid contact handles trunk strikes.
+// Twigs seldom pull evenly. Drag acts on the side that is in the leaves and
+// turns the nose toward the tree. Single twigs then catch one blade or arm
+// for a moment, wherever the path meets them, and kick the frame about.
+const grab = new Vector3(), pull = new Vector3(), home = new Quaternion();
+function twigs(s, density, speed, outX, outZ, dt) {
+  if (!s.J || !s.w?.isVector3 || !(s.arm > 0) || speed < 0.35) return;
+  home.copy(s.q).conjugate();
+  const k = (0.4 + 1.65 * density) * Math.min(speed, 15);
+  grab.set(-outX, 0, -outZ).applyQuaternion(home).multiplyScalar(s.arm * 0.5 * (1 - density));
+  pull.copy(s.v).applyQuaternion(home).multiplyScalar(-k * s.mass * 0.35);
+  grab.cross(pull);
+  s.twigPath = (s.twigPath ?? 0) + speed * dt;
+  const cell = Math.floor(s.twigPath / 0.16),
+    hash = (n) => {
+      const v = Math.sin(cell * 127.1 + n * 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    },
+    caught = hash(0) < 0.25 + 0.5 * density ? density * Math.min(1, speed / 7) * 110 : 0;
+  const limit = (v, top) => Math.max(-top, Math.min(top, v));
+  s.w.x += dt * (limit(grab.x / s.J[0], 160) + caught * (hash(1) * 2 - 1));
+  s.w.y += dt * (limit(grab.y / s.J[1], 120) + caught * (hash(2) * 2 - 1) * 0.7);
+  s.w.z += dt * (limit(grab.z / s.J[2], 160) + caught * (hash(3) * 2 - 1));
+}
 export function brushTree(s, info, dt) {
   const tree = info.foliage;
   if (info.trunk) return null;
@@ -105,6 +129,11 @@ export function brushTree(s, info, dt) {
   const dx = s.p.x - tree[0],
     dz = s.p.z - tree[2],
     distance = Math.max(0.01, Math.hypot(dx, dz));
+  if (info.density > 0) {
+    s.leafStrike = (s.leafStrike ?? 0) + info.density * speed * dt;
+    s.struckTree = tree;
+    twigs(s, info.density, speed, dx / distance, dz / distance, dt);
+  }
   if (info.density > 0) {
     s.treeWake = Math.min(1, info.density);
     s.treeTime = s.t;

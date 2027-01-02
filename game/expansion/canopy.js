@@ -10,6 +10,22 @@ const chance = (x, z, k) => {
 };
 // Turn the layout's trunks and crown blocks into planted species. Collision
 // stays with the trunk boxes, so the flight model sees the same trees.
+// The soft part of each planted tree, in the form the collision map reads.
+export function crowns(plants) {
+  return plants
+    .filter((p) => p.h > 3 && !["bush", "heath", "hedge", "petals"].includes(p.kind))
+    .map((p) => {
+      const pointed = p.kind === "fir",
+        tree = [p.x, p.y, p.z, p.h];
+      return Object.assign(tree, {
+        kind: p.kind,
+        width: (pointed ? 0.24 : 0.36) * (p.w / p.h),
+        base: pointed ? 0.12 : p.kind === "pine" ? 0.48 : 0.27,
+        round: !pointed,
+        soft: true,
+      });
+    });
+}
 export function planting(draw, s, profile, ground) {
   const { n, half: H } = s,
     plants = [],

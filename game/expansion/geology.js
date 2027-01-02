@@ -1,6 +1,7 @@
 import { patchGLSL } from "../parks/materials.js";
 import { cragGLSL } from "../parks/crag.js";
 import { puddleGLSL } from "../parks/occlusion.js";
+import { groundingGLSL } from "../parks/grounding.js";
 import * as T from "three";
 
 // Triplanar strata, weathered patches and packed normal XY + roughness.
@@ -62,8 +63,9 @@ export function geology(photo, s, profile, low, weather, file) {
       sh.fragmentShader =
         patchGLSL +
         puddleGLSL +
+        groundingGLSL +
         cragGLSL +
-        `uniform float cragReady,mapped,mirrorDay;varying vec3 site,upward;uniform sampler2D cliff,relief,micro;uniform float rainfall;
+        `uniform float cragReady,mapped,mirrorDay;varying vec3 site,upward;uniform sampler2D cliff,relief,micro;uniform float rainfall,tide;
  vec3 strata(sampler2D tex,vec3 pos,vec3 w){
  return texture2D(tex,pos.zy).rgb*w.x+texture2D(tex,pos.xz).rgb*w.y+texture2D(tex,pos.xy).rgb*w.z;
  }
@@ -173,9 +175,19 @@ export function geology(photo, s, profile, low, weather, file) {
  diffuseColor.rgb=mix(diffuseColor.rgb,wall,stoneWeight);
  // Blend materials after removing hard transitions between adjacent pads.
  float flatness=smoothstep(.9,.985,N.y);
- float pool=puddle(site.xz,rainfall)*flatness*${drift === 1 || profile.floor === "grass" ? ".55" : "1."};
+ float pool=puddle(site.xz,rainfall)*smoothstep(.975,.997,N.y)*${drift === 1 || profile.floor === "grass" ? ".3" : "1."};
  float wet=max(rainfall*(.3+.3*variation)*max(0.,N.y),pool);
  diffuseColor.rgb*=(.84+.32*variation)*(1.-wet*.45);
+ ${solid ? "" : "diffuseColor.rgb*=1.-.6*grounded(site.xz);"}
+ ${s.water && !solid ? `// Swash, soaked sand, and a ragged line where the beach dries out.
+ if(site.y<1.2&&site.y>-.8){
+  float ragged=.5*groundPatch(site.xz*.31+2.)+.3*groundPatch(site.xz*1.3)-.4;
+  float run=.13*(.5+.5*sin(tide*.7+site.x*.07+site.z*.05+ragged*3.));
+  float soaked=1.-smoothstep(.1,.5,site.y+ragged*.45);
+  float film=1.-smoothstep(run-.02,run+.07,site.y+ragged*.14);
+  diffuseColor.rgb*=mix(1.,.56,soaked);
+  wet=max(wet,.75*soaked);pool=max(pool,film*.85);
+ }` : ""}
  float snowfall=0.;
  `,
           )

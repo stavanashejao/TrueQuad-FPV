@@ -1,4 +1,5 @@
 import { materialLoader, loadRadiance } from "./parks/materials.js";
+import { grounding } from "./parks/grounding.js";
 import { rotorWash } from "./parks/wash.js";
 import { liftFraction, rotorEffect } from "./parks/interaction.js";
 import {crag} from "./parks/organic.js";
@@ -247,6 +248,11 @@ export async function landscape(
     rain: { value: 0 },
     dynamicSky: { value: 0 },
     cloudTravel: { value: new T.Vector2() },
+    cloudShade: { value: 0 },
+    wetness: { value: 0 },
+    valleyMist: { value: 0 },
+    nearShade: { value: null },
+    nearArea: { value: new T.Vector3() },
     nightSky: { value: 0 },
     skyMotion: { value: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches?0:1 },
     aurora: { value: 0 },
@@ -387,9 +393,11 @@ export async function landscape(
       },
       vertexShader: swellVertex,
       fragmentShader: oceanFS,
+      // Blends into the sand over the last few centimetres of depth.
+      transparent: true,
     }),
   );
-  water.renderOrder = 4;
+  water.renderOrder = -4;
   water.frustumCulled = false;
   water.name = "Water";
   scene.add(water);
@@ -449,7 +457,7 @@ export async function landscape(
     if (actor) v.set(actor.position.x, actor.position.z, actor.cos, -actor.sin);
     else v.set(0, 0, 0, 0);
   }
-  let selectCliffs;
+  let selectCliffs, base;
   function hideTransient(depth=false) {
     selectCliffs?.(depth ? null : mirrorCam);
     levels.coarse(true,depth?null:mirrorGround,depth?null:mirrorCam);
@@ -591,6 +599,13 @@ export async function landscape(
         { ...forest, ground },
         stuff.boxes,
       );
+      base = grounding(ground, {
+        trees: forest.items.map(([x, , z, h]) => [x, z, h * 0.03, h]),
+        stones: forest.stones.map(([x, , z, r]) => [x, z, r]),
+        boxes: stuff.boxes,
+      });
+      Object.assign(shared.nearShade, base.uniforms.nearShade);
+      shared.nearArea.value = base.uniforms.nearArea.value;
       stuff.updateDistricts?.bindSurfaces(shared, groundVS, groundFS);
       selectCliffs = stuff.updateDistricts?.selectCliffs;
       if (stuff.cliffs) {
@@ -615,6 +630,7 @@ export async function landscape(
       mirrorGround?.dispose();
       forest.dispose();
       table.dispose();
+      base?.dispose();
       seaFloor.dispose();
       waterTarget.dispose();
       atlas?.dispose();
@@ -630,7 +646,13 @@ export async function landscape(
       }
       illuminate(sim?.director, sim?.o?.night);
       const weather = sim?.director;
-      shared.cloudTravel.value.set(weather?.windX ?? 0, weather?.windZ ?? 0);
+      // Without live weather the fair-weather clouds drift on a light breeze.
+      if (weather) shared.cloudTravel.value.set(weather.windX * 1.6, weather.windZ * 1.6);
+      else shared.cloudTravel.value.set(4.6 * t, 1.9 * t);
+      const bright = weather ? clamp(weather.sun * 5) * (1 - clamp(weather.rain * 1.3 + weather.mist)) : light === 3 ? 0 : 1;
+      shared.cloudShade.value = current.effects && current.quality > 0 ? 0.62 * bright : 0;
+      shared.wetness.value = weather ? Math.max(weather.rain, weather.wet ?? 0) : 0;
+      shared.valleyMist.value = current.effects ? (weather ? weather.morning : light === 0 && id !== 1 ? 0.5 : 0) : 0;
       scene.userData.solarDirection = sun;
       scene.userData.solarPower = weather
         ? clamp(weather.sun*6)*(1-clamp(weather.rain*.9+weather.mist*.7))
@@ -644,6 +666,7 @@ export async function landscape(
       contact(sim);
       shared.clock.value = t;
       air.update(sim, t);
+      air.passing(actors, cam.position);
       const field = sim?.water ?? previewSea;
       if (field===previewSea) field.setWind(sim?.wind.x??0,sim?.wind.z??0);
       const uniforms=water.material.uniforms;
@@ -672,6 +695,7 @@ export async function landscape(
       updateSea(cam,origin);
       const wet = levels.update(cam, current.quality, current.water);
       // Refresh the depth atlas at intervals as the sun moves.
+      base?.update(cam.position, current.quality > 0);
       details.update(cam.position, current, cam);
       particles(sim, current);
       forest.update(cam, current.vegetation);

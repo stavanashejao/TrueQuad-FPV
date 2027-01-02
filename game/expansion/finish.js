@@ -10,11 +10,12 @@ import { boulder, crag, bevel, horizonApron } from "../parks/organic.js";
 import { skyMirror } from "../parks/sky-mirror.js";
 import { masonry } from "./masonry.js";
 import { mountains } from "./mountains.js";
-import { crown, planting } from "./canopy.js";
+import { crown, crowns, planting } from "./canopy.js";
 import { rotorWash, washAirGLSL } from "../parks/wash.js";
 import { stand, leafMaterial } from "../parks/flora.js";
 import { geology } from "./geology.js";
 import * as T from "three";
+import { grounding } from "../parks/grounding.js";
 import { design } from "./places.js";
 import { mood } from "./moods.js";
 
@@ -138,7 +139,7 @@ export function finish(
     leafy.visible = true;
     leafy.needsUpdate = true;
   });
-  const weather = { rainfall: { value: 0 }, dusk: { value: night ? 1 : 0 },
+  const weather = { rainfall: { value: 0 }, tide: { value: 0 }, nearShade: { value: null }, nearArea: { value: new T.Vector3() }, dusk: { value: night ? 1 : 0 },
     mirrorDay: { value: 0 },
   };
   const damp = mood(n + 2).damp;
@@ -477,7 +478,7 @@ export function finish(
   const opaqueDepth = (_renderer, _mesh, _camera, _shadowCam, material) => {
     material.map = null;
   };
-  const shadow = [];
+  const footing = [];
   // Partition dense natural features more tightly than architecture so that
   // an entire valley never switches to close detail with one nearby tree.
   for (const item of draw) {
@@ -490,7 +491,7 @@ export function finish(
       Math.max(Math.abs(x), Math.abs(z)) < H &&
       Math.abs(y - b * 0.5 - ground(x, z)) < 1.2
     )
-      shadow.push([x, y, z, a, b, c]);
+      footing.push(item);
     const cell = distant[kind]
       ? Math.min(low ? 260 : 145, H * 0.52)
       : Math.max(200, H * 1.01);
@@ -565,40 +566,15 @@ export function finish(
     }
     scene.add(batch);
   }
-  // Keep contact shading even with shadow maps disabled.
-  if (shadow.length) {
-    const geometry = new T.PlaneGeometry().rotateX(-Math.PI / 2);
-    const shade = new T.MeshBasicMaterial({
-      color: 0x160f0a,
-      transparent: true,
-      opacity: 0.3,
-      depthWrite: false,
-    });
-    shade.onBeforeCompile = (sh) => {
-      sh.vertexShader =
-        "varying vec2 coord;\n" +
-        sh.vertexShader.replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\ncoord=uv;",
-        );
-      sh.fragmentShader =
-        "varying vec2 coord;\n" +
-        sh.fragmentShader.replace(
-          "#include <color_fragment>",
-          "#include <color_fragment>\ndiffuseColor.a*=1.-smoothstep(.12,.52,length(coord-.5));",
-        );
-    };
-    const mesh = new T.InstancedMesh(geometry, shade, shadow.length);
-    shadow.forEach(([x, , z, a, , c], i) =>
-      mesh.setMatrixAt(
-        i,
-        matrix
-          .makeScale(a * 1.52 + 1, 1, c * 1.52 + 1)
-          .setPosition(x, ground(x, z) + 0.043, z),
-      ),
-    );
-    scene.add(mesh);
-  }
+  // Sky shade at the foot of everything that stands on the ground.
+  const base = s.room
+    ? null
+    : grounding((x, z) => ground(x, z), {
+        trees: plants.filter((q) => q.h > 1).map((q) => [q.x, q.z, q.h > 3 ? q.h * 0.03 : q.w * 0.3, q.h]),
+        stones: footing.filter((q) => q[7] === "stone").map((q) => [q[0], q[2], Math.max(q[3], q[5]) * 0.5]),
+        boxes: footing.filter((q) => q[7] !== "stone").map((q) => [q[0], q[1], q[2], q[3] / 2, q[4] / 2, q[5] / 2]),
+      });
+  if (base) Object.assign(weather, base.uniforms);
   return {
     leaf,
     matrix,
@@ -607,11 +583,14 @@ export function finish(
     turn,
     plantPhoto,
     wash,
+    crowns: crowns(plants),
     ready: Promise.all(jobs),
     tick(t, state, cam, tier) {
       useRadiance.value = radiance.value && tier.post ? 1 : 0;
       // Some parks are damp on a dry day: drains, sprinklers, forest floor.
-      weather.rainfall.value = Math.max(state.director?.rain ?? 0, damp);
+      weather.rainfall.value = Math.max(state.director?.rain ?? 0, state.director?.wet ?? 0, damp);
+      weather.tide.value = t;
+      base?.update(cam.position, tier.quality > 0);
       if (state.director)
         weather.dusk.value =
           1 - T.MathUtils.smoothstep(state.director.sun, -0.12, 0.19);
@@ -639,6 +618,7 @@ export function finish(
     dispose() {
       depth.dispose();
       forest?.dispose();
+      base?.dispose();
       leafy.dispose();
       cube.dispose();
       softened.dispose();

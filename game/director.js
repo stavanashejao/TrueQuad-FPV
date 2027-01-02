@@ -15,6 +15,10 @@ export const fronts = {
 // updraft (m/s). A front is a target, never an instantaneous force impulse.
 export const biomes = ["Alpine", "Desert", "Coast", "Field"];
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
+const smooth = (a, b, x) => {
+  const t = clamp((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
 const integer = (v, d, a, b) => (Number.isInteger(v) ? clamp(v, a, b) : d);
 export function directorOptions(o) {
   return {
@@ -84,6 +88,7 @@ export class Director {
     this.decideAt = now + o.interval;
     this.sampleAt = now;
 
+    this.wet = previous?.wet ?? null;
     this.windX = previous?.windX ?? 0;
     this.windZ = previous?.windZ ?? 0;
     entry(this, o.start, "Selected starting weather");
@@ -177,6 +182,7 @@ export class Director {
     }
     if (o.mode !== "fixed" && this.now + 1e-8 >= this.decideAt) this.decide();
     this.update(dt);
+    s.groundWet = this.wet;
     this.windX += s.wind.x * dt;
     this.windZ += s.wind.z * dt;
   }
@@ -204,6 +210,25 @@ export class Director {
     ] = this.values;
     this.temp += 4 * Math.sin((Math.PI * (this.hour - 9)) / 12);
     this.humidity = Math.max(this.rain, this.mist) * 95;
+    // Rain soaks the ground within a minute. Afterwards puddles shrink over
+    // an hour or two of park time, sooner in sun and wind.
+    this.wet ??= this.rain;
+    if (this.rain > this.wet)
+      this.wet += (this.rain - this.wet) * (1 - Math.exp(-dt / 25));
+    else {
+      const dry = (Math.max(20, o.scale) / 7200) * (0.45 + 1.7 * clamp(this.sun) + 0.35 * clamp(this.speed - 0.4));
+      this.wet = Math.max(this.rain, this.wet - dt * dry);
+    }
+    // Cold air drains into the hollows overnight and holds mist there until
+    // the sun has climbed. Rain or a fresh wind clears it.
+    this.morning =
+      this.hour < 12
+        ? smooth(-0.22, -0.02, this.sun) *
+          (1 - smooth(0.16, 0.5, this.sun)) *
+          (1 - clamp(this.rain * 2)) *
+          (1 - smooth(0.9, 1.5, this.speed)) *
+          (this.biome === 1 ? 0.12 : 1)
+        : 0;
     this.turn *= Math.PI / 180;
     this.gustTime = this.now + (o.seed % 97);
   }

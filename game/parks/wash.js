@@ -107,6 +107,8 @@ export function rotorWash(surface) {
     washFrom: { value: new T.Vector4() },
     washTo: { value: new T.Vector4() },
     washReach: { value: 0 },
+    washPass: { value: new T.Vector4() },
+    washPassWay: { value: new T.Vector3(1, 0, 0) },
     washShape: { value: new T.Vector4(0, 0.2, 0, 0) },
     washTrail: { value: Array.from({ length: trails }, () => new T.Vector4()) },
   };
@@ -118,6 +120,23 @@ export function rotorWash(surface) {
     uniforms,
     state,
     dt: 0,
+    // A car, train or rider drags air along. The nearest one counts.
+    passing(actors, eye) {
+      const pass = uniforms.washPass.value,
+        way = uniforms.washPassWay.value;
+      pass.w = 0;
+      let best = 55 * 55;
+      for (const a of actors ?? []) {
+        const speed = Math.hypot(a.velocity.x, a.velocity.z);
+        if (speed < 3) continue;
+        const d = a.position.distanceToSquared(eye);
+        if (d > best) continue;
+        best = d;
+        const box = a.body?.[0];
+        pass.set(a.position.x, a.position.y, a.position.z, Math.min(14, 0.55 * speed));
+        way.set(a.velocity.x / speed, box ? 0.35 * Math.min(box[3], box[5]) + 0.5 : 1, a.velocity.z / speed);
+      }
+    },
     update(s, t) {
       const from = uniforms.washFrom.value,
         to = uniforms.washTo.value,
@@ -179,7 +198,7 @@ export function rotorWash(surface) {
 // washAir: air velocity in m/s. washBend: a steady push from 0 to 1 that
 // follows drag over stiffness, plus the quick shake of leaves in the stream.
 export const washAirGLSL = `
-uniform float washReach;
+uniform float washReach;uniform vec4 washPass;uniform vec3 washPassWay;
 uniform vec4 washFrom,washTo,washShape,washTrail[${trails}];
 // wide: half width over which a branch shares the push of the stream, in m.
 vec3 washStream(vec3 at,float wide){
@@ -215,7 +234,25 @@ float washStir(vec3 at){
  }
  return u;
 }
+// Push of a passing vehicle: a short bow wave aside, then a long wake behind.
+vec3 passBend(vec3 at,float seed,float stiff){
+ if(washPass.w<.1)return vec3(0.);
+ vec3 rel=at-washPass.xyz;
+ float behind=-dot(rel.xz,washPassWay.xz);
+ if(behind<-4.||behind>26.||rel.y>5.||rel.y<-4.)return vec3(0.);
+ float across=dot(rel.xz,vec2(-washPassWay.z,washPassWay.x)),half_=washPassWay.y+.09*max(0.,behind);
+ float u=washPass.w*exp(-across*across/(half_*half_*3.2))*exp(-max(0.,behind)/10.)*smoothstep(-4.,-.5,behind);
+ if(u<.2)return vec3(0.);
+ vec2 aside=vec2(-washPassWay.z,washPassWay.x)*sign(across)*(1.-smoothstep(-1.,3.,behind));
+ vec2 push=mix(aside,washPassWay.xz,smoothstep(-1.5,2.5,behind));
+ float t=washShape.w,shake=u/(u+stiff)*.34;
+ return vec3(push.x,0.,push.y)*u*u/(u*u+stiff*stiff)+vec3(sin(t*13.+seed*7.),.4*sin(t*17.+seed*11.),cos(t*15.+seed*5.))*shake;
+}
+vec3 rotorBend(vec3 at,float seed,float stiff,float wide);
 vec3 washBend(vec3 at,float seed,float stiff,float wide){
+ return rotorBend(at,seed,stiff,wide)+passBend(at,seed,stiff);
+}
+vec3 rotorBend(vec3 at,float seed,float stiff,float wide){
  vec2 gap=at.xz-washFrom.xz;if(dot(gap,gap)>=washReach)return vec3(0.);
  vec3 v=washStream(at,wide);
  float u=length(v),w=max(u,washStir(at));

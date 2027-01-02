@@ -93,6 +93,12 @@ export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
         Math.max(0, 1 - (t - s.treeTime) / 0.85) *
         Math.max(0, cs * s.treeX + sn * s.treeZ)
       : 0;
+  // Air behind a stand of trees is slower and broken up, without touching it.
+  if (s.treesUpwind && p === s.p && s.tick % 16 === 8) {
+    const lee = o.shelterOn && speed > 0.2 ? s.treesUpwind(p, cs, sn) : 0;
+    s.treeLee = (s.treeLee ?? 0) + (lee - (s.treeLee ?? 0)) * 0.16;
+  }
+  const grove = o.shelterOn ? s.treeLee ?? 0 : 0;
   if(s.parkAir && p===s.p && s.tick%16===0)localFlow(s,wall,wx,wz,height);
   const local=o.shelterOn&&s.parkAir&&!custom;
   const tail=local?s.trafficWake??0:0;
@@ -100,9 +106,9 @@ export function windField(s, floor, wall, wx, wz, p = s.p, out = s.wind) {
   if(field && p===s.p)field.solve(p,t,cs,sn,speed);
   const grid=field?.active ? field.at(p) : null;
   const squeeze=local&&!field?(s.reflection??0)*Math.abs(cs*wz-sn*wx)*.14:0;
-  const flow = speed * (1+(local?(s.localGust??0)+squeeze:0))* (1 - 0.7 * lee) * (1 - 0.3 * canopy);
+  const flow = speed * (1+(local?(s.localGust??0)+squeeze:0))* (1 - 0.7 * lee) * (1 - 0.3 * canopy) * (1 - 0.6 * grove);
   const separation=local?Math.max(0,-grade)*Math.exp(-height/16):0;
-  const rough = Math.min(.22,separation*.23)*speed + tail + ed + 0.15 * speed * lee + 0.17 * speed * canopy;
+  const rough = Math.min(.22,separation*.23)*speed + tail + ed + 0.15 * speed * lee + 0.17 * speed * canopy + 0.2 * speed * grove * (1 - 0.5 * grove);
   const air = gust || rough || (local && lee)
     ? turbulence(eddies, s.gustSeed ?? 6215, (s.windRun ?? 0) + 1.5 * time,
         p.x * cs + p.z * sn, p.z * cs - p.x * sn, height)

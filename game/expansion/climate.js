@@ -28,12 +28,12 @@ export function climateSystem(
 ) {
   const direction = dome.material.uniforms.solar.value;
   const look = mood(s.n + 2);
-  const haze = valleyAtmosphere(scene, direction, details.mirror, s.room);
+  const haze = valleyAtmosphere(scene, direction, details.mirror, s.room, light === 0 && theme.floor === "grass" ? 0.4 : 0);
   const gloss = (scene.userData.gloss = new T.Vector2(
     0,
     { tile: 0.62, wood: 0.24 }[theme.floor] ?? 0,
   ));
-  const water = s.water ? lagoon(scene, s, g, sky, direction) : null;
+  const water = s.water ? lagoon(scene, s, g, sky, direction, light === 0 && theme.floor === "grass" ? 0.4 : 0) : null;
   const contact = contactDisc(scene, g),
     probe = skyProbe(scene, light);
   const climate = {
@@ -309,8 +309,10 @@ function litter(s, theme) {
 
 // Two samples of a drifting, height-dependent haze layer. Use the same
 // world-space projection across the ground, cliff and canopy materials.
-function valleyAtmosphere(scene, solar, mirror, room) {
+function valleyAtmosphere(scene, solar, mirror, room, resting = 0) {
   const layer = { value: new T.Vector4() };
+  // Cloud travel in metres, strength of the shade, and the morning mist.
+  const cloudy = { value: new T.Vector4() };
   const materials = new Set();
   const adopt = (root) => root.traverse((o) => {
     const mat = o.material;
@@ -334,7 +336,7 @@ function valleyAtmosphere(scene, solar, mirror, room) {
         softEdge,
       );
       if (room) return;
-      Object.assign(sh.uniforms, { layer, solarDirection: { value: solar } });
+      Object.assign(sh.uniforms, { layer, cloudy, solarDirection: { value: solar } });
       sh.vertexShader =
         "varying vec3 hazePos;\n" +
         sh.vertexShader.replace(
@@ -347,7 +349,14 @@ function valleyAtmosphere(scene, solar, mirror, room) {
  hazePos=(modelMatrix*hazeLocal).xyz;`,
         );
       sh.fragmentShader =
-        `varying vec3 hazePos;uniform vec4 layer;uniform vec3 solarDirection;
+        `varying vec3 hazePos;uniform vec4 layer,cloudy;uniform vec3 solarDirection;
+ float cloudShadow(vec3 at){
+ if(cloudy.z<=0.)return 1.;
+ vec2 a=(at.xz-solarDirection.xz/max(.25,solarDirection.y)*at.y-cloudy.xy)*.0115;
+ a+=.35*vec2(sin(a.y*2.7+1.),sin(a.x*2.3));
+ float n=sin(a.x+sin(a.y*1.6))*.5+sin(a.y*2.3-a.x)*.27+sin(a.x*4.1+a.y*3.3)*.12+sin(a.y*7.9-a.x*5.7)*.05;
+ return 1.-cloudy.z*smoothstep(.12,.42,n);
+ }
  float bank(vec3 p){
  vec2 w=p.xz*.065+layer.xy;
  float h=p.y+sin(w.y)*3.+cos(w.x+w.y)*2.;
@@ -355,9 +364,25 @@ function valleyAtmosphere(scene, solar, mirror, room) {
  }
  ` +
         sh.fragmentShader.replace(
+          "#include <aomap_fragment>",
+          `{float shade=cloudShadow(hazePos);reflectedLight.directDiffuse*=shade;
+ #if defined(STANDARD)
+ reflectedLight.directSpecular*=shade;
+ #endif
+ }
+ #include <aomap_fragment>`,
+        ).replace(
           "#include <fog_fragment>",
           `#include <fog_fragment>
  #ifdef USE_FOG
+ if(cloudy.w>.01){
+// Density halves every few metres of height, integrated along the view.
+ float h=4.2+1.1*sin(hazePos.x*.035+layer.x*9.)+.9*sin(hazePos.z*.041-layer.y*9.);
+ float up=max(-1.,cameraPosition.y)/h,down=max(-1.,hazePos.y)/h,dh=down-up;
+ float column=abs(dh)<.02?exp(-up):(exp(-up)-exp(-down))/dh;
+ float sheet=1.-exp(-length(hazePos-cameraPosition)*.019*max(0.,column));
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*1.05+.015,cloudy.w*sheet);
+ }
  if(layer.z>.001){
  vec3 line=hazePos-cameraPosition;
  float low=bank(cameraPosition+.33*line)+bank(cameraPosition+.77*line);
@@ -375,6 +400,12 @@ function valleyAtmosphere(scene, solar, mirror, room) {
   adopt(scene);
   const update = (d, tier, t, day, cloud) => {
     const active = tier.effects && tier.quality >= 2;
+    const drift = d ? [d.windX * 1.6, d.windZ * 1.6] : [3.8 * t, 1.5 * t];
+    cloudy.value.set(
+      drift[0], drift[1],
+      tier.effects && tier.quality > 0 && !room ? 0.6 * day * (1 - Math.min(1, cloud * 1.6)) : 0,
+      tier.effects && !room ? (d ? (d.morning ?? 0) : resting) * 0.8 : 0,
+    );
     layer.value.set(
       -0.014 * (d?.windX ?? t),
       -0.014 * (d?.windZ ?? 0),

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { washAirGLSL } from "../parks/wash.js";
 
 // Closed canvas section, with a rounded crown, seams and an inset end flap.
 // Unit bounds follow the existing district obstacle rather than adding poles
