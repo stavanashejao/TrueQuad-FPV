@@ -308,6 +308,7 @@ export function attachSticks(sim) {
     },
     clear,
     center,
+    peek: () => ({ roll: sticks.roll, pitch: sticks.pitch }),
     read(pad, keys, elapsed) {
       const preset = sim.o.response;
       const rise = preset === 0 ? 0.12 : preset === 1 ? 0.08 : 0;

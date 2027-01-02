@@ -9,6 +9,7 @@ import { editor as lineEditor,customRace,parkKey } from "./parks/lines.js";
 import { watch } from "./parks/film.js";
 import {
   flightModes,
+  modesFor,
   flightMode,
   modeSettings,
   modeHints,
@@ -1091,7 +1092,8 @@ function modeChoices(action) {
   return choices(
     "Flight mode",
     action,
-    flightModes.map((name, i) => [name, i === 5 && !(o.parts && o.parts.gps !== "gps-0") ? "Needs GPS" : ""]),
+    flightModes.slice(0, Math.max(6, modesFor(o).at(-1) + 1))
+      .map((name, i) => [name, i > 4 && i < 9 && !(o.parts && modesFor(o).includes(5)) ? "Needs GPS" : ""]),
     action,
     flightMode(o),
   );

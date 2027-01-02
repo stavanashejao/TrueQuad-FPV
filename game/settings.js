@@ -670,7 +670,10 @@ export function validated(o, n) {
   result.lens = result.lens === 1 ? 1 : 0;
   if (![0, 1, 2].includes(result.picture)) result.picture = 0;
   result.footage = result.footage === 1 ? 1 : 0;
-  if (![0, 1, 2, 3].includes(result.hold)) result.hold = 0;
+  // Brake, Circle and Land are for the moment, never to start a flight in.
+  if (![0, 1, 2, 3].includes(result.hold))
+    result.hold = [4, 5, 6, 7].includes(result.hold) && !result.bf && result.altTune?.family === "ap" && result.hold === 4 ? 4
+      : result.hold > 3 ? 3 : 0;
   result.contact = result.contact === 0 ? 0 : 1;
   if (![0, 1, 2, 3].includes(result.ledMode)) result.ledMode = 0;
   for(const [k,def] of Object.entries({quality:1,reflections:1,shadows:0,foliage:0}))

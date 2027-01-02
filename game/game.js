@@ -23,6 +23,8 @@ import { transmitter } from "./garage/radio.js";
 import { Pacer, grade, requestRate } from "./pacing.js";
 import {
   flightMode,
+  modesFor,
+  shortModes,
   flipUpright,
   modeSettings,
   modeLabels,
@@ -31,6 +33,9 @@ import {
 } from "./flight-controls.js";
 import { attachSticks } from "./sticks.js";
 import { StickMotion } from "./stick-feel.js";
+import { Failsafe, copterLanding } from "./failsafe.js";
+import { startFlip, flyFlip } from "./flight-flip.js";
+import { resolve as firmwareSettings } from "./firmware/registry.js";
 import { enterPass } from "./routes.js";
 import { wildlife } from "./wildlife.js";
 import {ParkFlow} from "./park-flow.js";
@@ -356,7 +361,9 @@ export async function enterGame({
     performance.now() - (recentFix.get(fixKey) ?? -Infinity) < 60000,
     stuff.boxes, world.items,
   );
-  let lifted=false,settled=0,deckAward=false;
+  const failsafe = new Failsafe(sim, home);
+  sim.armYaw = sim.heading.y;
+  let lifted=false,settled=0,deckAward=false,idleDown=0;
   // down: landed and staying put. resting: on the ground, any way up.
   // wreck: a broken quad tumbling to a stop before the flight ends.
   let down=false,resting=false,wreck=null,tipped=0;
@@ -373,17 +380,25 @@ export async function enterGame({
       clear();
       powerOff();
       credit(0, "Home · Landed", null);
+    } else if (failsafe.active?.kind === "land" || o.hold === 7) {
+      failsafe.reset();
+      if (o.hold === 7) changeMode(4);
+      clear();
+      powerOff();
+      credit(0, "Landed · Motors off", null);
     } else credit(0, "Landed · Raise throttle to fly on", null);
   }
   function powerOff() {
     sim.armed = sim.powered = false;
-    sim.turtle = null;
+    sim.turtle = sim.flip = null;
     sim.outputs.fill(0);
     sim.throttle = 0;
   }
   function powerOn() {
     sim.armed = sim.powered = sim.landed = true;
     sim.crashStopped = false;
+    sim.armYaw = sim.heading.y;
+    failsafe.reset();
     if (sim.tune) sim.tune.crashSince = null;
     if (sim.ext && "raised" in sim.ext) sim.ext.raised = false;
     sim.I.fill(0);
@@ -430,6 +445,13 @@ export async function enterGame({
     nextSample = -1;
     uiTime = 0;
     hud();
+  }
+  function toggleFlip() {
+    if (closing || wreck || !active || home.phase || failsafe.active) return;
+    if (sim.ext?.f !== "ap" && o.altTune?.family !== "ap")
+      return credit(0, "Flip is an ArduPilot mode", "warning");
+    const message = startFlip(sim, sticks.peek());
+    if (message) credit(0, message, "warning");
   }
   function toggleHome() {
     if (closing) return;
@@ -689,7 +711,7 @@ export async function enterGame({
     if (flightMode(o) > 2) holdMode = flightMode(o);
     if (holdButton) {
       holdButton.dataset.flyMode = holdMode;
-      holdButton.textContent = ["Angle", "Alt", "GPS"][holdMode - 3];
+      holdButton.textContent = shortModes[holdMode];
     }
     for (const el of modes.children)
       el.setAttribute(
@@ -698,8 +720,11 @@ export async function enterGame({
       );
   }
   function changeMode(index) {
-    if (closing || ![0, 1, 2, 3, 4, 5].includes(index)) return;
+    if (index === 10) return toggleFlip();
+    if (closing || !(index <= 5 || modesFor(o).includes(index))) return;
     if (home.phase) toggleHome();
+    if (failsafe.active) failsafe.end();
+    sim.flip = null;
     if (flightMode(o) !== index) {
       const change = modeSettings(index);
       // No retune or scene rebuild. Keep PID state, active touches, battery,
@@ -711,12 +736,13 @@ export async function enterGame({
       sim.receiver.last = {};
       sim.aid.resetBlend();
       sim.hold.reset();
+      if (index === 9) sim.hold.landing = copterLanding(o);
       sticks.configure();
       spins.fill(0);
       onModeChange(change);
     }
     paintMode();
-    if (index === 5 && !home.ready)
+    if (index >= 5 && index < 9 && !home.ready && !sim.hw?.flow)
       credit(0, home.installed ? "Waiting for GPS · Holding height only"
         : "No GPS fitted · Holding height only", "warning");
     firstFrame = true;
@@ -725,8 +751,9 @@ export async function enterGame({
   modes.onclick = (e) => {
     const el = e.target.closest("[data-fly-mode]");
     if (!el || !running) return;
-    const index = +el.dataset.flyMode, last = home.installed ? 5 : 4;
-    changeMode(index > 2 && flightMode(o) === index ? (index >= last ? 3 : index + 1) : index);
+    const index = +el.dataset.flyMode, more = modesFor(o).filter((i) => i > 2);
+    changeMode(index > 2 && flightMode(o) === index
+      ? more[(more.indexOf(index) + 1) % more.length] : index);
   };
   paintMode();
   function pause() {
@@ -1004,7 +1031,8 @@ export async function enterGame({
         openAtlas();
         return;
       }
-      if (/^Digit[1-6]$/.test(e.code)) changeMode(+e.code.slice(-1) - 1);
+      if (e.code === "KeyV") toggleFlip();
+      if (/^Digit[1-9]$/.test(e.code)) changeMode(+e.code.slice(-1) - 1);
       if (e.code === "KeyB") requestSwitch = true;
       if (e.code === "KeyT") toggleTurtle();
       if (e.code === "Enter" && !groundBar.hidden) finishButton.click();
@@ -1040,6 +1068,7 @@ export async function enterGame({
     }
     if (actions.includes("motorSwitch")) requestSwitch = true;
     if (actions.includes("turtle")) toggleTurtle();
+    if (actions.includes("flip")) toggleFlip();
     for (const [index, name] of ["acro", "level", "horizon", "angle", "altitudeHold", "positionHold"].entries())
       if (actions.includes(name)) changeMode(index);
     if (actions.includes("restart")) {
@@ -1051,7 +1080,10 @@ export async function enterGame({
       openAtlas();
       return;
     }
-    if (actions.includes("flightMode")) changeMode((flightMode(o) + 1) % (home.installed ? 6 : 5));
+    if (actions.includes("flightMode")) {
+      const all = modesFor(o).filter((i) => i < 7);
+      changeMode(all[(all.indexOf(flightMode(o)) + 1) % all.length]);
+    };
     if (actions.includes("home")) toggleHome();
     if (actions.includes("camera")) toggleView();
     if (actions.includes("photo")) shoot();
@@ -1156,6 +1188,15 @@ export async function enterGame({
     const sunk = lie ? reach(sim, lie) - height * lie.y : -1;
     const grounded = sunk > 0;
     const drift = pointInfo.surfaceVelocity ? v.distanceTo(pointInfo.surfaceVelocity) : speed;
+    // Copter stops its motors by itself after a while on the ground.
+    idleDown = down && sim.armed && !sim.tune && o.altTune?.family === "ap" ? idleDown + elapsed : 0;
+    const wait = idleDown && firmwareSettings("ap", o.extensions?.ap).DISARM_DELAY;
+    if (wait && idleDown > wait) {
+      idleDown = 0;
+      clear();
+      powerOff();
+      credit(0, "Disarmed after " + wait + " s on the ground", null);
+    }
     resting = lie !== null && sunk > -0.03 && drift < 0.8 && w.length() < 6;
     // Level looks after you and ArduPilot has a crash check. Elsewhere an
     // overturned quad keeps its motors until you disarm.
@@ -1763,7 +1804,20 @@ export async function enterGame({
           const lastPhase = home.phase;
           sim.trafficClock=skyTime;
           sampleLinks();
-          home.step(sim.armed ? receiver.read(stickMotion.next(),sim.t,sim.rxQuality,sim.rcHz) : motorsOff, info);
+          const command = receiver.read(stickMotion.next(),sim.t,sim.rxQuality,sim.rcHz);
+          if (failsafe.step(command, sim.t - receiver.last, dt) === "drop") {
+            home.stop();
+            powerOff();
+          }
+          const notice = failsafe.take();
+          if (notice) credit(0, ...notice);
+          const fly = (order) => home.step(sim.armed ? order ?? command : motorsOff, info);
+          if (sim.flipped) {
+            sim.flipped = false;
+            credit(0, "Upright · Arm again", null);
+          }
+          if (sim.flip) flyFlip(sim, fly, dt);
+          else failsafe.fly(fly);
           if(sim.faultEvent) {
             recorder.push(sim);
             controller.vibrate(flightCue(0,sim.faultEvent));

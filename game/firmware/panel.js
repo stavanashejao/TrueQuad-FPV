@@ -1,5 +1,6 @@
 import {
   registry,
+  navFields,
   group,
   gates,
   clean,
@@ -23,6 +24,16 @@ const titles = {
   spool: "Model spin-up from idle",
 };
 const tips = {
+  "Altitude hold":
+    "Climb speed, dead band and gains for the modes that hold height. Terrain following needs a rangefinder.",
+  "Position hold":
+    "Speed, lean limits, braking and gains for the modes that hold place. They need a GPS with six satellites, or an optical flow camera near the ground.",
+  Heading:
+    "Headfree and Simple make the stick point the way the quad faced when you armed it.",
+  Failsafe:
+    "What happens when the radio link dies. The delay counts from the last good packet. Move the right stick after the link returns to take over.",
+  Fence: "Limits for height and distance from launch. Distance needs GPS.",
+  "Turtle mode": "How fast the motors may turn the quad back over, and whether it arms again by itself.",
   Flight:
     "Acro uses manual throttle. Reversible drive uses a centre dead band. Launch practice uses the trigger threshold. Copter spool and trainer are optional.",
   GPS: "The installed receiver caps the update rate. 3D speed includes climbs and dives. Use GPS fix & launch settings to set launch requirements.",
@@ -48,10 +59,10 @@ const tips = {
 export function panelFor(f, config) {
   const draft = clean(config.extensions),
     data = (draft[f] ??= {}),
-    fields = registry[f];
+    fields = { ...navFields[f], ...registry[f] };
   const active = () => resolve(f, data);
   function field(k, c = active()) {
-    const [d, l, h, step = 1] = fields[k] ?? gates[f][k],
+    const [d, l, h, step = 1, unit] = fields[k] ?? gates[f][k],
       v = c[k],
       a = 'data-option="' + k + '" aria-label="' + k + '"';
     const control =
@@ -123,6 +134,7 @@ export function panelFor(f, config) {
     return (
       '<div class="extField"><label><span>' +
       (titles[k] ?? k) +
+      (unit ? " · " + unit : "") +
       "</span>" +
       control +
       "</label>" +

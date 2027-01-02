@@ -11,6 +11,7 @@ const signals = ["yaw", "lift", "roll", "pitch"];
 const actions = {
   center: "Center held axes",
   motorSwitch: "Arm / disarm",
+  flip: "ArduPilot flip",
   pause: "Pause / resume",
   camera: "FPV / chase",
   photo: "Take photo",

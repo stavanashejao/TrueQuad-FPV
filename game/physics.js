@@ -14,7 +14,7 @@ import { altitudeLoad, shoreRoughness } from "./altitude.js";
 import { dynamicInflow, liftOffset } from "./blade-sections.js";
 import { mixFirmware, spin, hoverInput } from "./tuning/mixer.js";
 import { AttitudeAid } from "./tuning/level.js";
-import { Hold } from "./flight-hold.js";
+import { Hold, pilotFrame } from "./flight-hold.js";
 import { autoThrottle, turtleOutputs } from "./flight-controls.js";
 import { hardware } from "./garage/parts.js";
 import { setWear, prepareLedger, logImpact } from "./garage/store.js";
@@ -527,9 +527,11 @@ export class Flight {
         : o.deadband * 0.01;
       return (Math.sign(x) * Math.max(0, Math.abs(x) - zone)) / (1 - zone);
     };
+    this.hold.gap = p.y - floor;
+    let pitch = axis("pitch"), roll = axis("roll");
+    const simple = returning ? 0 : this.hold.read(this).simple;
+    if (simple) [pitch, roll] = pilotFrame(this, simple, pitch, roll);
     const yaw = axis("yaw") * (bf?.yaw_control_reversed === "ON" ? -1 : 1),
-      pitch = axis("pitch"),
-      roll = axis("roll"),
       lift = axis("lift"),
       throttle = Number.isFinite(rc.throttle) ? rc.throttle : undefined;
     this.air.copy(v).sub(this.wind);
@@ -572,7 +574,7 @@ export class Flight {
         strength = bf ? bf.angle_p_gain * 0.1 : (this.alt?.axes[0].level ?? 6);
       // Only the game's Level mode and the return flight brake by leaning.
       const assistBrake = returning || !(o.hold > 0) ? brake : 0;
-      const held = !returning && o.hold === 3
+      const held = !returning && o.hold > 2
         ? this.hold.lean(this, pitch, roll, dt) : null;
       const a = clamp(
         held?.[0] ?? tilt * pitch - fwd * assistBrake * (1 - Math.abs(pitch)),
@@ -591,7 +593,10 @@ export class Flight {
         tune || this.alt ? target[1] : -yaw * 2.7,
         clamp((-b - e.z) * (this.alt?.axes[2].level ?? strength), -5, 5),
       ];
+      const turn = returning || o.hold < 2 ? null : this.hold.turnRate(this, yaw);
+      if (turn !== null) target[1] = turn;
     }
+    if (this.flip?.rates) target = [...this.flip.rates];
     if (auto) {
       // Return profiles already specify their own vertical speed in m/s.
       const speed = returning ? 7 : lift < 0 ? this.levelSpeeds.down : this.levelSpeeds.up;

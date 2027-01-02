@@ -1,6 +1,7 @@
 // Compact rows contain a game preset and either choices, length or numerical limits.
 // These are keyed by the upstream identifier. Never apply arbitrary saved keys.
 import registry from "./options.json" with { type: "json" };
+import { navFields, navGroup } from "./nav-settings.js";
 import bands from "./bands.json" with { type: "json" };
 export { registry };
 const on = [0, ["Off", "On"]];
@@ -24,6 +25,7 @@ for (const family in registry) {
   const def = (defaults[family] = {});
   for (const [k, [d]] of Object.entries({
     ...registry[family],
+    ...navFields[family],
     ...gates[family],
   }))
     def[k] = d;
@@ -88,7 +90,7 @@ export function clean(raw) {
     const dst = (out[f] = {});
     for (const [k, v] of Object.entries(raw[f])) {
       if (!Object.hasOwn(defaults[f], k) || k === "VTX_FREQ") continue;
-      dst[k] = value(registry[f][k] ?? gates[f][k], v);
+      dst[k] = value(registry[f][k] ?? navFields[f][k] ?? gates[f][k], v);
     }
   }
   return out;
@@ -125,7 +127,9 @@ export function video(c, f, armed = true, first = false, failsafe = false) {
         ),
   };
 }
+export { navFields };
 export function group(k) {
+  if (navFields.bf[k] || navFields.inav[k] || navFields.ap[k]) return navGroup(k);
   if (/^(SIM_GPS_|gps_)/.test(k)) return "GPS";
   if (/^OSD\d/.test(k)) return "Screen " + k[3];
   if (/^osd/i.test(k)) return "OSD";

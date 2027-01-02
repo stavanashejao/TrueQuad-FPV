@@ -39,11 +39,11 @@ const pilot = (mode, family = "bf", wind = 0, frame = "frame-0") => {
 const degrees = (s) => (Math.acos(Math.min(1, s.up.y)) * 180) / Math.PI;
 const hover = (s) => Math.max(0, Math.min(1, s.trim + (40 - s.p.y) * 0.06 - s.v.y * 0.12));
 
-test("Six flight modes keep their names, hints and throttle type", () => {
-  assert.equal(flightModes.length, 6);
-  assert.equal(modeHints.length, 6);
-  assert.equal(modeLabels.length, 6);
-  for (let i = 0; i < 6; i++) assert.equal(flightMode(modeSettings(i)), i);
+test("Flight modes keep their names, hints and throttle type", () => {
+  assert.equal(flightModes.length, 10);
+  assert.equal(modeHints.length, 10);
+  assert.equal(modeLabels.length, 10);
+  for (let i = 0; i < 10; i++) assert.equal(flightMode(modeSettings(i)), i);
   assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => !!autoThrottle(modeSettings(i))), [false, true, false, false, true, true]);
 });
 
