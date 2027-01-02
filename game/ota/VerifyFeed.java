@@ -18,7 +18,7 @@ public final class VerifyFeed {
         try (var paths = Files.walk(target)) {
             paths.filter(Files::isRegularFile)
                 .map(target::relativize).map(Path::toString)
-                .filter(name -> !name.equals("sw.js")).forEach(files::add);
+                .filter(name -> !name.equals("sw.js") && !name.startsWith("map-packs/")).forEach(files::add);
         }
         if (!files.contains("index.html")) throw new IOException("No target game");
     }
