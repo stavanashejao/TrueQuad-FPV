@@ -10,7 +10,7 @@ import { csv } from "./flight-study.js";
 
 const neutral = { pitch: 0, roll: 0, yaw: 0, lift: 0 };
 export function releaseTrial(frame, family) {
-  const build = equip(factory(), checkout(account(), { frame }));
+  const build = equip({ ...factory(), stickMode: 0, throttleCenter: 0 }, checkout(account(), { frame }));
   const options = restoreTune(build, family);
   function start(assist) {
     const s = new Flight(

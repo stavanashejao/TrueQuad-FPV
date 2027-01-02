@@ -745,10 +745,10 @@ summary::-webkit-details-marker {
   bottom: max(9%, env(safe-area-inset-bottom));
   width: clamp(106px, min(20vw, 36vh), 200px);
   aspect-ratio: 1;
-  border-radius: 50%;
+  border-radius: 31%;
   border: 1px solid #fff9;
   background:
-    radial-gradient(circle, #09131d35 0 45%, #09131d52 46%),
+    radial-gradient(circle, #09131d35 0 45%, #09131d52 70%),
     linear-gradient(#fff6, #fff6) center/1px 85% no-repeat,
     linear-gradient(#fff6, #fff6) center/85% 1px no-repeat;
   display: grid;

@@ -29,12 +29,12 @@ import {
   healthReport,
   overview,
 } from "./scenario-panel.js";
-import { curves, layouts, layoutDescription } from "./sticks.js";
+import { curves, grabs, layouts, layoutDescription, travels } from "./sticks.js";
 import { lighting } from "./survey.js";
 import { skyFlock } from "./flock.js";
 import { openings } from "./routes.js";
 import { laboratory } from "./lab.js";
-import { validated } from "./settings.js";
+import { refreshFeel, validated } from "./settings.js";
 import { curveFor, diagonal, pictures } from "./fpv-lens.js";
 import { latitudeOf } from "./solar.js";
 import {
@@ -219,7 +219,7 @@ let mix = mixSettings(read("apex.mix", {}));
 const restoredWorld=read("apex.world",0);
 let id = [0,1,2].includes(restoredWorld)?restoredWorld:0,
   mode = read("apex.mode", 0),
-  o = validated({ ...factory(), ...read("apex.build", {}) }, frames.length),
+  o = validated({ ...factory(), ...refreshFeel(read("apex.build", {})) }, frames.length),
   stats = read("apex.stats", {
     xp: 0,
     time: 0,
@@ -284,7 +284,7 @@ function parkBuild() {
 function loaner(frame) {
   if (!o.parts && o.frame === frame) return o;
   parkBuild();
-  const saved = read("apex.loaner." + frame, null);
+  const saved = refreshFeel(read("apex.loaner." + frame, null));
   const next = factory();
   if (saved?.frame === frame && !saved.parts) {
     for (const k of Object.keys(next))
@@ -310,7 +310,7 @@ function loaner(frame) {
     "view",
     "blur",
     "response",
-    "stickMode",
+    "stickMode", "stickGrab", "stickTravel",
     "throttleCenter",
     "steady", "lens", "picture", "footage", "climbLimit", "videoFree", "radioFree",
   ])
@@ -319,7 +319,7 @@ function loaner(frame) {
 }
 function parkedBuild() {
   if (o.parts || !user.parts) return null;
-  const parked = read("apex.parked", null);
+  const parked = refreshFeel(read("apex.parked", null));
   if (
     !parked?.parts ||
     !Object.keys(user.parts).every((k) => user.parts[k] === parked.parts[k])
@@ -346,7 +346,7 @@ function parkedBuild() {
     color,
     view,
     response,
-    stickMode,
+    stickMode, stickGrab, stickTravel,
     throttleCenter,
     steady, lens, picture, climbLimit, footage, videoFree, radioFree,
   } = o;
@@ -381,7 +381,7 @@ function parkedBuild() {
       color,
       view,
       response,
-      stickMode,
+      stickMode, stickGrab, stickTravel,
       throttleCenter,
       steady, lens, picture, climbLimit, footage, videoFree, radioFree,
       banks: snapshot(parked).banks,
@@ -987,7 +987,9 @@ function stickOptions() {
     "<p>" +
     layoutDescription(stickLayout(o), autoThrottle(o), o.throttleCenter) +
     "</p>";
-  if (autoThrottle(o)) return "<h4>Stick release</h4>" + help;
+  const thumb = choices("Thumb landing", "stickGrab", grabs, "setGrab", o.stickGrab) +
+    choices("Stick travel", "stickTravel", travels, "setTravel", o.stickTravel);
+  if (autoThrottle(o)) return "<h4>Stick release</h4>" + help + thumb;
   const allowed = flightMode(o) >= 2 ? [1, 2, 3] : [0, 1, 2, 3];
   return (
     '<h4>Stick release</h4><div class="choices">' +
@@ -1002,7 +1004,7 @@ function stickOptions() {
       .join("") +
     "</div>" +
     choices("Throttle at center", "throttleCenter", curves, "setThrottle") +
-    help
+    help + thumb
   );
 }
 function rememberTune() {
@@ -1098,7 +1100,7 @@ function responseChoices() {
   return choices(
     "Stick response",
     "response",
-    responses.map((name) => [name]),
+    responses.map((name, i) => [name, i === 1 && (o.bf || o.altTune) ? "Firmware rates only" : ""]),
   );
 }
 function shortcut(glyph, label, action, note = "") {
@@ -2752,6 +2754,8 @@ document.addEventListener("click", async (e) => {
     case "response":
     case "controlMode":
     case "setThrottle":
+    case "setGrab":
+    case "setTravel":
     case "setSticks": {
       if (action === "response") {
         o.response = n;
@@ -2760,7 +2764,8 @@ document.addEventListener("click", async (e) => {
         Object.assign(o, modeSettings(n));
         game?.changeMode(n);
       } else {
-        const key = action === "setSticks" ? "stickMode" : "throttleCenter";
+        const key = { setSticks: "stickMode", setThrottle: "throttleCenter",
+          setGrab: "stickGrab", setTravel: "stickTravel" }[action];
         o[key] = n;
         game?.configure({ [key]: n });
       }

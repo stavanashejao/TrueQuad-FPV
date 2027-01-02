@@ -49,14 +49,20 @@ export const g = 9.80665,
   rad = Math.PI / 180,
   clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const sq = (x) => x * x;
+// 15 Hz high-pass on the commanded rate, like Betaflight iterm_relax.
+const relaxStep = 1 - Math.exp(-2 * Math.PI * 15 * dt);
 // How strongly frame vibration reaches the pitch, yaw and roll gyro axes.
 const shakeAxis = [1, 0.3, -0.8];
 export const factory = () => ({
   ...initial,
   frame: 0,
-  stickMode: 0,
+  // As on a hobby radio: throttle stays put and runs bottom to top.
+  stickMode: 1,
+  stickGrab: 1,
+  feel: 2,
+  stickTravel: 1,
   response: 1,
-  throttleCenter: 0,
+  throttleCenter: 2,
   band: 5.8,
   videoNoise: 0, radioNoise: 0, polarization: 0, djiRegion: 0, djiGoggles: 0,
   assist: true,
@@ -137,6 +143,11 @@ export class Flight {
     this.director = null;
     this.terms = Array.from({ length: 4 }, () => [0, 0, 0]);
     this.setpoint = [0, 0, 0];
+    // Damping has to look as far ahead as the motors are slow, or the quad
+    // swings past every stop. Small props on small motors need the most.
+    this.lead = 0.7 * 0.51 * airframe(this.o, this.hw).tau;
+    this.slowTarget = [0, 0, 0];
+    this.calm = [1, 1, 1];
     this.heldCommand = [0, 0, 0];
     this.delayedCommand = [0, 0, 0];
     this.ffSpeed = [0, 0, 0];
@@ -606,7 +617,9 @@ export class Flight {
       );
       // A centred touch stick asks for hover. On the ground it means idle.
       if (this.landed) {
-        if (lift > 0.05) this.landed = false;
+        // A full-range throttle leaves the ground from the bottom up.
+        if (o.throttleCenter === 2 && throttle !== undefined ? throttle > 0.05 : lift > 0.05)
+          this.landed = false;
         else if (!o.throttleCenter) this.throttle = 0;
       }
       if (ex) ex.rawThrottle = this.throttle;
@@ -695,6 +708,7 @@ export class Flight {
     const sensed = buffer[(this.tick + 2) % buffer.length],
       older = buffer[(this.tick + 1) % buffer.length];
     if (firmware && updatePID) this.controlLoops(firmware, future);
+    const calm = this.calm;
     for (let a = 0; a < 3; a++) {
       if (!updatePID || firmware) {
         future[a] = this.heldCommand[a];
@@ -705,11 +719,15 @@ export class Flight {
         cutoff *
         (sensed[a] + this.sensorFraction * (older[a] - sensed[a]) - old);
       const err = target[a] - this.sensor[a];
+      this.slowTarget[a] += (target[a] - this.slowTarget[a]) * relaxStep;
+      calm[a] = Math.max(0, 1 - Math.abs(target[a] - this.slowTarget[a]) / 0.7);
       this.der[a] += 0.32 * ((this.sensor[a] - old) / dt - this.der[a]);
       const lastI = this.I[a];
       if (!o.antiWindup || !this.clipped || lastI * err < 0) {
         const limitI = o.antiWindup ? 0.38 : 3;
-        this.I[a] = clamp(lastI + err * dt, -limitI, limitI);
+        // Rest the integral while the stick is moving the target. Otherwise
+        // it fills up in a flick and throws the quad past the stop.
+        this.I[a] = clamp(lastI + err * dt * calm[a], -limitI, limitI);
       }
       const gain = this.controlJ[a] * (a === 1 ? 0.18 : 1);
       this.ffSpeed[a] +=
@@ -718,7 +736,7 @@ export class Flight {
       this.terms[0][a] = gain * o.P * 0.51 * err;
       this.terms[1][a] = gain * o.I * 1.33 * this.I[a];
       this.terms[2][a] =
-        -gain * o.D * (a === 1 ? 0.00012 : 0.00155) * this.der[a];
+        -gain * o.D * (a === 1 ? 0.00012 : this.lead) * this.der[a];
       this.terms[3][a] = gain * o.feed * 0.01 * this.ffSpeed[a];
       future[a] = this.heldCommand[a] = this.terms.reduce((a0, v) => a0 + v[a], 0);
     }

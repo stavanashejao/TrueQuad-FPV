@@ -43,10 +43,22 @@ export function stickThrottle(position, curve, trim) {
   return trim + y * (y > 0 ? 1 - trim : trim);
 }
 const clip = (x, lo = -1, hi = 1) => Math.min(hi, Math.max(lo, x));
-function disk(x, y) {
-  const scale = Math.max(1, Math.hypot(x, y));
-  return [x / scale, y / scale];
-}
+// A gimbal gate is square: full roll and full pitch fit together.
+const gate = (x, y) => [clip(x), clip(y)];
+// Rest zone around the center that starts from zero, with no step at its edge.
+const rest = 0.025;
+const settle = (x) => Math.sign(x) * Math.max(0, Math.abs(x) - rest) / (1 - rest) || 0;
+export const grabs = [
+  ["Fixed center", "The pad center is the stick center"],
+  ["Where you touch", "No jump when your thumb lands"],
+];
+export const travels = [
+  ["Short", "Quick, less precise"],
+  ["Medium", "All-round"],
+  ["Long", "Finest control"],
+];
+// Full deflection as a fraction of the pad width.
+const reach = [0.27, 0.35, 0.47];
 export class StickState {
   constructor(mode, trim, curve = 0, assist = false) {
     this.assist = assist;
@@ -61,9 +73,13 @@ export class StickState {
     this.blocked = false;
     this.leftBlocked = false;
     this.x = 0;
-    this.y = 0;
+    this.y = this.bottoms ? -1 : 0;
     this.pitch = 0;
     this.roll = 0;
+  }
+  // A throttle that stays put and runs bottom to top rests at the bottom.
+  get bottoms() {
+    return !this.assist && this.curve === 2 && (this.mode === 1 || this.mode === 3);
   }
   center() {
     if (this.mode === 0) {
@@ -79,7 +95,7 @@ export class StickState {
   touch(right, x, y) {
     if (right) {
       this.right = true;
-      [this.roll, this.pitch] = disk(x, y);
+      [this.roll, this.pitch] = gate(x, y);
       this.blocked = false;
     } else {
       this.left = true;
@@ -101,6 +117,15 @@ export class StickState {
   }
   read(pad, key, seconds) {
     const elapsed = clip(seconds, 0, 0.075);
+    // A hobby radio over USB has its own gimbals. Use them as they stand.
+    if (pad.radio) {
+      if (!this.left) {
+        this.y = clip(pad.lift);
+        this.x = clip(pad.yaw);
+      }
+      if (!this.right) [this.roll, this.pitch] = gate(pad.roll, pad.pitch);
+      return this.command();
+    }
     if (!this.left) {
       const yaw = clip(pad.yaw + key.yaw),
         lift = clip(pad.lift + key.lift);
@@ -126,13 +151,13 @@ export class StickState {
         if (!this.blocked) {
           if (moving) {
             const step = (elapsed * 3.6 * (radius - 0.035)) / (0.965 * radius);
-            [this.roll, this.pitch] = disk(
+            [this.roll, this.pitch] = gate(
               this.roll + pad.roll * step,
               this.pitch + pad.pitch * step,
             );
           }
           if (key.roll || key.pitch)
-            [this.roll, this.pitch] = disk(
+            [this.roll, this.pitch] = gate(
               this.roll + key.roll * elapsed * 2.7,
               this.pitch + key.pitch * elapsed * 2.7,
             );
@@ -142,6 +167,9 @@ export class StickState {
         this.pitch = clip(pad.pitch + key.pitch);
       }
     }
+    return this.command();
+  }
+  command() {
     return {
       lift: this.y,
       yaw: this.x,
@@ -163,7 +191,10 @@ export function attachSticks(sim) {
   const left = document.getElementById("throttle"),
     right = document.getElementById("steer"),
     zero = document.getElementById("centerSteer");
-  const pointers = [null, null];
+  const pointers = [null, null], anchors = [null, null];
+  const travel = () => reach[sim.o.stickTravel ?? 1] ?? 0.35;
+  // The knob is 30% of the pad wide. Keep its full travel inside the pad.
+  const span = 100;
   const digital = { roll: 0, pitch: 0, yaw: 0, lift: 0 };
   function configure() {
     const oldMode = sticks.mode;
@@ -174,18 +205,19 @@ export function attachSticks(sim) {
     // Keep captured fingers under control. Drop any latched commands
     // when crossing from a hold axis to a spring axis or vice versa.
     if (oldMode !== sticks.mode) {
-      if (!sticks.left) sticks.release(false, true);
+      if (!sticks.left) {
+        sticks.release(false, true);
+        // Hand over at hover, not at half or zero throttle.
+        if (sticks.bottoms) sticks.y = sim.armed === false ? -1 : 2 * sim.trim - 1;
+      }
       if (!sticks.right) sticks.release(true, true);
       sticks.blocked = sticks.leftBlocked = false;
     }
     display();
   }
   function show(el, x, y) {
-    const scale = Math.max(1, Math.hypot(x, y));
-    x /= scale;
-    y /= scale;
     const transform =
-      "translate(" + (x * 115).toFixed(2) + "%," + (-y * 115).toFixed(2) + "%)";
+      "translate(" + (x * span).toFixed(2) + "%," + (-y * span).toFixed(2) + "%)";
     if (el.firstElementChild.style.transform !== transform)
       el.firstElementChild.style.transform = transform;
   }
@@ -199,7 +231,7 @@ export function attachSticks(sim) {
     const leftHeld =
       !sticks.left &&
       ((sticks.mode === 3 && Math.hypot(sticks.x, sticks.y) > 0.001) ||
-        (sticks.mode === 1 && Math.abs(sticks.y) > 0.001));
+        (sticks.mode === 1 && !sticks.bottoms && Math.abs(sticks.y) > 0.001));
     zero.hidden = !(rightHeld || leftHeld);
     zero.classList.toggle("leftReset", leftHeld);
     left.classList.toggle("held", leftHeld);
@@ -207,7 +239,7 @@ export function attachSticks(sim) {
   }
   const elements = [left, right];
   function end(i, cancel) {
-    pointers[i] = null;
+    pointers[i] = anchors[i] = null;
     sticks.release(i === 1, cancel);
     display();
   }
@@ -215,19 +247,29 @@ export function attachSticks(sim) {
     function move(e) {
       if (pointers[i] !== e.pointerId) return;
       const b = el.getBoundingClientRect();
-      const x = ((e.clientX - b.left) / b.width - 0.5) / 0.35;
-      const y = (0.5 - (e.clientY - b.top) / b.height) / 0.35;
+      let x = ((e.clientX - b.left) / b.width - 0.5) / travel();
+      let y = (0.5 - (e.clientY - b.top) / b.height) / travel();
       if (!Number.isFinite(x + y)) return;
-      sticks.touch(
-        i === 1,
-        Math.abs(x) < 0.045 ? 0 : x,
-        Math.abs(y) < 0.045 ? 0 : y,
-      );
+      if (sim.o.stickGrab === 1) {
+        // The stick starts from where it stands. Past the gate the thumb
+        // drags its starting point along, so turning back answers at once.
+        const a = anchors[i] ??= i
+          ? [x - sticks.roll, y - sticks.pitch] : [x - sticks.x, y - sticks.y];
+        const over = (v) => v - clip(v);
+        a[0] += over(x - a[0]);
+        a[1] += over(y - a[1]);
+        x -= a[0];
+        y -= a[1];
+      }
+      // A throttle that stays where you leave it needs no rest zone.
+      const held = !i && (sticks.mode === 1 || sticks.mode === 3);
+      sticks.touch(i === 1, settle(x), held ? y : settle(y));
       display();
     }
     el.onpointerdown = (e) => {
       if (pointers[i] !== null) return;
       pointers[i] = e.pointerId;
+      anchors[i] = null;
       el.setPointerCapture(e.pointerId);
       move(e);
     };
@@ -252,6 +294,7 @@ export function attachSticks(sim) {
   }
   function clear() {
     pointers.fill(null);
+    anchors.fill(null);
     sticks.reset();
     for (const k in digital) digital[k] = 0;
     display();
@@ -278,9 +321,11 @@ export function attachSticks(sim) {
         }
       }
       const out = sticks.read(pad, digital, elapsed);
-      out.roll = responseCurve(out.roll, preset);
-      out.pitch = responseCurve(out.pitch, preset);
-      out.yaw = responseCurve(out.yaw, preset);
+      // Betaflight, INAV and ArduPilot bring their own rates and expo.
+      const own = !!(sim.o.bf || sim.o.altTune), curve = own && preset === 1 ? 2 : preset;
+      out.roll = responseCurve(out.roll, curve);
+      out.pitch = responseCurve(out.pitch, curve);
+      out.yaw = responseCurve(out.yaw, curve);
       display();
       return out;
     },

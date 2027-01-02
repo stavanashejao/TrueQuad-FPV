@@ -30,6 +30,7 @@ import {
   stickLayout,
 } from "./flight-controls.js";
 import { attachSticks } from "./sticks.js";
+import { StickMotion } from "./stick-feel.js";
 import { enterPass } from "./routes.js";
 import { wildlife } from "./wildlife.js";
 import {ParkFlow} from "./park-flow.js";
@@ -405,6 +406,10 @@ export async function enterGame({
   const returnButton = $("returnHome");
   const motorSwitch = $("motorSwitch");
   let requestSwitch = false;
+  const stickMotion = new StickMotion(dt);
+  // With a full-range throttle the bottom is off, not the center.
+  const raised = (input) => o.throttleCenter === 2 && input.throttle !== undefined
+    ? input.throttle > 0.04 : input.lift > 0.025;
   function toggleMotors(input) {
     if (sim.armed) {
       home.stop();
@@ -417,7 +422,7 @@ export async function enterGame({
       if (active && sim.up.y < 0.5) return toggleTurtle();
       if (home.blocked) return credit(0, "Waiting for GPS", "warning");
       if (!canStart(sim)) return credit(0, "Tilt exceeds small_angle", "warning");
-      if (input.lift > 0.025) return credit(0, "Lower throttle to arm", "warning");
+      if (raised(input)) return credit(0, "Lower throttle to arm", "warning");
       powerOn();
       credit(0, "Armed · Raise throttle");
       effect("start");
@@ -670,6 +675,7 @@ export async function enterGame({
   }
   function clear() {
     sticks.clear();
+    stickMotion.reset();
     receiver.reset();
     sim.receiver.samples.length = 0;
     sim.receiver.last = {};
@@ -699,6 +705,7 @@ export async function enterGame({
       // No retune or scene rebuild. Keep PID state, active touches, battery,
       // momentum and recording. Never replay old throttle samples in Level.
       Object.assign(o, change);
+      stickMotion.reset();
       receiver.reset();
       sim.receiver.samples.length = 0;
       sim.receiver.last = {};
@@ -1585,7 +1592,7 @@ export async function enterGame({
             ? "Center = 0% · Push up for power"
             : [
                 "Right stick holds · Tap Center to release",
-                "Throttle holds on release",
+                "Throttle stays where you leave it · Push up to take off",
                 "Both sticks center",
                 "Left stick holds · Tap Center to release",
               ][stickLayout(o)]
@@ -1721,7 +1728,7 @@ export async function enterGame({
       toggleMotors(input);
     }
     // Wait for deliberate lift even on a self-centering hover throttle.
-    if (!active && sim.armed && input.lift > 0.025 && !home.blocked && canStart(sim)) {
+    if (!active && sim.armed && raised(input) && !home.blocked && canStart(sim)) {
       nextSample=-1;
       active = true;
       framePicture();
@@ -1748,6 +1755,7 @@ export async function enterGame({
     if (active) {
       acc += elapsed;
       let info = acc >= dt ? detect(sim.p, radius) : null;
+      stickMotion.aim(input, Math.floor(acc / dt));
       while (acc >= dt && !closing) {
         try {
           sim.covered=info.ceiling-sim.p.y<16;
@@ -1755,7 +1763,7 @@ export async function enterGame({
           const lastPhase = home.phase;
           sim.trafficClock=skyTime;
           sampleLinks();
-          home.step(sim.armed ? receiver.read(input,sim.t,sim.rxQuality,sim.rcHz) : motorsOff, info);
+          home.step(sim.armed ? receiver.read(stickMotion.next(),sim.t,sim.rxQuality,sim.rcHz) : motorsOff, info);
           if(sim.faultEvent) {
             recorder.push(sim);
             controller.vibrate(flightCue(0,sim.faultEvent));

@@ -456,7 +456,7 @@ export const controls = [
         "feed",
         "Feedforward",
         "%",
-        0,
+        60,
         0,
         100,
         "Adds torque for changes in requested rate.",
@@ -609,6 +609,18 @@ import { cleanDrive } from "./personal-drive.js";
 import { clean } from "./firmware/registry.js";
 import { navigation } from "./navigation.js";
 import { cleanLayout } from "./firmware/layout.js";
+// Saves from before 1.20 kept the old stick defaults and a default tune
+// without feedforward. Move untouched values only. Chosen ones stay.
+export function refreshFeel(saved) {
+  if (!saved || typeof saved !== "object" || saved.feel === 2) return saved;
+  const next = { ...saved, feel: 2 };
+  if (saved.feed === 0 && saved.P === 100 && saved.D === 100) next.feed = 60;
+  if (!saved.stickMode && !saved.throttleCenter) {
+    next.stickMode = 1;
+    next.throttleCenter = 2;
+  }
+  return next;
+}
 export function validated(o, n) {
   const result = { ...initial, ...o };
   for(const key of ["videoNoise","radioNoise","polarization","djiRegion"]){
@@ -636,6 +648,9 @@ export function validated(o, n) {
   if ("view" in result) result.view = +(result.view === 1);
   if (![0, 1, 2].includes(result.throttleCenter)) result.throttleCenter = 0;
   if (![0, 1, 2, 3].includes(result.stickMode)) result.stickMode = 0;
+  result.stickGrab = result.stickGrab === 0 ? 0 : 1;
+  if (![0, 1, 2].includes(result.stickTravel)) result.stickTravel = 1;
+  result.feel = 2;
   if (![0, 1, 2, 3].includes(result.refresh)) result.refresh = 0;
   for (const [k, def] of Object.entries({
     response: 1,

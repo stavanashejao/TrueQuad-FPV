@@ -64,6 +64,12 @@ const identity = (p) =>
 const samePad = (a, b) => a.id === b.id && a.mapping === b.mapping &&
   a.axes.length === b.axes.length && a.buttons.length === b.buttons.length;
 const profileKey = (p) => "apex.pad.v1." + identity(p);
+// Hobby transmitters joined over USB or Bluetooth as a joystick.
+export function hobbyRadio(p) {
+  return p.axes.length >= 4 &&
+    /edgetx|opentx|radiomaster|radio ?master|jumper|frsky|taranis|flysky|spektrum|tbs (tango|mambo)|betafpv|literadio|iflight commando|dji fpv remote/i
+      .test(p.id || "");
+}
 export function defaults(p) {
   const map = {
     center: 11,
@@ -79,10 +85,15 @@ export function defaults(p) {
   };
   for (const key in actions) map[key] ??= -1;
   for (const key in map) if (map[key] >= p.buttons.length) map[key] = -1;
+  const radio = hobbyRadio(p);
   return {
-    axes: [0, 1, 2, 3],
-    inverted: [false, false, false, false],
-    dead: 0.09,
+    // EdgeTX and OpenTX send aileron, elevator, throttle and rudder. Yaw, lift,
+    // pitch and roll come first here.
+    axes: radio ? [3, 2, 0, 1] : [0, 1, 2, 3],
+    inverted: radio ? [false, true, false, true] : [false, false, false, false],
+    // Hall gimbals rest dead on center. Thumbsticks do not.
+    radio,
+    dead: radio ? 0.01 : 0.09,
     rumble: defaultStrength,
     ranges: Array.from(p.axes, () => [-1, 0, 1]),
     buttons: map,
@@ -106,6 +117,8 @@ export function inputs(p, profile) {
           sign[j] *
           (profile.inverted[j] ? -1 : 1) || 0;
     });
+  // Its throttle has no spring: use the gimbal itself, not its speed.
+  if (profile?.radio) out.radio = true;
   return out;
 }
 export function assign(profile, key, index) {
@@ -301,7 +314,8 @@ export class Controller {
       this.neutral = false;
     }
     const data = inputs(p, this.profile);
-    if (!this.neutral && Object.values(data).every((x) => Math.abs(x) < 0.06))
+    if (!this.neutral && signals.every((k) =>
+      this.profile.radio && k === "lift" ? data.lift < -0.9 : Math.abs(data[k]) < 0.06))
       this.neutral = true;
     for (let i = 0; i < down.length; i++)
       if (down[i] && !this.previous[i]) this.edges.push(i);
@@ -416,6 +430,8 @@ export function controllerPanel(root, source = controller, style = 1) {
         )
         .join("") +
       "</div>" +
+      '<label class="padLabel"><input type="checkbox" id="padRadio" ' + (profile.radio ? "checked" : "") +
+      '> RC transmitter. Throttle stays where I leave it</label>' +
       '<label class="range">Dead zone <output id="deadValue">' +
       Math.round(profile.dead * 100) +
       '%</output><input id="padDead" type="range" min="0" max="30" value="' +
@@ -462,6 +478,10 @@ export function controllerPanel(root, source = controller, style = 1) {
       };
     });
     const showStrength = bindPadRumble(root, source, () => !!cal, status);
+    find("padRadio").onchange = (e) => {
+      profile.radio = e.target.checked;
+      commit();
+    };
     find("padDead").oninput = (e) => {
       profile.dead = +e.target.value / 100;
       find("deadValue").textContent = e.target.value + "%";
