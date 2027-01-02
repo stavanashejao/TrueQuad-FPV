@@ -1,0 +1,18 @@
+name: Publish verified Android 1.20
+on:
+  push:
+    branches: [android-1.20]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish signed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c TrueQuad-FPV-1.20-SHA256.txt
+          echo "4fcbbec219894ea69fac02e0ea5a75874c6739ba15b668a9beafb9467b1d8fcc  TrueQuad-FPV-1.20.apk" | sha256sum -c -
+          gh release create v1.20 --target c8afa504126114b3f076f166008c627c8918a655 --latest --title 'TrueQuad FPV 1.20 – New workshop, radio-style sticks and living landscapes' --notes-file NOTES.md TrueQuad-FPV-1.20.apk TrueQuad-FPV-1.20-source.zip TrueQuad-FPV-1.20-SHA256.txt
