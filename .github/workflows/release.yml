@@ -1,0 +1,18 @@
+name: Publish verified Android 1.21
+on:
+  push:
+    branches: [android-1.21]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish signed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c TrueQuad-FPV-1.21-SHA256.txt
+          echo "b1af57ec5607dff39a72636dd90e0128be7e12df4598c66110a5207b7a5ced53  TrueQuad-FPV-1.21.apk" | sha256sum -c -
+          gh release create v1.21 --target 3a929ed27ece55c380ea15d17ccbc6c5a12a1ebd --latest --title 'TrueQuad FPV 1.21 – Real-style firmware screens and a clear flight view' --notes-file NOTES.md TrueQuad-FPV-1.21.apk TrueQuad-FPV-1.21-source.zip TrueQuad-FPV-1.21-SHA256.txt
