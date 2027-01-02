@@ -1,5 +1,12 @@
 # Verification and validation status
 
+## TrueQuad FPV 1.20
+
+- 568 automated tests passed. The production walkthrough and interrupted update test passed. All 39 parks opened in Chromium without errors.
+- Android build 22 passed its signature check with the same certificate as 1.19. The updater reconstructed the game from 16 published APK baselines and the 15 packs before this one. Every one of the 636 files matched.
+- New tests cover add-ons, sticks, failsafe and hold settings, and the file types that installed apps accept in updates.
+- Android hardware, sustained frame rates and real-world flight equivalence remain unverified.
+
 ## TrueQuad FPV 1.19
 
 - 518 automated tests passed with no skips. The production walkthrough, interrupted update test and every browser check passed.

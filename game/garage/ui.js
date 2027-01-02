@@ -296,7 +296,7 @@ export function garage({
                 '<div class="repairCard">' +
                 button(
                   "repair-" + item.id,
-                  `<div class="partPhoto">${picture(item.id)}</div><strong>${item.name}</strong><b>${money(price)}</b><span>${sections[item.k]} · ${Math.ceil(Math.max(...wear) * 100)}% damage</span><small>Repair ↗</small>`,
+                  card(item.id, item.name, `${Math.ceil(Math.max(...wear) * 100)}% damage · ${sections[item.k]}`, `Repair · ${money(price)}`, false),
                   false,
                   "sku worn",
                 ) +

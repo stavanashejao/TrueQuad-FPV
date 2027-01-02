@@ -6,9 +6,9 @@
 
 A free, open-source FPV drone simulator for Android and the web. Build your own quad, feel how it flies, explore diverse environments, and learn what your tuning changes actually do — without sacrificing real hardware.
 
-**[⬇ Download Android 1.19 APK](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.19/TrueQuad-FPV-1.19.apk)** · [Latest release](https://github.com/stavanashejao/TrueQuad-FPV/releases/latest) · [Run on the web](#run-the-web-version-from-source)
+**[⬇ Download Android 1.20 APK](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.20/TrueQuad-FPV-1.20.apk)** · [Latest release](https://github.com/stavanashejao/TrueQuad-FPV/releases/latest) · [Run on the web](#run-the-web-version-from-source)
 
-> **New in 1.19:** crashes that follow energy, land and fly on, six flight modes and a curved FPV lens. [See what changed](game/REAL-FLIGHT.md).
+> **New in 1.20:** redrawn drones, about 90 more parts, radio-style sticks, working failsafes and living landscapes. [See what changed](game/README.md#what-changed-in-android-120).
 
 **39 flight parks · 480 Hz physics · 1,301 editable virtual controls**
 
@@ -63,11 +63,11 @@ The fixed-step solver runs at **480 simulated updates per second** (not screen F
 
 ## Android download
 
-**[Download TrueQuad FPV 1.19](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.19/TrueQuad-FPV-1.19.apk)** (69.9 MB) · [Checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.19/TrueQuad-FPV-1.19-SHA256.txt)
+**[Download TrueQuad FPV 1.20](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.20/TrueQuad-FPV-1.20.apk)** (68.7 MB) · [Checksums](https://github.com/stavanashejao/TrueQuad-FPV/releases/download/v1.20/TrueQuad-FPV-1.20-SHA256.txt)
 
 - Android 8.0+, OpenGL ES 3.0 and a recent WebView with WebGL 2 support.
 - Install the APK, assemble a quad, select Level mode and start Free Flight. Tap **Arm** on the mat and raise the throttle.
-- Already on 1.5–1.18? Use **Game updates** to install the signed content update. [Update & recovery guide](game/ota/README.md)
+- Already on 1.5–1.19? Use **Game updates** to install the signed content update. [Update & recovery guide](game/ota/README.md)
 
 ## Run the web version from source
 
