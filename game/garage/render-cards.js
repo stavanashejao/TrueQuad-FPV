@@ -68,7 +68,7 @@ window.renderCard = (i, angle, scale = 1) => {
   camera.position.z = 1200;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
-  const url = renderer.domElement.toDataURL("image/webp", 0.9);
+  const url = renderer.domElement.toDataURL("image/png");
   scene.remove(obj);
   if (previous) release(previous);
   previous = obj;

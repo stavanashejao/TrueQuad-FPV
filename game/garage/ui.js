@@ -46,7 +46,7 @@ const money = (x) => x.toLocaleString("en-US") + " cr";
 const picture = (id) =>
   id.endsWith("-off")
     ? '<div class="noPart" aria-hidden="true">∅</div>'
-    : `<img src="/parts/${id}.webp" width="560" height="400" decoding="async" loading="lazy" alt="">`;
+    : `<img src="/parts/${id}.png" width="560" height="400" decoding="async" loading="lazy" alt="">`;
 const required = [
   "frame",
   "motor",

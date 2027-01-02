@@ -82,7 +82,7 @@ for k,c in enumerate(cells):
     far=nd.gaussian_filter(rgb,(14,14,0),mode='nearest');rgb=np.where((nd.distance_transform_edt(~solid)>12)[...,None],far,rgb)
     y,x=k//4*512,k%4*512;sheet[y:y+512,x:x+512,:3]=rgb;sheet[y:y+512,x:x+512,3]=al
     print(k,'cover',round((al>110).mean(),2),'mean',rgb[solid].mean(0).round())
-im=Image.fromarray(sheet);im.save(OUT+'/plants.webp',quality=84,alpha_quality=80,method=6,exact=True)
+im=Image.fromarray(sheet);im.save(OUT+'/plants.webp.bin',format='WEBP',quality=84,alpha_quality=80,method=6,exact=True)
 from etcpak import compress_etc2_rgba
 f=open(OUT+'/plants.ktx.bin','wb');f.write(b"\xabKTX 11\xbb\r\n\x1a\n");f.write(struct.pack("<13I",0x04030201,0,1,0,0x9278,0x1908,2048,2048,0,0,1,12,0))
 base=np.asarray(im.transpose(Image.Transpose.FLIP_TOP_BOTTOM)).astype(float)

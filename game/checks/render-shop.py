@@ -1,9 +1,11 @@
 """Regenerate transparent product views from the same geometry as the turntable."""
 import base64
+import io
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
@@ -49,11 +51,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             continue
         if chosen and item["k"] not in chosen:
             continue
-        if os.environ.get("SKIP_RENDERED") and (out / (item["id"] + ".webp")).exists():
+        if os.environ.get("SKIP_RENDERED") and (out / (item["id"] + ".png")).exists():
             continue
         url = page.evaluate("(i)=>renderCard(i)", i)
-        assert url.startswith("data:image/webp;base64,")
-        (out / (item["id"] + ".webp")).write_bytes(base64.b64decode(url.split(",")[1]))
+        assert url.startswith("data:image/png;base64,")
+        picture = Image.open(io.BytesIO(base64.b64decode(url.split(",")[1]))).convert("RGBA")
+        # 256 colors keep the catalog small. Older installed apps accept PNG.
+        picture.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG).save(out / (item["id"] + ".png"), optimize=True)
     assert not errors, errors
     print("Verified render list of", len(items), "parts")
     browser.close()

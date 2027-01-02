@@ -82,7 +82,15 @@ export function materialLoader(renderer, quality) {
         } catch {
           // Fall through to the picture file.
         }
-      return loader.loadAsync(base + ".webp");
+      // Installed apps only accept the file types they shipped with, so the
+      // picture travels as .bin and is unwrapped here.
+      const response = await fetch(base + ".webp.bin");
+      const url = URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: "image/webp" }));
+      try {
+        return await loader.loadAsync(url);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
     }
     return loader.loadAsync(base + ".jpg");
   };
