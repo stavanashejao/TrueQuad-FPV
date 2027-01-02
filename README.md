@@ -1,28 +1,29 @@
 # Signed game updates
 
-## Current game content · TrueQuad FPV 1.20
+## Current game content · TrueQuad FPV 1.21
 
-You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 14** and **1.8 Pack 11** contain identical game files. The installed Android version stays the same.
+You can skip any number of game packs. The app requests the index matched to its installed APK. A pack number belongs to one Android build. **1.7 Pack 15** and **1.8 Pack 12** contain identical game files. The installed Android version stays the same.
 
 | Installed APK | Build | Current game content | Bytes from a fresh installation |
 | --- | --- | --- | ---: |
-| 1.5 | 6 | [Pack 12](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 43,297,741 |
-| 1.6 | 7 | [Pack 11](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 43,249,501 |
-| 1.7 | 8 | [Pack 14](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 42,962,948 |
-| 1.8 | 9 | [Pack 11](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 42,962,948 |
-| 1.9 | 10 | [Pack 10](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 42,968,629 |
-| 1.10 | 11 | [Pack 9](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/11.idx) | 42,962,948 |
-| 1.11 | 12 | [Pack 8](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/12.idx) | 42,968,628 |
-| 1.12 | 13 | [Pack 8](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/13.idx) | 42,468,631 |
-| 1.13 | 14 | [Pack 8](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/14.idx) | 39,294,829 |
-| 1.13.1 | 15 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/15.idx) | 39,294,829 |
-| 1.14 | 16 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/16.idx) | 39,294,829 |
-| 1.15 | 17 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/17.idx) | 39,264,650 |
-| 1.16 | 18 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/18.idx) | 38,559,892 |
-| 1.17 | 19 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/19.idx) | 23,808,613 |
-| 1.18 | 20 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/20.idx) | 10,697,317 |
-| 1.19 | 21 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/21.idx) | 10,692,388 |
-| 1.20 | 22 | Bundled | 0 |
+| 1.5 | 6 | [Pack 13](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/6.idx) | 43,321,706 |
+| 1.6 | 7 | [Pack 12](https://raw.githubusercontent.com/stavanashejao/apex-fpv/ota/7.idx) | 43,273,466 |
+| 1.7 | 8 | [Pack 15](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/8.idx) | 42,986,913 |
+| 1.8 | 9 | [Pack 12](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/9.idx) | 42,986,913 |
+| 1.9 | 10 | [Pack 11](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/10.idx) | 42,992,594 |
+| 1.10 | 11 | [Pack 10](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/11.idx) | 42,986,914 |
+| 1.11 | 12 | [Pack 9](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/12.idx) | 42,992,593 |
+| 1.12 | 13 | [Pack 9](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/13.idx) | 42,492,596 |
+| 1.13 | 14 | [Pack 9](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/14.idx) | 39,318,794 |
+| 1.13.1 | 15 | [Pack 8](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/15.idx) | 39,318,794 |
+| 1.14 | 16 | [Pack 7](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/16.idx) | 39,318,794 |
+| 1.15 | 17 | [Pack 6](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/17.idx) | 39,288,615 |
+| 1.16 | 18 | [Pack 5](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/18.idx) | 38,583,857 |
+| 1.17 | 19 | [Pack 4](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/19.idx) | 23,987,109 |
+| 1.18 | 20 | [Pack 3](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/20.idx) | 10,875,813 |
+| 1.19 | 21 | [Pack 2](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/21.idx) | 10,875,813 |
+| 1.20 | 22 | [Pack 1](https://raw.githubusercontent.com/stavanashejao/TrueQuad-FPV/ota/22.idx) | 763,926 |
+| 1.21 | 23 | Bundled | 0 |
 
 Transfer sizes include compressed blocks and the signed index, before HTTPS overhead. Previous packs can reduce the download. The in-game size on older versions is measured before compression. Index links are for inspection only.
 
