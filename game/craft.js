@@ -4,6 +4,7 @@ import * as T from "three";
 import { softBox } from "./parks/figure.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { led as firmwareLED } from "./firmware/lights.js";
+import { surface, carbonTone, darkTone } from "./garage/surfaces.js";
 const pi = Math.PI;
 // The mesh faces +Z locally and is turned by pi on the simulated body.
 export function rotorPose(drone, s) {
@@ -48,9 +49,10 @@ export function rotorPose(drone, s) {
 export function craft(c) {
   const drone = new T.Group(),
     parts = new Map(),
-    dark = 0x121924,
-    carbon = 0x283342,
-    metal = 0x697485,
+    dark = darkTone,
+    carbon = carbonTone,
+    metal = 0x9da3a9,
+    film = 0x1b1d20,
     accent = c.accent ?? 0xff5015,
     led = c.led || 0;
   const base =
@@ -149,16 +151,31 @@ export function craft(c) {
       const depth = tiny ? 0.069 : compact ? 0.08 : 0.113;
       slot = 19+idx;
       const damaged = wear.arms?.some(Boolean) ? wear.arms[idx] : fracture && idx === 0;
-      box(x / 2, -0.075, z / 2, carbonWidth, depth, length, carbon, angle);
+      // One milled arm, wide at the root and waisted toward the motor.
+      const plan = new T.Shape(), half = carbonWidth / 2;
+      [[0.08, 1.35], [0.3, 1.05], [0.58, 0.74], [0.86, 0.72], [0.97, 1], [1.02, 0.6]].forEach(([f, w], n) =>
+        n ? plan.lineTo(half * w, -length * f) : plan.moveTo(half * w, -length * f));
+      for (const [f, w] of [[1.02, 0.6], [0.97, 1], [0.86, 0.72], [0.58, 0.74], [0.3, 1.05], [0.08, 1.35]])
+        plan.lineTo(-half * w, -length * f);
+      if (!compact) {
+        const slot = new T.Path();
+        [[0.36, 0], [0.4, 0.24], [0.62, 0.17], [0.66, 0], [0.62, -0.17], [0.4, -0.24]].forEach(([f, w], n) =>
+          n ? slot.lineTo(half * w, -length * f) : slot.moveTo(half * w, -length * f));
+        plan.holes.push(slot);
+      }
+      const bevel = depth * 0.12;
+      const arm = new T.ExtrudeGeometry(plan, { depth: depth - bevel * 2, bevelEnabled: true,
+        bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 1 });
+      add(arm, carbon, 0, -0.075 - depth / 2 + bevel, 0, -pi / 2, angle);
       if (!c.duct)
         box(
           x * 0.72,
           -0.012,
           z * 0.72,
-          carbonWidth * 1.12,
-          0.03,
-          0.18,
-          signature,
+          carbonWidth * 0.78,
+          0.022,
+          0.05,
+          dark,
           angle,
         );
       if (spec.design === 1) {
@@ -401,7 +418,7 @@ export function craft(c) {
       tube(x, 0.278, z, motorR * 0.18, 0.018, dark, false, 6);
       slot = 1;
       if (!bottom) {
-        box(i * 0.302, 0.156, j * 0.61, 0.071, 0.49, 0.073, accent);
+        tube(i * 0.302, 0.156, j * 0.61, 0.026, 0.49, accent, false, 14);
         tube(i * 0.302, 0.419, j * 0.61, 0.045, 0.045, metal, false, 6);
       }
     }
@@ -502,7 +519,7 @@ export function craft(c) {
   } else {
     box(0, 0.384, -0.065, width, 0.059, length - 0.21, carbon);
     for (let i of [-1, 1]) {
-      box(i * 0.298, 0.236, front, 0.069, 0.6, 0.429, accent, 0, -0.26);
+      box(i * 0.298, 0.236, front, 0.034, 0.56, 0.4, carbon, 0, -0.26);
       box(i * 0.326, 0.236, front + 0.065, 0.036, 0.36, 0.233, dark, 0, -0.26);
       tube(i * 0.313, 0.25, front, 0.062, 0.12, metal, false, 6);
       box(
@@ -539,7 +556,7 @@ export function craft(c) {
     slot = 1;
     if (long) {
       for (const i of [-1, 1]) {
-        box(i * 0.306, 0.363, -0.56, 0.058, 0.188, 0.956, accent);
+        box(i * 0.306, 0.363, -0.56, 0.036, 0.1, 0.956, carbon);
         wire(i * 0.209, -0.11, 0.643, i * 0.209, -0.261, 0.471, 0.037, carbon);
         wire(i * 0.209, -0.261, 0.471, i * 0.209, -0.261, -0.56, 0.037, carbon);
         if (large) {
@@ -575,7 +592,7 @@ export function craft(c) {
       front,
       camR * 1.18,
       camR * 1.73,
-      shell,
+      dark,
       true,
       variant === 8 ? 8 : 18,
     );
@@ -587,7 +604,7 @@ export function craft(c) {
       camR * 2.28,
       camR * (variant === 3 ? 1.93 : 2.28),
       camR * 1.73,
-      shell,
+      dark,
       0,
       -0.21,
     );
@@ -622,28 +639,22 @@ export function craft(c) {
     packSize;
   const by = bottom ? -0.18 - bh * 0.5 : 0.436 + bh * 0.5,
     bz = cine ? -0.23 : -0.06;
-  box(0, by, bz, bw, bh, bl, packColor);
+  // Cells in heat-shrink with a printed label around the middle.
+  for (let n = 0; n < 4; n++)
+    box(0, by + (n - 1.5) * bh * 0.25, bz, bw, bh * 0.248, bl, wear.pack?.[0] ? soot : film);
+  box(0, by, bz, bw + 0.014, bh + 0.014, bl * 0.56, packColor);
   for (const sign of [-1, 1]) {
-    box(sign * bw * 0.485, by, bz, 0.042, bh * 0.91, bl * 0.95, metal);
-    box(
-      sign * bw * 0.445,
-      by + (bottom ? -1 : 1) * bh * 0.49,
-      bz,
-      0.038,
-      0.026,
-      bl,
-      accent,
-    );
+    box(sign * bw * 0.502, by, bz, 0.014, bh * 0.22, bl * 0.3, 0xcddbe3);
     const z = bz + sign * bl * 0.273;
     box(0, by, z, bw + 0.079, bh + 0.06, 0.143, dark);
     box(
       0,
       by + (bottom ? -1 : 1) * (bh * 0.5 + 0.036),
       z,
-      bw * 0.78,
+      bw * 0.3,
       0.02,
       0.08,
-      accent,
+      0xcddbe3,
     );
   }
   for (let i = -2; i <= 2; i++)
@@ -702,6 +713,37 @@ export function craft(c) {
     box(.14,.254,rear+.12,.17,.045,.24,0x197e67);
     box(.14,.292,rear+.12,.091,.04,.106,dark);
     wire(.14,.25,rear,.45,.19,rear-.21,.014,dark);
+  }
+  // Fitted extras, in the same places as on the workshop model.
+  slot = 1;
+  const mm = (1.08 * Math.SQRT2 * 2) / (c.span || 222);
+  if (spec.action) {
+    const [w, h, d] = [[24, 48, 21], [50, 34, 16], [52, 39, 29], [71, 50, 30], [46, 62, 30]][spec.action - 1].map((v) => v * mm);
+    const y = (bottom ? 0.5 : 0.46) + h * 0.62, z = front * 0.94;
+    box(0, y, z, w, h, d, spec.action === 2 ? 0x2f83d8 : film, 0, -0.35);
+    tube(w * 0.24, y + h * 0.16, z + d * 0.55, h * 0.24, 0.03, metal, true);
+    tube(w * 0.24, y + h * 0.16, z + d * 0.58, h * 0.19, 0.03, 0x17355e, true);
+    box(0, y - h * 0.6, z, w * 0.8, 0.07, d, dark, 0, -0.35);
+  }
+  if (spec.antenna > 1) {
+    const top = [0, 0, 0.34, 1.0, 0.6][spec.antenna] + 0.3;
+    wire(0.2, 0.3, rear, 0.2, top, rear - 0.05, spec.antenna === 3 ? 0.045 : 0.025, dark);
+    tube(0.2, top + 0.07, rear - 0.05, spec.antenna === 4 ? 0.14 : 0.1, 0.15, spec.antenna === 4 ? 0xe2b32d : spec.antenna === 2 ? 0xff6a2c : dark);
+  }
+  if (spec.guard) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = a * sx * ((c.aspect ?? 1) + sz * (c.sweep || 0)), z = a * sz * Math.sqrt(2 - (c.aspect ?? 1) ** 2);
+    const col = spec.guardColor, R = (c.diam * 25.4 / 2) * mm * 1.07;
+    if (spec.guard === 1) tube(x, -0.13, z, motorR * 1.3, 0.13, col);
+    if (spec.guard === 2) tube(x, -0.22, z, motorR * 0.45, 0.26, col, false, 14);
+    if (spec.guard === 3 || spec.guard === 4) {
+      const rim = new T.TorusGeometry(R, 0.022, 7, 40, 3.5);
+      rim.rotateZ(pi / 2 - 1.75);
+      add(rim, col, x, 0.2, z, pi / 2, Math.atan2(x, z));
+      for (const t of [-1.3, 0, 1.3]) {
+        const g = Math.atan2(x, z) + t;
+        wire(x, -0.08, z, x + R * Math.sin(g), 0.2, z + R * Math.cos(g), 0.018, col);
+      }
+    }
   }
   slot = 24;
   if (spec.buzzer)
@@ -768,15 +810,15 @@ export function craft(c) {
     drone.add(glow);
   }
   for (let [col, geo] of parts) {
-    let mat = new T.MeshPhysicalMaterial({
-      clearcoat:col===lit?0:col===signature?.68:.24,clearcoatRoughness:.28,
-      color: col === lit ? led : col,
-      metalness: 0.32,
-      roughness: 0.48,
-      side: T.DoubleSide,
-      emissive: col === lit ? led : col === accent ? col : 0,
-      emissiveIntensity: col === lit ? 2.2 : 0.14,
-    });
+    // 2.1 mm carbon tows, in the units of this model.
+    const tow = (2.1 * 1.08 * Math.SQRT2 * 2) / (c.span || 222);
+    const role = [carbon, dark].includes(col) ? "carbon" : [metal, copper].includes(col) ? "metal"
+      : col === paint.motor ? "anodised" : col === film || col === packColor ? "wrap" : "plastic";
+    const mat = surface(col === lit ? led : col, role, tow);
+    if (col === lit) {
+      mat.emissive.setHex(led);
+      mat.emissiveIntensity = 2.2;
+    }
     if (col === lit) {
       const base = new T.Color(led);
       const glow = drone.userData.glow;
@@ -819,7 +861,7 @@ export function craft(c) {
       };
     }
     if (col !== lit) impacts?.apply(mat);
-    const batch = new T.Mesh(mergeGeometries(geo), mat);
+    const batch = new T.Mesh(mergeGeometries(geo.some((g) => !g.index) ? geo.map((g) => g.index ? g.toNonIndexed() : g) : geo), mat);
     if (col === lit) drone.userData.strip = batch;
     if (impacts) batch.frustumCulled=false;
     drone.add(batch);

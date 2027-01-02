@@ -10,7 +10,7 @@ export const shortModes = ["Acro", "Level", "Horizon", "Angle", "Alt", "GPS", "L
 // Loiter, Brake, Circle and Land are ArduPilot flight modes.
 export function modesFor(o) {
   const ap = !o.bf && o.altTune?.family === "ap";
-  const placed = !!o.parts && (o.parts.gps !== "gps-0" || (!!o.parts.flow && o.parts.flow !== "flow-0"));
+  const placed = !!o.parts && (o.parts.gps !== "gps-off" || ["flow-1", "flow-2"].includes(o.parts.flow));
   return [0, 1, 2, 3, 4, ...(placed ? [5] : []), ...(ap ? (placed ? [6, 7, 8, 9] : [9]) : [])];
 }
 export const modeLabels = ["ACRO", "LEVEL", "HORIZON", "ANGLE", "ALT HOLD", "POS HOLD",

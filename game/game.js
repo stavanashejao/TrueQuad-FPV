@@ -33,6 +33,7 @@ import {
 } from "./flight-controls.js";
 import { attachSticks } from "./sticks.js";
 import { StickMotion } from "./stick-feel.js";
+import { outdoorGloss } from "./garage/studio.js";
 import { Failsafe, copterLanding } from "./failsafe.js";
 import { startFlip, flyFlip } from "./flight-flip.js";
 import { resolve as firmwareSettings } from "./firmware/registry.js";
@@ -507,6 +508,8 @@ export async function enterGame({
   for (const rotor of drone.userData.rotors)
     rotor.scale.setScalar(o.diameter / o.span);
   scene.add(drone);
+  const gloss = outdoorGloss(renderer, scene);
+  gloss(drone);
   const fragments=fragmentView(scene,drone.userData.accent);
   let sticks = attachSticks(sim),
     keys = new Set();
@@ -1805,7 +1808,7 @@ export async function enterGame({
           sim.trafficClock=skyTime;
           sampleLinks();
           const command = receiver.read(stickMotion.next(),sim.t,sim.rxQuality,sim.rcHz);
-          if (failsafe.step(command, sim.t - receiver.last, dt) === "drop") {
+          if (failsafe.step(command, Number.isFinite(receiver.last) ? sim.t - receiver.last : 0, dt) === "drop") {
             home.stop();
             powerOff();
           }
@@ -2186,6 +2189,7 @@ export async function enterGame({
         });
         drone = craft({ ...sim.f, liveWear: true, blades: sim.o.blades });
         scene.add(drone);
+        gloss(drone);
       }
 
       if (options.osd && (options.osd.hud||!visible(sim.o,"scope"))) setGraph(visible(sim.o,"plotPanel"));

@@ -156,7 +156,11 @@ export function airframe(opt, hw) {
   const shift = opt.batteryShift + (hw?.build.shift ?? 0);
   const battery = hw ? hw.p.pack.g / f.mass : 0.29;
   const camera = hw ? hw.p.camera.g / f.mass : 0.09;
-  model.cgZ = -0.001 * (battery * shift + camera * opt.cameraShift);
+  // An action camera hangs over the front plate and pulls the balance point
+  // forward until the pack is moved back.
+  const action = hw ? hw.p.action.g / f.mass : 0;
+  const nose = 500 * model.arm;
+  model.cgZ = -0.001 * (battery * shift + camera * opt.cameraShift + action * nose);
   model.J = principalInertia(model.mass, model.arm, opt.spread / 100);
   if (hw) {
     // Resolve changes from the frame's reference mass distribution. The
@@ -186,7 +190,8 @@ export function airframe(opt, hw) {
   const shifted =
     model.mass *
     (battery * sq(shift * 0.001) +
-      camera * sq(opt.cameraShift * 0.001) -
+      camera * sq(opt.cameraShift * 0.001) +
+      action * sq(nose * 0.001) -
       sq(model.cgZ));
   model.J[0] += shifted;
   model.J[1] += shifted;
@@ -218,6 +223,7 @@ export function airframe(opt, hw) {
   // the exposed battery as one fifth of the baseline CdA (synthetic).
   const packArea = hw ? (hw.p.pack.g / hw.p.frame.packMass) ** (2 / 3) : 1;
   model.dragArea = ((f.drag * opt.area) / 100) * (0.8 + 0.2 * packArea);
+  model.dragArea += hw?.cda ?? 0;
   model.diskDragArea = rotorArea(
     model.d, opt.blades, f.duct && opt.guardOn,
     (hw?.p.frame.diam ?? f.diam) * 0.0254, f.drag,
@@ -225,6 +231,8 @@ export function airframe(opt, hw) {
   // Arms, motors and frame sit below a top-mounted pack. Tiny whoops carry
   // the pack underneath, which puts the centre of drag above the balance point.
   model.dragLever = model.arm * Math.sqrt(8) * (f.diam <= 2 ? -0.05 : 0.05);
+  // A camera on top catches the wind above the balance point.
+  if (hw?.cda) model.dragLever += model.arm * 0.5 * hw.cda / model.dragArea;
   model.levelSpeeds = levelSpeeds(model.mass, model.dragArea, 4 * model.diskDragArea, model.d);
   model.kv = ((f.rpm / (4.2 * f.cells * loaded)) * opt.kv) / 100;
   model.maxSpin =

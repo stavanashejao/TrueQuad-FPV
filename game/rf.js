@@ -10,6 +10,7 @@ export const videoModels = {
   "vtx-5": [6000, 6000, 100, 21, 0.12],
   "vtx-6": [1600, 1600, 100, 22, 0.12],
   "vtx-7": [2600, 2600, 100, 16, 0.28],
+  "vtx-8": [10000, 6000, 100, 12, 0.42],
 };
 export const radios = {
   "ELRS 2.4 GHz": [12000, 2.4],
@@ -277,15 +278,29 @@ function budget(path, s, tx) {
   const nullDb =
     unit(path.distance / 30) *
     Math.min(18, -10 * Math.log10(Math.max(0.01, 1 - alignment * alignment)));
+  const air = parts?.antenna, goggles = parts?.ground;
+  // Directional antennas look where the pilot faced at take-off.
+  let beam = 0;
+  if (goggles?.beam) {
+    const way = s.armYaw ?? 0;
+    const off = Math.acos(Math.max(-1, Math.min(1,
+      -(path.dx ?? 0) * Math.sin(way) - (path.dz ?? 0) * Math.cos(way)))) * 180 / Math.PI;
+    beam = Math.max(0, goggles.beam - 12 * (off / goggles.cone) ** 2);
+  }
+  const hollow = (air?.hollow ?? 1) * (goggles?.hollow ?? 1);
+  // Without a capacitor the ESC switching spikes show up as analog snow.
+  const spikes = parts?.vtx.type === "Analog"
+    ? 2.5 * unit((s.amps ?? 0) / 80) * (1 - 2.5 * (1 - (parts.cap.calm ?? 1))) : 0;
+  const reward = (air?.gain ?? 0) + (goggles?.rx ?? 0) + beam;
   const diversity = parts?.rx.id === "rx-1" && nullDb > 3;
   const packet=packetProfile(parts?.rx.id,o.packetMode);
   const videoMargin = margin(
     path,
     reach,
     ghz,
-    noise + polarization,
+    noise + polarization + Math.max(0, spikes) - reward,
     rain,
-    tilt * 7 + nullDb,
+    tilt * 7 * (air?.tilt ?? 1) + nullDb * hollow,
     true,
   );
   const radioMargin = margin(

@@ -35,19 +35,20 @@ export function buildSpec(p, raw) {
   const over = supplies.find(x=>p.pack.cells > x.maxCells);
   const under = supplies.find(x=>p.pack.cells < x.minCells);
   const accessories = p.led.watts +
-    p.gps.watts + p.buzzer.watts + .12*p.camera.g + .08*p.rx.g;
+    p.gps.watts + p.buzzer.watts + (p.action.watts ?? 0) + (p.flow.watts ?? 0) + .12*p.camera.g + .08*p.rx.g;
   const regulator = accessories + (packPoweredVideo(cfg, p.pack.cells) ? 0 : videoInput(p,p.power.mw*.001));
   const rail = 4.3 + .68*p.fc.g;
   const extra = [0, 8, 6][rings] * (p.frame.diam / 3) ** 2 + p.frame.g * [0,-.16,.21,.08][layup] + p.prop.g*(bladeMass-1) +
     size * ([0,-1.5,4,0][lead]+[0,2,11][cover]+1.2*adapter+
       (mismatch && !cfg.mount ? 2 : 0));
+  const shield = p.guard.effect ?? {};
   return {
     cfg, extra, bladeMass, mismatch, adapter, over: over?.k, under: under?.k,
     unseated: !!(mismatch && cfg.mount), shared, accessories, regulator, rail,
     gpsOff: routing === 2 || shared, videoOK, controlOK: p.rx.link === p.radio.link && !shared,
     signal: videoOK ? [1,.68,.34][antenna] : 0,
-    stiffness: [1,.84,1.18,.69][layup], drag: [1,.985,1.028,1.045][layup] * [1,1.32,1.16][rings],
-    impact: [1,1.24,.8,1.1][layup], wear:[1,.88,.76][blade],
+    stiffness: [1,.84,1.18,.69][layup], drag: [1,.985,1.028,1.045][layup] * [1,1.32,1.16][rings] * (shield.drag ?? 1),
+    impact: [1,1.24,.8,1.1][layup] * (shield.impact ?? 1), wear:[1,.88,.76][blade] * (shield.wear ?? 1),
     flex:[1,.75,1.32][blade], efficiency:[1,.995,.986][blade],
     shift: [0,32,-32][cfg.battery]*size,
     seriesR:[0,.004,.001,.018][lead], leadLimit:[Infinity,18,135,9][lead],

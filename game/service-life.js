@@ -47,7 +47,7 @@ export class Pack {
       this.cells[i] =
         average + (n === 1 ? 0 : spread * ((2 * i) / (n - 1) - 1));
     this.swelling =
-      s.hw?.p.pack.chemistry === "LiPo"
+      ["LiPo", "LiHV"].includes(s.hw?.p.pack.chemistry)
         ? unit(0.2 * this.age + wear * 0.55 + Math.max(0, d.pack - 55) * 0.009)
         : 0;
   }

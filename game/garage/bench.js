@@ -1,3 +1,4 @@
+import { suits } from "./parts.js";
 import { envelope } from "../envelope.js";
 import { altitudeLoad } from "../altitude.js";
 import { airframe } from "../airframe.js";
@@ -23,6 +24,21 @@ export function staticBench(hw, rho=1.225, T=288.15) {
   return {blocked,weight,thrust,ratio:thrust/weight,amps:s.amps,volts:s.volts,
     area:Math.PI*a.d*a.d, drag:a.dragArea, rpm:drive.nextSpeed[0]*60};
 }
+// Minutes of hovering on 80 % of a fresh pack, and hover throttle.
+export function endurance(hw, rho=1.225) {
+  const o = {...initial,...hw.settings,heatOn:false}, a=airframe(o,hw);
+  altitudeLoad(a,rho,288.15);
+  const zeros=()=>new Float64Array(4);
+  const spin=Math.sqrt(a.mass*9.80665/(4*a.ct*rho*a.d**4));
+  if(!(spin<a.maxSpin) || interference(a,hw)) return null;
+  const s={...a,o,hw,rho,energy:.6,volts:hw.p.pack.cells*3.85,powered:true,hoverSpin:spin,
+    rps:zeros().fill(spin),outputs:zeros(),motorDamage:zeros(),damage:zeros(),
+    ledger:{esc:zeros(),pack:zeros()}};
+  const drive=new Power(s,15);
+  drive.solve(s,1/480,a.maxSpin/(hw.p.pack.cells*4.2),"hover");
+  drive.update(s,0);
+  return {minutes:hw.p.pack.capacity*.001*.8*60/s.amps, amps:s.amps};
+}
 export function findings(hw, result=staticBench(hw)){
   const {build:b,p}=hw, issues=[];
   if(result.blocked) issues.push(result.blocked);
@@ -39,6 +55,14 @@ export function findings(hw, result=staticBench(hw)){
   if(b.mismatch && !b.unseated) issues.push("Hub adapter fitted");
   if(b.adapter) issues.push("Board adapter fitted");
   return issues;
+}
+// Fitted parts made for another class of quad, and faults they cause together.
+// Matched kits return nothing.
+export function mismatches(hw){
+  const ids=Object.fromEntries(Object.entries(hw.p).map(([k,x])=>[k,x.id]));
+  const parts=Object.values(hw.p).filter(x=>!suits(x,ids));
+  // Full throttle can ask more than the pack gives even on a matched kit.
+  return {parts, faults:findings(hw).filter(x=>!x.startsWith("Pack overload"))};
 }
 export function report(hw){
   const r=staticBench(hw), list=findings(hw,r), preset=envelope(hw.frame,hw);

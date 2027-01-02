@@ -7,7 +7,7 @@ import { benchIdle } from "./garage/motion.js";
 import { outputMW } from "./video-supply.js";
 
 test("Every transmitter accepts only its own steps, including saved builds", () => {
-  assert.deepEqual(groups.Video, ["vtx", "camera"]);
+  assert.deepEqual(groups.Video, ["vtx", "camera", "antenna", "ground", "action"]);
   for (const tx of catalog.vtx) {
     for (const choice of catalog.power) {
       const valid = !choice.auto && tx.powers?.includes(choice.mw);

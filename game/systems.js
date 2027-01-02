@@ -225,7 +225,7 @@ export class Power {
     // applied separately by the shared load solver.
     const cell = parts?.pack.chemistry === "Li-ion"
       ? ionVoltage(s.energy)
-      : lipoVoltage(s.energy);
+      : lipoVoltage(s.energy) + (parts?.pack.chemistry === "LiHV" ? .15 * s.energy ** 1.5 : 0);
     if (!o.sagOn) this.polar = 0;
     this.open = Math.max(0.1, (s.ext?.c.SIM_BATT_VOLTAGE
       ? s.ext.c.SIM_BATT_VOLTAGE * (cell / 4.2)

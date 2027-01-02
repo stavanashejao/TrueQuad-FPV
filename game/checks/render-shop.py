@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.add_script_tag(path=Path(tmp) / "cards.js")
     items = page.evaluate("shopItems")
     chosen = os.environ.get("SHOP_CATEGORIES", "").split()
-    if not chosen or "camera" in chosen:
+    if os.environ.get("SHOP_PART", "0/1").startswith("0/") and (not chosen or "camera" in chosen):
         for i, item in enumerate(items):
             if item["k"] != "camera":
                 continue
@@ -42,14 +42,18 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             angle = -.91*math.cos(2*math.pi*j/80)
             url = page.evaluate("([i,a])=>renderCard(i,a,2)", [camera,angle])
             (path / f"{j:03}.png").write_bytes(base64.b64decode(url.split(",")[1]))
+    # SHOP_PART=1/3 renders every third card, for running parts side by side.
+    part, parts = map(int, os.environ.get("SHOP_PART", "0/1").split("/"))
     for i, item in enumerate(items):
+        if i % parts != part:
+            continue
         if chosen and item["k"] not in chosen:
             continue
-        if os.environ.get("SKIP_RENDERED") and (out / (item["id"] + ".png")).exists():
+        if os.environ.get("SKIP_RENDERED") and (out / (item["id"] + ".webp")).exists():
             continue
         url = page.evaluate("(i)=>renderCard(i)", i)
-        assert url.startswith("data:image/png;base64,")
-        (out / (item["id"] + ".png")).write_bytes(base64.b64decode(url.split(",")[1]))
+        assert url.startswith("data:image/webp;base64,")
+        (out / (item["id"] + ".webp")).write_bytes(base64.b64decode(url.split(",")[1]))
     assert not errors, errors
     print("Verified render list of", len(items), "parts")
     browser.close()

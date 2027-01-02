@@ -95,7 +95,7 @@ harness.dispatchEvent(new window.Event("change",{bubbles:true}));
 assert.equal(document.querySelector('[data-build="lead"]').value,"2");
 click('[data-step="category-frame"]');
 assert.equal(document.querySelectorAll("#shop .staticKit img").length,1);
-assert.equal(document.querySelector("#shop .staticKit img").getAttribute("src"),"/parts/frame-1.png");
+assert.equal(document.querySelector("#shop .staticKit img").getAttribute("src"),"/parts/frame-1.webp");
 click('[data-step="group-Stack"]');
 click('[data-step="stack-0"]');
 assert.equal(document.querySelectorAll("#shop .staticKit img").length,3);

@@ -30,23 +30,23 @@ function checkObject(obj, id) {
   );
   release(obj);
 }
-test("Every workshop card has a PNG and a usable mesh", () => {
+test("Every workshop card has a WebP picture and a usable mesh", () => {
   const cards = Object.values(catalog)
     .flat()
     .filter((x) => !x.id.endsWith("-off"));
   stackKits.forEach(({name}, i) => cards.push({ id: "stack-" + i, index: i }));
   const seen = new Set();
   for (const p of cards) {
-    const img = readFileSync("public/parts/" + p.id + ".png");
+    const img = readFileSync("public/parts/" + p.id + ".webp");
     const digest = createHash("sha256").update(img).digest("hex");
     assert.ok(!seen.has(digest), "Repeated card image " + p.id);
     seen.add(digest);
-    assert.equal(img.toString("hex", 0, 8), "89504e470d0a1a0a", p.id);
-    assert.deepEqual(
-      [img.readUInt32BE(16), img.readUInt32BE(20)],
-      [322, 230],
-      p.id,
-    );
+    assert.equal(img.toString("latin1", 0, 4) + img.toString("latin1", 8, 15), "RIFFWEBPVP8", p.id);
+    // VP8X canvas size, or the key-frame size of a plain VP8 picture.
+    const size = img[15] === 88
+      ? [img.readUIntLE(24, 3) + 1, img.readUIntLE(27, 3) + 1]
+      : [img.readUInt16LE(26) & 0x3fff, img.readUInt16LE(28) & 0x3fff];
+    assert.deepEqual(size, [560, 400], p.id);
     checkObject(p.index != null ? stackModel(p.index) : partModel(p), p.id);
   }
   for (const cells of [1, 2, 4, 6]) {

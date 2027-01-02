@@ -3,25 +3,18 @@ import { reflectAssembly } from "./optics.js";
 import * as T from "three";
 import { catalog, stackKits } from "./parts.js";
 import { partModel, stackModel } from "./models.js";
+import { light } from "./studio.js";
 import { release } from "../menu-quad.js";
 const renderer = new T.WebGLRenderer({
   alpha: true,
   antialias: true,
   preserveDrawingBuffer: true,
 });
-renderer.setSize(322, 230, false);
+renderer.setPixelRatio(1);
+renderer.setSize(560, 400, false);
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 2500);
-scene.add(new T.HemisphereLight(0xffffff, 0x94b1df, 2.1));
-for (const [color, level, x, y, z] of [
-  [0xfff1db, 2.85, -2, 5, 3],
-  [0xd0f0ff, 4, 3, 2, -4],
-  [0x9dbaff, 1.6, -4, 1, -4],
-]) {
-  const light = new T.DirectionalLight(color, level);
-  light.position.set(x, y, z);
-  scene.add(light);
-}
+light(renderer, scene);
 const list = Object.values(catalog)
   .flat()
   .filter((p) => !p.id.endsWith("-off"));
@@ -33,8 +26,8 @@ window.shopItems = list;
 // recompiling identical shaders for each card on software WebGL.
 let previous;
 window.renderCard = (i, angle, scale = 1) => {
-  if (renderer.domElement.width !== 322 * scale)
-    renderer.setSize(322 * scale, 230 * scale, false);
+  if (renderer.domElement.width !== 560 * scale)
+    renderer.setSize(560 * scale, 400 * scale, false);
   const p = list[i],
     obj = p.k === "stack" ? stackModel(p.index) : partModel(p);
   scene.add(obj);
@@ -75,7 +68,7 @@ window.renderCard = (i, angle, scale = 1) => {
   camera.position.z = 1200;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
-  const url = renderer.domElement.toDataURL("image/png");
+  const url = renderer.domElement.toDataURL("image/webp", 0.9);
   scene.remove(obj);
   if (previous) release(previous);
   previous = obj;

@@ -63,7 +63,7 @@ test("Frame budget recovers gradually without dropping simulation ticks", () => 
 });
 test("Catalog dependencies, pricing and atomic checkout", () => {
   assert.equal(byId.size, Object.values(catalog).flat().length);
-  assert.equal(Object.keys(sections).length, 16);
+  assert.equal(Object.keys(sections).length, 22);
   const heard = new Set();
   for (const { id: frame } of catalog.frame) {
     for (const { id: vtx } of catalog.vtx)
@@ -87,7 +87,7 @@ test("Catalog dependencies, pricing and atomic checkout", () => {
   }
   for (const x of byId.values()) {
     assert.equal(fit({[x.k]:x.id, ...(x.k === "power" && !x.auto ? {vtx:catalog.vtx.find(v=>v.powers?.includes(x.mw)).id} : {})})[x.k], x.id);
-    if(!heard.has(x.id)) assert.match(x.id,/^(fc|esc)-extra/);
+    if(!heard.has(x.id)) assert.match(x.id,/^(fc|esc)-extra|^(motor|pack)-\d-(four|six)-\d$/);
   }
   const u = account(),
     draft = fit({ frame: "frame-1", vtx: "vtx-3" }),

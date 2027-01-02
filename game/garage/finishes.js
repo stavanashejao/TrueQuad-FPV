@@ -56,7 +56,7 @@ const finishes = {
   esc: board.map(([a, b, c]) => [c, a, b]),
   camera: [
     0xff6112, 0x00b988, 0xf52640, 0xb5cedc, 0xe5a143, 0xae68ff, 0x2878fe,
-    0xd3f524, 0xc65e39,
+    0xd3f524, 0xc65e39, 0x9fb4c6,
   ],
   gps: [null, 0x009772, 0x297fee, 0x923fbb, 0xff9414, 0x15b9ee, 0xce355a, 0x2c32ad, 0xd3d179],
   radio: [
@@ -65,10 +65,16 @@ const finishes = {
   ],
   vtx: [
     0x167366, 0xc72d30, 0xadbed9, 0x3e5680, 0x5b35ba, 0xe48727, 0xc6e633,
-    0x168ec9,
+    0x168ec9, 0x8c9aa8,
   ],
   rx: [0x01a87b, 0x7152c7, 0xfe6e0e, 0x248afa],
   buzzer: [null, 0xfc4b44, 0xf3b32a],
+  action: [null, 0xe9edf0, 0x2f83d8, 0x3a4450, 0x2c3742, 0x40464f],
+  guard: [null, 0xff7a2b, 0x22c3a6, 0xf04b5f, 0x8f7bff, 0x57d0ff],
+  cap: [null, 0x2b3550, 0x243a66, 0x1d2f57, 0x27344f],
+  antenna: [0x22282e, 0xc7ccd0, 0xff6a2c, 0x2a2f36, 0xe2b32d],
+  ground: [0x2b323a, 0x39424d, 0x2a3c55, 0x324b46, 0x4b3a55, 0x35393f],
+  flow: [null, 0x1a7f5f, 0x2a5fa8, 0x333a44, 0x3c4b5c],
   shape: [0xfa6824, 0x9a56ff, 0x37cfaf, 0xf2bb38],
   power: [0x35dcaf, 0x15c9fb, 0x6f86ff, 0xde58f3, 0xffaa16, 0xff4752, 0xdaf9ff],
 };
@@ -87,6 +93,14 @@ export function factory(p) {
     return color;
   }
   const v = Number(p.id.split("-").at(-1));
+  // Later additions take their own colour from a wheel, steady for each part.
+  if (["motor", "prop", "pack"].includes(p.k) && !/^[a-z]+-\d-(micro-)?\d$/.test(p.id)) {
+    let n = 7;
+    for (const ch of p.id) n = (Math.imul(n, 131) + ch.charCodeAt(0)) >>> 0;
+    const hue = (n % 360) / 60, low = 40 + ((n >>> 9) % 60), high = 190 + ((n >>> 15) % 60);
+    const mix = (k) => Math.round(low + (high - low) * Math.max(0, Math.min(1, Math.abs(((hue + k) % 6) - 3) - 1)));
+    return (mix(0) << 16) | (mix(4) << 8) | mix(2);
+  }
   const palette = finishes[p.k];
   if (!palette) return p.color;
   if (p.k === "power")

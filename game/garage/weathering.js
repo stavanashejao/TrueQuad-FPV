@@ -61,7 +61,9 @@ function surface(obj, amount, scale, seed, hot) {
   for (const mesh of obj.children) {
     if (!mesh.isMesh || mesh.name === "Front element") continue;
     const m = mesh.material;
+    const before = m.onBeforeCompile, kind = m.customProgramCacheKey();
     m.onBeforeCompile = (shader) => {
+      before.call(m, shader);
       shader.uniforms.abrasion = { value: abrasion };
       shader.uniforms.hotSpot = { value: hotSpot };
       shader.vertexShader =
@@ -77,7 +79,7 @@ function surface(obj, amount, scale, seed, hot) {
           patina,
         );
     };
-    m.customProgramCacheKey = () => "workshop-weathering";
+    m.customProgramCacheKey = () => "workshop-weathering" + kind;
   }
 }
 function generator(seed) {
@@ -397,7 +399,9 @@ export function flightWear() {
     geometry.setAttribute("wearSlot", new T.BufferAttribute(values, 1));
   }
   function apply(material) {
+    const before = material.onBeforeCompile, kind = material.customProgramCacheKey();
     material.onBeforeCompile = (shader) => {
+      before.call(material, shader);
       shader.uniforms.wearLevels = { value: levels };
       shader.uniforms.debris = {value:motion};
       shader.vertexShader =
@@ -428,7 +432,7 @@ export function flightWear() {
           }`,
         );
     };
-    material.customProgramCacheKey = () => "flight-impact-v3";
+    material.customProgramCacheKey = () => "flight-impact-v3" + kind;
   }
   return { update, tag, apply, levels, motion };
 }

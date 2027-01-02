@@ -19,7 +19,7 @@ import { record, summary, sample, channels } from "./telemetry.js";
 import { rig, fitTrials, investigations, selectionPairs, weatherTrials } from "./checks/flight-study.js";
 
 test("All disjoint item and stack pairs retain the user's choices", () => {
-  assert.equal(selectionPairs(), 51774);
+  assert.equal(selectionPairs(), 85360);
   for (const board of catalog.fc) {
     const id = board.id.replace("fc-", "esc-");
     assert(catalog.esc.some(x => x.id === id && x.mount === board.mount));
@@ -28,11 +28,11 @@ test("All disjoint item and stack pairs retain the user's choices", () => {
 
 test("Sweep all frame and prop sets, including a 10-inch frame with 3-inch props", () => {
   const rows = fitTrials();
-  assert.equal(rows.length, 1508);
+  assert.equal(rows.length, 2117);
   const blocked = rows.filter(r => r.at(-1));
   assert(blocked.every(r => r[3] === 0));
-  assert.equal(blocked.length, 594);
-  assert.equal(rows.filter(r => !r.at(-1) && r[5] < 1).length, 378);
+  assert.equal(blocked.length, 807);
+  assert.equal(rows.filter(r => !r.at(-1) && r[5] < 1).length, 536);
   const parts = { frame: "frame-6", prop: "prop-4-0" };
   const r = staticBench(hardware(parts));
   assert(r.thrust > 1 && r.ratio < .11 && r.weight > 17);

@@ -37,7 +37,7 @@ const studio = /* glsl */ `
 `;
 export function glass(radius, variant = 0, compact = false) {
   const sphere =
-    radius * [1.25, 1.45, 1.21, 1.36, 1.19, 1.33, 1.22, 1.42, 1.25][variant];
+    radius * [1.25, 1.45, 1.21, 1.36, 1.19, 1.33, 1.22, 1.42, 1.25, 1.23][variant];
   const depth = Math.sqrt(sphere * sphere - radius * radius);
   const g = new T.SphereGeometry(
     sphere,
@@ -52,7 +52,7 @@ export function glass(radius, variant = 0, compact = false) {
   const m = new T.MeshPhysicalMaterial({
     color: [
       0x145aa1, 0x078880, 0x5141a2, 0x23597d, 0x177bb8, 0x663798, 0x1245ac,
-      0x137578, 0x4236b0,
+      0x137578, 0x4236b0, 0x1c4f96,
     ][variant],
     metalness: 0.6,
     roughness: 0.13,

@@ -156,6 +156,8 @@ export function fitting(root, choice, span = 220) {
         entry.set(0, 0.03, 0.175);
         break;
       case "gps":
+      case "antenna":
+      case "cap":
       case "vtx":
       case "rx":
         entry.set(0, 0.09, -0.145);
@@ -165,6 +167,9 @@ export function fitting(root, choice, span = 220) {
         break;
       case "led":
         entry.set(Math.sign(at.x) * 0.1, 0.07, Math.sign(at.z) * 0.1);
+        break;
+      case "flow":
+        entry.set(0, -0.1, 0);
         break;
       case "buzzer":
         entry.set(0.1, 0.085, 0);

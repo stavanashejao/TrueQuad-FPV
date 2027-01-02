@@ -4,6 +4,7 @@ import { damagedIdle } from "./garage/motion.js";
 import { assembly } from "./garage/models.js";
 import { hardware, sections } from "./garage/parts.js";
 import { craft } from "./craft.js";
+import { light } from "./garage/studio.js";
 
 // A slow display turntable, isolated from the flight model and its clocks.
 // Keep the blade pass frequency below half the target menu frame rate so
@@ -129,13 +130,7 @@ export function menuQuad(button) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(24, 1.6, 0.1, 30);
   camera.position.z = 9;
-  const key = new T.DirectionalLight(0xffeed9, 3.2);
-  key.position.set(-3, 5, 4);
-  const rim = new T.DirectionalLight(0xe0f4ff, 5.7);
-  rim.position.set(3, 3, -4);
-  const fill = new T.DirectionalLight(0xffc690, 1.4);
-  fill.position.set(3, -1, 3);
-  scene.add(new T.HemisphereLight(0xdceeff, 0x8897a8, 1.8), key, rim, fill);
+  light(renderer, scene);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const menu = button.parentElement;
   function syncMotion() {

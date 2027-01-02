@@ -24,13 +24,19 @@ export const sections = {
   buzzer: "Buzzer",
   led: "LEDs",
   paint: "Finish",
+  guard: "Protection",
+  cap: "Capacitor",
+  antenna: "Video antenna",
+  ground: "Goggles",
+  action: "Action camera",
+  flow: "Height and flow sensor",
 };
 export const groups = {
-  Airframe: ["frame", "shape", "paint", "led"],
-  Powertrain: ["motor", "prop", "pack"],
+  Airframe: ["frame", "shape", "guard", "paint", "led"],
+  Powertrain: ["motor", "prop", "pack", "cap"],
   Stack: ["stack", "fc", "esc"],
-  Video: ["vtx", "camera"],
-  Control: ["rx", "radio", "gps", "buzzer"],
+  Video: ["vtx", "camera", "antenna", "ground", "action"],
+  Control: ["rx", "radio", "gps", "flow", "buzzer"],
 };
 const db = Object.fromEntries(Object.keys(sections).map((k) => [k, []]));
 function add(k, id, name, price, g, details, stats = {}) {
@@ -241,6 +247,7 @@ for (const [i, [name, type, g, delay, powers]] of [
   ["Freestyle V2", "HDZero", 22.3, 8],
   ["Whoop Lite", "HDZero", 5, 9],
   ["Avatar Mini V3", "Walksnail", 7, 25],
+  ["DJI O3", "DJI", 28, 30],
 ].entries()) {
   const { min, max } = supplyLimits["vtx-" + i];
   add("vtx", i, name, 50 + i * 25, g, type + " · 5.8 GHz · " + delay + " ms · " + min + "–" + max + " V", {
@@ -250,7 +257,7 @@ for (const [i, [name, type, g, delay, powers]] of [
     // 6 W at the Freestyle V2 lower factory power step. The slope
     // inside its specified 6–15 W envelope remains a game assumption.
     watts: powers ? 1 : i===5 ? 6 : 4.5,
-    ...(type==="DJI" ? {n3Delay:i===2?24:19} : {}),
+    ...(type==="DJI" ? {n3Delay:[,,24,19,,,,,30][i]} : {}),
   });
 }
 for (const mw of [25, 100, 400, 800, 1000, 1600])
@@ -270,6 +277,7 @@ for (const [i, [name, type, g, fov]] of [
   ["Avatar micro", "Walksnail", 5, 108],
   ["HDZero nano", "HDZero", 2, 91],
   ["HDZero wide", "HDZero", 4, 104],
+  ["O3 wide", "DJI", 8.4, 106],
 ].entries())
   add("camera", i, name, 25 + 6 * i, g, type + " · " + fov + "° game FOV", {
     type,
@@ -338,6 +346,9 @@ for (const [i, [name, color]] of [
 import { expand } from "./fleet.js";
 import { buildSpec } from "./construction.js";
 expand(db,add,frames);
+import { extras } from "./extras.js";
+extras(db,add);
+for (const k of ["prop","motor"]) for (const x of db[k]) x.diam ??= frames[x.base].diam;
 // Stable card IDs are based on catalogue order, independent of sorting in Shop.
 export const stacks = db.fc.map((fc,i) => fc.name + " · " + db.esc[i].current + " A");
 export const stackKits = db.fc.map((fc, index) => ({
@@ -349,11 +360,20 @@ export const byId = new Map(
     .flat()
     .map((x) => [x.id, x]),
 );
+// Does this part belong with the rest of the build? Motors and packs of the
+// right size may also run on another voltage, as long as the two agree.
+export function suits(x, parts) {
+  if (x.k === "power" || options(x.k, parts).includes(x)) return true;
+  if (x.k !== "motor" && x.k !== "pack") return false;
+  const frame = byId.get(parts.frame), other = byId.get(parts[x.k === "motor" ? "pack" : "motor"]);
+  return !frame.series && !x.series && x.base === frame.base && other?.base === frame.base && x.cells === other.cells;
+}
 export function options(k, parts) {
   const frame = byId.get(parts.frame),
     vtx = byId.get(parts.vtx);
   const matches = db[k].filter((x) => {
     if (k === "frame") return true;
+    if (x.bases) return x.bases.includes(frame.base);
     if (x.series) return x.series === frame.series;
     if (frame.series && ["motor","pack","prop"].includes(k)) return false;
     if (["fc","esc"].includes(k))
@@ -420,7 +440,12 @@ export function hardware(raw, setup = raw?.construction) {
       videoInput(p,p.power.mw*.001) +
       p.led.watts +
       p.gps.watts +
-      p.buzzer.watts,
+      p.buzzer.watts +
+      (p.action.watts ?? 0) +
+      (p.flow.watts ?? 0),
+    flow: !!p.flow.flow,
+    range: p.flow.range ?? 0,
+    cda: p.action.cda ?? 0,
     frame: {
       name: p.frame.name,
       duct: frames[base].duct || (base === 4 && !!build.cfg.rings),
@@ -451,6 +476,10 @@ export function hardware(raw, setup = raw?.construction) {
         pack: [1, 0.9, 1.16, 1.12][+p.pack.id.at(-1)],
         pitch: p.prop.pitch * 0.01,
         buzzer: p.buzzer.g,
+        action: p.action.stock ? 0 : +p.action.id.at(-1),
+        guard: p.guard.stock ? 0 : +p.guard.id.at(-1),
+        guardColor: factory(p.guard) ?? 0,
+        antenna: +p.antenna.id.at(-1),
         fc: +p.fc.id.at(-1),
         esc: +p.esc.id.at(-1),
       },
@@ -460,12 +489,12 @@ export function hardware(raw, setup = raw?.construction) {
       pitch: p.prop.pitch,
       blades: p.prop.blades,
       lag: p.motor.lag,
-      noise: p.fc.noise,
+      noise: +(p.fc.noise * (p.cap.calm ?? 1)).toFixed(2),
       processing: p.fc.processing,
       esc: p.esc.esc,
       resistance: p.pack.resistance,
       rcLag: p.radio.delay + p.rx.delay,
-      video: p.vtx.delay,
+      video: p.vtx.delay + p.ground.lag,
       fov: p.camera.fov,
       band: 5.8,
     },

@@ -10,6 +10,7 @@ export const supplyLimits = {
   "vtx-5": { min: 7, max: 25, rail: 9, cap: 200 },
   "vtx-6": { min: 2.8, max: 13, rail: 5, cap: 200 },
   "vtx-7": { min: 3.1, max: 13, rail: 5, cap: 500 },
+  "vtx-8": { min: 7.4, max: 26.4, rail: 9 },
 };
 const factoryHD = [25, 200];
 export function outputMW(parts, tx) {

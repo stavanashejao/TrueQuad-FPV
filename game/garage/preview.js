@@ -4,6 +4,7 @@ import { benchIdle, fitting } from "./motion.js";
 import { reflectAssembly } from "./optics.js";
 import * as T from "three";
 import { assembly, partModel, stackModel } from "./models.js";
+import { light } from "./studio.js";
 import { release } from "../menu-quad.js";
 import { frames } from "../physics.js";
 
@@ -35,16 +36,7 @@ export function turntable() {
   const lens = finishPass(renderer);
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
-  scene.add(new T.HemisphereLight(0xe6f3ff, 0x7986a5, 1.9));
-  for (const [rgb, intensity, x, y, z] of [
-    [0xffefdf, 3.2, -4, 5, 3],
-    [0xb3e5ff, 5.1, 3, 3, -3],
-    [0xffbc87, 1.7, 4, -3, 1],
-  ]) {
-    const lamp = new T.DirectionalLight(rgb, intensity);
-    lamp.position.set(x, y, z);
-    scene.add(lamp);
-  }
+  light(renderer, scene);
   let object,
     lastKey,
     ruler,
