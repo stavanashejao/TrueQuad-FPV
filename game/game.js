@@ -1806,6 +1806,7 @@ export async function enterGame({
           sim.wallGap=Math.max(0,info.wall);sim.roofGap=Math.max(0,info.ceiling-sim.p.y);
           const lastPhase = home.phase;
           sim.trafficClock=skyTime;
+          sim.dark=!weather.indoor&&(sim.director?.sun??(sim.o.night?-.3:.8))<-.1;
           sampleLinks();
           const command = receiver.read(stickMotion.next(),sim.t,sim.rxQuality,sim.rcHz);
           if (failsafe.step(command, Number.isFinite(receiver.last) ? sim.t - receiver.last : 0, dt) === "drop") {

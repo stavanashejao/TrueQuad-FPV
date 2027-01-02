@@ -81,14 +81,16 @@ export class StickState {
   get bottoms() {
     return !this.assist && this.curve === 2 && (this.mode === 1 || this.mode === 3);
   }
-  center() {
+  // A bottom-resting throttle goes down on the ground and to hover in flight.
+  center(grounded = true) {
     if (this.mode === 0) {
       this.pitch = 0;
       this.roll = 0;
       this.blocked = true;
     }
     if (this.mode === 1 || this.mode === 3) {
-      this.x = this.y = 0;
+      this.x = 0;
+      this.y = !this.bottoms ? 0 : grounded ? -1 : clip(2 * this.trim - 1);
       this.leftBlocked = true;
     }
   }
@@ -289,7 +291,7 @@ export function attachSticks(sim) {
       pointers[1] = null;
       sticks.right = false;
     }
-    sticks.center();
+    sticks.center(!sim.armed);
     display();
   }
   function clear() {

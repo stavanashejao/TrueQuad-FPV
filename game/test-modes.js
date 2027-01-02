@@ -129,3 +129,11 @@ test("New settings survive saving, reject bad values and appear in the editor", 
   assert.deepEqual(modesFor(builds.bf), [0, 1, 2, 3, 4, 5]);
   assert(modesFor(builds.ap).includes(8));
 });
+test("Every hold and failsafe setting starts on a value its own input accepts", () => {
+  for (const [family, fields] of Object.entries(navFields))
+    for (const [k, [value, min, max, step = 1]] of Object.entries(fields)) {
+      if (Array.isArray(min)) { assert(min[value] != null, family + " " + k); continue; }
+      const n = (value - min) / step;
+      assert(value >= min && value <= max && Math.abs(n - Math.round(n)) < 1e-6, family + " " + k);
+    }
+});

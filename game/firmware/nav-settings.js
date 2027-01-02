@@ -68,7 +68,7 @@ export const navFields = {
     PILOT_ACCEL_Z: [250, 50, 500, 10, "cm/s²"],
     PILOT_TKOFF_ALT: [0, 0, 1000, 10, "cm"],
     THR_DZ: [100, 0, 300, 1, "µs"],
-    LOIT_SPEED: [1250, 20, 3500, 50, "cm/s"],
+    LOIT_SPEED: [1250, 20, 3500, 10, "cm/s"],
     LOIT_ACC_MAX: [500, 100, 981, 1, "cm/s²"],
     LOIT_ANG_MAX: [0, 0, 45, 1, "°"],
     LOIT_BRK_ACCEL: [250, 25, 250, 1, "cm/s²"],

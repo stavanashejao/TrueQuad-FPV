@@ -1862,7 +1862,7 @@ function linkPanel(){
     choices("RC power","rcPower",[["Fixed"],["Adaptive"]])+
     choices("Video antenna polarization","polarization",[["Matched"],["Mixed"],["Opposite"]])+
     choices("DJI range scenario","djiRegion",[["FCC"],["CE"]])+
-    "<p>Simulated conditions. RC loss holds the last input for 250 ms, then requests zero throttle or a Level descent. Active RTH continues.</p>"+
+    "<p>Simulated conditions. RC loss holds the last input for a moment, then runs the failsafe set in your firmware: drop, land or return home. Set it in Tune › Virtual systems.</p>"+
     btn("Done","close","primary"),backToHub);
 }
 function controls(back) {

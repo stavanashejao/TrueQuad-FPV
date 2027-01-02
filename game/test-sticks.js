@@ -86,7 +86,7 @@ test("Acro left hold retains both left axes on release and centers pitch and rol
       assert.equal(a.roll, mode === 0 ? 0.15 : 0);
       s.center();
       const b = s.read(idle, idle, 0.02);
-      assert.deepEqual(b, { ...idle, throttle: [0.31, 0, 0.5][curve] });
+      assert.deepEqual(b, { ...idle, ...(curve === 2 && mode % 2 ? { lift: -1, throttle: 0 } : { throttle: [0.31, 0, 0.5][curve] }) });
     }
 });
 test("Level ignores all stored Acro settings and releases to neutral, including gamepad", () => {
@@ -447,4 +447,13 @@ test("Old default sticks and tune move over once. Chosen values stay", () => {
   assert.equal(refreshFeel(a), a);
   const b = refreshFeel({ stickMode: 2, throttleCenter: 1, feed: 0, P: 80, D: 100 });
   assert.deepEqual([b.stickMode, b.throttleCenter, b.feed], [2, 1, 0]);
+});
+test("Centering a radio-style throttle goes to the bottom on the ground and to hover in flight", () => {
+  const s = new StickState(1, 0.2, 2);
+  s.y = 0.7;
+  s.center(true);
+  assert.equal(s.command().throttle, 0);
+  s.y = 0.7;
+  s.center(false);
+  assert(Math.abs(s.command().throttle - 0.2) < 1e-9);
 });

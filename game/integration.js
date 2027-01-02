@@ -677,7 +677,8 @@ for (let id = 0; id < 3; id++) {
     const times=passes.length;
     light(23,-.8);
     assert.equal(u.nightSky.value,1);
-    assert.equal(u.cloudTravel.value.x,21);
+    // Clouds travel faster than the wind near the ground.
+    assert.equal(u.cloudTravel.value.x,21*1.6);
     assert.equal(u.rain.value,.64);
     assert.equal(g[2].material.uniforms.reflecting.value,0);
     assert.equal(passes.length,times+1);
@@ -870,7 +871,11 @@ for (let run of [0, 1, 2, 3, 4, 5, 6, 7]) {
     left: 0,
     top: 0,
   });
-  stick.onpointerdown({ clientX: 75, clientY: 28, pointerId: 3 });
+  stick.onpointerdown({ clientX: 75, clientY: 75, pointerId: 3 });
+  // A tap alone must not move the throttle. Sliding does.
+  advance(2);
+  assert.equal(g.info().time,0);
+  stick.onpointermove({ clientX: 75, clientY: mode === 4 ? -32 : 28, pointerId: 3 });
   advance(45);
   stick.onpointerup({ pointerId: 3 });
   assert(g.info().sim.p.y > matY+.35,"Lift off "+run+" "+g.info().sim.p.y+" "+matY);
