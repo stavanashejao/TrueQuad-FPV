@@ -1,6 +1,7 @@
 import { flightWear } from "./garage/weathering.js";
 import { glass } from "./garage/optics.js";
 import * as T from "three";
+import { softBox } from "./parks/figure.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { led as firmwareLED } from "./firmware/lights.js";
 const pi = Math.PI;
@@ -122,7 +123,12 @@ export function craft(c) {
     parts.get(color).push(g);
   }
   function box(x, y, z, w, h, d, col, ry = 0, rx = 0, rz = 0) {
-    add(new T.BoxGeometry(w, h, d), col, x, y, z, rx, ry, rz);
+    const thin = Math.min(w, h, d);
+    // Moulded and milled edges. The smallest fittings stay plain.
+    add(
+      thin > 0.05 ? softBox(w, h, d, Math.min(0.03, thin * 0.24)) : new T.BoxGeometry(w, h, d),
+      col, x, y, z, rx, ry, rz,
+    );
   }
   function tube(x, y, z, r, h, col, front = false, n = 32) {
     add(new T.CylinderGeometry(r, r, h, n), col, x, y, z, front ? pi / 2 : 0);

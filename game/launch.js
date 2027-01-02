@@ -1,6 +1,5 @@
 import * as T from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { painter, person } from "./parks/figure.js";
 
 // Starting points on older maps are scenic camera positions, sometimes
 // above water. Search outward for dry ground and a clear vertical exit.
@@ -77,40 +76,15 @@ export function launchSite(anchor, ground, detect, heading, indoor = false) {
 // One vertex-colour batch for the pilot, transmitter and headset. Local +Z
 // points toward the launch mat. All dimensions are in metres.
 export function pilotModel(link, radio) {
-  const pieces = [],
-    ink = 0x161f29,
-    cloth = 0x263d56,
-    shoe = 0x21242a,
-    skin = 0xae6947,
+  const d = painter(),
+    ink = 0x1b232d,
+    cloth = 0x2c4a69,
+    denim = 0x2b323d,
+    shoe = 0x3a3d44,
+    skin = 0xb0724f,
     trim = 0xff742e;
-  const add = (g, c, x, y, z, rotation) => {
-    const geom = g.index ? g.toNonIndexed() : g;
-    geom.deleteAttribute("uv");
-    if (rotation) geom.applyQuaternion(rotation);
-    geom.translate(x, y, z);
-    const n = geom.attributes.position.count,
-      color = new T.Color(c);
-    const rgb = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) color.toArray(rgb, 3 * i);
-    geom.setAttribute("color", new T.BufferAttribute(rgb, 3));
-    pieces.push(geom);
-  };
-  const box = (x, y, z, w, h, d, c, r = 0.008) =>
-    add(new RoundedBoxGeometry(w, h, d, 1, r), c, x, y, z);
-  const ball = (x, y, z, w, h, d, c) =>
-    add(new T.SphereGeometry(1, 14, 10).scale(w, h, d), c, x, y, z);
-  const segment = (a, b, w, h, c) => {
-    const d = new T.Vector3(...b).sub(new T.Vector3(...a));
-    add(
-      new T.CylinderGeometry(h, w, d.length(), 12),
-      c,
-      ...a.map((v, i) => (v + b[i]) / 2),
-      new T.Quaternion().setFromUnitVectors(
-        new T.Vector3(0, 1, 0),
-        d.normalize(),
-      ),
-    );
-  };
+  const { box, ball } = d;
+  const segment = (a, b, w, h, c) => d.rod(a, b, w, h, c);
   const width = [0.16, 0.195, 0.212][radio],
     tips = link === "Analog" ? 2 : link === "DJI" ? 2 : 4;
   const headset =
@@ -122,28 +96,23 @@ export function pilotModel(link, radio) {
           ? 0x252631
           : ink;
   const visor = link === "HDZero" ? 0.125 : link === "DJI" ? 0.103 : 0.08;
-  // Layered jacket, backpack, collar, head and wraparound strap.
-  box(0, 1.21, -0.137, 0.31, 0.45, 0.19, ink, 0.065);
-  segment([0, 1, 0], [0, 1.42, 0], 0.17, 0.207, cloth);
-  ball(0, 1.405, 0, 0.227, 0.092, 0.166, cloth);
-  ball(0, 0.985, 0, 0.174, 0.123, 0.132, ink);
-  segment([0, 1.39, 0], [0, 1.56, 0], 0.069, 0.068, skin);
-  ball(0, 1.622, 0.013, 0.099, 0.137, 0.108, skin);
-  ball(0, 1.552, 0.064, 0.081, 0.077, 0.067, 0x39241f);
-  ball(0, 1.707, 0, 0.105, 0.065, 0.111, ink);
-  ball(0, 1.647, 0, 0.109, 0.032, 0.117, ink);
-  box(0, 1.642, 0.135, 0.216, visor, 0.112, headset, 0.025);
-  box(0, 1.642, 0.192, 0.175, visor * 0.64, 0.015, ink);
-  box(
-    0,
-    1.643,
-    0.202,
-    0.099,
-    0.004,
-    0.004,
-    link === "Walksnail" ? 0x32cdff : trim,
-  );
-  box(0, 1.647, -0.108, 0.102, 0.06, 0.047, ink);
+  person(d, {
+    skin, cloth, trousers: denim, shoe, hair: 0x2a1c15, hood: true,
+    knees: [[0.125, 0.52, 0.035], [-0.135, 0.52, 0.02]],
+    feet: [[0.14, 0, 0.045], [-0.155, 0, -0.005]],
+    elbows: [[0.262, 1.1, 0.085], [-0.262, 1.1, 0.085]],
+    hands: [1, -1].map((s) => [s * (width / 2 + 0.012), 1.143, 0.318]),
+  });
+  // Cap, backpack with a front pocket, and the goggle strap.
+  d.skin([[0, 1.69, 0.0, 0.086, 0.106], [0, 1.716, -0.002, 0.086, 0.104], [0, 1.738, -0.006, 0.072, 0.086]], ink, { around: 26, steps: 6 });
+  d.skin([[0, 1.694, 0.06, 0.07, 0.012], [0, 1.69, 0.12, 0.062, 0.006], [0, 1.682, 0.16, 0.035, 0.004]], ink, { around: 20 });
+  d.skin([[0, 1.02, -0.19, 0.13, 0.07], [0, 1.09, -0.205, 0.152, 0.092], [0, 1.3, -0.2, 0.147, 0.088], [0, 1.43, -0.172, 0.115, 0.06]], 0x252d37, { around: 26, steps: 6, fold: 0.003, cloth: 0.8 });
+  d.skin([[0, 1.07, -0.286, 0.105, 0.018], [0, 1.2, -0.288, 0.11, 0.024], [0, 1.25, -0.28, 0.1, 0.014]], 0x313b48, { around: 20, cloth: 0.8 });
+  box(0, 1.258, -0.296, 0.17, 0.006, 0.006, trim, 0.002);
+  d.add(new T.TorusGeometry(0.09, 0.012, 8, 32, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI).scale(1, 1.9, 1.12).translate(0, 1.645, 0.005), ink);
+  box(0, 1.642, 0.135, 0.19, visor, 0.092, headset, 0.03);
+  box(0, 1.642, 0.179, 0.165, visor * 0.7, 0.012, 0x10151c, 0.005);
+  box(0, 1.643, 0.186, 0.099, 0.004, 0.004, link === "Walksnail" ? 0x32cdff : trim, 0.001);
   // Gimbals and a display in a compact, box or wide transmitter case.
   box(
     0,
@@ -158,31 +127,6 @@ export function pilotModel(link, radio) {
   box(0, 1.116, 0.372, radio === 2 ? 0.099 : 0.059, 0.035, 0.004, 0x53969e);
   segment([0, 1.185, 0.314], [0, 1.27, 0.3], 0.005, 0.005, shoe);
   for (const s of [-1, 1]) {
-    const x = s * 0.109;
-    segment([x, 0.94, 0], [s * 0.147, 0.56, 0.028], 0.094, 0.076, ink);
-    ball(s * 0.147, 0.56, 0.028, 0.077, 0.082, 0.078, ink);
-    segment(
-      [s * 0.147, 0.56, 0.028],
-      [s * 0.184, 0.105, -0.014],
-      0.076,
-      0.055,
-      ink,
-    );
-    box(s * 0.184, 0.069, 0.058, 0.129, 0.112, 0.276, shoe, 0.041);
-    box(s * 0.184, 0.018, 0.058, 0.131, 0.032, 0.28, 0xbdbbb4);
-    box(s * 0.13, 0.748, 0.093, 0.118, 0.138, 0.047, cloth, 0.013);
-    const elbow = [s * 0.263, 1.116, 0.09];
-    segment([s * 0.18, 1.407, 0], elbow, 0.081, 0.061, cloth);
-    ball(...elbow, 0.061, 0.067, 0.061, cloth);
-    segment(elbow, [s * (width / 2 + 0.04), 1.155, 0.282], 0.061, 0.044, cloth);
-    segment(
-      [s * 0.14, 1.148, 0.264],
-      [(s * width) / 2, 1.149, 0.34],
-      0.04,
-      0.037,
-      skin,
-    );
-    ball((s * width) / 2, 1.15, 0.336, 0.04, 0.053, 0.042, skin);
     segment(
       [(s * width) / 2, 1.18, 0.343],
       [s * width * 0.26, 1.19, 0.365],
@@ -190,14 +134,9 @@ export function pilotModel(link, radio) {
       0.012,
       skin,
     );
-    segment(
-      [s * 0.121, 1.46, 0.072],
-      [s * 0.08, 1.22, 0.17],
-      0.019,
-      0.017,
-      ink,
-    );
-    segment([s * 0.08, 1.22, 0.17], [0, 1.16, 0.306], 0.007, 0.007, trim);
+    // Backpack strap over the shoulder, then the lanyard to the radio.
+    d.skin([[s * 0.1, 1.44, -0.13, 0.02, 0.008], [s * 0.105, 1.49, -0.02, 0.021, 0.008], [s * 0.112, 1.42, 0.098, 0.021, 0.008], [s * 0.125, 1.27, 0.135, 0.021, 0.008], [s * 0.15, 1.13, 0.09, 0.018, 0.008]], 0x252d37, { around: 12 });
+    segment([s * 0.08, 1.33, 0.128], [0, 1.19, 0.31], 0.004, 0.004, trim);
     segment(
       [s * width * 0.24, 1.17, 0.37],
       [s * width * 0.24, 1.17, 0.379],
@@ -215,7 +154,7 @@ export function pilotModel(link, radio) {
     box(
       s * 0.056,
       1.65,
-      0.201,
+      0.187,
       0.032,
       0.02,
       0.009,
@@ -240,8 +179,8 @@ export function pilotModel(link, radio) {
       );
   }
   const mesh = new T.Mesh(
-    mergeGeometries(pieces),
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 }),
+    d.merge(),
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }),
   );
   mesh.name =
     "FPV pilot · " + link + " · " + ["Pocket", "Boxer", "TX16S"][radio];

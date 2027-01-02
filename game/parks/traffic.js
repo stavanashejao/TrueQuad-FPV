@@ -1,4 +1,6 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { carBody, softBox } from "./figure.js";
 import { parks } from "./catalog.js";
 
 import { WaterField } from "./water.js";
@@ -183,17 +185,17 @@ export function deckDwell(previous, info, sim, dt) {
 
 export function traffic(scene, id, path, surface=swell) {
   const actors = vehicles(id, path, surface);
-  const cube = new T.BoxGeometry(),
-    material = new T.MeshPhysicalMaterial({
+  const material = new T.MeshPhysicalMaterial({
+      vertexColors: true,
       metalness: 0.24,
       roughness: 0.38,
       clearcoat: 0.66,
       clearcoatRoughness: 0.2,
     });
-  const m = new T.Matrix4(),
-    tint = new T.Color();
+  const tint = new T.Color();
   for (const a of actors) {
     const group = new T.Group(),
+      shapes = [],
       pieces = [];
     function add(x, y, z, w, h, d, c) {
       pieces.push([x, y, z, w, h, d, c]);
@@ -202,18 +204,7 @@ export function traffic(scene, id, path, surface=swell) {
       dark = 0x1d3141,
       paint = id === 0 ? 0xc32f2a : id === 1 ? 0xe28218 : 0x2576a2;
     if (a.id === "dust-bowl-rally") {
-      add(0, 0.62, 0, 4.54, 0.73, 1.95, 0xf25e16);
-      add(-0.2, 1.15, 0, 2.12, 0.59, 1.8, 0x243745);
-      add(-0.2, 1.47, 0, 2.21, 0.085, 1.85, white);
-      for (const sign of [-1, 1]) {
-        add(2.28, 0.78, sign * 0.65, 0.06, 0.24, 0.5, white);
-        add(-2.28, 0.68, sign * 0.7, 0.08, 0.24, 0.41, 0xec190a);
-        add(0, 0.67, sign * 0.979, 4.21, 0.14, 0.02, white);
-        add(-1.87, 1.1, sign * 0.69, 0.08, 0.47, 0.08, dark);
-        for (const front of [-1, 1])
-          add(front * 1.34, 0.38, sign * 0.94, 0.77, 0.74, 0.33, 0x191919);
-      }
-      add(-1.9, 1.32, 0, 0.37, 0.1, 2.09, dark);
+      shapes.push(carBody({ length: 4.54, width: 1.95, height: 1.5, paint: 0xf25e16, roof: white, stripe: white, rally: true }));
       // A single, world-space trail. Rebuild its positions from the same
       // schedule as the collidable vehicle, including after a pause.
       const dust = new T.BufferGeometry();
@@ -342,11 +333,19 @@ export function traffic(scene, id, path, surface=swell) {
         }
       }
     }
-    const batch = new T.InstancedMesh(cube, material, pieces.length);
-    pieces.forEach(([x, y, z, w, h, d, c], i) => {
-      batch.setMatrixAt(i, m.makeScale(w, h, d).setPosition(x, y, z));
-      batch.setColorAt(i, tint.setHex(c));
-    });
+    for (const [x, y, z, w, h, d, c] of pieces) {
+      // Panel edges have a radius of a few centimetres at any size.
+      const g = (Math.min(w, h, d) > 0.3 ? softBox(w, h, d, 0.07) : new T.BoxGeometry(w, h, d)).translate(x, y, z);
+      g.deleteAttribute("uv");
+      const rgb = new Float32Array(g.attributes.position.count * 3);
+      tint.setHex(c);
+      for (let i = 0; i < rgb.length; i += 3) tint.toArray(rgb, i);
+      g.setAttribute("color", new T.BufferAttribute(rgb, 3));
+      shapes.push(g.toNonIndexed());
+      g.dispose();
+    }
+    const batch = new T.Mesh(mergeGeometries(shapes), material);
+    shapes.forEach((g) => g.dispose());
     group.add(batch);
     if (id < 2) {
       const underside = new T.Mesh(

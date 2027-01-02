@@ -2,6 +2,7 @@ import {bevel,stitch} from "./parks/organic.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { rng } from "./world.js";
+import {softBox} from "./parks/figure.js";
 import {districts} from "./parks/districts.js";
 const pi = Math.PI;
 export function landmarks(scene, id, ground, course) {
@@ -43,7 +44,7 @@ export function landmarks(scene, id, ground, course) {
   }
   function row(a, b, r, col) {
     let dir = new T.Vector3().subVectors(b, a),
-      g = new T.CylinderGeometry(r, r, dir.length(), 6);
+      g = new T.CylinderGeometry(r, r, dir.length(), r > 0.15 ? 14 : 7);
     g.applyQuaternion(
       new T.Quaternion().setFromUnitVectors(
         new T.Vector3(0, 1, 0),
@@ -201,33 +202,60 @@ export function landmarks(scene, id, ground, course) {
       R = 21,
       points = [],
       index = [];
-    // A single irregular bridge of rock, worn more heavily underneath.
+    // A single irregular bridge of rock, worn more heavily underneath. The
+    // survey gives one radius every few metres. Between them the rock runs on
+    // smoothly, with fine beds and pits of its own.
+    const jitter = [],
+      widths = [];
     for (let i = 0; i <= columns; i++) {
-      const angle = (i * pi) / columns,
+      const angle = (i * pi) / columns;
+      widths.push(9 + 1.2 * Math.sin(angle * 7) + rand());
+      jitter.push(Array.from({ length: R + 1 }, () => rand()));
+      solid(x + Math.cos(angle) * 31, y + 23 + Math.sin(angle) * 22, z, 11, 15, 15);
+    }
+    const A = 110,
+      B = 54,
+      ease = (t) => t * t * (3 - 2 * t);
+    for (let i = 0; i <= A; i++) {
+      const angle = (i * pi) / A,
+        u = (i / A) * columns,
+        iu = Math.min(columns - 1, Math.floor(u)),
+        fu = ease(u - iu),
         centerX = x + Math.cos(angle) * 31,
-        centerY = y + 23 + Math.sin(angle) * 22;
-      const width = 9 + 1.2 * Math.sin(angle * 7) + rand();
-      for (let j = 0; j <= R; j++) {
-        let q = (j * tau) / R,
-          r =
-            width *
-            (0.88 + 0.095 * Math.sin(3 * q + angle * 4) + 0.17 * rand());
+        centerY = y + 23 + Math.sin(angle) * 22,
+        width = widths[iu] * (1 - fu) + widths[iu + 1] * fu;
+      for (let j = 0; j <= B; j++) {
+        const q = (j * tau) / B,
+          w = ((j % B) / B) * R,
+          iw = Math.floor(w),
+          fw = ease(w - iw),
+          row0 = jitter[iu],
+          row1 = jitter[iu + 1],
+          near = row0[iw] * (1 - fw) + row0[(iw + 1) % R] * fw,
+          next = row1[iw] * (1 - fw) + row1[(iw + 1) % R] * fw,
+          rough = near * (1 - fu) + next * fu,
+          px = centerX + Math.cos(angle) * Math.cos(q) * width,
+          py = centerY + Math.sin(angle) * Math.cos(q) * width,
+          pz = z + Math.sin(q) * width,
+          // Sedimentary beds run level through the whole span.
+          bed = 0.016 * Math.sin(py * 1.9 + 0.6 * Math.sin(px * 0.21)) + 0.011 * Math.sin(py * 4.3 + pz * 0.3),
+          pit = 0.014 * Math.sin(px * 1.3 + 2 * Math.sin(pz * 0.7)) * Math.cos(pz * 1.1 + py),
+          r = width * (0.9 + 0.095 * Math.sin(3 * q + angle * 4) + 0.14 * rough + bed + pit);
         points.push(
           centerX + Math.cos(angle) * Math.cos(q) * r,
           centerY + Math.sin(angle) * Math.cos(q) * r,
           z + Math.sin(q) * r + Math.sin(angle * 3) * 1.6,
         );
         if (i * j > 0) {
-          let m = i * (R + 1) + j;
-          index.push(m - R - 2, m - R - 1, m, m - R - 2, m, m - 1);
+          const m = i * (B + 1) + j;
+          index.push(m - B - 2, m - B - 1, m, m - B - 2, m, m - 1);
         }
       }
-      solid(centerX, centerY, z, 11, 15, 15);
     }
     let g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(points, 3));
     g.setIndex(index);
-    stitch(g,R,columns+1);
+    stitch(g,B,A+1);
     stone(g, 0, 0, 0);
   }
   const tau = Math.PI * 2;
@@ -240,12 +268,36 @@ export function landmarks(scene, id, ground, course) {
       box(x,30.021,z+side*3.25,307,.03,.11,white,false);
     }
     for(let i=-100;i<=100;i++)box(x+i*1.51,30.02,z,.2,.04,2.46,0x574436,false);
+    // Plate girders with stiffeners carry the deck, tied by cross beams.
+    for (const side of [-1, 1]) {
+      for (const h of [28.08, 29.92]) add(softBox(308, 0.16, 0.7, 0.04), x, h, z + side * 4.42, 0x6d7478);
+      for (let i = -61; i <= 61; i++)
+        add(new T.BoxGeometry(0.14, 1.7, 0.16), x + i * 2.5, 29, z + side * 4.56, 0x4f565a);
+    }
+    for (let i = -30; i <= 30; i++) add(new T.BoxGeometry(0.5, 0.5, 8.6), x + i * 5, 27.8, z, 0x4a5154);
     for (let sign of [-1, 1]) {
       const xx = x + sign * 50;
       for (let side of [-1, 1]) {
-        box(xx, 33, z + side * 4.7, 3.4, 78, 2.5, red);
-        box(xx, 9, z + side * 4.7, 5.2, 28, 4.6, 0x817c73);
+        const zz = z + side * 4.7;
+        // Riveted legs step in towards the top, on round-nosed piers.
+        solid(xx, 33, zz, 3.4, 78, 2.5);
+        solid(xx, 9, zz, 5.2, 28, 4.6);
+        add(softBox(3.4, 78, 2.5, 0.16), xx, 33, zz, red);
+        for (const e of [-1, 1]) {
+          add(softBox(0.24, 77, 2.66, 0.05), xx + e * 1.52, 33, zz, 0xa23d25);
+          add(softBox(3.5, 1.3, 2.75, 0.1), xx, 33 + e * 38.2, zz, 0xa23d25);
+        }
+        for (let k = 0; k < 9; k++)
+          add(softBox(3.54, 0.3, 2.72, 0.06), xx, 25 + k * 5.2, zz, 0xa23d25);
+        add(softBox(5.1, 28, 3.4, 0.5), xx, 9, zz, 0x817c73);
+        add(new T.CylinderGeometry(2.2, 2.3, 28, 28), xx, 9, zz, 0x817c73);
+        add(softBox(5.9, 1.1, 5.1, 0.3), xx, 22.4, zz, 0x8d887e);
+        add(softBox(2.3, 1.6, 1.5, 0.4), xx, 72.4, zz, steel);
       }
+      // Diagonal bracing between the legs, above the trains.
+      for (const [lo, hi] of [[53.5, 67], [7, 24]])
+        for (const e of [-1, 1])
+          row(new T.Vector3(xx, lo, z - e * 3.5), new T.Vector3(xx, hi, z + e * 3.5), 0.26, red);
       for (let y of [25, 52, 68]) box(xx, y, z, 3, 2, 9, red);
       for (let j = 0; j < 50; j++) {
         let cable = (idx) => {

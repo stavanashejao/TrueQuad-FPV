@@ -3,6 +3,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { parks } from "./catalog.js";
+import { carBody, painter, person, softBox } from "./figure.js";
 import { swell, vehicleContact } from "./traffic.js";
 const pi = Math.PI;
 const palette = {
@@ -29,10 +30,10 @@ function model(type) {
     parts.push(g);
   }
   const box = (x, y, z, w, h, d, c, a) =>
-    shape(new T.BoxGeometry(w, h, d), x, y, z, c, a);
+    shape(Math.min(w, h, d) > 0.05 ? softBox(w, h, d, 0.05) : new T.BoxGeometry(w, h, d), x, y, z, c, a);
   const wheel = (x, y, z, r, width) =>
     shape(
-      new T.CylinderGeometry(r, r, width, 12).rotateX(pi / 2),
+      new T.CylinderGeometry(r, r, width, 28).rotateX(pi / 2),
       x,
       y,
       z,
@@ -45,92 +46,90 @@ function model(type) {
     box(0, 2, 0, 0.19, 1.8, 0.18, "black");
     box(0, 2.9, 0, 1.6, 0.3, 0.48, "carbon");
   } else if (type === "roadster") {
-    box(0, 0.53, 0, 4.26, 0.68, 1.8, "orange");
-    box(-0.24, 1, 0, 2.18, 0.53, 1.55, "carbon");
-    box(-0.3, 1.28, 0, 1.77, 0.09, 1.64, "orange");
-    box(-1.9, 1, 0, 0.35, 0.13, 2.1, "black");
-    for (const s of [-1, 1]) {
-      box(2.15, 0.59, s * 0.62, 0.1, 0.16, 0.44, "white");
-      box(-2.15, 0.61, s * 0.66, 0.09, 0.2, 0.39, "red");
-      for (const x of [-1.35, 1.35]) wheel(x, 0.36, s * 0.88, 0.35, 0.26);
-    }
+    parts.push(carBody({ length: 4.3, width: 1.86, height: 1.3, paint: palette.orange }));
   } else {
     const ride = type === "bike" || type === "moto",
       surf = type === "surfer";
+    // People face +Z in the figure, and transport moves along +X.
+    const d = painter(),
+      moto = type === "moto";
     if (ride) {
-      for (let s of [-1, 1]) {
-        shape(
-          new T.TorusGeometry(0.32, 0.06, 5, 14),
-          s * 0.68,
-          0.38,
-          0,
-          "black",
-        );
-        box(s * 0.45, 0.6, 0, 0.073, 0.75, 0.08, "white", s * 0.61);
+      const axle = 0.35;
+      for (const s of [-1, 1]) {
+        const x = s * (moto ? 0.68 : 0.55);
+        d.add(new T.TorusGeometry(0.3, moto ? 0.052 : 0.028, 12, 40), palette.black, x, axle, 0);
+        d.add(new T.TorusGeometry(0.262, 0.011, 8, 40), 0xb9bec2, x, axle, 0);
+        for (let k = 0; k < 9; k++) {
+          const q = (k * pi) / 9;
+          d.rod([x - 0.26 * Math.cos(q), axle - 0.26 * Math.sin(q), 0], [x + 0.26 * Math.cos(q), axle + 0.26 * Math.sin(q), 0], 0.003, 0.003, 0x9aa0a4);
+        }
+        d.add(new T.CylinderGeometry(0.03, 0.03, 0.09, 16).rotateX(pi / 2), 0x6a7278, x, axle, 0);
       }
-      box(0.02, 0.79, 0, 1.28, 0.11, 0.13, "yellow");
-      box(0.4, 0.98, 0, 0.08, 0.09, 0.68, "carbon");
-      if (type === "moto") {
-        box(0, 0.61, 0, 0.78, 0.44, 0.37, "red");
-        box(-0.63, 0.85, 0, 0.59, 0.09, 0.25, "white");
+      const r = moto ? 0.032 : 0.021,
+        head = [moto ? 0.42 : 0.36, 0.9, 0],
+        crank = [-0.06, 0.37, 0],
+        seat = [-0.24, 0.8, 0],
+        fork = moto ? 0.68 : 0.55,
+        frame = moto ? palette.red : palette.yellow;
+      d.rod(crank, head, r, r, frame);
+      d.rod(crank, seat, r, r, frame);
+      d.rod(seat, head, r, r, frame);
+      for (const s of [-1, 1]) {
+        d.rod([-fork, axle, s * 0.06], crank, r * 0.7, r * 0.7, frame);
+        d.rod([-fork, axle, s * 0.06], seat, r * 0.6, r * 0.6, frame);
+        d.rod([fork, axle, s * 0.06], [head[0], head[1] + 0.02, s * 0.05], r * 0.8, r * 0.9, 0x2b3036);
       }
+      d.rod([0.34, 1.04, -0.33], [0.34, 1.04, 0.33], 0.014, 0.014, palette.black);
+      d.rod([0.34, 1.04, 0], head, 0.018, 0.018, palette.black);
+      if (moto) {
+        const side = new T.Vector3(0, 0, 1);
+        d.ball(0, 0.47, 0, 0.19, 0.17, 0.12, 0x555c62);
+        d.skin([[0.36, 0.83, 0, 0.1, 0.06], [0.2, 0.84, 0, 0.13, 0.11], [0, 0.79, 0, 0.09, 0.07]], palette.red, { side });
+        d.skin([[0.05, 0.83, 0, 0.09, 0.045], [-0.3, 0.83, 0, 0.11, 0.05], [-0.68, 0.9, 0, 0.07, 0.03]], palette.black, { side });
+        d.skin([[0.94, 0.74, 0, 0.05, 0.012], [0.7, 0.78, 0, 0.07, 0.014], [0.46, 0.76, 0, 0.05, 0.012]], palette.white, { side });
+        d.skin([[-0.5, 0.86, 0, 0.07, 0.014], [-0.95, 0.94, 0, 0.05, 0.01]], palette.white, { side });
+      } else d.skin([[-0.16, 0.87, 0, 0.03, 0.02], [-0.33, 0.87, 0, 0.07, 0.028]], palette.black, { side: new T.Vector3(0, 0, 1) });
     } else if (surf) {
-      shape(
-        new T.SphereGeometry(1, 15, 6).scale(1.21, 0.08, 0.32),
-        0,
-        0.07,
-        0,
-        "yellow",
-      );
+      const side = new T.Vector3(0, 0, 1);
+      d.skin([[1.15, 0.15, 0, 0.03, 0.014], [0.8, 0.08, 0, 0.19, 0.028], [0.1, 0.05, 0, 0.27, 0.034], [-0.7, 0.06, 0, 0.22, 0.028], [-1.08, 0.09, 0, 0.1, 0.014]], palette.yellow, { side, around: 24 });
+      d.skin([[1.02, 0.142, 0, 0.016, 0.012], [0.1, 0.085, 0, 0.018, 0.008], [-1, 0.11, 0, 0.014, 0.01]], palette.white, { side, around: 12 });
     }
-    const base = ride ? 0.33 : surf ? 0.04 : 0;
-    for (const s of [-1, 1]) {
-      box(
-        s * (surf ? 0.32 : 0.11),
-        base + 0.41,
-        s * 0.11,
-        0.17,
-        0.82,
-        0.17,
-        "carbon",
-        s * (surf ? 0.56 : 0.2),
-      );
-      box(
-        ride ? 0.32 : 0,
-        base + 1.04,
-        s * (surf ? 0.42 : 0.24),
-        ride ? 0.61 : 0.14,
-        ride ? 0.13 : 0.56,
-        surf ? 0.45 : 0.14,
-        "skin",
-        ride ? -0.36 : 0.06,
-      );
+    const body = painter();
+    const look = { skin: palette.skin, cloth: ride ? palette.orange : palette.blue, trousers: 0x242f3b, shoe: 0x2e3238 };
+    if (ride)
+      // Seated, hands on the bar, one foot down and one up.
+      person(body, {
+        ...look, hip: [0, 0.98, -0.25], chest: [0, 1.3, 0.02], head: [0, 1.56, 0.17],
+        knees: [[0.15, 0.66, 0.1], [-0.15, 0.82, 0.14]], feet: [[0.13, 0.22, -0.02], [-0.13, 0.42, -0.06]],
+        elbows: [[0.3, 1.1, 0.16], [-0.3, 1.1, 0.16]], hands: [[0.27, 1.05, 0.34], [-0.27, 1.05, 0.34]],
+      });
+    else if (surf) {
+      // Side-on crouch with the arms out for balance.
+      person(body, {
+        ...look, cloth: 0x1d3a4a, trousers: 0x1d3a4a, shoe: palette.skin, hair: 0x2c1c12,
+        hip: [0, 0.72, -0.08], chest: [0.04, 1.06, 0.08], head: [0.08, 1.35, 0.12],
+        knees: [[0.34, 0.5, 0.14], [-0.3, 0.46, 0.16]], feet: [[0.36, 0.09, -0.03], [-0.4, 0.09, -0.03]],
+        elbows: [[0.42, 1.06, 0.12], [-0.36, 1.12, 0.06]], hands: [[0.68, 1.04, 0.2], [-0.6, 1.2, 0.1]],
+      });
+    } else {
+      person(body, {
+        ...look, hair: 0x3a2618, hood: true,
+        knees: [[0.11, 0.52, 0.12], [-0.11, 0.52, -0.02]], feet: [[0.12, 0, 0.16], [-0.12, 0.04, -0.22]],
+        elbows: [[0.25, 1.1, -0.06], [-0.25, 1.1, 0.04]], hands: [[0.24, 0.9, 0.1], [-0.24, 0.98, 0.24]],
+      });
+      body.skin([[0, 1.02, -0.19, 0.13, 0.08], [0, 1.2, -0.21, 0.16, 0.1], [0, 1.46, -0.17, 0.12, 0.07]], palette.orange, { around: 24, fold: 0.004, cloth: 0.8 });
+      body.rod([-0.18, 1.5, -0.2], [0.18, 1.5, -0.2], 0.065, 0.065, 0x5d6a3c);
     }
-    box(
-      0,
-      base + 1.02,
-      0,
-      0.43,
-      0.62,
-      0.5,
-      ride ? "orange" : "blue",
-      ride ? -0.38 : 0,
-    );
-    shape(
-      new T.SphereGeometry(0.2, 10, 6),
-      ride ? 0.16 : 0,
-      base + 1.53,
-      0,
-      "skin",
-    );
-    shape(
-      new T.SphereGeometry(0.23, 10, 6, 0, 2 * pi, 0, 1.57),
-      ride ? 0.16 : 0,
-      base + 1.56,
-      0,
-      "yellow",
-    );
-    if (type === "hiker") box(-0.28, 1, 0, 0.22, 0.64, 0.42, "orange");
+    if (ride) {
+      // Helmet with a peak, and a visor band.
+      body.skin([[0, 1.6, 0.14, 0.1, 0.13], [0, 1.66, 0.13, 0.105, 0.135], [0, 1.72, 0.12, 0.075, 0.1]], palette.yellow, { around: 24, steps: 6 });
+      body.skin([[0, 1.655, 0.25, 0.085, 0.01], [0, 1.66, 0.34, 0.06, 0.007]], palette.black);
+    }
+    const human = body.merge();
+    human.rotateY(surf ? 0 : pi / 2);
+    parts.push(human);
+    const machine = ride || surf ? d.merge() : null;
+    if (machine) parts.push(machine);
   }
   const geometry = mergeGeometries(parts);
   for (const g of parts) g.dispose();

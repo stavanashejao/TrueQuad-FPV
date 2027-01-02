@@ -209,11 +209,57 @@ export function groundDetails(scene, id, ground, park = parks[id], stones = null
   const root = new T.Group();
   root.name = "Understory";
   scene.add(root);
-  const group = new T.IcosahedronGeometry(1, 0);
+  // One small mesh takes four shapes in the vertex stage: a worn pebble, a
+  // bent stem, a flower with ten petals, and a curled fallen leaf.
+  const group = new T.SphereGeometry(1, 20, 6);
+  group.deleteAttribute("uv");
   const material = new T.MeshStandardMaterial({
     roughness: 0.87,
-    flatShading: false,
+    side: T.DoubleSide,
   });
+  material.customProgramCacheKey = () => "understory";
+  material.onBeforeCompile = (sh) => {
+    sh.vertexShader =
+      "attribute float form;varying float petal;varying vec3 pebble;\n" +
+      sh.vertexShader
+        .replace(
+          "#include <beginnormal_vertex>",
+          `vec3 unit=position,objectNormal=normal;
+ float turn=atan(unit.z,unit.x),rim=length(unit.xz);
+ petal=0.;pebble=unit*3.+instanceMatrix[3].xyz;
+ if(form<.5){
+  float k=sin(unit.x*3.1+instanceMatrix[3].x*9.)*cos(unit.z*2.7+instanceMatrix[3].z*7.)+.4*sin(unit.y*5.+unit.x*4.);
+  unit*=1.+.13*k;
+  objectNormal=normalize(normal+.16*vec3(cos(unit.x*6.),0.,sin(unit.z*6.)));
+ }else if(form<1.5){
+  unit.y=position.y;unit.x=unit.x*.7+(1.-unit.y*unit.y)*1.7;
+ }else if(form<2.5){
+  float lobe=abs(cos(turn*5.));
+  float up=step(0.,position.y);
+  petal=1.-smoothstep(.2,.42,rim);
+  // Petals rise from a domed centre, arch over and dip at the tips.
+  unit.xz*=mix(1.,.55+.45*sqrt(lobe),smoothstep(.3,.8,rim));
+  unit.y=.5*petal+.8*rim-.95*rim*rim*rim+.08*up;
+  objectNormal=normalize(vec3(unit.x*(.9-petal),1.,unit.z*(.9-petal)));
+ }else{
+  float along=unit.x;
+  unit.z*=(1.-along*along*.35)*(1.-.4*along);
+  unit.y=unit.y*.25+1.9*along*along+1.1*unit.z*unit.z;
+  petal=-(1.-smoothstep(.0,.09,abs(unit.z)));
+  objectNormal=normalize(vec3(-along*.5,1.,-unit.z*.5));
+ }`,
+        )
+        .replace("#include <begin_vertex>", "vec3 transformed=unit;");
+    sh.fragmentShader =
+      "varying float petal;varying vec3 pebble;\n" +
+      sh.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+ if(petal>.0)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.29,.02),smoothstep(.15,.6,petal));
+ diffuseColor.rgb*=1.+.3*min(petal,0.);
+ diffuseColor.rgb*=.9+.16*sin(pebble.x*13.+2.*sin(pebble.z*9.))*sin(pebble.y*11.+pebble.z*17.);`,
+      );
+  };
   // Stream independent 20 m cells into a single instanced draw. The CPU
   // store survives culling, and only a changed visible set dirties the GPU.
   const maxCells = 49,
@@ -223,8 +269,13 @@ export function groundDetails(scene, id, ground, park = parks[id], stones = null
     new Float32Array(maxCells * capacity * 3),
     3,
   );
-  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  batch.instanceColor.setUsage(T.DynamicDrawUsage);
+  const forms = new T.InstancedBufferAttribute(
+    new Float32Array(maxCells * capacity),
+    1,
+  );
+  group.setAttribute("form", forms);
+  for (const a of [batch.instanceMatrix, batch.instanceColor, forms])
+    a.setUsage(T.DynamicDrawUsage);
   batch.count = 0;
   batch.frustumCulled = false;
   batch.visible = false;
@@ -235,22 +286,26 @@ export function groundDetails(scene, id, ground, park = parks[id], stones = null
   const records = new Map(),
     free = [];
   const matrix = new T.Matrix4(),
+    spin = new T.Matrix4(),
     color = new T.Color();
   function fill(x, z) {
     const b = free.pop() || {
       transforms: new Float32Array(capacity * 16),
       colors: new Float32Array(capacity * 3),
+      forms: new Float32Array(capacity),
       bounds: new T.Box3(),
       shown: false,
     };
     b.bounds.makeEmpty();
     b.shown = false;
-    const put = (px, y, pz, sx, sy, sz, c) => {
+    const put = (form, px, y, pz, sx, sy, sz, c, yaw) => {
       matrix
-        .makeScale(sx, sy, sz)
+        .makeRotationY(yaw)
+        .multiply(spin.makeScale(sx, sy, sz))
         .setPosition(px, y, pz)
         .toArray(b.transforms, b.count * 16);
       b.bounds.expandByPoint(point.set(px, y, pz));
+      b.forms[b.count] = form;
       color.setHex(c).toArray(b.colors, b.count++ * 3);
     };
     let seed = Math.imul(x, 84821) ^ Math.imul(z, 8971) ^ park.seed;
@@ -263,40 +318,23 @@ export function groundDetails(scene, id, ground, park = parks[id], stones = null
         y = ground(px, pz);
       if (y < 0.5 || y > 440 || Math.abs(ground(px + 1, pz) - y) > 0.42)
         continue;
-      const r = rand();
+      const r = rand(),
+        yaw = rand() * 6.283;
       if (id === 1 || r < 0.28) {
-        const a = 0.05 + rand() ** 3 * 0.23;
-        put(
-          px,
-          y,
-          pz,
-          a,
-          a * 0.45,
-          a * 0.67,
-          stones ? stones[j % stones.length] : id === 1 ? 0xb77040 : 0x656650,
-        );
+        const a = 0.03 + rand() ** 3 * 0.2;
+        put(0, px, y + a * 0.08, pz, a, a * (0.42 + 0.2 * rand()), a * (0.6 + 0.3 * rand()),
+          stones ? stones[j % stones.length] : id === 1 ? 0xb77040 : 0x656650, yaw);
       } else if (r < 0.76) {
-        const h = 0.08 + rand() * 0.26;
-        put(px, y + h * 0.38, pz, 0.025, h * 0.68, 0.022, 0x719038);
-        put(
-          px,
-          y + h,
-          pz,
-          0.069,
-          0.048,
-          0.077,
-          rand() < 0.39 ? 0xffc32d : r < 0.51 ? 0xe9d4ff : 0xfeeeca,
-        );
+        // Real blossoms are two to five centimetres across on a thin stalk.
+        const h = 0.07 + rand() * 0.2,
+          w = 0.011 + rand() * 0.014;
+        put(1, px, y + h * 0.46, pz, 0.0035, h * 0.54, 0.0035, 0x5f7a31, yaw);
+        put(2, px, y + h, pz, w, w * 0.7, w,
+          rand() < 0.39 ? 0xf2b51c : r < 0.51 ? 0xc9a8ea : 0xf4efe0, yaw);
       } else {
-        put(
-          px,
-          y + 0.012,
-          pz,
-          0.123,
-          0.017,
-          0.056,
-          r < 0.88 ? 0x975128 : 0x867826,
-        );
+        const a = 0.035 + rand() * 0.035;
+        put(3, px, y + 0.006, pz, a, 0.008, a * 0.5,
+          r < 0.82 ? 0x8a4e27 : r < 0.9 ? 0xa3782e : 0x6b5a28, yaw);
       }
     }
     if (b.count) b.bounds.expandByScalar(0.4);
@@ -334,12 +372,13 @@ export function groundDetails(scene, id, ground, park = parks[id], stones = null
           count * 16,
         );
         instanceColor.array.set(b.colors.subarray(0, b.count * 3), count * 3);
+        forms.array.set(b.forms.subarray(0, b.count), count);
         count += b.count;
       }
       batch.count = count;
       batch.visible = count > 0;
       if (!count) return;
-      for (const attr of [instanceMatrix, instanceColor]) {
+      for (const attr of [instanceMatrix, instanceColor, forms]) {
         attr.clearUpdateRanges();
         attr.addUpdateRange(0, count * attr.itemSize);
         attr.needsUpdate = true;
